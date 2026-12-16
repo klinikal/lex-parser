@@ -1,0 +1,284 @@
+"""EU adapter: cached EUR-Lex output -> flat provisions.
+
+Reads only. Imports sources.eu but never modifies it. Cached EU output
+lives in three directories with two naming schemes — output/*.json uses
+friendly slugs (mica, gdpr, psd2, dora), output/secondary/ and
+output/ondemand/ are CELEX-named — so resolve() checks stems first, then
+falls back to conversion-index.json for the slug mapping.
+"""
+
+import json
+import re
+
+from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
+from gateway.schema import provision
+from sources.eu.resolve import UnresolvableReference
+from sources.eu.resolve import resolve as eu_resolve
+
+NAME = "eu"
+CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
+
+# 3YYYYXNNNN (original) or 0YYYYXNNNN-YYYYMMDD (consolidated version).
+_CELEX_RE = re.compile(r"^(?:3\d{4}[A-Z]\d{4}|0\d{4}[A-Z]\d{4}-\d{8})$")
+
+
+def _paths():
+    """document_id -> path, for every cached EU document."""
+    found = {}
+    for directory in (OUTPUT_DIR, OUTPUT_DIR / "secondary", OUTPUT_DIR / "ondemand"):
+        if not directory.exists():
+            continue
+        for path in sorted(directory.glob("*.json")):
+            found.setdefault(path.stem, path)
+    return found
+
+
+def _index_entries():
+    """Base-regulation entries from the optional private conversion index.
+
+    conversion-index.json lives outside code/ and may not exist at all —
+    same graceful degradation sources/eu/ingest.py already does.
+    """
+    if not CONVERSION_INDEX_PATH.exists():
+        return []
+    try:
+        index = json.loads(CONVERSION_INDEX_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return index.get("base_regulations", [])
+
+
+def _celex_for(document_id):
+    if _CELEX_RE.match(document_id):
+        return document_id
+    for entry in _index_entries():
+        if entry.get("slug") == document_id:
+            return entry.get("celex")
+    return None
+
+
+def _url_for(document_id):
+    celex = _celex_for(document_id)
+    if not celex:
+        return None
+    return f"https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:{celex}"
+
+
+def documents():
+    return sorted(_paths())
+
+
+def resolve(ref):
+    paths = _paths()
+    if ref in paths:
+        return ref, None
+    try:
+        celex = eu_resolve(ref)
+    except UnresolvableReference:
+        return None
+    if celex in paths:
+        return celex, None
+    for entry in _index_entries():
+        if entry.get("celex") == celex and entry.get("slug") in paths:
+            return entry["slug"], None
+    # Resolvable as EU but not cached. Returning the CELEX is correct —
+    # get() turns this into `not_cached` plus the exact ingest call.
+    return celex, None
+
+
+def document(document_id):
+    path = _paths().get(document_id)
+    if path is None:
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _full_text(node):
+    return " ".join(t for t in (node.get("text", ""), node.get("trailing_text", "")) if t)
+
+
+def _all_ids(tree):
+    if isinstance(tree, dict):
+        found = {tree["id"]} if isinstance(tree.get("id"), str) else set()
+        for value in tree.values():
+            found |= _all_ids(value)
+        return found
+    if isinstance(tree, list):
+        return set().union(set(), *(_all_ids(value) for value in tree))
+    return set()
+
+
+def _closing_id(node_id, taken, suffix="closing"):
+    """`<id>-<suffix>`, extended (-2, -3, ...) while a real or earlier id holds it."""
+    candidate, n = f"{node_id}-{suffix}", 1
+    while candidate in taken:
+        n += 1
+        candidate = f"{node_id}-{suffix}-{n}"
+    taken.add(candidate)
+    return candidate
+
+
+def _add_node(node, children, document_id, url, out, taken, owners):
+    nid = node["id"]
+    label = node.get("label") or nid
+    text = node.get("text", "") if children else _full_text(node)
+    out.append(provision(NAME, document_id, nid, label, text, url))
+    owners[nid + ".text"] = nid
+    owners[nid + ".trailing_text"] = nid
+    _add_points(children, document_id, url, out, taken, owners)
+    if children and node.get("trailing_text"):
+        closing = _closing_id(nid, taken)
+        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
+        owners[nid + ".trailing_text"] = closing
+
+
+def _add_points(points, document_id, url, out, taken, owners):
+    for point in points:
+        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners)
+
+
+def _build(data, document_id, url):
+    """The served units, and for every field the exact unit id it was served in.
+
+    `owners` maps a field's `where` key (as `_fields` names it) to the id
+    `provisions()` allocated for it, including any `-2` extension, so the
+    containment check never has to guess a generated id.
+    """
+    out, owners = [], {}
+    taken = _all_ids(data)
+    for recital in data.get("recitals", []):
+        # Recitals carry no `label` key at all — construct one.
+        out.append(provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url))
+        owners[recital["id"] + ".text"] = owners[recital["id"] + ".trailing_text"] = recital["id"]
+    for article in data.get("articles", []):
+        aid = article.get("id", "?")
+        label = article.get("label") or aid
+        # The heading ("Subject matter") is statute text with no paragraph to
+        # sit in, so it is its own unit ahead of the article's paragraphs.
+        if article.get("title"):
+            unit_id = owners[aid + ".title"] = _closing_id(aid, taken, "title")
+            out.append(provision(NAME, document_id, unit_id, label, article["title"], url))
+        for paragraph in article.get("paragraphs", []):
+            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken, owners)
+        # Prose after the article's last paragraph, with no paragraph of its own.
+        if article.get("trailing_text"):
+            unit_id = owners[aid + ".trailing_text"] = _closing_id(aid, taken)
+            out.append(provision(NAME, document_id, unit_id, label, article["trailing_text"], url))
+    for annex in data.get("annexes", []):
+        xid = annex["id"]
+        annex_label = annex.get("label") or xid
+        if annex.get("title"):
+            unit_id = owners[xid + ".title"] = _closing_id(xid, taken, "title")
+            out.append(provision(NAME, document_id, unit_id, annex_label, annex["title"], url))
+        for n, part in enumerate(annex.get("parts", []), 1):
+            if part.get("title"):
+                unit_id = owners[f"{xid}.part{n}.title"] = _closing_id(xid, taken, f"part-{n}-title")
+                out.append(provision(NAME, document_id, unit_id, part.get("label") or annex_label, part["title"], url))
+            _add_points(part.get("items", []), document_id, url, out, taken, owners)
+            # The parser keeps a part's lead-in and closing prose in one field, so
+            # its position among the items is not recoverable; it follows them.
+            if part.get("trailing_text"):
+                unit_id = owners[f"{xid}.part{n}.trailing_text"] = _closing_id(xid, taken, f"text-{n}")
+                out.append(provision(NAME, document_id, unit_id, part.get("label") or annex_label, part["trailing_text"], url))
+        # A literal data table (minimum capital, fee schedules...). Its position
+        # among the parts is not recoverable, so it follows them.
+        table = _table_text(annex.get("data_table"))
+        if table:
+            unit_id = _closing_id(xid, taken, "table")
+            out.append(provision(NAME, document_id, unit_id, annex_label, table, url))
+            for n in range(1, len(annex["data_table"]) + 1):
+                owners[f"{xid}.data_table[{n}]"] = unit_id
+    return out, owners
+
+
+def provisions(document_id):
+    data = document(document_id)
+    if data is None:
+        return None
+    return _build(data, document_id, _url_for(document_id))[0]
+
+
+def _row_text(row):
+    return " | ".join(" ".join(str(cell).split()) for cell in row)
+
+
+def _table_text(rows):
+    """Rows on their own lines, cells joined by ' | ' (the UK flattening).
+
+    Row/column structure is not preserved; rows with no words are dropped.
+    """
+    lines = [_row_text(row) for row in rows or []]
+    return "\n".join(line for line in lines if line.strip(" |"))
+
+
+def _fields(data):
+    """Every (where, text) pair the parser holds as statutory text."""
+    def node_fields(node):
+        for key in ("text", "trailing_text"):
+            yield node["id"] + "." + key, node.get(key)
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield from node_fields(child)
+
+    for recital in data.get("recitals", []):
+        yield from node_fields(recital)
+    for article in data.get("articles", []):
+        aid = article.get("id", "?")
+        yield aid + ".title", article.get("title")
+        for paragraph in article.get("paragraphs", []):
+            yield from node_fields(paragraph)
+        yield aid + ".trailing_text", article.get("trailing_text")
+    for annex in data.get("annexes", []):
+        annex_id = annex.get("id", "?")
+        yield annex_id + ".title", annex.get("title")
+        for n, row in enumerate(annex.get("data_table") or [], 1):
+            yield f"{annex_id}.data_table[{n}]", _row_text(row)
+        for n, part in enumerate(annex.get("parts", []), 1):
+            yield f"{annex_id}.part{n}.title", part.get("title")
+            yield f"{annex_id}.part{n}.trailing_text", part.get("trailing_text")
+            for item in part.get("items", []):
+                yield from node_fields(item)
+
+
+def unserved_text(data, units):
+    """Text fields of a parsed document that their own served unit lacks.
+
+    Containment, per unit: every non-empty `text`/`trailing_text` of a recital,
+    paragraph, point, sub-point or annex item, an article's `title` and
+    `trailing_text`, an annex's and annex part's `title`, an annex part's
+    `trailing_text` and every `data_table` row must appear (whitespace-
+    normalised) inside the one unit `provisions()` allocated to that field,
+    found by exact id (`_build` records it, so a `-2` extension is followed and
+    a real unit with a lookalike id cannot stand in). A node with children has
+    its `trailing_text` checked against its `-closing` unit, not its lead-in.
+    Returns the (where, text) pairs missing. Named exclusions: `terms_used` and
+    `definitions` (served by `define`; the definitions repeat article text),
+    and labels.
+    """
+    owners = _build(data, "-", None)[1]
+    by_id = {}
+    for u in units:
+        by_id.setdefault(u["id"], []).append(" ".join(u["text"].split()))
+    missing = []
+    for where, text in _fields(data):
+        text = " ".join((text or "").split())
+        if not text.strip(" |"):
+            continue
+        if not any(text in t for t in by_id.get(owners.get(where), [])):
+            missing.append((where, text))
+    return missing
+
+
+def definitions(document_id=None):
+    data = document(document_id) if document_id else None
+    return list(data.get("definitions", [])) if data else []
+
+
+def ingest(ref, force=False):
+    """Delegates to the existing on-demand entry point. Network + Playwright.
+
+    Imported lazily so that reading cached output never pulls in the
+    fetch stack.
+    """
+    from sources.eu.ingest import ingest as eu_ingest
+
+    return eu_ingest(ref)

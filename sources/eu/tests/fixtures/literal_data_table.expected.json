@@ -1,0 +1,28 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "IV",
+      "number": "4",
+      "id": "anx_IV",
+      "title": "MINIMUM CAPITAL REQUIREMENTS FOR CRYPTO-ASSET SERVICE PROVIDERS",
+      "parts": [],
+      "data_table": [
+        [
+          "Crypto-asset service providers",
+          "Type of crypto-asset services",
+          "Minimum capital requirements under Article 67(1), point (a)"
+        ],
+        [
+          "Class 1",
+          "Crypto-asset service provider authorised for the following crypto-asset services: — execution of orders on behalf of clients; — placing of crypto-assets; — providing transfer services for crypto-assets on behalf of clients; — reception and transmission of orders for crypto-assets on behalf of clients; — providing advice on crypto-assets; and/or — providing portfolio management on crypto-assets.",
+          "EUR 50 000"
+        ]
+      ],
+      "label": "Annex IV"
+    }
+  ],
+  "definitions": []
+}

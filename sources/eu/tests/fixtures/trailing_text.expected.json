@@ -1,0 +1,88 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "32",
+      "id": "art_32",
+      "title": "Structure of the Oversight Framework",
+      "paragraphs": [
+        {
+          "id": "032.004",
+          "number": "4",
+          "text": "The Oversight Forum shall be composed of:",
+          "points": [
+            {
+              "id": "032.004.point_a",
+              "key": "a",
+              "text": "the Chairpersons of the ESAs;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 32(4)(a)",
+              "amendments": []
+            },
+            {
+              "id": "032.004.point_b",
+              "key": "b",
+              "text": "one high-level representative from the current staff of the relevant competent authority referred to in Article 46 from each Member State;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 32(4)(b)",
+              "amendments": []
+            },
+            {
+              "id": "032.004.point_c",
+              "key": "c",
+              "text": "the Executive Directors of each ESA and one representative from the Commission, from the ESRB, from ECB and from ENISA as observers;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 32(4)(c)",
+              "amendments": []
+            },
+            {
+              "id": "032.004.point_d",
+              "key": "d",
+              "text": "where appropriate, one additional representative of a competent authority referred to in Article 46 from each Member State as observer;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 32(4)(d)",
+              "amendments": []
+            },
+            {
+              "id": "032.004.point_e",
+              "key": "e",
+              "text": "where applicable, one representative of the competent authorities designated or established in accordance with Directive (EU) 2022/2555 responsible for the supervision of an essential or important entity subject to that Directive, which has been designated as a critical ICT third-party service provider, as observer.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 32(4)(e)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "The Oversight Forum may, where appropriate, seek the advice of independent experts appointed in accordance with paragraph 6.",
+          "terms_used": [],
+          "label": "Article 32(4)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 32",
+      "amendments": [],
+      "ordinal": 32,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

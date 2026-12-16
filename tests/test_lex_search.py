@@ -1,0 +1,159 @@
+"""search() — one call across every cached source."""
+
+import pytest
+
+from common.paths import OUTPUT_DIR
+from conftest import require_output_json
+from gateway import verbs
+from gateway.schema import provision
+
+
+def test_search_reports_failed_documents_and_sources(monkeypatch):
+    class Partial:
+        NAME = "partial"
+        CAPABILITIES = {"search", "define"}
+
+        @staticmethod
+        def documents():
+            return ["bad", "good"]
+
+        @staticmethod
+        def provisions(document_id):
+            if document_id == "bad":
+                raise OSError("broken document")
+            return [provision("partial", "good", "1", "Article 1", "matching text")]
+
+        @staticmethod
+        def definitions(document_id):
+            if document_id == "bad":
+                raise ValueError("broken glossary")
+            return [{"term": "matching", "aliases": []}]
+
+    class Broken:
+        NAME = "broken"
+        CAPABILITIES = {"search", "define"}
+
+        @staticmethod
+        def documents():
+            raise OSError("source unavailable")
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"partial": Partial, "broken": Broken})
+    result = verbs.search(["matching"])
+    assert result["status"] == "ok"
+    assert [hit["document_id"] for hit in result["provisions"]] == ["good"]
+    assert result["result"]["skipped"] == [
+        {"source": "partial", "document_id": "bad", "error": "OSError: broken document"},
+        {"source": "broken", "document_id": None, "error": "OSError: source unavailable"},
+    ]
+    assert len(result) == 7
+    assert verbs.search(["absent"])["status"] == "error"
+    definitions = verbs.define("matching")
+    assert definitions["status"] == "ok"
+    assert definitions["result"]["definitions"][0]["document_id"] == "good"
+    assert definitions["result"]["skipped"] == [
+        {"source": "partial", "document_id": "bad", "error": "ValueError: broken glossary"},
+        {"source": "broken", "document_id": None, "error": "OSError: source unavailable"},
+    ]
+    assert verbs.define("absent")["status"] == "error"
+    listed = verbs.list_sources()["result"]["sources"]
+    assert listed["broken"]["documents"] is None
+    assert listed["broken"]["error"] == "OSError: source unavailable"
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"broken": Broken})
+    assert verbs.search(["matching"])["status"] == "error"
+
+
+def _require_full_corpus():
+    require_output_json("mica")
+    if not (OUTPUT_DIR / "uk" / "uksi-2017-752.json").exists():
+        pytest.skip("UK output not generated")
+    if not (OUTPUT_DIR / "fca" / "cobs" / "cobs4.json").exists():
+        pytest.skip("FCA cache not populated")
+
+
+def test_search_returns_the_standard_envelope():
+    require_output_json("mica")
+    result = verbs.search(["crypto-asset"])
+    assert set(result) == {
+        "status", "source", "provisions", "document", "result", "error", "hint"
+    }
+    assert result["status"] == "ok"
+
+
+def test_search_spans_eu_uk_and_fca_in_one_call():
+    # Success criterion S2. "client" appears in all three corpora.
+    _require_full_corpus()
+    result = verbs.search(["client", "clients"], limit=500)
+    hit_sources = {p["source"] for p in result["provisions"]}
+    assert {"eu", "uk", "fca"} <= hit_sources  # other sources (guidance, se) may add hits
+
+
+def test_search_covers_secondary_legislation_not_just_top_level_output():
+    # The old common/query.py gap: output/secondary/ was never indexed.
+    require_output_json("mica")
+    if not (OUTPUT_DIR / "secondary").exists():
+        pytest.skip("output/secondary/ not generated")
+    result = verbs.search(["fees"], limit=500)
+    document_ids = {p["document_id"] for p in result["provisions"]}
+    assert any(d.startswith("3") for d in document_ids), "no secondary-legislation hits"
+
+
+def test_source_filter_restricts_results():
+    _require_full_corpus()
+    result = verbs.search(["client"], source="fca", limit=100)
+    assert result["provisions"]
+    assert {p["source"] for p in result["provisions"]} == {"fca"}
+
+
+def test_unknown_source_filter_is_an_error():
+    result = verbs.search(["anything"], source="sweden")
+    assert result["status"] == "error"
+
+
+def test_results_carry_a_snippet_and_a_citation_label():
+    require_output_json("mica")
+    result = verbs.search(["crypto-asset white paper"], limit=5)
+    hit = result["provisions"][0]
+    assert hit["snippet"]
+    assert hit["label"]
+    assert hit["id"]
+
+
+def test_limit_is_respected():
+    require_output_json("mica")
+    assert len(verbs.search(["the"], limit=3)["provisions"]) <= 3
+
+
+def test_a_query_containing_a_double_quote_does_not_raise():
+    # FTS5 phrase quoting: an embedded " must be doubled, or the query is
+    # malformed syntax and sqlite3 raises. Real bug, fixed once already.
+    require_output_json("mica")
+    result = verbs.search(['crypto "asset"'])
+    assert result["status"] in ("ok", "not_found")
+
+
+def test_a_corrupted_document_does_not_blank_out_the_rest_of_the_corpus(monkeypatch):
+    # One adapter's read failure must not take down corpus-wide search —
+    # the other sources still return hits.
+    _require_full_corpus()
+    from gateway.adapters import eu
+
+    def boom(_document_id):
+        raise OSError("cache unreadable")
+
+    monkeypatch.setattr(eu, "provisions", boom)
+    result = verbs.search(["client", "clients"], limit=500)
+    assert result["status"] == "ok"
+    hit_sources = {p["source"] for p in result["provisions"]}
+    assert "eu" not in hit_sources
+    assert hit_sources & {"uk", "fca"}
+
+
+def test_empty_query_list_is_an_error_not_a_crash():
+    result = verbs.search([])
+    assert result["status"] == "error"
+
+
+def test_result_reports_how_many_documents_were_indexed():
+    require_output_json("mica")
+    result = verbs.search(["crypto-asset"])
+    assert result["result"]["documents_indexed"] >= 1

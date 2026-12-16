@@ -1,0 +1,424 @@
+"""The gateway verbs. One request shape, one response envelope.
+
+Every public function returns a gateway.schema.response envelope and never
+raises. A caller integrates this once; adding a back-end source changes
+nothing here except gateway/registry.py's dict.
+
+See docs/specs/prd-v2-gateway.md.
+"""
+
+import sqlite3
+
+from gateway import registry
+from gateway.schema import response
+
+# Above this many matched provisions, get() refuses rather than returning a
+# quiet partial answer. MiCA alone is ~1,250 provisions / ~1.5MB of JSON —
+# enough to swamp the context window of the agent that asked for it.
+DEFAULT_PROVISION_LIMIT = 200
+
+
+def _resolve(ref, source):
+    """(adapter, document_id, provision_label), or an error envelope.
+
+    Callers check the return with isinstance(result, dict) — an envelope
+    means resolution failed and should be returned to the caller as-is.
+    """
+    if source is not None:
+        adapter = registry.adapter_for(source)
+        if adapter is None:
+            known = ", ".join(sorted(registry.ADAPTERS))
+            return response("error", error=f"unknown source {source!r} (known: {known})")
+        resolved = adapter.resolve(ref)
+        if resolved is None:
+            return response(
+                "not_found", source=source, error=f"{ref!r} is not a valid {source} reference"
+            )
+        document_id, provision_label = resolved
+        return adapter, document_id, provision_label
+
+    detected = registry.detect(ref)
+    if detected is None:
+        known = ", ".join(sorted(registry.ADAPTERS))
+        return response("not_found", error=f"no source recognised {ref!r} (tried: {known})")
+    return detected
+
+
+def _select(units, provision_label, provision):
+    """Narrow `units` to a single named provision.
+
+    Returns (units, wanted) where `wanted` is None if no provision was
+    named at all — a document-wide result. An explicit `provision=`
+    argument wins over whatever the reference itself resolved to, and
+    matches either the citation id ("006.001") or the printed label
+    ("Article 6(1)"), because a caller reasonably holds one or the other.
+    """
+    wanted = provision if provision is not None else provision_label
+    if wanted is None:
+        return units, None
+    selected = [u for u in units if u["id"] == wanted or u["label"] == wanted]
+    # Guidance paragraphs own their points; selecting a parent includes its
+    # descendants, but selecting a point never admits a sibling paragraph.
+    if selected and selected[0]["source"] == "guidance":
+        prefixes = tuple(u["id"] + "." for u in selected)
+        selected = [u for u in units if u in selected or u["id"].startswith(prefixes)]
+    return selected, wanted
+
+
+def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None):
+    """Cache-only read. Never fetches — a miss returns the ingest call to make.
+
+    Oversized results are gated, not truncated: with no explicit `limit`, a
+    document with more than DEFAULT_PROVISION_LIMIT provisions returns
+    `too_large` and nothing else, with the total and the override in `hint`.
+    `limit=0` returns everything; `limit=N`/`offset=M` pages. Returning the
+    first 200 of 1,247 unasked would be an answer that looks complete and
+    isn't — the exact failure this codebase is built to refuse.
+    """
+    resolved = _resolve(ref, source)
+    if isinstance(resolved, dict):
+        return resolved
+    adapter, document_id, provision_label = resolved
+
+    try:
+        units = adapter.provisions(document_id)
+    except Exception as error:
+        return response(
+            "error",
+            source=adapter.NAME,
+            error=f"could not read {document_id!r}: {type(error).__name__}: {error}",
+        )
+    if units is None:
+        return response(
+            "not_cached",
+            source=adapter.NAME,
+            error=f"{document_id!r} is not in the local cache",
+            hint=f"call ingest with ref={ref!r}",
+        )
+
+    units, wanted = _select(units, provision_label, provision)
+    if wanted is not None and not units:
+        return response(
+            "not_found",
+            source=adapter.NAME,
+            error=f"no provision {wanted!r} in {document_id!r}",
+        )
+
+    total = len(units)
+    if limit is None and total > DEFAULT_PROVISION_LIMIT:
+        return response(
+            "too_large",
+            source=adapter.NAME,
+            result={"total": total, "default_limit": DEFAULT_PROVISION_LIMIT},
+            error=f"{total} provisions exceeds the {DEFAULT_PROVISION_LIMIT} default",
+            hint=(
+                f"re-run with limit=0 for all {total}, or page with "
+                f"limit={DEFAULT_PROVISION_LIMIT} and offset=0"
+            ),
+        )
+    if limit is not None:
+        units = units[offset:] if limit == 0 else units[offset : offset + limit]
+
+    tree = adapter.document(document_id) if granularity == "document" else None
+    return response(
+        "ok",
+        source=adapter.NAME,
+        provisions=units,
+        document=tree,
+        result={"total": total, "returned": len(units)},
+    )
+
+
+def list_sources():
+    """Which sources exist, which verbs each answers, how much is cached."""
+    sources = {}
+    for name, adapter in registry.ADAPTERS.items():
+        try:
+            document_count = len(adapter.documents())
+        except Exception as error:
+            document_count = None
+            sources[name] = {
+                "verbs": sorted(adapter.CAPABILITIES),
+                "documents": None,
+                "error": f"{type(error).__name__}: {error}",
+            }
+            continue
+        sources[name] = {
+            "verbs": sorted(adapter.CAPABILITIES),
+            "documents": document_count,
+        }
+    return response("ok", result={"sources": sources})
+
+
+def _iter_all_provisions(source, skipped):
+    """Every provision from every cached document across every source.
+
+    This is the thing common/query.py could not do: it indexes only
+    top-level output/*.json, silently missing output/secondary/ (37
+    instruments), output/uk/ (3) and all of FCA — so it answered from
+    four documents out of more than forty with no indication anything
+    was left out.
+    """
+    for name, adapter in registry.ADAPTERS.items():
+        if source is not None and name != source:
+            continue
+        try:
+            document_ids = adapter.documents()
+        except Exception as error:
+            skipped.append({"source": name, "document_id": None,
+                            "error": f"{type(error).__name__}: {error}"})
+            continue
+        for document_id in document_ids:
+            try:
+                units = adapter.provisions(document_id)
+            except Exception as error:
+                skipped.append({"source": name, "document_id": document_id,
+                                "error": f"{type(error).__name__}: {error}"})
+                continue
+            if units:
+                yield from units
+
+
+def search(queries, source=None, limit=20):
+    """Full-text search across every cached source at once.
+
+    `queries` is a list: query expansion is the caller's job (an agent
+    expanding "safeguarding" into "safeguarding", "custody",
+    "segregation of client funds"), not this tool's. They are ORed.
+
+    The FTS5 index is rebuilt in memory per call and never persisted —
+    the corpus is small, and it means a search can never serve a stale
+    answer against a regenerated output file. Same reasoning as
+    common/query.py.
+    """
+    if not queries:
+        return response("error", error="search needs at least one query string")
+    if source is not None and registry.adapter_for(source) is None:
+        known = ", ".join(sorted(registry.ADAPTERS))
+        return response("error", error=f"unknown source {source!r} (known: {known})")
+
+    skipped = []
+    units = list(_iter_all_provisions(source, skipped))
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        """
+        CREATE VIRTUAL TABLE units USING fts5(
+            source UNINDEXED,
+            document_id UNINDEXED,
+            citation_id UNINDEXED,
+            label UNINDEXED,
+            url UNINDEXED,
+            text
+        )
+        """
+    )
+    connection.executemany(
+        "INSERT INTO units (source, document_id, citation_id, label, url, text) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"]) for u in units],
+    )
+
+    # FTS5's own quoting rule: a literal " inside a quoted phrase must be
+    # doubled. Without this, a query containing one is malformed syntax
+    # and raises rather than simply not matching.
+    match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
+    rows = connection.execute(
+        "SELECT source, document_id, citation_id, label, url, "
+        "snippet(units, 5, '**', '**', '...', 12) "
+        "FROM units WHERE units MATCH ? ORDER BY rank LIMIT ?",
+        (match_expr, limit),
+    ).fetchall()
+
+    hits = [
+        {
+            "source": row[0],
+            "document_id": row[1],
+            "id": row[2],
+            "label": row[3],
+            "url": row[4],
+            "text": "",
+            "snippet": row[5],
+        }
+        for row in rows
+    ]
+    indexed = {(u["source"], u["document_id"], u["id"]): u for u in units}
+    for hit in hits:
+        unit = indexed[(hit["source"], hit["document_id"], hit["id"])]
+        if hit["source"] == "guidance":
+            for key in ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references"):
+                hit[key] = unit[key]
+    documents_indexed = len({(u["source"], u["document_id"]) for u in units})
+    return response(
+        "ok" if hits else "error" if skipped else "not_found",
+        source=source,
+        provisions=hits,
+        result={"documents_indexed": documents_indexed, "provisions_indexed": len(units),
+                "skipped": skipped},
+        error="search incomplete" if skipped and not hits else None,
+    )
+
+
+def define(term, source=None):
+    """Exact glossary lookup — canonical term or any alias. Not fuzzy.
+
+    A source that has no glossary reports `unsupported`, not `error`:
+    FCA's Glossary endpoint isn't built, and that is a capability it
+    lacks rather than a failure.
+    """
+    if source is not None:
+        adapter = registry.adapter_for(source)
+        if adapter is None:
+            known = ", ".join(sorted(registry.ADAPTERS))
+            return response("error", error=f"unknown source {source!r} (known: {known})")
+        adapters = [adapter]
+    else:
+        adapters = list(registry.ADAPTERS.values())
+
+    usable = [a for a in adapters if "define" in a.CAPABILITIES]
+    if not usable:
+        return response("unsupported", source=source)
+
+    wanted = term.lower()
+    found = []
+    skipped = []
+    for adapter in usable:
+        try:
+            document_ids = adapter.documents()
+        except Exception as error:
+            skipped.append({"source": adapter.NAME, "document_id": None,
+                            "error": f"{type(error).__name__}: {error}"})
+            continue
+        for document_id in document_ids:
+            try:
+                entries = adapter.definitions(document_id)
+            except Exception as error:
+                skipped.append({"source": adapter.NAME, "document_id": document_id,
+                                "error": f"{type(error).__name__}: {error}"})
+                continue
+            for entry in entries:
+                aliases = [a.lower() for a in entry.get("aliases", [])]
+                if entry["term"].lower() == wanted or wanted in aliases:
+                    found.append({"source": adapter.NAME, "document_id": document_id, **entry})
+
+    return response(
+        "ok" if found else "error" if skipped else "not_found",
+        source=source,
+        result={"definitions": found, "skipped": skipped},
+        error="definition lookup incomplete" if skipped and not found else None,
+    )
+
+
+def validate(citation, quote=None, source=None, provision=None):
+    """Does this citation exist, and is this quote genuine?
+
+    Three outcomes must stay distinct:
+      exists False        -- checked, genuinely absent
+      quote_found False   -- exists, but the quote isn't in it
+      status "error"      -- COULD NOT CHECK
+
+    The third is not the first. Reporting exists:False for a read failure
+    is the bug sources/fca/lookup.py was corrected for; the same mistake
+    one layer up would be just as misleading.
+    """
+    resolved = _resolve(citation, source)
+    if isinstance(resolved, dict):
+        return resolved
+    adapter, document_id, provision_label = resolved
+
+    try:
+        units = adapter.provisions(document_id)
+    except Exception as error:
+        return response(
+            "error",
+            source=adapter.NAME,
+            error=f"could not check {citation!r}: {type(error).__name__}: {error}",
+        )
+
+    if units is None:
+        return response(
+            "not_cached",
+            source=adapter.NAME,
+            error=f"{document_id!r} is not in the local cache",
+            hint=f"call ingest with ref={citation!r}",
+        )
+
+    units, wanted = _select(units, provision_label, provision)
+
+    # An FCA citation resolves to one provision on its own; an EU/UK
+    # reference names a whole document unless the caller adds
+    # provision=. Without this distinction a quote was checked against
+    # every provision in the document, so text lifted from Article 90
+    # would "verify" a citation to Article 3 — precisely the
+    # hallucination this verb exists to catch. The check still runs, but
+    # the caller is told which question was actually answered.
+    scope = "provision" if wanted is not None else "document"
+
+    if not units:
+        return response(
+            "ok",
+            source=adapter.NAME,
+            result={"exists": False, "quote_found": None, "scope": scope},
+        )
+
+    quote_found = None
+    if quote is not None:
+        normalized_quote = " ".join(quote.split())
+        quote_found = any(normalized_quote in " ".join(u["text"].split()) for u in units)
+
+    return response(
+        "ok",
+        source=adapter.NAME,
+        provisions=units[:1],
+        result={"exists": True, "quote_found": quote_found, "scope": scope},
+    )
+
+
+# Underlying entry points return three different status vocabularies.
+# "incomplete" maps to ok on purpose: sources.uk writes the JSON regardless
+# so an agent can inspect what was produced, and the invariant problems
+# travel in `error` rather than being hidden.
+_INGEST_STATUS = {
+    "ok": "ok",
+    "incomplete": "ok",
+    "blocked": "blocked",
+    "not_found": "not_found",
+}
+
+
+def ingest(ref, source=None, force=False):
+    """Fetch, parse and cache. The ONLY verb with side effects.
+
+    Touches the network, may drive a browser, may take tens of seconds,
+    and writes new files under output/. Deliberately separate from get()
+    so a consumer never gets a surprise fetch behind what looked like a
+    read.
+    """
+    resolved = _resolve(ref, source)
+    if isinstance(resolved, dict):
+        return resolved
+    adapter, _document_id, _provision_label = resolved
+
+    if "ingest" not in adapter.CAPABILITIES:
+        return response("unsupported", source=adapter.NAME)
+
+    try:
+        result = adapter.ingest(ref, force=force)
+    except Exception as error:
+        return response(
+            "error",
+            source=adapter.NAME,
+            error=f"{type(error).__name__}: {error}",
+        )
+
+    # EBA refuses to write a failed invariant check; unlike UK, there is no
+    # incomplete document available to inspect, so it cannot be reported ok.
+    if adapter.NAME == "guidance" and result.get("status") == "incomplete":
+        status = "error"
+    else:
+        status = _INGEST_STATUS.get(result.get("status"), "error")
+    return response(
+        status,
+        source=adapter.NAME,
+        result=result,
+        error=result.get("error"),
+    )

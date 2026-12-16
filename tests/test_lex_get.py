@@ -1,0 +1,162 @@
+"""get() and list_sources() — the read path."""
+
+import pytest
+
+from common.paths import OUTPUT_DIR
+from conftest import require_output_json
+from gateway import verbs
+
+
+def _require_cobs4():
+    if not (OUTPUT_DIR / "fca" / "cobs" / "cobs4.json").exists():
+        pytest.skip("output/fca/cobs/cobs4.json not cached")
+
+
+ENVELOPE_KEYS = {"status", "source", "provisions", "document", "result", "error", "hint"}
+
+
+def test_all_three_sources_return_the_same_envelope_shape():
+    # Success criterion S1: one shape, source auto-detected, no source= given.
+    for ref in ("Regulation (EU) 2023/1114", "uksi/2017/752", "COBS 4.12A.1"):
+        assert set(verbs.get(ref)) == ENVELOPE_KEYS
+
+
+def test_get_auto_detects_the_source():
+    assert verbs.get("uksi/2017/752")["source"] == "uk"
+    assert verbs.get("COBS 4.12A.1")["source"] == "fca"
+
+
+def test_unmatched_reference_is_not_found_and_does_not_raise():
+    result = verbs.get("what is the meaning of life")
+    assert result["status"] == "not_found"
+    assert result["error"]
+
+
+def test_unknown_explicit_source_is_an_error():
+    result = verbs.get("anything", source="sweden")
+    assert result["status"] == "error"
+    assert "sweden" in result["error"]
+
+
+def test_uncached_document_returns_not_cached_with_an_ingest_hint():
+    # Success criterion S3. Regulation (EU) 2019/2088 (SFDR) is a real
+    # regulation that resolves cleanly but is not in the cached corpus.
+    result = verbs.get("Regulation (EU) 2019/2088")
+    assert result["status"] == "not_cached"
+    assert result["hint"]
+    assert "ingest" in result["hint"]
+    assert "2019/2088" in result["hint"]
+
+
+def test_a_large_document_is_gated_not_silently_truncated():
+    # A quiet half-answer is the failure mode this project exists to avoid.
+    require_output_json("mica")
+    result = verbs.get("mica")
+    assert result["status"] == "too_large"
+    assert result["provisions"] == []
+    assert result["result"]["total"] > 1000
+    assert "limit=0" in result["hint"]
+
+
+def test_limit_zero_is_the_explicit_override():
+    require_output_json("mica")
+    result = verbs.get("mica", limit=0)
+    assert result["status"] == "ok"
+    assert len(result["provisions"]) > 1000
+    assert result["result"]["returned"] == result["result"]["total"]
+
+
+def test_limit_and_offset_page_through():
+    require_output_json("mica")
+    first = verbs.get("mica", limit=5)
+    second = verbs.get("mica", limit=5, offset=5)
+    assert first["status"] == "ok"
+    assert len(first["provisions"]) == 5
+    assert first["result"]["total"] > 1000  # the true total, not the page size
+    assert first["provisions"][0]["id"] != second["provisions"][0]["id"]
+
+
+def test_a_small_result_is_not_gated():
+    _require_cobs4()
+    result = verbs.get("COBS 4.1.1")
+    assert result["status"] == "ok"
+    assert result["provisions"]
+
+
+def test_the_gate_applies_to_document_granularity_too():
+    # The tree is larger than the provision list, not smaller.
+    require_output_json("mica")
+    assert verbs.get("mica", granularity="document")["status"] == "too_large"
+
+
+def test_document_granularity_populates_the_rich_tree():
+    require_output_json("mica")
+    result = verbs.get("mica", granularity="document", limit=0)
+    assert result["status"] == "ok"
+    assert "articles" in result["document"]
+
+
+def test_fca_document_granularity_is_ok_with_a_null_tree():
+    # Tier 2 is optional. A source without a tree is not an error.
+    _require_cobs4()
+    result = verbs.get("COBS 4.1.1", granularity="document")
+    assert result["status"] == "ok"
+    assert result["document"] is None
+    assert result["provisions"]
+
+
+def test_fca_reference_narrows_to_a_single_provision():
+    _require_cobs4()
+    result = verbs.get("COBS 4.1.1")
+    assert result["status"] == "ok"
+    assert [p["label"] for p in result["provisions"]] == ["COBS 4.1.1"]
+
+
+def test_missing_provision_in_a_cached_chapter_is_not_found():
+    _require_cobs4()
+    result = verbs.get("COBS 4.999.999")
+    assert result["status"] == "not_found"
+
+
+def test_list_sources_reports_capabilities():
+    # Success criterion S6.
+    result = verbs.list_sources()
+    assert result["status"] == "ok"
+    sources = result["result"]["sources"]
+    assert "define" not in sources["fca"]["verbs"]
+    assert "define" in sources["eu"]["verbs"]
+
+
+def test_list_sources_reports_cached_document_counts():
+    require_output_json("mica")
+    sources = verbs.list_sources()["result"]["sources"]
+    assert sources["eu"]["documents"] >= 1
+
+
+def test_get_could_not_read_is_an_error_not_a_raise(monkeypatch):
+    # Mirrors test_could_not_check_is_an_error_never_exists_false: an
+    # adapter read failure must become an error envelope, not propagate.
+    _require_cobs4()
+    from gateway.adapters import fca
+
+    def boom(_document_id):
+        raise OSError("cache unreadable")
+
+    monkeypatch.setattr(fca, "provisions", boom)
+    result = verbs.get("COBS 4.1.1")
+    assert result["status"] == "error"
+    assert "OSError" in result["error"]
+
+
+def test_list_sources_survives_an_adapter_documents_failure(monkeypatch):
+    from gateway.adapters import fca
+
+    def boom():
+        raise OSError("cache unreadable")
+
+    monkeypatch.setattr(fca, "documents", boom)
+    result = verbs.list_sources()
+    assert result["status"] == "ok"
+    assert result["result"]["sources"]["fca"]["documents"] is None
+    # other sources still reported
+    assert "eu" in result["result"]["sources"]

@@ -1,0 +1,23 @@
+{
+  "articles": [
+    {
+      "paragraphs": [
+        {
+          "id": "section-219-2",
+          "text": "This subsection explains how the calculation under section 213(2) is to be made. Step 1 Apportion the amount referred to as “R” between the tax year in which the shares were issued and the previous tax year by multiplying that amount by the fraction— A B where— A is the amount on which the investor obtains EIS relief in respect of the shares treated as issued in the tax year in question, and B is the sum of that amount and the corresponding amount in respect of the shares treated as issued in the other tax year. Step 2 In relation to each of the amounts (“R1” and “R2”) so apportioned to the two tax years, calculate the amounts (“X1” and “X2”) that would be given by the formula if there were separate issues of shares in those tax years. In calculating amounts X1 and X2, apply section 220 if appropriate but do not apply section 218. Step 3 Add amounts X1 and X2 together. The result is the required amount.",
+          "trailing_text": ""
+        }
+      ]
+    },
+    {
+      "paragraphs": [
+        {
+          "id": "section-243-4",
+          "text": "For the purposes of subsection (2), in a case falling within a provision listed in column 1 of the following table, the person concerned is given by the corresponding entry in column 2 of the table. Provision | The person concerned | Subsection (1)(a) | The claimant, the company and any person controlling the company | Subsection (1)(b) | The claimant | Subsection (1)(c) | The claimant, the company, any other company in question and any person controlling the company or any other company in question | Subsection (1)(d) | The claimant, the company and any person connected with the company | Subsection (1)(da) | The claimant, the company, any person controlling the company and any person whom an officer of Revenue and Customs has reason to believe may be a party to the arrangements in question | Subsection (1)(e) | The company and any person controlling the company | References in this subsection to the claimant include references to any person to whom the claimant appears to have made such a transfer as is mentioned in section 245 (spouses or civil partners) of any of the shares in question.",
+          "trailing_text": ""
+        }
+      ]
+    }
+  ],
+  "check_uk_document": []
+}

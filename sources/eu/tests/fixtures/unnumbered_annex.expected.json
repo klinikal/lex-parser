@@ -1,0 +1,25 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "",
+      "number": "1",
+      "id": "anx_1",
+      "title": "Template document for cooperation arrangements concerning the exchange of information between competent authorities of Member States and supervisory authorities of third countries and the enforcement of obligations arising under Regulation (EU) 2023/1114 in third countries",
+      "parts": [
+        {
+          "title": "1. Introduction",
+          "items": [],
+          "trailing_text": "Description of each signatory authority’s legal basis for the exchange of information in order for them to carry out their duties in accordance with their laws and regulations relating to markets in crypto-assets. Declaration that pursuant to the laws and regulations that constitute the legal basis for exchange of information, the signatory authorities are to provide each other with reciprocal mutual assistance in accordance with the cooperation arrangements. Declaration that the provisions of the cooperation arrangements are not intended to create legally binding obligations or supersede domestic law.",
+          "label": "Annex, 1. Introduction",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex"
+    }
+  ],
+  "definitions": []
+}

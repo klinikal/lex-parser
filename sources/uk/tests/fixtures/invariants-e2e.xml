@@ -1,0 +1,283 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/692" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="1">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/692</dc:identifier>
+    <dc:title>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</dc:title>
+    <dct:valid>2026-06-30</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <SecondaryPrelims DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/introduction" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/introduction" RestrictExtent="E+W+S+N.I." RestrictStartDate="2025-03-03">
+      <Number>2017 No. 692</Number>
+      <SubjectInformation>
+        <Subject>
+          <Title>Financial Services</Title>
+        </Subject>
+      </SubjectInformation>
+      <Title>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</Title>
+      <MadeDate>
+        <Text>Made</Text>
+        <DateText>at 9.20 a.m. on 22nd June 2017</DateText>
+      </MadeDate>
+      <LaidDate>
+        <Text>Laid before Parliament</Text>
+        <DateText>at 4.30 p.m. on 22nd June 2017</DateText>
+      </LaidDate>
+      <ComingIntoForce>
+        <Text>Coming into force</Text>
+        <DateText>26th June 2017</DateText>
+      </ComingIntoForce>
+      <SecondaryPreamble>
+        <EnactingText>
+          <Para>
+            <Text>The Treasury are designated <CommentaryRef Ref="c23047331" />  for the purposes of section 2(2) of the European Communities Act 1972 <CommentaryRef Ref="c23047341" />  in relation to the prevention of money laundering and terrorist financing.</Text>
+          </Para>
+          <Para>
+            <Text>The Treasury in exercise of the powers conferred by section 2(2) of that Act and by sections 168(4)(b), 402(1)(b), 417(1) and 428(3) of the Financial Services and Markets Act 2000 <CommentaryRef Ref="c23047351" />, make the following Regulations.<CommentaryRef Ref="key-576af5d74616cd822cba374072888afa" />
+              <CommentaryRef Ref="key-789b6fbf508a364e569973c92a607332" />
+            </Text>
+          </Para>
+        </EnactingText>
+      </SecondaryPreamble>
+    </SecondaryPrelims>
+    <Body>
+      <P1group RestrictStartDate="2017-06-26">
+        <Title>Meaning of beneficial owner: bodies corporate or partnership</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5" id="regulation-5">
+          <Pnumber>5</Pnumber>
+          <P1para>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1" id="regulation-5-1">
+              <Pnumber>1</Pnumber>
+              <P2para>
+                <Text>In these Regulations,  “<Term id="term-beneficial-owner">beneficial owner</Term>”, in relation to a body corporate which is not a company whose securities are listed on a regulated market, means—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/a" id="regulation-5-1-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>any individual who exercises ultimate control over the management of the body corporate;</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/b" id="regulation-5-1-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>any individual who ultimately owns or controls (in each case whether directly or indirectly), including through bearer share holdings or by other means, more than 25% of the shares or voting rights in the body corporate; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/c" id="regulation-5-1-c">
+                  <Pnumber>c</Pnumber>
+                  <P3para>
+                    <Text>an individual who controls the body corporate.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2" id="regulation-5-2">
+              <Pnumber>2</Pnumber>
+              <P2para>
+                <Text>For the purposes of paragraph (1)(c), an individual controls a body corporate if—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2/a" id="regulation-5-2-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>the body corporate is a company or a limited liability partnership and that individual satisfies one or more of the conditions set out in Part 1 of Schedule 1A to the Companies Act 2006 (people with significant control over a company) <CommentaryRef Ref="c23047631" />; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2/b" id="regulation-5-2-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>the body corporate would be a subsidiary undertaking of the individual (if the individual was an undertaking) under section 1162 (parent and subsidiary undertakings) of the Companies Act 2006 read with Schedule 7 to that Act.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3" id="regulation-5-3">
+              <Pnumber>3</Pnumber>
+              <P2para>
+                <Text>In these Regulations,  “<Term id="term-beneficial-owner">beneficial owner</Term>”, in relation to a partnership (other than a limited liability partnership), means any individual who—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/a" id="regulation-5-3-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>ultimately is entitled to or controls (in each case whether directly or indirectly) more than 25% share of the capital or profits of the partnership or more than 25% of the voting rights in the partnership;</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/b" id="regulation-5-3-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>satisfies one or more the conditions set out in Part 1 of Schedule 1 to the Scottish Partnerships (Register of People with Significant Control) Regulations 2017 (references to people with significant control over an eligible Scottish partnership) <CommentaryRef Ref="c23047641" />; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/c" id="regulation-5-3-c">
+                  <Pnumber>c</Pnumber>
+                  <P3para>
+                    <Text>otherwise exercises ultimate control over the management of the partnership.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/4" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/4" id="regulation-5-4">
+              <Pnumber>4</Pnumber>
+              <P2para>
+                <Text>In this regulation  “<Term id="term-limited-liability-partnership">limited liability partnership</Term>” has the meaning given by the Limited Liability Partnerships Act 2000 <CommentaryRef Ref="c23047651" />.</Text>
+              </P2para>
+            </P2>
+          </P1para>
+        </P1>
+      </P1group>
+    </Body>
+    <Schedules>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/1" id="schedule-1" RestrictStartDate="2026-06-30">
+        <Number>SCHEDULE 1</Number>
+        <TitleBlock>
+          <Title>Professional Bodies</Title>
+        </TitleBlock>
+        <Reference>
+Regulation 7(1)(b)</Reference>
+        <ScheduleBody>
+          <P RestrictStartDate="2026-06-30">
+            <OrderedList Type="arabic" Decoration="period">
+              <ListItem>
+                <Para>
+                  <Text>Association of Accounting Technicians</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of Chartered Certified Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of International Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of Taxation Technicians</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Legal Executives</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Management Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Taxation</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Council for Licensed Conveyancers</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Faculty of Advocates</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Faculty Office of the Archbishop of Canterbury</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>General Council of the Bar</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>General Council of the Bar of Northern Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Insolvency Practitioners Association</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Certified Bookkeepers</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants in England and Wales</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants in Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants of Scotland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Financial Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <Substitution ChangeId="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0-1782828934228" CommentaryRef="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0">Institute of Accountants and Bookkeepers</Substitution>
+                  </Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society of Northern Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society of Scotland</Text>
+                </Para>
+              </ListItem>
+            </OrderedList>
+          </P>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+    <ExplanatoryNotes>
+      <P>
+        <Text>
+          <Emphasis>(This note is not part of the Regulations)</Emphasis>
+        </Text>
+      </P>
+      <P>
+        <BlockText>
+          <Para>
+            <Text>These Regulations replace the Money Laundering Regulations 2007 (S.I. 2007/2157) and the Transfer of Funds (Information on the Payer) Regulations 2007 (S.I. 2007/3298) with updated provisions that implement in part the Fourth Money Laundering Directive 2015/849/EU (“fourth money laundering directive”) of the European Parliament and of the Council of 20th May 2015 on the prevention of the use of the financial system for the purpose of money laundering or terrorist financing (OJ L 141, 05.06.2015, p.73) and the Funds Transfer Regulation 2015/847/EU (“<Term>funds transfer regulation</Term>”) of the European Parliament and of the Council of 20th May 2015 on information accompanying transfers of funds (OJ L 141, 05.06.2015, p.1).</Text>
+          </Para>
+        </BlockText>
+      </P>
+    </ExplanatoryNotes>
+  </Secondary>
+  <Commentaries>
+    <Commentary id="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0" Type="F">
+      <Para>
+        <Text>Words in <CitationSubRef id="c8n1ejz96-00063" SectionRef="schedule-1" URI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/1">Sch. 1</CitationSubRef> substituted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8n1ejz96-00064" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8n1ejz96-00064" id="c8n1ejz96-00065" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8n1ejz96-00064" id="c8n1ejz96-00066" SectionRef="regulation-34" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/34" Operative="true">34</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+  </Commentaries>
+</Legislation>

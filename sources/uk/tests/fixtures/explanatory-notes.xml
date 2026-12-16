@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/752" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="0">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/752</dc:identifier>
+    <dc:title>The Payment Services Regulations 2017</dc:title>
+    <dct:valid>2026-04-28</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <ExplanatoryNotes>
+      <P>
+        <Text>
+          <Emphasis>(This note is not part of the Regulations)</Emphasis>
+        </Text>
+      </P>
+      <P>
+        <BlockText>
+          <Para>
+            <Text>These Regulations transpose in part Directive 2015/2366/EU of the European Parliament and of the Council of 25th November 2015 on payment services in the internal market, amending Directives <Citation URI="http://www.legislation.gov.uk/european/directive/2002/0065" id="c00053" Class="EuropeanUnionDirective" Year="2002" Number="65">2002/65/EC</Citation>, <Citation URI="http://www.legislation.gov.uk/european/directive/2009/0110" id="c00054" Class="EuropeanUnionDirective" Year="2009" Number="110">2009/110/EC</Citation> and 2013/36/EU and Regulation (EU) No. 1093/2010, and repealing Directive <Citation URI="http://www.legislation.gov.uk/european/directive/2007/0064" id="c00055" Class="EuropeanUnionDirective" Year="2007" Number="64">2007/64/EC</Citation> (OJ L 337 23.12.2015, p.35) also known as the Revised Payment Services Directive or  “PSD2”. The Financial Conduct Authority (“FCA”) is responsible for transposing other parts of PSD2. A transposition note setting out how PSD2 will be transposed into UK law is published with the Explanatory Memorandum to these Regulations on legislation.gov.uk.</Text>
+          </Para>
+        </BlockText>
+      </P>
+      <P>
+        <BlockText>
+          <Para>
+            <Text>PSD2 repeals and replaces Directive <Citation URI="http://www.legislation.gov.uk/european/directive/2007/0064" id="c00056" Class="EuropeanUnionDirective" Year="2007" Number="64">2007/64/EC</Citation> of the European Parliament and of the Council of 13th November 2007 on payment services in the internal market amending Directives <Citation URI="http://www.legislation.gov.uk/european/directive/1997/0007" id="c00057" Class="EuropeanUnionDirective" Year="1997" Number="7">97/7/EC</Citation>, <Citation URI="http://www.legislation.gov.uk/european/directive/2002/0065" id="c00058" Class="EuropeanUnionDirective" Year="2002" Number="65">2002/65/EC</Citation>, <Citation URI="http://www.legislation.gov.uk/european/directive/2005/0060" id="c00059" Class="EuropeanUnionDirective" Year="2005" Number="60">2005/60/EC</Citation> and <Citation URI="http://www.legislation.gov.uk/european/directive/2006/0048" id="c00060" Class="EuropeanUnionDirective" Year="2006" Number="48">2006/48/EC</Citation> and repealing Directive <Citation URI="http://www.legislation.gov.uk/european/directive/1997/0005" id="c00061" Class="EuropeanUnionDirective" Year="1997" Number="5">97/5/EC</Citation>, also known as the Payment Services Directive or  “PSD1” (OJ L 319 5.12.2007, p.1). Likewise these Regulations revoke and replace the Payment Services Regulations 2009 (S.I. 2009/209), which in large part transposed PSD1 into UK law (see regulation 157 and Schedule 9 of these Regulations).</Text>
+          </Para>
+        </BlockText>
+      </P>
+    </ExplanatoryNotes>
+  </Secondary>
+  <Commentaries />
+</Legislation>

@@ -1,0 +1,25 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+node_modules/
+/.superpowers
+
+# Source documents you fetch yourself from EUR-Lex, and the JSON this
+# parser produces from them — neither ships in the repo (see README
+# Setup). Keep them locally for dev/testing; conversion-index.json at
+# the project root tracks what THIS project's own working copy has.
+/source_documents/
+/output/
+
+# Licensed guidance PDFs you fetch yourself (see each fixtures README);
+# never commit them.
+/sources/fca_guidance/tests/fixtures/*.pdf
+/sources/fca_guidance/tests/fixtures/faults/
+/sources/jmlsg/tests/fixtures/*.pdf

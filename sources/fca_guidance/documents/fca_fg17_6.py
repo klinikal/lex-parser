@@ -1,0 +1,30 @@
+"""fca-fg17-6: one document of the registry (see documents/__init__.py)."""
+
+from sources.fca_guidance import scheme as scheme_fg17_6
+from sources.fca_guidance.documents._model import GuidanceDocument
+
+DOCUMENT = GuidanceDocument(
+    slug="fca-fg17-6",
+    reference="FG17/6",
+    title="Payment Services and Electronic Money – Our Approach: The FCA’s role under the Payment "
+          "Services Regulations 2017 and the Electronic Money Regulations 2011",
+    doc_type="finalised_guidance",
+    pdf_url="https://www.fca.org.uk/publication/finalised-guidance/payment-services-electronic-money-approach.pdf",
+    # the Approach Document has no publication page of its own; this is the FCA page that hosts it
+    # (it links the PDF; read 2026-11-21)
+    landing_url="https://www.fca.org.uk/firms/payment-services-regulations-e-money-regulations",
+    published="2026-05-01",  # the PDF says "May 2026 (version 8)"; no day is printed
+    status="in_force",
+    status_as_of="2026-11-21",
+    version="May 2026 (version 8)",
+    numbered_paragraphs=1452,  # read off the PDF: poppler -layout lists the same 1,452 numbers
+    layout=scheme_fg17_6.LAYOUT,
+    scheme=scheme_fg17_6.SCHEME,
+    supersedes=("FG17/6 version 7 (March 2026)",),
+    not_modelled=(
+        "cover, version control and contents (pp 1-2)",
+        "Annexes 1-5 (pp 278-285): links, contacts, sample statements, merchant acquiring, payment process",
+        "Glossary of Terms and Abbreviations and Acronyms (pp 286-291)",
+        "Figure 1 (p164): a vector flow chart whose labels are outlined paths; only its title is text",
+    ),
+)

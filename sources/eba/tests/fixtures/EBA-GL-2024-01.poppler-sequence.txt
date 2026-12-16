@@ -1,0 +1,574 @@
+1. This document contains Guidelines issued pursuant to Article 16 of Regulation (EU) No
+1093/2010 1. In accordance with Article 16 (3) of Regulation (EU) No 1093/2010, competent
+authorities and financial institutions must make every effort to comply with the Guidelines.
+2. Guidelines set the EBA’s view of appropriate supervisory practices within the European System
+of Financial Supervision or of how EU law should be applied in a particular area. Competent
+authorities, as defined in Article 4 (2) of Regulation (EU) No 1093/2010 to whom guidelines
+apply, should comply by incorporating them into their practices as appropriate (e.g. by
+amending their legal framework or their supervisory processes), including where guidelines are
+primarily directed at institutions.
+3. According to Article 16 (3) of Regulation (EU) No 1093/2010, competent authorities must notify
+the EBA as to whether they comply or intend to comply with these Guidelines, or otherwise with
+reasons for non-compliance, by 28.08.2024. In the absence of any notification by this
+deadline, competent authorities will be considered by the EBA to be non-compliant.
+Notifications should be sent by submitting the form available on the EBA website with the
+reference ‘EBA/GL/2024/01’. Notifications should be submitted by persons with appropriate
+authority to report on compliance on behalf of their competent authorities. Any change in the
+status of compliance must also be reported to the EBA.
+4. Notifications will be published on the EBA website, in line with Article 16 (3).
+5. These Guidelines are addressed to credit institutions and financial institutions as defined in
+Article 3 (1) and Article 3(2) of Directive (EU) 2015/8492 and to competent authorities as defined in Article 4 (2)(iii) of Regulation (EU) 1093/2010.
+6. These Guidelines apply from 30 December 2024.
+7. The title of the Guidelines is replaced by the following:
+‘Guidelines EBA/2021/02 on customer due diligence and the factors credit and financial institutions should consider when assessing the money laundering and terrorist financing risk associated with individual business relationships and occasional transactions (‘The ML/TF Risk
+Factors Guidelines’) under Directive (EU) 2015/849’
+8. In paragraph 12, the introductory phrase is replaced by the following:
+‘Unless otherwise specified, terms used and defined in Directive (EU) 2015/849 and Regulation
+(EU) 2023/1113 have the same meaning in the Guidelines. In addition, for the purposes of
+these Guidelines, the following definitions apply:’
+9. In paragraph 12, point (f) and point (m) are deleted.
+10. In Guideline 1.7, the following point is added:
+‘d) Where the firm is launching new products, services, or business practices, or significantly
+changing them, including where it introduces a new delivery channel, or adopts an innovative
+technology as part of its AML/CFT systems and controls framework, it should assess the ML/TF
+risk exposure prior to the launch of these products, services or business practices. Where these
+products, services or business practices have a significant impact on the firm’s ML/TF risk
+exposure, the firm should reflect this assessment in its business-wide risk assessment carried
+out in accordance with Article 8(2) of Directive (EU) 2015/849 and its policies and procedures.’
+11. In Guideline 2.4, point b) is replaced by the following:
+‘b) Does the customer or beneficial owner have links to sectors that are associated with higher
+ML/TF risk, for example certain money service businesses, providers of crypto-assets services as
+described in Guidelines 9.20 and 9.21, casinos or dealers in precious metals?’
+12. In Guideline 4.29, the introductory phrase is replaced by the following:
+‘4.29 To perform their obligations under Article 13(1) of Directive (EU) 2015/849, where the
+business relationship is initiated, established, or conducted in non-face-to-face situations or
+an occasional transaction is carried out in non-face-to-face situations in accordance with the
+EBA’s Guidelines (EBA/GL/2022/15) on the use of Remote Customer Onboarding Solutions under Article 13(1) of Directive (EU) 2015/849, firms should:’
+13. Guideline 4.35 is replaced by the following:
+‘4.35 Where the external provider is a firm established in a non-EU country, the firm should
+ensure that it understands the legal risks and operational risks and data protection requirements associated therewith and mitigates those risks effectively. The firm should also ensure
+that it can promptly access the relevant customer data and information when necessary, including in case of termination of an outsourcing agreement.’
+14. In Guideline 4.60, point a) is replaced by the following:
+‘a) they differ from the transactions the firm would normally expect based on its knowledge
+of the customer the business relationship or the category to which the customer belongs, either in the amount or frequency or complexity or similar, including when transactions are
+larger or more frequent than usual or for transactions involving small amounts that are unusually frequent, or where there are successive transactions without an obvious economic rationale, such as transactions that are split up to circumvent reporting limits or align unusual
+transactions with the normally expected behaviour and patterns as supported by information
+gathered during the on-boarding procedure and the ongoing monitoring of the business relationship.’
+15. In Guideline 4.61, point a) is replaced by the following:
+‘a) taking reasonable and appropriate measures to understand the background and purpose
+of these transactions, for example by determining the source and destination of the funds or
+crypto-assets or finding out more about the customer’s business to ascertain the likelihood of
+the customer making such transactions; and’
+16. In Guideline 4.74, point b) is replaced by the following:
+‘b) Whether they will monitor transactions manually or by using an automated transaction
+monitoring system. Firms that process a high volume of transactions or transactions at high
+frequencies should consider putting in place an automated transaction monitoring system;’
+17. In Guideline 4.74, the following point is added:
+‘d) whether the use of advanced analytics tools, like distributed ledger or blockchain analytics
+tools, is necessary in light of the ML/TF risk associated with the firm’s business, and with the
+firm’s customers’ individual transactions.’
+18. In Guideline 6.2, point c) is replaced by the following:
+‘c) How to recognise suspicious or unusual transactions and activities, taking into account the
+specific nature of their products and services, and how to proceed in such cases;’
+19. In Guideline 6.2, the following point is added:
+‘d) How to use automated systems, including advanced analytics tools, to monitor transactions
+and business relationships, and how to interpret the outcomes from these systems and tools.’
+20. In Guideline 8.6, point d) is replaced by the following:
+‘d) The respondent conducts significant business with sectors that are associated with higher
+levels of ML/TF risk. For example, the respondent conducts:
+i.
+significant remittance business;
+ii.
+business on behalf of certain money remitters or exchange houses;
+iii.
+business on behalf of or with providers of crypto-assets services, other than
+CASPs regulated under Regulation (EU) 2023/1114 3, which are bound by an
+AML/CFT regulatory and supervisory regime that is less robust than the regime
+envisaged in Directive (EU) 2015/849 or are not subject to any AML/CFT obligations;
+iv.
+significant business on behalf of CASPs, for which the business model is focused
+on providing products and services described in Guideline 21.3(d);
+v.
+business with non-residents; or
+vi.
+business in a currency other than that of the country in which it is based.’
+21. In Guideline 8.6, the following point is added:
+‘h) the IBAN account provided by a respondent CASP where it receives funds in an official
+currency4 from customers is in the name and ownership of a company, which is not the respondent CASP’s company or in any way known to be linked to the respondent CASP.’
+22. In Guideline 8.8, the following point is added:
+‘d) The respondent is unable to verify with a sufficient level of certainty that its customers are
+not based in jurisdictions stated in point a) of Guideline 8.8, including through the verification
+of the internet protocol (IP) addresses of its customers or other means, in circumstances
+where it is required by the respondent’s policies and procedures.’
+23. In Guideline 8.17, point a) and point c) are replaced by the following:
+‘a) Gather sufficient information about a respondent institution to understand fully the nature of the respondent’s business, to determine the extent to which the respondent’s business exposes the correspondent to higher money-laundering risk. This should include taking
+steps to understand and risk assess the nature of the respondent’s customer base, if necessary, by asking the respondent about its customers and the type of activities that the respondent will transact through the correspondent account or, if relevant, the type of cryptoassets the respondent CASP will transact through the correspondent account.’
+‘c) Assess the respondent institution’s AML/CFT controls. This implies that the correspondent should carry out a qualitative assessment of the respondent’s AML/CFT control framework, not just obtain a copy of the respondent’s AML policies and procedures. This assessment should include the transaction monitoring tools in place to ensure that they are adequate for the type of business carried out by the respondent. This assessment should be
+documented appropriately. In line with the risk-based approach, where the risk is especially
+high and in particular where the volume of correspondent banking transactions is substantive, the correspondent should consider on-site visits and/or sample testing to be satisfied
+that the respondent’s AML policies and procedures are implemented effectively.’
+24. Guideline 9.3 is replaced by the following:
+'9.3. Banks should consider the following risk factors and measures alongside those set out in
+Title I of these Guidelines. Banks that provide wealth management services should also refer
+to sectoral Guideline 12, payment initiation services or account information services should
+also refer to sectoral Guideline 18 and those that provide crypto-asset services should refer to
+Article 3, point (8) of Regulation (EU) 2023/1114 defines official currency as an official currency of a country
+that is issued by a central bank or other monetary authority.
+4
+sectoral Guideline 21.’
+25. Guideline 9.16 is replaced by the following:
+‘9.16 Where a bank’s customer opens a ‘pooled/omnibus account’ in order to administer
+funds or crypto-assets that belong to the customer’s own clients, the bank should apply full
+CDD measures, including treating the customer’s clients as the beneficial owners of funds held
+in the pooled account and verifying their identities.’
+26. Guideline 9.17 is replaced by the following:
+‘9.17 Where a bank has determined, based on its ML/TF risk assessment carried out in keeping
+with these Guidelines, that the level of the ML/TF risk associated with the business relationship is high, it should apply the EDD measures set out in Article 18 of Directive (EU) 2015/849
+as appropriate.’
+27. In Guideline 9.18, the introductory phrase is replaced by the following:
+‘9.18. However, to the extent permitted by national legislation, where, according to the individual ML/TF risk assessment of the customer, the risk associated with the business relationship is low, a bank may apply simplified due diligence (SDD) measures, provided that:’
+28. The heading of Guidelines 9.20 to 9.24 is replaced by the following:
+‘Customers that offer services related to crypto-assets’
+29. Guidelines 9.20 to 9.23 are deleted.
+30. The following Guidelines 9.20 and 9.21 are inserted:
+‘9.20 When entering into a business relationship with a customer who is a provider of cryptoassets services, other than a CASP regulated under Regulation (EU) 2023/11145, banks may be
+exposed to increased risk of ML/TF. The risk may be reduced in circumstances where such a
+provider is regulated and supervised under a regulatory framework similar to that set out in
+Regulation (EU) 2023/1114 or Directive (EU) 2015/849. Banks should carry out the ML/TF risk
+assessment of these customers prior to establishing a business relationship with them. As part
+of this, banks should also consider the ML/TF risk associated with the specific type of cryptoassets that are provided or serviced by these providers.’
+‘9.21 To ensure that the level of ML/TF risk associated with customers described in Guideline
+9.20 is mitigated, banks, as part of their CDD measures, should at least:
+a) enter into a dialogue with the customer to understand the nature of the business
+and the ML/TF risks to which it is exposed;
+b) in addition to verifying the identity of the customer’s beneficial owners, carry out
+due diligence on senior management to the extent that they are different, including consideration of any adverse information;
+c) understand the extent to which these customers apply their own CDD measures
+to their clients either under a legal obligation or on a voluntary basis;
+d) determine whether the customer is registered or licensed in an EU/EEA Member
+State or a non-EU country, and, in the case of a non-EU country, take a view on
+the adequacy of that non-EU country’s AML/CFT regulatory and supervisory regime in accordance with Guideline 2.11;
+e) determine whether the services provided by the customer fall within the scope
+of the registration or licence of the customer;
+f)
+determine whether the customer is providing services other than for which it is
+registered or licensed as a credit or financial institution;
+g) where the customer’s business involves issuing crypto-assets to raise funds, such
+as Initial Coin Offerings, banks should determine whether such business is performed in compliance with existing legal requirements and, where applicable,
+whether it is regulated for AML/CFT purposes according to internationally agreed
+standards, such as standards published by the Financial Action Task Force.’
+31. Guideline 10.2 is replaced by the following:
+‘10.2. Firms that issue e-money should consider the following risk factors and measures alongside those set out in Title I of these guidelines. Firms whose authorisation includes the provision of business activities as payment initiation services and account information services
+should also refer to the sectoral guideline 18. The sectoral Guideline 11 for money remitters
+may also be relevant in this context. Firms that provide crypto-asset services should also refer
+to the sectoral Guideline 21.’
+32. Guideline 15.1 is replaced by the following:
+‘15.1. Investment firms as defined in Article 4(1)(1) of Directive 2014/65/EU should consider
+when providing or executing investment services or activities as defined in Article 4(1)(2) of
+Directive (EU) 2014/65 the following risk factors and measures alongside those set out in Title
+I of these Guidelines. Sectoral Guideline 12 and Guideline 21 may also be relevant in this context.’
+33. In Guideline 17.4, point i) is replaced by the following:
+‘ i). The CSP allows the use of crypto-assets by investors and project owners to settle their
+payment transactions through the crowdfunding platform, where such transfers may be exposed to an increased risk of ML/TF due to factors described in Guideline 21.3(d).’
+34. In Guideline 17.6, point b) is replaced by the following:
+‘b) The investor or the project owner transfer crypto-assets, where such a transfer may be
+exposed to an increased risk of ML/TF due to factors described in Guideline 21.3, point (d).’
+35. The following Guideline 21 is inserted:
+(xii) ‘Guideline 21: Sectoral Guideline for crypto-asset services providers
+(CASPs)
+21.1. CASPs should be mindful that they are exposed to ML/TF risks due to specific features
+of their business model and the technology used as part of their business, which allows
+them to transfer crypto-assets instantly across the world and onboard customers in different jurisdictions. The risk is further increased when they process or facilitate transactions or offer products or services that offer a higher degree of anonymity.
+21.2. When offering crypto-asset services, CASPs should comply with provisions in Title I as
+well as sector-specific provisions set out in Title II where these are relevant to the CASP’s
+product offering.
+Risk factors
+Product, services and transaction risk factors
+21.3. The following factors may contribute to increasing risk:
+a) the products or services provided by a CASP offer a higher degree of anonymity;
+b) the product allows payments from third parties that are neither associated
+with the product nor identified and verified upfront, where such payments
+have no apparent economic rationale;
+c) the product places no upfront restrictions on the overall volume or value of
+transactions;
+d) the product allows transactions between the customer’s account and:
+i.
+self-hosted addresses;
+ii.
+crypto-asset accounts or distributed ledger addresses managed by a
+provider of crypto-assets services as defined in Guideline 9.20 or
+which is subject to the AML/CFT regulatory and supervisory regime
+that is less robust than the regime envisaged in Directive (EU)
+2015/849;
+iii.
+a peer-to-peer cryptocurrency exchange platform or another type of
+decentralised or distributed crypto-assets application, which is not
+controlled or influenced by a legal or natural person (often referred
+to as ‘decentralised finance’ (DeFi));
+iv.
+platforms that aim to obfuscate transactions and facilitate anonymity such as mixer or tumbler platforms;
+v.
+hardware used to exchange crypto-assets to official currencies or
+vice versa (such as crypto-ATMs), that involves the use of cash or
+electronic money, that benefits from exemptions under Article 12 of
+Directive (EU) 2015/849 or that does not fall within the regulatory
+and supervisory regime in the EU.
+e) products involving new business practices, including new delivery channels,
+and the use of technologies where the level of the ML/TF risk cannot be reliably assessed by the CASP in accordance with Guideline 1.7, point (d) due
+to the lack of information;
+f)
+where the wholesale CASP exercises a weak control over the nested service
+provided by another CASP;
+g) the results of an analysis ran by advanced analytics tools indicate an increased level of risk.
+21.4. The following factors may contribute to reducing risk:
+a) products with reduced functionality, such as low transaction volumes or
+values;
+b) the product allows transactions between the customer’s account and
+i.
+crypto-asset accounts or distributed ledger addresses in the customer’s name held by a CASP;
+ii.
+a crypto-asset account or distributed ledger address in the customer’s name, that is held by a provider of crypto-assets services,
+other than a CASP regulated under Regulation (EU) 2023/1114 6,
+which is regulated outside the EU under the regulatory framework,
+that is as robust as that envisaged in Regulation (EU) 2023/1114and
+which is subject to AML/CTF regulatory and supervisory framework
+that is as robust as the one provided for in Directive (EU) 2015/849;
+iii.
+a bank account in the customer’s name at a credit institution that is
+subject to AML/CFT regulatory and supervisory framework set out in
+Directive (EU) 2015/849 or another legislative framework outside
+the EU that is as robust as the one provided for in Directive (EU)
+2015/849; or
+c) the nature and scope of the payment channels or systems used by the CASP
+is limited to closed-loop systems or systems intended to facilitate micro-payments or government-to-person or person-to-government payments;
+d) the product is available only to a limited and defined group of customers,
+like employees of a company that has issued a crypto-asset;
+Customer risk factors
+21.5. The following factors may contribute to increasing risk:
+a) regarding the nature of the customer in particular:
+i.
+a non-profit organisation that has been linked, on the basis of reliable and independent sources, to extremism, extremist propaganda
+or terrorist sympathies and activities, or has been involved in misconduct or criminal activities, including ML/TF or corruption related
+cases;
+ii.
+an undertaking, which is a shell bank, as defined in Article 3(17) of
+Directive (EU) 2015/849, or another type of shell company;
+iii.
+a company, that has been recently established and is processing
+large volumes of transactions;
+iv.
+a legally registered company that is processing large volumes of
+transactions after a period of inactivity since it was established;
+v.
+an undertaking, which is in a business relationship with another undertaking(s) within the group as defined in Article 3(15) of Directive
+(EU) 2015/849 that provides products and services related to cryptoassets;
+vi.
+an undertaking or a person who is using an IP address associated
+with a darknet or a software that allows anonymous communication,
+including encrypted emails, anonymous or temporary email services
+and VPNs;
+vii.
+a vulnerable person, meaning a person who is not likely to be a typical customer of a CASP, or a person who displays very little
+knowledge and understanding of crypto-assets or the related technology, which may be evidenced by the results of an appropriateness/knowledge test or through other engagements with the customer, and who nevertheless chooses to make frequent or highvalue transactions, may increase the risk that the customer is being
+used as a money mule.
+b) Regarding the customer’s behaviour, situations where the customer:
+i.
+Tries to open multiple crypto-asset accounts with the CASP with no
+apparent economic rationale or business purpose.
+ii.
+or the customer’s beneficial owner is unable or unwilling to provide
+the necessary CDD information, when requested by the CASP, without any legitimate reason for it, by:
+a) deliberately avoiding direct contact with a CASP, either in person or remotely;
+b) trying to obscure the beneficial owner of the funds through the
+engagement of agents or associates, such as providers or trust
+services or corporate services, in the business relationship or
+transactions;
+c) remaining silent or trying to mislead the CASP about the source
+of funds or the source of crypto-assets used to obtain cryptoassets or the purpose of the transactions.
+iii.
+Uses an IP address or mobile device that is linked to multiple customers, without any apparent economic reason, or that is known to be
+linked to potentially illegal or criminal activities; or the customer’s
+crypto-asset account is accessed from multiple IP addresses without
+any evident link to the customer.
+iv.
+Provides information that is inconsistent, including when the customer’s IP address is inconsistent with other information about the
+customer, like the information necessary to accompany a transfer in
+accordance with Article 14(1) and 14(2) of Regulation (EU)
+2023/1113, or the customer’s habitual residence, registration or
+business activities (both at the time of entry into the business relationship and at the time of the transaction), the information about
+the sources of funds or the source of crypto-assets is inconsistent
+with other CDD information or the customer’s overall profile.
+v.
+Is using an address, a location or an IP address linked to crypto-asset
+accounts registered to different users held with a single CASP or with
+multiple CASPs.
+vi.
+Frequently changes its personal information or its payment instruments without obvious reason.
+vii.
+Frequently receiving or transferring such amounts of crypto-assets
+from self-hosted addresses, which are just below the EUR 1 000
+threshold defined in Article 14(5) and Article 16(2) of Regulation (EU)
+2023/1113 triggering the verification of the beneficiary or the originator.
+viii.
+Indicates that the purpose is to invest in an initial public offering of
+tokens or in a crypto-asset or product that offers a disproportionately
+high return and is based in a high-risk jurisdiction or is associated with
+high fraud-related indications or which is not supported by a white
+paper required under the Regulation (EU) 2023/11147.
+Displays behaviour or transaction patterns which are not in line with
+that expected from the type of customer or the risk category to
+which it belongs, or is unexpected based on the information the customer has provided to the CASP, either at the start or throughout the
+business relationship. Such circumstances include the customer:
+a) unexpectedly and without obvious reason significantly increasing the volume or value of a crypto-asset transfer or combined
+transfers after a period of dormancy;
+b) transacting with an unusually high frequency and volume of
+crypto-assets, which is inconsistent with the purpose and nature
+of the business relationship and without an apparent economic
+purpose;
+c) increasing the transaction limit to an extent that is not commensurate with the customer’s declared income or it otherwise exceeds the expected volume of activity.
+ix.
+x.
+Displays behaviour and patterns, which are unusual because they involve unexplained transfers to/from distributed ledger addresses or
+crypto-assets accounts in multiple jurisdictions with no apparent
+business or lawful purpose.
+xi.
+When exchanging crypto-assets to official currencies and vice versa,
+the customer:
+a) uses multiple bank or payment accounts, credit cards or prepaid
+cards to fund the crypto-assets account;
+b) uses a bank or payment account, credit card in the name of a
+different person than the customer without having evident links
+to that person;
+c) uses a bank or payment account located in a jurisdiction, which
+is inconsistent with the customer’s given address or location;
+d) uses multiple providers of payment services;
+e) repeatedly requests an exchange of crypto-assets to or from
+cash or anonymous electronic money;
+f) uses protocols that connect two blockchains, to exchange
+crypto-assets to other crypto-assets on a different network,
+such as Monero, Zcash or similar;
+g) uses Crypto-ATMs in different locations to repeatedly transfer
+funds to a bank account;
+h) withdraws crypto-assets from a CASP to a self-hosted address
+immediately after depositing crypto-assets or exchanging for
+different crypto-assets in a CASP.
+xii.
+Is investing or exchanging crypto-assets, which it has borrowed via a
+peer-to-peer or other lending platform that does not fall within the
+scope of Regulation (EU) 2023/1114 or under any other relevant regulatory framework within or outside the EU and, which is notably a
+decentralised or distributed application with no legal or natural person with control or influence over it.
+xiii.
+Directly or indirectly receives or sends crypto-assets that are associated with the darknet or that are the result of illegal activities.
+xiv.
+Is investing or exchanging crypto-assets, which themselves offer a
+higher degree of anonymity or the customer receives crypto-assets
+which have been subject to anonymity-enhancing activities, in particular, processes which obfuscate the transaction on the ledger
+technology or contain other characteristics similar to those listed in
+point a) of Guideline 21.5.
+xv.
+Repeatedly receives crypto-assets from or sends crypto-assets to:
+a) a crypto-asset account through an intermediary crypto-asset
+service provider, which does not fall within the scope of Regulation (EU) 2023/1114 or under any other relevant regulatory
+framework within or outside the EU; or which is subject to
+b)
+c)
+d)
+e)
+f)
+g)
+AML/CTF regulatory and supervisory framework that is less robust than the one provided for in Directive (EU) 2015/849;
+multiple self-hosted addresses or multiple crypto-asset accounts held by the same or different CASPs without an apparent
+economic rationale for it;
+a newly created or previously inactive crypto-asset account or a
+distributed ledger address held by a third party;
+self-hosted addresses on decentralised platforms, which involve
+the use of mixers, tumblers and other privacy-enhancing technologies that may obfuscate the financial history associated
+with the distributed ledger address and the source of funds for
+the transaction, therefore undermining the CASP’s ability to
+know its customers and implement effective AML/CTF systems
+and controls;
+a crypto-asset account shortly after being onboarded by the
+CASP, which is then followed by a withdrawal or a transfer from
+such an account in a short period of time without an apparent
+economic rationale for it;
+a crypto-asset account frequently below a defined threshold or,
+in case of transfers to a self-hosted address, below the threshold
+of EUR 1 000 as defined in Article 14(5) and Article 16(2) of the
+Regulation (EU) 2023/1113;
+a crypto-asset account by splitting the transactions into multiple
+transactions which are sent to multiple distributed ledger addresses by using smurfing techniques.
+xvi.
+The customer appears to exploit technological glitches or failures to
+their advantage.
+xvii.
+The customer explains that the crypto-assets transferred to the CASP
+have been obtained through mining or staking rewards, but these
+rewards do not appear to be proportionate to the crypto-assets generated through such activities.
+21.6. The following factors may contribute to reducing risk where:
+a) the customer has complied with the information requirements provided for
+in Regulation (EU) 2023/1113 and as further specified in Section 4 of the
+EBA’s Travel Rule Guidelines8, during previous transactions in crypto-assets
+and has provided information that enables the identification of a customer
+or the ability to check it if there is doubt or suspicion;
+b) the customer’s previous transactions in crypto-assets have not given rise to
+suspicion or concern, and the product or service sought is in line with the
+customer’s risk profile;
+c) the customer requests an exchange to/from official currency and either the
+source or destination of funds is the customer’s own bank account with a
+credit institution in a jurisdiction assessed by the CASP as low risk;
+d) the customer requests an exchange and either the source or destination of
+the crypto-asset is the customer’s own crypto-asset account or a distributed
+ledger address, which is hosted either by a CASP regulated under Regulation
+(EU) 2023/1114 or by a provider of crypto-assets services, other than a CASP,
+regulated under Regulation (EU) 2023/1114, which is regulated and supervised outside the EU under the regulatory framework that is as robust as that
+envisaged in Regulation (EU) 2023/1114 and, which is subject to AML/CFT
+requirements as robust as those envisaged in Directive (EU) 2015/849, that
+has been whitelisted or otherwise determined by the CASP as low risk;
+e) the customer requests an exchange and either the source or destination of
+the crypto-asset relates to low value payments for goods and services
+to/from a crypto-asset account or a distributed ledger address on which
+there is no adverse information available;
+f)
+the customer transfers between two CASPs or a CASP and a crypto-asset
+service provider, other than a CASP, regulated under Regulation (EU)
+2023/1114, which is either subject to regulation and supervision within the
+EU or is otherwise subject to a regulatory framework that is as robust as
+that envisaged in Regulation (EU) 2023/1114 and, which is subject to
+AML/CFT requirements as robust as those envisaged in Directive (EU)
+2015/849.
+Country or geographical risk factors
+21.7. The following factors may contribute to increasing risk:
+a) The customer’s funds that are exchanged to crypto-assets are derived from
+personal or business relationships involving jurisdictions associated with
+higher ML/TF risk.
+b) The originating or the beneficiary crypto-asset account or a distributed
+ledger address is linked to a jurisdiction associated with higher ML/TF risk or
+jurisdictions/regions known to provide funding or support for terrorist activ27
+ities or where groups committing terrorist offences are known to be operating, and jurisdictions subject to financial sanctions, embargoes or measures
+that are related to terrorism, financing of terrorism or proliferation.
+c) The customer or the customer’s beneficial owner is a resident, is established,
+operates in or has personal or business relationships involving a jurisdiction
+associated with an increased ML or TF risk.
+d) The business relationship is established through a CASP or a crypto-ATM,
+which is located in a region or a jurisdiction that is associated with high levels
+of the ML/TF risk.
+e) The customer is involved in crypto-asset mining operations, either directly
+or indirectly through relationships with third parties, that take place in a
+high-risk jurisdiction, identified by the European Commission in accordance
+with Article 9 of Directive (EU) 2015/849, or in a jurisdiction that is subject
+to restrictive measures or targeted financial sanctions.
+21.8. The factor that may contribute to reducing risk:
+a) where the transfer comes from or is sent to a crypto-asset account or a distributed ledger address that is hosted by a CASP or a crypto-assets services
+provider other than a CASP, regulated under Regulation (EU) 2023/1114, in
+a jurisdiction associated with low levels of the ML/TF risk.
+Distribution channel risk factors
+21.9. The following factors may contribute to increasing risk:
+a) The business relationship is established by using remote customer on-boarding solutions that are not compliant with the EBA’s Guidelines on Remote
+Customer Onboarding9.
+b) There are no restrictions on the funding instrument, for example in the case
+of cash, cheques or electronic money products that benefit from the exemption under Article 12 of Directive (EU) 2015/849.
+c) The business relationship between the CASP and the customer is established
+through an intermediary crypto-assets service provider defined in Guideline
+9.20 above.
+28
+d) The identification and verification of a customer is carried out by a cryptoassets service provider located in a high-risk jurisdiction on the basis of an
+outsourcing agreement, in accordance with Article 29 of Directive (EU)
+2015/849.
+e) New distribution channels or new technology used to distribute crypto-assets, that have not yet been fully tested or that present an increased level of
+ML/TF risk.
+f)
+The business relationship is established via crypto-ATMs, which increases
+risk due to the use of cash.
+21.10. The factor that may contribute to reducing risk:
+a) Where the CASP places reliance on CDD measures applied by a third party in
+accordance with Article 26 of Directive (EU) 2015/849 and where that third
+party is located in the EU.
+Measures
+21.11. CASPs should ensure that the systems they use to identify and tackle ML/TF risks comply
+with the criteria set out in Title I of these Guidelines. In particular, due to their business
+models, CASPs should ensure that they have suitable and effective monitoring tools in
+place, including transaction monitoring tools and advanced analytics tools. The extent
+of such tools is determined by the nature and volume of the CASP’s activities, including
+the type of crypto-assets made available for trading or exchange. CASPs should also ensure that relevant employees receive specialised training to have a good understanding
+of crypto-assets and ML/TF risks to which they may expose the CASP.
+Enhanced customer due diligence
+21.12. Where the risk associated with a business relationship or occasional transaction is increased, CASPs have to apply enhanced CDD measures pursuant to Article 18 of Directive (EU) 2015/849 and as set out in Title I of these Guidelines. In addition, CASPs
+should apply relevant enhanced CDD measures enumerated in the list below, as necessary, depending on the risk exposure of the business relationship:
+a) Verify the customer’s and the beneficial owner’s identity on the basis of
+more than one reliable and independent source.
+b) Identify and verify the identity of majority shareholders that do not meet the
+definition of beneficial owners in accordance with Article 3 of Directive (EU)
+2015/849 or any natural persons who have authority to operate a cryptoasset account or distributed ledger address on behalf of the customer or give
+29
+instructions on the transfer or exchange of crypto-assets or other services
+relating to those crypto-assets.
+c) Obtain more information about the customer and the nature and purpose
+of the business relationship to build a more complete customer profile, for
+example by carrying out open source or adverse media searches or commissioning a third-party intelligence report. Examples of the type of information
+CASPs may seek include:
+i.
+the nature of the customer’s business or employment;
+ii.
+the source of the customer’s wealth and the source of the customer’s funds that are exchanged for crypto-assets to be reasonably
+satisfied that these are legitimate;
+iii.
+the source of the customer’s crypto-assets that are being exchanged
+for official currencies, including when and where they were purchased;
+iv.
+the purpose of the transaction, including, where appropriate, the
+destination of the crypto-asset transfer;
+v.
+information on any associations the customer might have with other
+jurisdictions (headquarters, operating facilities, branches, etc.) or individuals who are known to exercise a significant influence on the
+customer’s operations;
+vi.
+to request or obtain data about the customer’s crypto-asset transactions and, where the customer is a CASP, its trading history from
+within the CASP’s system.
+d) Obtain evidence about the source of funds, the source of wealth or the
+source of crypto-assets in respect of those transactions that present a higher
+risk.
+e) Increase the frequency of monitoring crypto-asset transactions. All transactions should be monitored for unexpected behaviours, patterns and indicators of suspicious activity and should also include consideration of the parties with which the customer is transacting.
+f)
+Review and, where necessary, update information, data and documentation
+held more frequently and, in particular, in the case of a trigger event.
+g) Where the risk associated with the relationship is particularly high, CASPs
+should review the business relationship more regularly.
+h) Assess more frequently or in more depth the activities performed through
+the customer’s crypto-asset accounts by using crypto-assets investigation
+30
+tools.
+i)
+Where a customer has multiple distributed ledger addresses or blockchain
+networks, the CASP should link these addresses to the customer.
+j)
+Increase the frequency of monitoring of the customer’s IP addresses and
+checking them against the IP addresses used by other customers.
+k) Obtain confirmation about the customer’s level of knowledge and understanding of crypto-assets to achieve a level of assurance that the customer
+is not used as a money mule.
+l)
+Where a pattern of withdrawals or redemptions is not in line with the customer’s profile or the nature and purpose of the business relationship, the
+CASP should add additional measures to ensure that a withdrawal or redemption is requested by the customer and not by a third party. This is particularly relevant for high-risk or elderly or more vulnerable customers.
+m) Obtain confirmation that a self-hosted address, from which a transfer is received, is under the control or ownership of the CASP’s customer.
+21.13. CASPs should apply advanced analytics tools to transactions on a risk-sensitive basis, as
+a supplement to the standard transaction monitoring tools. CASPs should apply advanced analytics tools to assess the risk associated with transactions, particularly transactions involving self-hosted addresses, as it allows the CASP to trace the history of
+transactions and to identify potential links with criminal activities, persons or entities.
+21.14. In respect of business relationships or transactions involving high-risk non-EU countries,
+CASPs should follow the guidance in Title I of these Guidelines.
+Simplified customer due diligence
+21.15. In low-risk situations, which have been classified as such as a result of the ML/TF risk
+assessment carried out by the CASP in keeping with these Guidelines, and to the extent
+permitted by national legislation, CASPs may apply SDD measures, which may include:
+a) for customers subject to a statutory licensing and regulatory regime in the
+EU or in a non-EU country, verifying identity based on evidence of the customer being subject to that regime, for example through a search of the regulator’s public register;
+b) updating CDD information, data or documentation only if there are specific
+trigger events, such as the customer requesting a new or higher risk product,
+or changes in the customer’s behaviour or transaction profile that suggest
+31
+that the risk associated with the relationship is no longer low, while observing any update periods set out in the national legislation;
+c) lowering the frequency of transaction monitoring for products involving recurring transactions.
+Record keeping
+21.16. Where the information on customers and transactions is available on the distributed
+ledger, CASPs should not place reliance on the distributed ledger for recordkeeping but
+should take steps to fulfil their recordkeeping responsibilities in accordance with Directive (EU) 2015/849 and Guidelines 5.1 and 5.2 above. CASPs should put in place procedures that allow them to associate the distributed ledger address to a private key
+controlled by a natural or legal person.
+32

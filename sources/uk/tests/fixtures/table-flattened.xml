@@ -1,0 +1,133 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:html="http://www.w3.org/1999/xhtml" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/752" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="2">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/752</dc:identifier>
+    <dc:title>The Payment Services Regulations 2017</dc:title>
+    <dct:valid>2026-04-28</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Schedules>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3" NumberOfProvisions="11" id="schedule-3" RestrictExtent="E+W+S+N.I." RestrictStartDate="2018-01-13">
+        <Number>SCHEDULE 3<CommentaryRef Ref="M_C_e5c11ed4-e4ce-4050-f13a-53d4a99cffe5" />
+        </Number>
+        <TitleBlock>
+          <Title>Capital requirements</Title>
+        </TitleBlock>
+        <Reference>
+Regulations 6(3) and 22(1)</Reference>
+        <ScheduleBody>
+          <Part DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3/part/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3/part/1" NumberOfProvisions="2" id="schedule-3-part-1" RestrictStartDate="2018-01-13">
+            <Number>
+              <Strong>PART 1</Strong>
+            </Number>
+            <Title>Initial capital</Title>
+            <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3/paragraph/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3/paragraph/1" RestrictStartDate="2018-01-13" id="schedule-3-paragraph-1">
+              <Pnumber>1</Pnumber>
+              <P1para>
+                <Text>For the purposes of this Part,  “initial capital” comprises one or more of the items specified in Article 26(1)(a) to (e) of the capital requirements regulation.</Text>
+              </P1para>
+            </P1>
+            <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3/paragraph/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3/paragraph/2" RestrictStartDate="2018-01-13" id="schedule-3-paragraph-2">
+              <Pnumber>2</Pnumber>
+              <P1para>
+                <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3/paragraph/2/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3/paragraph/2/1" id="schedule-3-paragraph-2-1">
+                  <Pnumber>1</Pnumber>
+                  <P2para>
+                    <Text>The amount of initial capital referred to in regulations 6(3) (conditions for authorisation) and 22(1)(a) (capital requirements) is the amount specified in the second column of the table, corresponding to the payment services provided or to be provided as specified in the first column.</Text>
+                  </P2para>
+                </P2>
+                <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/3/paragraph/2/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/3/paragraph/2/2" id="schedule-3-paragraph-2-2">
+                  <Pnumber>2</Pnumber>
+                  <P2para>
+                    <Text>Where payment services in more than one row of the table are provided or to be provided, the amount of initial capital is the greater of the corresponding amounts in the second column.</Text>
+                  </P2para>
+                  <Tabular Orientation="portrait">
+                    <html:table cols="2">
+                      <html:colgroup>
+                        <html:col width="59%" />
+                        <html:col width="41%" />
+                      </html:colgroup>
+                      <html:tbody>
+                        <html:tr>
+                          <html:th>
+                            <Emphasis>Payment services</Emphasis>
+                          </html:th>
+                          <html:th>
+                            <Emphasis>Initial capital requirement (euros)</Emphasis>
+                          </html:th>
+                        </html:tr>
+                        <html:tr>
+                          <html:td>Services specified in paragraph 1(h) of Schedule 1</html:td>
+                          <html:td>None</html:td>
+                        </html:tr>
+                        <html:tr>
+                          <html:td>Services specified in paragraph 1(f) of Schedule 1 (money remittance)</html:td>
+                          <html:td>20,000</html:td>
+                        </html:tr>
+                        <html:tr>
+                          <html:td>Services specified in paragraph 1(g) of Schedule 1 (payment initiation services)</html:td>
+                          <html:td>50,000</html:td>
+                        </html:tr>
+                        <html:tr>
+                          <html:td>Services specified in paragraph 1(a) to (e) of Schedule 1</html:td>
+                          <html:td>125,000</html:td>
+                        </html:tr>
+                      </html:tbody>
+                    </html:table>
+                  </Tabular>
+                </P2>
+              </P1para>
+            </P1>
+          </Part>
+        </ScheduleBody>
+      </Schedule>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/schedule/9" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/schedule/9" id="schedule-9" RestrictStartDate="2018-01-13">
+        <Number>SCHEDULE 9</Number>
+        <TitleBlock>
+          <Title>Revocations</Title>
+        </TitleBlock>
+        <Reference>
+Regulation 157</Reference>
+        <ScheduleBody>
+          <Tabular Orientation="portrait">
+            <html:table cols="2">
+              <html:colgroup>
+                <html:col width="50%" />
+                <html:col width="50%" />
+              </html:colgroup>
+              <html:tbody>
+                <html:tr>
+                  <html:th>
+                    <Emphasis>Instrument revoked</Emphasis>
+                  </html:th>
+                  <html:th>
+                    <Emphasis>Extent of revocation</Emphasis>
+                  </html:th>
+                </html:tr>
+                <html:tr>
+                  <html:td>The Payment Services Regulations 2009 <CommentaryRef Ref="c23032041" />
+                  </html:td>
+                  <html:td>All of the Regulations except regulation 126 and Schedule 6 (amendments to primary and secondary legislation)</html:td>
+                </html:tr>
+                <html:tr>
+                  <html:td>The Financial Services and Markets Act 2000 (Regulated Activities) (Amendment) Order 2014 <CommentaryRef Ref="c23032051" />
+                  </html:td>
+                  <html:td>Articles 12 (amendment of the Payment Services Regulations 2009), 13 (saving of section 51 of the Consumer Credit Act 1974) and 19(4) (amendment of the Financial Services and Markets Act 2000 (Regulated Activities) (Amendment) (No.2) Order 2013)</html:td>
+                </html:tr>
+              </html:tbody>
+            </html:table>
+          </Tabular>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+  </Secondary>
+  <Commentaries />
+</Legislation>

@@ -1,0 +1,48 @@
+{
+  "document": {
+    "jurisdiction": "UK",
+    "id": "uksi/2017/752",
+    "title": "The Payment Services Regulations 2017",
+    "type": "secondary"
+  },
+  "articles": [
+    {
+      "id": "regulation-36",
+      "number": "36",
+      "label": "regulation 36",
+      "title": "Reliance",
+      "paragraphs": [
+        {
+          "id": "regulation-36-1",
+          "number": "1",
+          "label": "regulation 36(1)",
+          "text": "Where an authorised payment institution , a small payment institution or a registered account information service provider relies on a third party for the performance of operational functions it must take all reasonable steps to ensure that these Regulations are complied with.",
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "key-a2f662da1d3841629f48419055bc0fc8",
+              "note": "Words in reg. 36 substituted (13.1.2018) by The Payment Systems and Services and Electronic Money (Miscellaneous Amendments) Regulations 2017 (S.I. 2017/1173), regs. 1(4), 7(e)"
+            }
+          ]
+        },
+        {
+          "id": "regulation-36-2",
+          "number": "2",
+          "label": "regulation 36(2)",
+          "text": "Without prejudice to paragraph (1), an authorised payment institution , a small payment institution or a registered account information service provider is responsible, to the same extent as if it had expressly permitted it, for anything done or omitted by any of its employees, any agent or branch providing payment services on its behalf, or any entity to which activities are outsourced.",
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "key-a2f662da1d3841629f48419055bc0fc8",
+              "note": "Words in reg. 36 substituted (13.1.2018) by The Payment Systems and Services and Electronic Money (Miscellaneous Amendments) Regulations 2017 (S.I. 2017/1173), regs. 1(4), 7(e)"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "annexes": [],
+  "definitions": [],
+  "explanatory_notes": [],
+  "check_uk_document": []
+}

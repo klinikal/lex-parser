@@ -1,0 +1,37 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "II",
+      "number": "2",
+      "id": "anx_II",
+      "title": "REPORTING FOR ISSUERS OF ASSET-REFERENCED TOKEN AND OF E-MONEY TOKENS DENOMINATED IN A CURRENCY THAT IS NOT AN OFFICIAL CURRENCY OF A MEMBER STATE - INSTRUCTIONS",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_II.001.point_a",
+              "key": "a",
+              "text": "for natural persons, their habitual residence;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex II",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex II"
+    }
+  ],
+  "definitions": []
+}

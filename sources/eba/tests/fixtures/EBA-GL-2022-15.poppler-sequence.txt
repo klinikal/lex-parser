@@ -1,0 +1,397 @@
+1. This document contains guidelines issued pursuant to Article 16 of Regulation (EU) No
+1093/2010 9. In accordance with Article 16(3) of Regulation (EU) No 1093/2010, competent
+authorities and financial institutions must make every effort to comply with these guidelines.
+2. Guidelines set the EBA view of appropriate supervisory practices within the European System of
+Financial Supervision or of how Union law should be applied in a particular area. Competent
+authorities as defined in Article 4(2) of Regulation (EU) No 1093/2010 to whom guidelines apply
+should comply by incorporating them into their practices as appropriate (e.g. by amending their
+legal framework or their supervisory processes), including where guidelines are directed
+primarily at institutions.
+3. According to Article 16(3) of Regulation (EU) No 1093/2010, competent authorities must notify
+the EBA as to whether they comply or intend to comply with these guidelines, or otherwise with
+reasons for non-compliance, by 30.05.2023. In the absence of any notification by this deadline,
+competent authorities will be considered by the EBA to be non-compliant. Notifications should
+be sent by submitting the form available on the EBA website with the reference
+‘EBA/GL/2022/15’. Notifications should be submitted by persons with appropriate authority to
+report compliance on behalf of their competent authorities. Any change in the status of
+compliance must also be reported to EBA.
+4. Notifications will be published on the EBA website, in line with Article 16(3).
+5. These guidelines set out the steps credit and financial institutions should take when adopting or
+reviewing solutions to comply with their obligations under Article 13(1) points (a), (b) and (c) of
+Directive (EU) 2015/849 10 to onboard new customers remotely. It also sets out the steps credit
+and financial institutions should take when relying on third parties in accordance with Chapter I,
+Section 4 of Directive (EU) 2015/849, and the policies controls and procedures credit and financial
+institutions should put in place in relation to customer due diligence (CDD) as referred to in
+Article 8(3) and (4) point (a) of Directive (EU) 2015/849 where the CDD measures are performed
+remotely.
+6. Competent authorities should have regard to these guidelines when assessing whether the steps
+credit and financial institutions take to comply with their obligations under Directive (EU)
+2015/849 in the remote customer onboarding context are adequate and effective.
+7. These guidelines are addressed to competent authorities as defined in Article 4(2) of Regulation
+(EU) No 1093/2010. These guidelines are also addressed to financial sector operators as defined
+in Article 4(1a) of that Regulation, which are credit and financial institutions as defined in Article
+3(1) and 3(2) of Directive (EU) 2015/849.
+8. Unless otherwise specified, terms used and defined in Directive (EU) 2015/849 have the same
+meaning in the guidelines. In addition, for the purposes of these guidelines, the following
+definitions apply:
+Biometric data
+Personal data relating to the physical,
+physiological or behavioural characteristics of a
+natural person, which allow or confirm the
+unique identification of that natural person,
+such as facial images or dactyloscopic data,
+which is obtained and processed using
+technical means.
+These Guidelines apply from 02.10.2023.
+9. Credit and financial institutions should put in place and maintain policies and procedures to
+comply with their obligations under Article 13(1) (a) and (c) of Directive (EU) 2015/849 in
+situations where the customer is onboarded remotely. These policies and procedures should
+be risk-sensitive and set out at least:
+a) a general description of the solution credit and financial institutions have put in place
+to collect, verify, and record information throughout the remote customer
+onboarding process. This should include an explanation of the features and
+functioning of the solution;
+b) the situations where the remote customer onboarding solution can be used, taking
+into account the risk factors identified and assessed in accordance with Article 8 (1)
+of the Directive (EU) 2015/849 and in the business-wide risk assessment, including a
+description of the category of customers, products and services that are eligible for
+remote onboarding;
+c) which steps are fully autonomized and which steps require human intervention;
+d) the controls in place to ensure that the first transaction with a newly onboarded
+customer is executed only once all initial customer due diligence (CDD) measures,
+have been applied;
+e) a description of the induction and regular training programs to ensure staff
+awareness and up-to-date knowledge of the functioning of the remote customer
+onboarding solution, the associated risks, and of the remote customer onboarding
+policies and procedures aimed at mitigating such risks.
+10. The policies and procedures, when implemented, should enable credit and financial
+institutions to ensure compliance with the provisions in Section 4.2 to 4.7 of these Guidelines.
+11. In addition to the provisions set out in the Section 4.2.4 of the EBA Compliance Officer
+Guidelines 11, the AML/CFT Compliance Officer 12 should, as part of their general duty to
+prepare policies and procedures to comply with the CDD requirements, make sure that
+remote customer onboarding policies and procedures are implemented effectively, reviewed
+regularly and amended where necessary.
+12. The management body of the credit and financial institution should approve remote customer
+onboarding policies and procedures and oversee their correct implementation.
+13. When considering whether to adopt a new remote customer onboarding solution, credit and
+financial institutions should carry out a pre-implementation assessment of the remote
+customer onboarding solution.
+14. Credit and financial institutions should set out the scope, steps and record keeping
+requirements of the pre-implementation assessment in their policies and procedures, which
+should include at least:
+a) an assessment of the adequacy of the solution regarding the completeness and
+accuracy of the data and documents to be collected, as well as of the reliability and
+independence of the sources of information it uses;
+b) an assessment of the impact of the use of the remote customer onboarding solution
+on its business-wide risks, including ML/TF, operational, reputational and legal risks;
+c) the identification of possible mitigating measures and remedial actions for each risk
+identified in the assessment under letter b);
+d) tests to assess fraud risks including impersonation fraud risks and other information
+and communications technology (“ICT”) and security risks, in accordance with the
+provision 43 of the EBA Guidelines on ICT and security risk management 13;
+e) an end-to-end testing of the functioning of the solution targeting customer(s),
+product(s) and service(s) identified in the remote customer onboarding policies and
+procedures.
+15. Credit and financial institutions should consider the criteria in paragraph 14 (a) (d) and (e) to
+be met where the solution uses one of the following:
+a) electronic identification schemes notified in accordance with Article 9 of Regulation
+(EU) No 910/2014 and meeting the requirements of assurance levels ‘substantial’ or
+‘high’ in accordance with Article 8 of that Regulation;
+b) relevant qualified trust services that meet the requirements of Regulation (EU) No
+910/2014, in particular Chapter III, Section 3 and Article 24 (1), subparagraph 2, point
+(b) of that Regulation.
+16. Credit and financial institutions should be able to demonstrate to their competent authority
+which assessments they carried out before implementation of the remote customer
+onboarding solution, the outcome of their assessment and how its use is appropriate in light
+of the ML/TF risks identified for the types of customer(s), service(s), geographies and
+product(s) in its scope.
+17. Credit and financial institutions should start using a remote customer onboarding solution
+only once they are satisfied that it can be integrated into the institution’s wider internal
+control system, thereby allowing the institution to adequately manage the ML/TF risks that
+may arise from the use of the remote customer onboarding solution.
+18. Credit and financial institutions should monitor the remote customer onboarding solution on
+an ongoing basis to ensure that it operates in line with the credit and financial institutions
+expectations. They should complement their policies and procedures described in paragraph
+9 with a description of at least:
+a) the steps they will take to be satisfied of the ongoing quality, completeness, accuracy
+and adequacy of data collected during the remote customer onboarding process,
+which should be commensurate to the ML/TF risks to which the credit and financial
+institution is exposed to;
+b) the scope and frequency of such regular reviews; and
+c) the circumstances that will trigger ad hoc reviews, which should include at least:
+a. changes to the ML/TF risk exposure of the credit and financial institution;
+b. deficiencies on the functioning of the solution detected in the course of
+monitoring, audit or supervisory activities;
+c.
+A perceived increase in fraud attempts;
+d. changes to the legal or regulatory framework.
+19. Credit and financial institutions should set out in their procedures and processes remedial
+measures where a risk has materialised, or where errors have been identified that have an
+impact on the efficiency and effectiveness of the general remote customer onboarding
+solution. These measures should include at least:
+a) a review of all affected business relationships, to assess whether sufficient initial CDD
+has been applied by the credit and financial institutions in order to comply with
+article 13 (1), (a), (b) and (c) of the AMLD. Credit and financial institutions should
+prioritise those business relationships that carry the highest ML/TF risk;
+b) taking into account the information obtained in the above-mentioned review, an
+assessment of whether an affected business relationships should be:
+a. subject to additional due diligence measures;
+b. subject to limitations, such as limits on the volume of transaction, where
+permitted under national law, until such time as a review has taken place;
+c. terminated;
+d. reported to the FIU;
+e. reclassified into a different risk category.
+20. Credit and financial institutions should consider the most effective way to monitor the
+ongoing adequacy and reliability of the remote customer onboarding solutions. They should
+consider one or more of, but not limited to, the following means:
+i. quality assurance testing;
+ii. automated critical alerts and notifications;
+iii. regular automated quality reports;
+iv. sample testing;
+v. manual reviews.
+21. This section also applies where fully automated remote customer onboarding solutions are
+used which are highly dependent on automated algorithms, without or with little human
+intervention.
+22. Credit and financial institutions should be able to demonstrate to their competent authority
+which reviews they carried out and the remedial steps they have taken to rectify any
+shortcomings identified throughout the lifetime of the remote customer onboarding solution.
+23. In addition to the points set out in paragraph 9, credit and financial institutions should set out
+in their policies and procedures the information needed to identify the customer, the types
+of documents, data, or information the institution will use to verify the customer’s identity
+and the manner in which this information will be verified.
+24. Credit and financial institutions should ensure that:
+a) the information obtained through the remote customer onboarding solution is upto-date and adequate to meet the applicable legal and regulatory standards for initial
+customer due diligence;
+b) any images, video, sound and data are captured in a readable format and with
+sufficient quality so that the customer is unambiguously recognisable;
+c) the identification process does not continue if technical shortcomings or unexpected
+connection interruptions are detected.
+25. Credit or financial institutions should consider the criteria in paragraph 24 to be met where
+the solution uses one of the following:
+a) electronic identification schemes notified in accordance with Article 9 of Regulation
+(EU) No 910/2014 and meeting the requirements of assurance levels ‘substantial’ or
+‘high’ in accordance with Article 8 of that Regulation;
+b) relevant qualified trust services that meet the requirements of Regulation (EU) No
+910/2014, in particular Chapter III, Section 3 and Article 24 (1), subparagraph 2, point
+(b) of that Regulation.
+26. The documents and information collected during the remote identification process, which are
+required to be retained in accordance with Article 40(1) point (a) of Directive (EU) 2015/849,
+should be time-stamped and stored securely by the credit and financial institution. The
+content of stored records, including images, videos, sound and data should be available in a
+readable format and allow for ex-post verifications.
+27. Credit and financial institutions should determine in their policies, as set out in Section 4.1.1
+paragraph 9, the information they need to obtain to identify customers remotely in
+accordance with Article 13(1) (a) and (c) of Directive (EU) 2015/849. In addition, credit and
+financial institutions should define what information:
+a) is manually entered by the customer;
+b) is automatically captured from the documentation provided by the customer;
+c) is gathered using other internal or external sources.
+28. Credit and financial institutions should put in place and maintain appropriate mechanisms to
+ensure that the information they capture automatically in line with paragraph 27 is reliable.
+They should apply controls to address associated risks, including risks associated with
+automatic capture of data such as the obfuscation of the location of the customer’s device
+spoofed Internet Protocol (IP) addresses or services such as Virtual Private Networks (VPNs).
+29. Where credit and financial institutions remotely onboard customers that are legal entities,
+they should define in their policies and procedures, as set out in Section 4.1.1 paragraph 9,
+which category of legal entities they will onboard remotely, taking into account the level of
+ML/TF risk associated with each category, and the level of human intervention required to
+validate the identification information.
+30. Credit and financial institutions should ensure that the remote customer onboarding solution
+has features to collect:
+a) all relevant data and documentation to identify and verify the legal person
+b)
+all relevant data and documentation to verify that the natural person acting on
+behalf of the legal person is legally entitled to act as such;
+c) the information regarding the beneficial owners in accordance with provision 4.12
+of the EBA Risk Factors Guidelines 14.
+31. For the natural person acting on behalf of a legal person, credit and financial institutions
+should apply the identification process described in the Section 4.2.2.
+32. When credit and financial institutions assess and, as appropriate, obtain information on the
+purpose and intended nature of the business relationship in accordance with Article 13(1)
+point (c) of Directive (EU) 2015/849, as further specified in Section 4.38 of the EBA Risk Factors
+Guidelines, they should, for the purposes of these guidelines, have completed the relevant
+actions before the end of the remote customer onboarding process.
+33. Where credit and financial institutions accept reproductions of an original document and do
+not examine the original document, they should take steps to ascertain that the reproduction
+is reliable. Credit and financial institutions should establish at least the following:
+a) if the reproduction includes security features embedded in the original document
+and if the specifications of the original document that are being reproduced are valid
+and acceptable, in particular, type, size of characters and structure of the document,
+by comparing them with official databases, such as PRADO 15;
+b) whether personal data has been altered or otherwise tampered with or, where
+applicable, whether the picture of the customer embedded in the document was not
+replaced;
+c) whether the integrity of the algorithm used to generate the unique identification
+number of the original document, in case the official document has been issued with
+machine-readable zone (MRZ);
+d) whether the provided reproduction is of sufficient quality and definition so as to
+ensure that relevant information is unambiguous;
+e) that the provided reproduction has not been displayed on a screen based on a
+photograph or scan of the original identity document.
+34. Where credit and financial institutions use features to automatically read information from
+documents, such as Optical Character Recognition (OCR) algorithms or Machine Readable
+Zone (MRZ) verifications, they should take the steps necessary to ensure that that these tools
+capture information in an accurate and consistent manner.
+35. In situations where the device the customers use to prove their identity allows the collection
+of relevant data, for example because the data is contained in the chip of a national identity
+card, and it is technically feasible for the credit and financial institutions to access this data,
+credit and financial institutions should consider using this information to verify its consistency
+with the information obtained through other sources, such as the submitted data or other
+documents submitted by the customer.
+36. Where available, during the verification process, credit and financial institutions should verify
+the security features embedded in the official document, if any, such as holograms, as a proof
+of their authenticity.
+37. Credit and financial institutions should set out in their policies and procedures how they will
+adjust their documentation requests for the purposes of financial inclusion. Where weaker or
+non-traditional forms of documentation are accepted as a result, credit and financial
+institutions should carry out in addition to measures as set out in paragraph 4.10 of the EBA
+Risk Factors Guidelines, controls or increased human intervention to satisfy themselves that
+they understand the ML/TF risk associated with the business relationship.
+38. Remote customer onboarding solutions implemented by a credit and financial institutions
+should, as a minimum, allow for the following, as part of their verification process:
+a) there is a match between the visible information of the natural person and the
+documentation provided;
+b) where the customer is a legal entity, it is publicly registered, where applicable;
+c) where the customer is a legal entity, the natural person that represents it is entitled
+to act on its behalf.
+39. Where the remote customer onboarding solution involves the use of biometric data to verify
+the customer’s identity, credit and financial institutions should make sure that the biometric
+data is sufficiently unique to be unequivocally linked to a single natural person. Credit and
+financial institutions should use strong and reliable algorithms to verify the match between
+the biometric data provided on the submitted identity document and the customer being
+onboarded. In situations where the solution does not provide the required level of
+confidence, additional controls should be applied.
+40. In situations where the evidence provided is of insufficient quality resulting in ambiguity or
+uncertainty so that the performance of remote checks is affected, the individual remote
+customer onboarding process should be interrupted and restarted or redirected to a face-toface verification.
+41. Where credit and financial institutions use unattended remote onboarding solutions, in which
+the customer does not interact with an employee to perform the verification process, they
+should:
+a) ensure that any photograph(s) or video is taken under adequate lighting conditions
+and that the required properties are captured with necessary clarity to allow the
+proper verification of the customer’s identity;
+b) ensure that any photograph(s) or video is taken at the time the customer is
+performing the verification process;
+c) perform liveness detection verifications, which may include procedures where a
+specific action from the customer is required to verify that he/she is present in the
+communication session or which can be based on the analysis of the received data
+and does not require a specific action by the customer;
+d) use strong and reliable algorithms to verify if the photograph(s) or video taken
+matches the picture(s) retrieved from the official document(s) belonging to the
+customer.
+42. Where credit and financial institutions use attended remote customer onboarding solutions
+in which the customer interacts with an employee to perform the verification process, they
+should:
+a) ensure that the quality of the image and audio is sufficient to allow the proper
+verification of the customer’s identity and that reliable technological systems are
+used;
+b) foresee the participation of an employee that has sufficient knowledge of the
+applicable AML/CFT regulation and security aspects of remote verification and who
+is sufficiently trained to anticipate and prevent the intentional or deliberate use of
+deception techniques related to remote verification, and to detect and react in case
+of their occurrence;
+c) develop an interview guide defining the subsequent steps of the remote verification
+process as well as the actions required from the employee. The interview guide
+should include guidance on observing and identifying psychological factors or other
+features that might characterise suspicious behaviour during remote verification.
+43. Where possible, credit and financial institutions should use remote customer onboarding
+solutions that include randomness in the sequence of actions to be performed by the
+customer for verification purposes to guard against risks such as the use of synthetic identities
+or coercion. Where possible, credit and financial institutions should also provide random
+assignments to the employee responsible for the remote verification process to avoid
+collusion between the customer and the responsible employee.
+44. In addition to the above, and where commensurate with the ML/TF risk associated with the
+business relationship, credit and financial institutions should use of one or more of the
+following controls or a similar measure to increase the reliability of the verification process.
+These controls or measures may include, but are not limited to, the following:
+a) the first payment is drawn on an account in the sole or joint name of the customer
+with an EEA-regulated credit or financial institution or in a third country that has
+AML/CFT requirements that are not less robust than those required by Directive (EU)
+2015/849;
+b) send a randomly generated passcode to the customer to confirm the presence
+during the remote verification process. The passcode should be a single-use and
+time-limited code;
+c) capture biometric data to compare them with data collected through other
+independent and reliable sources;
+d) telephone contacts with the customer;
+e) direct mailing (both electronic and postal) to the customer.
+45. Credit and financial institutions should consider the criteria in paragraphs 38 to 43 to be met
+where the solution uses one of the following:
+a) electronic identification schemes notified in accordance with Article 9 of Regulation
+(EU) No 910/2014 and meeting the requirements of assurance levels ‘substantial’ or
+‘high’ in accordance with Article 8 of that Regulation;
+b) relevant qualified trust services that meet the requirements of Regulation (EU) No
+910/2014, in particular Chapter III, Section 3 and Article 24 (1), subparagraph 2, point
+(b) of that Regulation.
+46. In addition to the points set out in paragraph 9, credit and financial institutions should include
+in their policies and procedures specifications setting out which remote customer onboarding
+functions and activities will be carried out or performed by the credit and financial institution,
+by third parties or by another outsourced service provider.
+47. In addition to the EBA Risk Factors Guidelines 16, in particular to guidelines 2.20 to 2.21 and
+4.32 to 4.37 of those Guidelines, they should apply the following criteria:
+a) take the steps necessary to be satisfied that the third party’s own CDD remote
+customer onboarding processes and procedures and the information and data they
+collect in this context, are sufficient and consistent with requirements laid down in
+these Guidelines;
+b) ensure the continuity of the business relationships established between the
+customer and the credit and financial institution to guard against events that might
+reveal shortcomings on the remote customer onboarding process carried out by the
+third party.
+48. Where credit and financial institutions outsource all or parts of the remote customer
+onboarding process to an outsourced service provider, as referred to in Article 29 of Directive
+(EU) 2015/849, credit and financial institutions should apply in addition to guidelines 2.20 to
+2.21 and 4.32 to 4.37 of the EBA Risk Factors Guidelines and in addition to the EBA Guidelines
+on Outsourcing 17 where applicable, before and during the business relationship with the
+outsourced service provider the following measures, the extent of which should be adjusted
+on a risk-sensitive basis:
+a) ensure that the outsourced service provider effectively implements and complies
+with the credit and financial institution’s remote customer onboarding policies and
+procedures in accordance with the outsourcing agreement. This should be achieved
+through regular reporting, ongoing monitoring, on-site visits or sample testing;
+b) carry out assessments to ensure that the outsourced service provider is sufficiently
+equipped and able to perform the remote customer onboarding process.
+Assessments may include, but are not limited to, the assessment of staff training,
+technology fitness and data governance at the outsourced service provider;
+c) ensure that the outsourced service provider informs the credit and financial
+institutions of any proposed changes of the remote customer onboarding process or
+any modification made to the solution provided by the outsourced service provider.
+49. Where the outsourced service provider stores customer data, including, but not limited to,
+photography, videos, and documents, during the remote onboarding process, credit and
+financial institutions should ensure that:
+a) only necessary customer’s data is collected and stored in line with a clearly defined
+retention period;
+b) access to the data is strictly limited and registered;
+c) appropriate security measures are implemented to ensure that the stored data is
+protected.
+50. Credit and financial institutions should identify and manage their ICT and security risks related
+to the use of the remote customer onboarding process, including where credit and financial
+institutions rely on third parties or where the service is outsourced, including to group
+entities.
+51. In addition to complying with requirements set out in the EBA Guidelines on ICT and security
+risk management 18 where applicable, credit and financial institutions should use secure
+communication channels to interact with the customer during the remote customer
+onboarding process. The remote customer onboarding solution should use secure protocols
+and cryptographic algorithms according to the industry best practices to safeguard the
+confidentiality, authenticity, and integrity of the exchanged data, where applicable.
+52. Credit and financial institutions should provide a secure access point for starting the remote
+customer onboarding process based on qualified certificates for electronic seals as referred
+to in Article 3(30) of Regulation (EU) No 910/2014 or for website authentication as referred
+to in Article 3(39) of that Regulation. The customer should also be informed about the
+applicable security measures that should be taken to ensure a secure use of the system.
+53. Where a multi-purpose device is used to perform the remote customer onboarding process,
+a secure environment should be used for the execution of the software code on the
+customer’s side, where applicable. Additional security measures should be implemented to
+ensure the security and reliance of the software code and the collected data, according to the
+security risk assessment as laid down in EBA Guidelines on ICT and security risk management.
+54. Credit and financial institutions may use relevant trust services and electronic identification
+processes regulated, recognised, approved, or accepted by the relevant national authorities
+as referred to in Article 13 (1) point (a) of Directive (EU) 2015/849 to comply with these
+guidelines. When using such solutions, credit and financial institutions should assess in how
+far the solution complies with the provisions in these guidelines and apply measures
+necessary to mitigate any relevant risks that arise from the use of these solutions. They should
+particularly take into account whether the following risks are addressed:
+a) the risks involved in the authentication and set out in their policies and procedures
+specific mitigation measures, especially with regard to impersonation fraud risks;
+b) the risk that the customer's identity is not the claimed identity;
+c) the risk of lost, stolen, suspended, revoked, or expired identity evidence, including, as
+appropriate, tools to detect and prevent the use of identity frauds.

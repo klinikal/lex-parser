@@ -1,0 +1,48 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "I",
+      "number": "1",
+      "id": "anx_I",
+      "title": "DISCLOSURE ITEMS FOR THE CRYPTO-ASSET WHITE PAPER FOR CRYPTO-ASSETS OTHER THAN ASSET-REFERENCED TOKENS OR E-MONEY TOKENS",
+      "parts": [
+        {
+          "title": "Part A: Information about the offeror or the person seeking admission to trading",
+          "items": [
+            {
+              "id": "anx_I.001.point_1",
+              "key": "1",
+              "text": "Name;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            },
+            {
+              "id": "anx_I.001.point_2",
+              "key": "2",
+              "text": "Legal form;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex I, Part A: Information about the offeror or the person seeking admission to trading",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex I"
+    }
+  ],
+  "definitions": []
+}

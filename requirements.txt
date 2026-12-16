@@ -1,0 +1,6 @@
+beautifulsoup4==4.15.0
+pytest==9.1.1
+pypdf==6.14.2
+playwright==1.62.0
+mcp==1.28.1
+pytest-xdist==3.8.0

@@ -1,0 +1,87 @@
+{
+  "document": {
+    "jurisdiction": "UK"
+  },
+  "articles": [],
+  "annexes": [
+    {
+      "id": "schedule-3",
+      "label": "Schedule 3",
+      "parts": [
+        {
+          "label": "Schedule 3, Part A1",
+          "trailing_text": "",
+          "items": [
+            {
+              "id": "schedule-3-part-A1-wrapper1",
+              "text": "The criteria for a “relevant UK market” are—",
+              "sub_points": [
+                {
+                  "id": "schedule-3-paragraph-a",
+                  "key": "a",
+                  "label": "Schedule 3, Part A1(a)",
+                  "text": "the head office of the market must be situated in the United Kingdom; and",
+                  "sub_points": []
+                },
+                {
+                  "id": "schedule-3-paragraph-b",
+                  "key": "b",
+                  "label": "Schedule 3, Part A1(b)",
+                  "sub_points": [
+                    {
+                      "id": "schedule-3-paragraph-b-i"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-b-ii"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-b-iii"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-b-iii-dup2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Schedule 3, Part I",
+          "trailing_text": "",
+          "items": [
+            {
+              "id": "schedule-3-part-I-paragraph-wrapper1n2",
+              "text": "The criteria are—",
+              "sub_points": [
+                {
+                  "id": "schedule-3-paragraph-wrapper1-a",
+                  "key": "a"
+                },
+                {
+                  "id": "schedule-3-paragraph-wrapper1-b",
+                  "key": "b",
+                  "sub_points": [
+                    {
+                      "id": "schedule-3-paragraph-wrapper1-b-i"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-wrapper1-b-ii"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-wrapper1-b-iii"
+                    },
+                    {
+                      "id": "schedule-3-paragraph-wrapper1-b-iv"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "check_uk_document": []
+}

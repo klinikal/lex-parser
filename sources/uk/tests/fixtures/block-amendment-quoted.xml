@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/752" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="1">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/752</dc:identifier>
+    <dc:title>The Payment Services Regulations 2017</dc:title>
+    <dct:valid>2026-04-28</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Body>
+      <P1group RestrictStartDate="2017-08-13">
+        <Title>Supplementary provisions</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15" id="regulation-15">
+          <Pnumber>15</Pnumber>
+          <P1para>
+            <Text>Regulations 7 to 12 apply to registration as a small payment institution as they apply to authorisation as a payment institution as if—</Text>
+            <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/a" id="regulation-15-a">
+              <Pnumber>a</Pnumber>
+              <P3para>
+                <Text>references to authorisation were references to registration;</Text>
+              </P3para>
+            </P3>
+            <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/b" id="regulation-15-b">
+              <Pnumber>b</Pnumber>
+              <P3para>
+                <Text>in regulation 7 (imposition of requirements), paragraph (4) were omitted;</Text>
+              </P3para>
+            </P3>
+            <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/c" id="regulation-15-c">
+              <Pnumber>c</Pnumber>
+              <P3para>
+                <Text>in regulation 8 (variation at request of authorised payment institution)—</Text>
+                <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/c/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/c/i" id="regulation-15-c-i">
+                  <Pnumber>i</Pnumber>
+                  <P4para>
+                    <Text>for  “an authorised payment institution” there were substituted <InlineAmendment>“
+                        small payment institution
+                      ”</InlineAmendment>; and</Text>
+                  </P4para>
+                </P4>
+                <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/c/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/c/ii" id="regulation-15-c-ii">
+                  <Pnumber>ii</Pnumber>
+                  <P4para>
+                    <Text>for  “provided that” to the end there were substituted—</Text>
+                    <BlockAmendment TargetClass="unknown" TargetSubClass="unknown" Context="unknown" Format="default">
+                      <P1para>
+                        <Text>provided that the FCA is satisfied that the conditions set out in regulation 14(4) to (11) are being or are likely to be met and that the monthly average over any period of 12 months of the total amount of payment transactions executed by the institution, including any of its agents in the United Kingdom, continues not to exceed 3 million euros (“the financial limit”).</Text>
+                      </P1para>
+                    </BlockAmendment>
+                    <AppendText>;</AppendText>
+                  </P4para>
+                </P4>
+              </P3para>
+            </P3>
+            <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/d" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/d" id="regulation-15-d">
+              <Pnumber>d</Pnumber>
+              <P3para>
+                <Text>in regulation 10(1) (cancellation of authorisation) for sub-paragraph (e) there were substituted—</Text>
+                <BlockAmendment TargetClass="secondary" TargetSubClass="regulation" Context="main" Format="default">
+                  <P3>
+                    <Pnumber>e</Pnumber>
+                    <P3para>
+                      <Text>the person does not meet, or is unlikely to meet, any of the conditions set out in regulation 14(4) to (11) (conditions for registration as small payment institution) or the financial limit referred to in regulation 8 or does not inform the FCA of a major change in circumstances which is relevant to its meeting those conditions or that requirement, as required by regulation 37 (duty to notify change in circumstance);</Text>
+                    </P3para>
+                  </P3>
+                </BlockAmendment>
+                <AppendText>; and</AppendText>
+              </P3para>
+            </P3>
+            <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/15/e" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/15/e" id="regulation-15-e">
+              <Pnumber>e</Pnumber>
+              <P3para>
+                <Text>in regulation 12(1) (variation of authorisation on FCA's own initiative) for sub-paragraph (a) there were substituted—</Text>
+                <BlockAmendment TargetClass="secondary" TargetSubClass="regulation" Context="main" Format="default">
+                  <P3>
+                    <Pnumber>a</Pnumber>
+                    <P3para>
+                      <Text>the person does not meet, or is unlikely to meet, any of the conditions set out in regulation 14(4) to (11) or the financial limit referred to in regulation 8;</Text>
+                    </P3para>
+                  </P3>
+                </BlockAmendment>
+                <AppendText>.</AppendText>
+              </P3para>
+            </P3>
+          </P1para>
+        </P1>
+      </P1group>
+    </Body>
+  </Secondary>
+  <Commentaries />
+</Legislation>

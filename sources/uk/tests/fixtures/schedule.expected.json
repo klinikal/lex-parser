@@ -1,0 +1,37 @@
+{
+  "document": {
+    "jurisdiction": "UK",
+    "id": "uksi/2017/692",
+    "title": "The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017",
+    "type": "secondary"
+  },
+  "articles": [],
+  "annexes": [
+    {
+      "id": "schedule-1",
+      "number": "1",
+      "label": "Schedule 1",
+      "title": "Professional Bodies",
+      "roman": null,
+      "data_table": null,
+      "parts": [
+        {
+          "title": null,
+          "label": "Schedule 1",
+          "trailing_text": "Association of Accounting Technicians ; Association of Chartered Certified Accountants ; Association of International Accountants ; Association of Taxation Technicians ; Chartered Institute of Legal Executives ; Chartered Institute of Management Accountants ; Chartered Institute of Taxation ; Council for Licensed Conveyancers ; Faculty of Advocates ; Faculty Office of the Archbishop of Canterbury ; General Council of the Bar ; General Council of the Bar of Northern Ireland ; Insolvency Practitioners Association ; Institute of Certified Bookkeepers ; Institute of Chartered Accountants in England and Wales ; Institute of Chartered Accountants in Ireland ; Institute of Chartered Accountants of Scotland ; Institute of Financial Accountants ; Institute of Accountants and Bookkeepers ; Law Society ; Law Society of Northern Ireland ; Law Society of Scotland ;",
+          "items": [],
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "key-e0f1b61f2238b1dc9cade6b1c6bdbbe0",
+              "note": "Words in Sch. 1 substituted (30.6.2026) by The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621), regs. 1(2), 34"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "definitions": [],
+  "explanatory_notes": [],
+  "check_uk_document": []
+}

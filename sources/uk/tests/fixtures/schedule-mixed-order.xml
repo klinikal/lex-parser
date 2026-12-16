@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/uksi/2099/1" IdURI="http://www.legislation.gov.uk/id/uksi/2099/1" NumberOfProvisions="3" SchemaVersion="1.0">
+  <ukm:Metadata>
+    <ukm:PrimaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+      </ukm:DocumentClassification>
+    </ukm:PrimaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Body />
+    <Schedules>
+      <Schedule id="schedule-1">
+        <Number>SCHEDULE 1</Number>
+        <TitleBlock><Title>Mixed shapes</Title></TitleBlock>
+        <ScheduleBody>
+          <Part id="schedule-1-part-1"><Number>PART 1</Number><Title>Order</Title>
+            <P1 id="schedule-1-paragraph-1"><Pnumber>1</Pnumber><P1para><Text>Ungrouped first.</Text></P1para></P1>
+            <P id="schedule-1-wrapper"><Text>Bare lead-in—</Text><P3 id="schedule-1-wrapper-a"><Pnumber>a</Pnumber><P3para><Text>wrapped item.</Text></P3para></P3></P>
+            <P1group><Title>Grouped</Title><P1 id="schedule-1-paragraph-2"><Pnumber>2</Pnumber><P1para><Text>Grouped second.</Text></P1para></P1></P1group>
+            <P1 id="schedule-1-paragraph-3"><Pnumber>3</Pnumber><P1para><Text>Ungrouped third.</Text></P1para></P1>
+          </Part>
+          <Part id="schedule-1-part-2"><Number>PART 2</Number><Title>Second</Title>
+            <P1 id="schedule-1-paragraph-4"><Pnumber>4</Pnumber><P1para><Text>Second part.</Text></P1para></P1>
+          </Part>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+  </Secondary>
+</Legislation>

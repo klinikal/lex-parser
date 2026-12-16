@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/692" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="1">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/692</dc:identifier>
+    <dc:title>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</dc:title>
+    <dct:valid>2026-06-30</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Body>
+      <P1group RestrictStartDate="2017-06-26">
+        <Title>Meaning of beneficial owner: bodies corporate or partnership</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5" id="regulation-5">
+          <Pnumber>5</Pnumber>
+          <P1para>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1" id="regulation-5-1">
+              <Pnumber>1</Pnumber>
+              <P2para>
+                <Text>In these Regulations,  “<Term id="term-beneficial-owner">beneficial owner</Term>”, in relation to a body corporate which is not a company whose securities are listed on a regulated market, means—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/a" id="regulation-5-1-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>any individual who exercises ultimate control over the management of the body corporate;</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/b" id="regulation-5-1-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>any individual who ultimately owns or controls (in each case whether directly or indirectly), including through bearer share holdings or by other means, more than 25% of the shares or voting rights in the body corporate; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/1/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/1/c" id="regulation-5-1-c">
+                  <Pnumber>c</Pnumber>
+                  <P3para>
+                    <Text>an individual who controls the body corporate.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2" id="regulation-5-2">
+              <Pnumber>2</Pnumber>
+              <P2para>
+                <Text>For the purposes of paragraph (1)(c), an individual controls a body corporate if—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2/a" id="regulation-5-2-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>the body corporate is a company or a limited liability partnership and that individual satisfies one or more of the conditions set out in Part 1 of Schedule 1A to the Companies Act 2006 (people with significant control over a company) <CommentaryRef Ref="c23047631" />; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/2/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/2/b" id="regulation-5-2-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>the body corporate would be a subsidiary undertaking of the individual (if the individual was an undertaking) under section 1162 (parent and subsidiary undertakings) of the Companies Act 2006 read with Schedule 7 to that Act.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3" id="regulation-5-3">
+              <Pnumber>3</Pnumber>
+              <P2para>
+                <Text>In these Regulations,  “<Term id="term-beneficial-owner">beneficial owner</Term>”, in relation to a partnership (other than a limited liability partnership), means any individual who—</Text>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/a" id="regulation-5-3-a">
+                  <Pnumber>a</Pnumber>
+                  <P3para>
+                    <Text>ultimately is entitled to or controls (in each case whether directly or indirectly) more than 25% share of the capital or profits of the partnership or more than 25% of the voting rights in the partnership;</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/b" id="regulation-5-3-b">
+                  <Pnumber>b</Pnumber>
+                  <P3para>
+                    <Text>satisfies one or more the conditions set out in Part 1 of Schedule 1 to the Scottish Partnerships (Register of People with Significant Control) Regulations 2017 (references to people with significant control over an eligible Scottish partnership) <CommentaryRef Ref="c23047641" />; or</Text>
+                  </P3para>
+                </P3>
+                <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/3/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/3/c" id="regulation-5-3-c">
+                  <Pnumber>c</Pnumber>
+                  <P3para>
+                    <Text>otherwise exercises ultimate control over the management of the partnership.</Text>
+                  </P3para>
+                </P3>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/5/4" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/5/4" id="regulation-5-4">
+              <Pnumber>4</Pnumber>
+              <P2para>
+                <Text>In this regulation  “<Term id="term-limited-liability-partnership">limited liability partnership</Term>” has the meaning given by the Limited Liability Partnerships Act 2000 <CommentaryRef Ref="c23047651" />.</Text>
+              </P2para>
+            </P2>
+          </P1para>
+        </P1>
+      </P1group>
+    </Body>
+  </Secondary>
+  <Commentaries />
+</Legislation>

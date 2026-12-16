@@ -1,0 +1,227 @@
+"""Table-walker for lettered sub-points, which have no native id in the ELI schema.
+
+Scoped to *inside* a single paragraph div only — each lettered point is a
+plain two-cell <table> with no id attribute, so the letter itself must be
+read from the printed key cell and used to synthesize the point's citation
+id (never table position — a citation must match how a lawyer would
+actually cite the provision, and table position isn't stable across
+document variants).
+"""
+
+import re
+
+from common.schema import QUOTE_CHARS, Point, clean_text
+
+_KEY_RE = re.compile(r"^\(([a-zA-Z0-9]+)\)$")
+# Amendment articles (e.g. Art 146, 147) quote a replacement list from
+# ANOTHER document's Annex, sometimes formatted "N." rather than "(N)".
+_QUOTED_KEY_RE = re.compile(r"^(\d+)\.$")
+# A table-of-contents-style annex item list (e.g. MiCA secondary legislation
+# 32024R2902 Annex II item 10) uses a bare lowercase letter + period ("a.",
+# "b.") instead of either format above — a third real key shape, found via
+# direct HTML inspection rather than assumed.
+_LETTER_DOT_KEY_RE = re.compile(r"^([a-z])\.$")
+# Whichever format, the item opening a quoted block carries a leading (and
+# sometimes trailing) quotation mark — strip those before matching either
+# pattern rather than special-casing every quote/format combination.
+# (QUOTE_CHARS itself lives in schema.py — core.py needs the identical set.)
+# Deeper-nested dash bullets (e.g. inside Art 17(1)(b)(ii)) carry NO printed
+# key at all — just an indent marker, no letter/number/anything to preserve.
+# Positional numbering is the one legitimate exception to "never table
+# position": there is no position-independent label to lose in the first
+# place, unlike the lettered/numbered cases the citation-ID rule protects.
+_DASH_KEYS = {"—", "-", "–"}
+# PSD2 Art 9(1) (32015L2366) uses the same 2-cell point-table shape purely
+# for visual indentation of named (not numbered) blocks — "Method A"/"Method
+# B"/"Method C" — with a genuinely blank first cell (a lone non-breaking
+# space, not any dash/letter/number). Confirmed via direct HTML inspection
+# this is the ONLY blank-key shape in the whole document (467 point-shaped
+# tables checked, exactly 3 blank). Same "no printed label to lose" logic as
+# the dash-bullet case above applies: there is nothing position-independent
+# to preserve, so positional numbering is legitimate here too.
+
+
+def is_data_table(table):
+    """True for a literal data/formula table, false for a lettered point.
+
+    Every genuine lettered/numbered point <table> in the ELI schema carries
+    no `class` attribute at all; literal data tables (MiCA Annex IV) and
+    formula tables (fraction rendering, e.g. secondary-legislation RTS
+    liquidity formulas) always do (`oj-table`, `borderOj`, or similar) —
+    confirmed against every fixture parsed so far (2026-07-07). Checking for
+    "any class" rather than a specific allowlisted name is deliberate: a
+    still-unknown class name should also route here, not crash.
+    """
+    return bool(table.get("class"))
+
+
+def is_point_table_shape(table):
+    """True if an unclassed table's first row has a point-table cell count.
+
+    2 cells, or 3 cells with an empty leading spacer cell — the two shapes
+    parse_point_table itself recognizes and validates. Callers still need
+    this before invoking parse_point_table because a data table (e.g. a
+    3-real-cell table-of-contents row) must be routed away from it entirely,
+    not fed in and rejected.
+    """
+    tbody = table.find("tbody")
+    rows = tbody.find_all("tr", recursive=False) if tbody else []
+    cells_in_first_row = rows[0].find_all("td", recursive=False) if rows else []
+    return len(cells_in_first_row) == 2 or (
+        len(cells_in_first_row) == 3 and not clean_text(cells_in_first_row[0])
+    )
+
+
+def table_row_text(table):
+    """Flatten a data/formula table's rows into a single string, in order."""
+    tbody = table.find("tbody")
+    if not tbody:
+        return ""
+    rows = [clean_text(tr) for tr in tbody.find_all("tr", recursive=False)]
+    return " / ".join(r for r in rows if r)
+
+
+def parse_point_table(table, paragraph_id, dash_index=0):
+    """Parse a single lettered/numbered point <table> into a Point.
+
+    Recurses into any nested point <table>s found inside the content cell
+    (e.g. a lettered point with its own roman-numeral sub-points) so deeper
+    sub-clause nesting is preserved as structured `sub_points`, not silently
+    flattened into the parent point's text.
+    """
+    tbody = table.find("tbody")
+    rows = tbody.find_all("tr", recursive=False) if tbody else []
+    if len(rows) != 1:
+        raise ValueError(
+            f"paragraph {paragraph_id}: expected exactly 1 row in point table, found {len(rows)}"
+        )
+    cells = rows[0].find_all("td", recursive=False)
+    # Annex V/VI's infringement-list tables have 3 cells: an empty leading
+    # one (no id attribute for the row, so a spacer cell instead), the key,
+    # then the content — same 2-meaningful-cells shape once the empty
+    # leading cell is dropped.
+    if len(cells) == 3 and not clean_text(cells[0]):
+        cells = cells[1:]
+    if len(cells) != 2:
+        raise ValueError(
+            f"paragraph {paragraph_id}: expected a 2-cell point table, found {len(cells)} cells"
+        )
+    key_text = clean_text(cells[0]).strip(QUOTE_CHARS)
+    if key_text in _DASH_KEYS or not key_text:
+        key = f"bullet_{dash_index}"
+    else:
+        match = (
+            _KEY_RE.match(key_text)
+            or _QUOTED_KEY_RE.match(key_text)
+            or _LETTER_DOT_KEY_RE.match(key_text)
+        )
+        if not match:
+            raise ValueError(f"paragraph {paragraph_id}: unrecognized point key '{key_text}'")
+        key = match.group(1)
+    point_id = f"{paragraph_id}.point_{key}"
+
+    # Content is usually one or more direct <p>; Annex V/VI's infringement
+    # lists put it in a bare <span> instead — the previous fallback
+    # (clean_text(cells[1]) when content_children is empty) only covered a
+    # span with NO nested table alongside it. PSD2 Annex I items 3/4
+    # (32015L2366) have a lead <span> immediately followed by their own
+    # nested (a)/(b)/(c) point tables — content_children was non-empty
+    # (it found the tables), so that fallback never triggered and the span
+    # was silently dropped since the walk below didn't look for "span" at
+    # all. Now included in the same walk as <p>/<div>, so a lead span with
+    # sibling tables is treated as this point's own lead text, exactly like
+    # a lead <p> would be.
+    # Amendment articles (e.g. DORA Art 59-61 quoting EMIR/CRA Regulation
+    # text) wrap the actual replacement text in a direct <div id="NNN.NNN">
+    # sibling instead of a <p> — that id coincidentally matches the amended
+    # document's own paragraph numbering, not this document's (see core.py's
+    # recursive=False fix for the same collision), so its text must still be
+    # collected here. A trailing <p class="oj-note"> is the footnote's own
+    # citation text, not part of the substantive point — excluded.
+    # recursive=False throughout: a sub-point's own content cell might have
+    # further nesting still, handled by the recursive parse_point_table call
+    # below, not by accidentally slurping grandchild text/tables here.
+    #
+    # <p>/<div> before the first nested <table> are the point's own lead
+    # text; anything after are a closing sentence (e.g. DORA Art 20(1)(a): a
+    # lead clause, then (i)/(ii)/(iii), then "When developing those draft
+    # regulatory technical standards, ..."). Found via adversarial audit
+    # (2026-07-07) — treating all content_children as one flat list glued
+    # the closing sentence onto the lead regardless of the table between
+    # them, same root cause as core.py's paragraph-level fix.
+    content_children = cells[1].find_all(["p", "div", "span", "table"], recursive=False)
+    lead_parts, trailing_parts = [], []
+    seen_table = False
+    for child in content_children:
+        if child.name == "table":
+            seen_table = True
+            continue
+        if child.name == "p" and child.get("class") and "oj-note" in child["class"]:
+            continue
+        (trailing_parts if seen_table else lead_parts).append(clean_text(child))
+    text = " ".join(t for t in lead_parts if t) if content_children else clean_text(cells[1])
+    trailing_text = " ".join(t for t in trailing_parts if t)
+
+    sub_points = [
+        parse_point_table(sub_table, point_id, dash_index=i + 1)
+        for i, sub_table in enumerate(cells[1].find_all("table", recursive=False))
+    ]
+
+    return Point(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text)
+
+
+def parse_points(paragraph_div, paragraph_id):
+    """Parse every lettered/numbered point <table> directly under the paragraph.
+
+    Usually a single run of tables. Some paragraphs (e.g. secondary-legislation
+    32025R1142 Art 6(1): a main (a)/(b)/(c) list, then a sentence — "For the
+    purposes of ... point (b)(ii), ... shall mean any of the following:" —
+    then its OWN (a)/(b)/(c) list) contain two separate point-list "runs"
+    split by an intervening <p>. Flattening both runs into one id-space
+    collided identical printed keys ("point_a" twice) — found via QA wave 4
+    fan-out (2026-07-08).
+
+    A later run only gets its ids (not its printed `key`, which always stays
+    the literal letter/number per the citation-ID grammar) disambiguated with
+    a group suffix when its keys actually collide with an earlier run's.
+    DORA Art 36(1) has the same two-run shape (a lead list, a bridging
+    sentence, then a second list) but with non-colliding key alphabets
+    (a/b, then i/ii/iii/iv) — those ids were already unique and must stay
+    untouched, or every downstream reference/citation to them silently
+    breaks and from-scratch reproducibility is lost for no reason.
+    """
+    runs, current_run = [], []
+    for child in paragraph_div.find_all(["p", "table"], recursive=False):
+        if child.name == "table":
+            if not is_data_table(child):
+                current_run.append(child)
+            continue
+        if current_run:
+            runs.append(current_run)
+            current_run = []
+    if current_run:
+        runs.append(current_run)
+
+    points = []
+    used_keys = set()
+    for run_index, run in enumerate(runs):
+        # dash_index=i+1 matters when a run's points are themselves
+        # top-level dash bullets with no letter/number at all (e.g. GDPR
+        # Art 53(1): 4 unlettered "—" items directly under the paragraph,
+        # not nested under a lettered/numbered parent) — found via the
+        # generic-invariants test suite (2026). Harmless for lettered/
+        # numbered points, which ignore dash_index entirely. Same
+        # enumerate-based indexing already used for nested sub_points.
+        run_points = [
+            parse_point_table(table, paragraph_id, dash_index=i + 1)
+            for i, table in enumerate(run)
+        ]
+        if run_index > 0 and any(pt.key in used_keys for pt in run_points):
+            run_paragraph_id = f"{paragraph_id}.grp{run_index}"
+            run_points = [
+                parse_point_table(table, run_paragraph_id, dash_index=i + 1)
+                for i, table in enumerate(run)
+            ]
+        points.extend(run_points)
+        used_keys.update(pt.key for pt in run_points)
+    return points

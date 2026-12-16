@@ -1,0 +1,74 @@
+{
+  "document": {
+    "jurisdiction": "UK",
+    "id": "uksi/2017/752",
+    "title": "The Payment Services Regulations 2017",
+    "type": "secondary"
+  },
+  "articles": [
+    {
+      "id": "regulation-15",
+      "number": "15",
+      "label": "regulation 15",
+      "title": "Supplementary provisions",
+      "paragraphs": [
+        {
+          "id": "regulation-15",
+          "number": "",
+          "label": "regulation 15",
+          "text": "Regulations 7 to 12 apply to registration as a small payment institution as they apply to authorisation as a payment institution as if—",
+          "points": [
+            {
+              "id": "regulation-15-a",
+              "key": "a",
+              "label": "regulation 15(a)",
+              "text": "references to authorisation were references to registration;"
+            },
+            {
+              "id": "regulation-15-b",
+              "key": "b",
+              "label": "regulation 15(b)",
+              "text": "in regulation 7 (imposition of requirements), paragraph (4) were omitted;"
+            },
+            {
+              "id": "regulation-15-c",
+              "key": "c",
+              "label": "regulation 15(c)",
+              "text": "in regulation 8 (variation at request of authorised payment institution)—",
+              "sub_points": [
+                {
+                  "id": "regulation-15-c-i",
+                  "key": "i",
+                  "label": "regulation 15(c)(i)",
+                  "text": "for “an authorised payment institution” there were substituted “ small payment institution ”; and"
+                },
+                {
+                  "id": "regulation-15-c-ii",
+                  "key": "ii",
+                  "label": "regulation 15(c)(ii)",
+                  "text": "for “provided that” to the end there were substituted— provided that the FCA is satisfied that the conditions set out in regulation 14(4) to (11) are being or are likely to be met and that the monthly average over any period of 12 months of the total amount of payment transactions executed by the institution, including any of its agents in the United Kingdom, continues not to exceed 3 million euros (“the financial limit”). ;"
+                }
+              ]
+            },
+            {
+              "id": "regulation-15-d",
+              "key": "d",
+              "label": "regulation 15(d)",
+              "text": "in regulation 10(1) (cancellation of authorisation) for sub-paragraph (e) there were substituted— (e) the person does not meet, or is unlikely to meet, any of the conditions set out in regulation 14(4) to (11) (conditions for registration as small payment institution) or the financial limit referred to in regulation 8 or does not inform the FCA of a major change in circumstances which is relevant to its meeting those conditions or that requirement, as required by regulation 37 (duty to notify change in circumstance); ; and"
+            },
+            {
+              "id": "regulation-15-e",
+              "key": "e",
+              "label": "regulation 15(e)",
+              "text": "in regulation 12(1) (variation of authorisation on FCA's own initiative) for sub-paragraph (a) there were substituted— (a) the person does not meet, or is unlikely to meet, any of the conditions set out in regulation 14(4) to (11) or the financial limit referred to in regulation 8; ."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "annexes": [],
+  "definitions": [],
+  "explanatory_notes": [],
+  "check_uk_document": []
+}

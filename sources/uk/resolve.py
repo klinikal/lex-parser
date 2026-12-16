@@ -1,0 +1,187 @@
+"""Resolve a legislation.gov.uk URL or bare id to its data.xml endpoint.
+
+No network calls — pure string/regex logic, fully unit-testable, mirroring
+sources/eu/resolve.py.
+
+UK legislation ids are {type}/{year}/{number}, e.g. uksi/2017/752 (a
+statutory instrument) or ukpga/2000/8 (a public general act). Everything
+after that in a URL is a fragment path (/regulation/2, /schedule/1,
+/contents) and is discarded: we always fetch the whole instrument. Fetching
+a fragment would silently produce incomplete JSON, which is worse than
+refusing.
+
+A point-in-time date (YYYY-MM-DD) is kept, from a URL segment or the `date`
+argument, and selects the version in force on that day. No date means the
+current text. A date in the future is refused: legislation.gov.uk answers it
+with 200 and today's text, which would be recorded as a version that does not
+exist yet.
+
+`/enacted` and `/made` select an original version that is not modelled here,
+so they are refused rather than discarded like other fragment paths (which
+would hand back today's text). Dates are strictly YYYY-MM-DD: any other
+date-like URL segment is refused for the same reason.
+"""
+
+import re
+from datetime import date as _date
+from urllib.parse import urlparse
+
+BASE = "https://www.legislation.gov.uk"
+_ALLOWED_HOSTS = {"legislation.gov.uk", "www.legislation.gov.uk"}
+
+# Document classes published on legislation.gov.uk. Not exhaustive by design
+# — only classes we are willing to claim support for. v0.2 is validated
+# against uksi and ukpga only (see the spec); the rest are accepted because
+# they share the CLML body structure, but are unclaimed and untested.
+_TYPES = (
+    "ukpga|ukla|uksi|ukcm|ukmo|uksro|"      # UK-wide
+    "asp|ssi|asc|anaw|mwa|wsi|"             # Scotland, Wales
+    "nia|aosp|aep|apgb|aip|nisi|nisr|nir|mnia"  # NI, historic
+)
+
+_REF_RE = re.compile(
+    r"(?:^|/)(?P<type>" + _TYPES + r")/(?P<year>\d{4})/(?P<number>\d+)(?=/|$)",
+    re.IGNORECASE,
+)
+
+# The bare "type/year/number" id form — nothing before or after. Anything
+# that does NOT fully match this is, by definition, URL-shaped (it has a
+# scheme, a "//" or "www." host prefix, a bare host with no scheme, extra
+# path segments, etc.) and MUST clear the host check below. These two
+# categories are exhaustive by construction — there is no third shape that
+# skips both the bare-id fullmatch and the URL host check.
+_BARE_ID_RE = re.compile(
+    r"^(?P<type>" + _TYPES + r")/(?P<year>\d{4})/(?P<number>\d+)(?:@(?P<date>\S*))?$",
+    re.IGNORECASE,
+)
+
+
+class UnresolvableReference(Exception):
+    """Raised when a reference/URL doesn't look like UK legislation."""
+
+
+def _valid_date(value: str) -> str:
+    try:
+        # fromisoformat alone also accepts 20200101 and 2020-W01-1.
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError(value)
+        parsed = _date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise UnresolvableReference(f"{value!r} is not a YYYY-MM-DD date") from None
+    if parsed > _date.today():
+        raise UnresolvableReference(
+            f"{value} is in the future — there is no such version yet "
+            "(legislation.gov.uk would answer with the current text)"
+        )
+    return value
+
+
+_FRAGMENT_WORDS = {
+    "regulation", "section", "article", "rule", "schedule", "part", "chapter",
+    "paragraph", "contents", "introduction",
+}
+_ARG_RE = re.compile(r"\d{1,4}[A-Za-z]{0,2}|[A-Za-z]")
+
+
+def _path_date(reference: str, tail: str) -> str | None:
+    """Validate what follows the type/year/number id; return its date, if any.
+
+    Fails closed: only `[fragment] [YYYY-MM-DD] [data.xml]` is accepted, where
+    a fragment is a known word with arguments (regulation/5/1, schedule/1).
+    Anything else — a version word (enacted, made, prospective), a malformed
+    or second date, or a query string — would otherwise be discarded and the
+    current text recorded as if it were what the caller asked for.
+    """
+    path, _, rest = tail.partition("#")[0].partition("?")
+    if rest:
+        raise UnresolvableReference(f"{reference!r}: query strings are not supported ({rest!r})")
+    segments = [s for s in path.split("/") if s]
+    found = None
+    after_fragment = False
+    for position, segment in enumerate(segments):
+        lowered = segment.lower()
+        if lowered in ("enacted", "made"):
+            raise UnresolvableReference(
+                f"{reference!r} asks for the original ({segment}) version, which is "
+                "not supported — it would otherwise be recorded as the current text"
+            )
+        if found is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", segment):
+            found = segment
+        elif lowered == "data.xml" and position == len(segments) - 1:
+            pass
+        elif found is None and (lowered in _FRAGMENT_WORDS or (after_fragment and _ARG_RE.fullmatch(segment))):
+            after_fragment = True
+        else:
+            raise UnresolvableReference(
+                f"{reference!r}: unrecognised path segment {segment!r} — expected a "
+                "fragment (regulation/5, schedule/1) and/or one YYYY-MM-DD date"
+            )
+    return found
+
+
+def resolve(reference: str, date: str | None = None) -> tuple[str, str]:
+    """Return (data_url, slug) for a UK legislation reference.
+
+    Accepts a full URL (with or without scheme, www, trailing slash, or a
+    fragment path), or a bare "type/year/number" id. `date` (YYYY-MM-DD), or
+    a date segment in the URL, selects the version in force on that day; the
+    slug then carries it as "<type>-<year>-<number>@<date>".
+    """
+    if not reference or not reference.strip():
+        raise UnresolvableReference("empty reference")
+
+    ref = reference.strip()
+    if "eur-lex.europa.eu" in ref.lower():
+        raise UnresolvableReference(
+            f"{reference!r} is a EUR-Lex reference — use sources.eu.resolve instead"
+        )
+
+    bare_match = _BARE_ID_RE.match(ref)
+    ref_date = None
+    if bare_match:
+        match = bare_match
+        ref_date = match.group("date")
+    else:
+        # Not a bare id, so this is URL-shaped input by construction (see
+        # _BARE_ID_RE above) and must actually be on legislation.gov.uk —
+        # otherwise the type/year/number pattern could match anywhere
+        # inside an unrelated URL (a product page, a protocol-relative
+        # link, a bare host with no scheme) and silently fetch the wrong
+        # document.
+        if ref.startswith("//"):
+            candidate = f"https:{ref}"
+        elif "://" in ref:
+            candidate = ref
+        else:
+            candidate = f"https://{ref}"
+
+        parsed = urlparse(candidate)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme.lower() not in ("http", "https") or host not in _ALLOWED_HOSTS:
+            raise UnresolvableReference(
+                f"{reference!r} is not a legislation.gov.uk URL"
+            )
+
+        match = _REF_RE.search(candidate)
+        if not match:
+            raise UnresolvableReference(
+                f"{reference!r} is not a recognised UK legislation reference "
+                "(expected e.g. 'uksi/2017/752' or a legislation.gov.uk URL)"
+            )
+
+    doc_type = match.group("type").lower()
+    year = match.group("year")
+    number = match.group("number")
+
+    slug = f"{doc_type}-{year}-{number}"
+    if not bare_match:
+        ref_date = _path_date(reference, candidate[match.end():])
+    if ref_date and date and ref_date != date:
+        raise UnresolvableReference(
+            f"{reference!r} names {ref_date} but date={date!r} was also given"
+        )
+    date = date or ref_date
+    if date is None:
+        return f"{BASE}/{doc_type}/{year}/{number}/data.xml", slug
+    date = _valid_date(date)
+    return f"{BASE}/{doc_type}/{year}/{number}/{date}/data.xml", f"{slug}@{date}"

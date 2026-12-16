@@ -1,0 +1,23 @@
+{
+  "annexes": [
+    {
+      "id": "schedule-1",
+      "parts": [
+        {
+          "items": [
+            {"id": "schedule-1-paragraph-1", "text": "Ungrouped first."},
+            {"id": "schedule-1-wrapper", "text": "Bare lead-in—"},
+            {"id": "schedule-1-paragraph-2", "text": "Grouped second."},
+            {"id": "schedule-1-paragraph-3", "text": "Ungrouped third."}
+          ]
+        },
+        {
+          "items": [
+            {"id": "schedule-1-paragraph-4", "text": "Second part."}
+          ]
+        }
+      ]
+    }
+  ],
+  "check_uk_document": []
+}

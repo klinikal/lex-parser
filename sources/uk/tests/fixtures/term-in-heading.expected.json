@@ -1,0 +1,16 @@
+{
+  "document": {
+    "jurisdiction": "UK"
+  },
+  "definitions": [
+    {
+      "term": "The applicable period",
+      "citation_id": "term-the-applicable-period"
+    },
+    {
+      "term": "non-qualifying income",
+      "citation_id": "term-non-qualifying-income"
+    }
+  ],
+  "check_uk_document": []
+}

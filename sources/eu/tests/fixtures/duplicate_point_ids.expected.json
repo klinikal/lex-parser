@@ -1,0 +1,122 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "6",
+      "id": "art_6",
+      "title": "Policies and procedures on conflicts of interest in the context of personal transactions",
+      "paragraphs": [
+        {
+          "id": "006.001",
+          "number": "1",
+          "text": "Conflict of interest policies and procedures shall ensure that transactions resulting in a position in or exposure to a crypto-asset effected by or on behalf of a connected person are subject to close scrutiny and monitoring where at least one of the following criteria are met:",
+          "points": [
+            {
+              "id": "006.001.point_a",
+              "key": "a",
+              "text": "the connected person is acting outside the scope of the activities that the connected person carries out in its professional capacity;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 6(1)(a)",
+              "amendments": []
+            },
+            {
+              "id": "006.001.point_b",
+              "key": "b",
+              "text": "the transaction is carried out for the account of any of the following persons:",
+              "sub_points": [
+                {
+                  "id": "006.001.point_b.point_i",
+                  "key": "i",
+                  "text": "the connected person;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 6(1)(b)(i)",
+                  "amendments": []
+                },
+                {
+                  "id": "006.001.point_b.point_ii",
+                  "key": "ii",
+                  "text": "any person with whom a connected person has a family relationship or close links as referred to in Article 3(1), point (31), of Regulation (EU) 2023/1114;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 6(1)(b)(ii)",
+                  "amendments": []
+                },
+                {
+                  "id": "006.001.point_b.point_iii",
+                  "key": "iii",
+                  "text": "a person from whom the connected person can expect to obtain a direct or indirect material advantage linked to the outcome of the transaction, other than a fee or a commission for the execution of the transaction.",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 6(1)(b)(iii)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 6(1)(b)",
+              "amendments": []
+            },
+            {
+              "id": "006.001.grp1.point_a",
+              "key": "a",
+              "text": "the spouse of the connected person or any partner of that person considered by national law as equivalent to a spouse;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 6(1)(a)",
+              "amendments": []
+            },
+            {
+              "id": "006.001.grp1.point_b",
+              "key": "b",
+              "text": "a dependent child or stepchild of the connected person;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 6(1)(b)",
+              "amendments": []
+            },
+            {
+              "id": "006.001.grp1.point_c",
+              "key": "c",
+              "text": "any other relative of the connected person who has shared the same household as that person for at least 1 year during the 5 years preceding the date of the personal transaction concerned.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 6(1)(c)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "For the purposes of the first subparagraph, point (b)(ii), person with whom a connected person has a family relationship shall mean any of the following:",
+          "terms_used": [],
+          "label": "Article 6(1)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 6",
+      "amendments": [],
+      "ordinal": 6,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

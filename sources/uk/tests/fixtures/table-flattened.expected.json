@@ -1,0 +1,87 @@
+{
+  "document": {
+    "jurisdiction": "UK",
+    "id": "uksi/2017/752",
+    "title": "The Payment Services Regulations 2017",
+    "type": "secondary"
+  },
+  "articles": [],
+  "annexes": [
+    {
+      "id": "schedule-3",
+      "number": "3",
+      "label": "Schedule 3",
+      "title": "Capital requirements",
+      "roman": null,
+      "data_table": null,
+      "parts": [
+        {
+          "title": "Initial capital",
+          "label": "Schedule 3, Part 1",
+          "trailing_text": "",
+          "items": [
+            {
+              "id": "schedule-3-paragraph-1",
+              "key": "1",
+              "label": "Schedule 3, Part 1, paragraph 1",
+              "text": "For the purposes of this Part, “initial capital” comprises one or more of the items specified in Article 26(1)(a) to (e) of the capital requirements regulation."
+            },
+            {
+              "id": "schedule-3-paragraph-2",
+              "key": "2",
+              "label": "Schedule 3, Part 1, paragraph 2",
+              "text": "",
+              "sub_points": [
+                {
+                  "id": "schedule-3-paragraph-2-1",
+                  "key": "1",
+                  "label": "Schedule 3, Part 1, paragraph 2(1)",
+                  "text": "The amount of initial capital referred to in regulations 6(3) (conditions for authorisation) and 22(1)(a) (capital requirements) is the amount specified in the second column of the table, corresponding to the payment services provided or to be provided as specified in the first column."
+                },
+                {
+                  "id": "schedule-3-paragraph-2-2",
+                  "key": "2",
+                  "label": "Schedule 3, Part 1, paragraph 2(2)",
+                  "text": "Where payment services in more than one row of the table are provided or to be provided, the amount of initial capital is the greater of the corresponding amounts in the second column.",
+                  "trailing_text": "Payment services | Initial capital requirement (euros) | Services specified in paragraph 1(h) of Schedule 1 | None | Services specified in paragraph 1(f) of Schedule 1 (money remittance) | 20,000 | Services specified in paragraph 1(g) of Schedule 1 (payment initiation services) | 50,000 | Services specified in paragraph 1(a) to (e) of Schedule 1 | 125,000 |"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "schedule-9",
+      "number": "9",
+      "label": "Schedule 9",
+      "title": "Revocations",
+      "roman": null,
+      "data_table": [
+        [
+          "Instrument revoked",
+          "Extent of revocation"
+        ],
+        [
+          "The Payment Services Regulations 2009",
+          "All of the Regulations except regulation 126 and Schedule 6 (amendments to primary and secondary legislation)"
+        ],
+        [
+          "The Financial Services and Markets Act 2000 (Regulated Activities) (Amendment) Order 2014",
+          "Articles 12 (amendment of the Payment Services Regulations 2009), 13 (saving of section 51 of the Consumer Credit Act 1974) and 19(4) (amendment of the Financial Services and Markets Act 2000 (Regulated Activities) (Amendment) (No.2) Order 2013)"
+        ]
+      ],
+      "parts": [
+        {
+          "title": null,
+          "label": "Schedule 9",
+          "trailing_text": "",
+          "items": []
+        }
+      ]
+    }
+  ],
+  "definitions": [],
+  "explanatory_notes": [],
+  "check_uk_document": []
+}

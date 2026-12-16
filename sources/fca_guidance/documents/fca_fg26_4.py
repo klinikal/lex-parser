@@ -1,0 +1,35 @@
+"""fca-fg26-4: one document of the registry (see documents/__init__.py)."""
+
+from sources.fca_guidance import scheme_fg26_4
+from sources.fca_guidance.documents._model import GuidanceDocument
+
+DOCUMENT = GuidanceDocument(
+    slug="fca-fg26-4",
+    reference="FG26/4",
+    title="FG26/4: Material Third Party Reporting",
+    doc_type="finalised_guidance",
+    pdf_url="https://www.fca.org.uk/publication/finalised-guidance/fg26-4.pdf",
+    # FG26/4 has no publication page of its own; the PS26/2 page hosts and links the PDF (read 2026-11-22),
+    # so it is the landing page, as for FG17/6
+    landing_url="https://www.fca.org.uk/publications/policy-statements/ps26-2-operational-incident-third-party-reporting",
+    # the PDF prints "March 2026"; no day is printed anywhere
+    published="2026-03-01",
+    applies_from="2027-03-18",
+    applies_note="The material third party reporting rules that this guidance supports come into force on 18 March 2027 "
+                 "(PS26/2 1.15). Not yet applicable.",
+    status="published",
+    status_as_of="2026-11-22",
+    version="March 2026",
+    numbered_paragraphs=63,
+    layout=scheme_fg26_4.LAYOUT,
+    scheme=scheme_fg26_4.SCHEME,
+    not_modelled=(
+        "cover (p1) and contents (p2)",
+    ),
+)
+
+# Options for the advisory landing check (tests/test_landing.py): what the printing needs declared.
+# the field ids of the notification template tables (s-23: "1.01" ...) and the (a)-(h) limbs of 3.4, 3.5,
+# 3.13, 3.16 are text inside their unit
+LANDING = dict(declared_lists=("s-23.u1:1.01", "s-23.u1:2.01", "s-23.u1:3.01", "s-23.u1:4.01", "s-23.u1:5.01",
+                             "p3.4:(a)", "p3.5:(a)", "p3.13:(a)", "p3.16:(a)"))

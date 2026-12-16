@@ -1,0 +1,81 @@
+"""The mapping-level invariant: source tree in, served units out.
+
+Text can be present in lagen.nu's tree and absent from what the gateway
+served, with every count reconciling. This is the check that catches it, and — as sources/se/tests/test_verify_pdf.py
+insists for the PDF check — it has to be shown catching a loss, because a
+checker that reports nothing is indistinguishable from one that does nothing.
+"""
+
+from common.invariants import check_se_document
+from gateway.adapters import se as se_adapter
+from sources.se.export import to_json
+
+ARTIFACT = {
+    "structure": [
+        {"type": "ingress", "children": [{"type": "stycke", "text": ["Finansinspektionen föreskriver följande."]}]},
+        {"type": "rubrik", "text": ["Tillämpningsområde"]},
+        {"type": "paragraf", "id": "P1", "ordinal": "1", "beteckning": "1 §",
+         "children": [
+             {"type": "stycke", "id": "P1S1", "text": ["Dessa föreskrifter gäller ", {"predicate": "dcterms:references", "text": "FFFS 2007:17", "uri": "x"}, "."]},
+             {"type": "allmanna_rad", "id": "AR1", "text": ["Allmänna råd"],
+              "children": [{"type": "stycke", "id": "AR1S1", "text": ["Bolaget bör dokumentera."]}]},
+         ]},
+        {"type": "rubrik", "text": ["Bilaga 1 Ansökan"]},
+        {"type": "lista", "children": [{"type": "punkt", "text": ["Organisationsnummer."]}]},
+        {"type": "tabell", "children": [{"type": "rad", "cells": [["Fält", "Värde"]]}]},
+        {"type": "redaktionell", "text": ["Har upphävts genom FFFS 2020:1."]},
+    ],
+    "amendments": [{"content": [{"type": "stycke", "text": ["Dessa föreskrifter träder i kraft den 1 juli 2020."]}]}],
+}
+
+
+def _served(data, document_id="fffs/2020:1"):
+    """Flatten an export exactly as the gateway would, without touching disk."""
+    original = se_adapter.document
+    se_adapter.document = lambda _id: data
+    try:
+        return se_adapter.provisions(document_id)
+    finally:
+        se_adapter.document = original
+
+
+def test_a_faithful_mapping_is_proved_clean():
+    data = to_json(ARTIFACT, "fffs/2020:1")
+    assert check_se_document(ARTIFACT, _served(data)) == []
+
+
+def test_every_kind_of_loss_is_named():
+    """Drop each vessel the gateway reads from in turn; each must be reported.
+    These are the three real losses (guidance inside a provision, the trailing
+    form annex, a provision-less body/preamble) plus the transitional notes."""
+    data = to_json(ARTIFACT, "fffs/2020:1")
+
+    lost_guidance = dict(data, articles=data["articles"][:1])  # drop the nested allmänna råd
+    assert any("Bolaget bör dokumentera" in p for p in check_se_document(ARTIFACT, _served(lost_guidance)))
+
+    lost_annex = dict(data, annexes=[])
+    problems = check_se_document(ARTIFACT, _served(lost_annex))
+    assert any("Organisationsnummer" in p for p in problems)
+    assert any("Fält | Värde" in p for p in problems), "a table row's cells are text too"
+
+    lost_preamble = dict(data, preliminary="")
+    assert any("föreskriver följande" in p for p in check_se_document(ARTIFACT, _served(lost_preamble)))
+
+    lost_notes = dict(data, explanatory_notes="")
+    assert any("träder i kraft" in p for p in check_se_document(ARTIFACT, _served(lost_notes)))
+
+
+def test_a_document_serving_nothing_is_loud():
+    problems = check_se_document(ARTIFACT, [])
+    assert problems[0] == "document serves NO units at all"
+    assert len(problems) > 1
+
+
+def test_editorial_notes_are_an_explicit_named_exclusion():
+    """lagen.nu's own "Har upphävts genom ..." notes are not the instrument's
+    text. They are excluded by NAME in common/invariants.py, never by a type
+    filter inside a walker — a quiet filter is how the first loss hid."""
+    data = to_json(ARTIFACT, "fffs/2020:1")
+    served = _served(data)
+    assert not any("Har upphävts" in u["text"] for u in served)
+    assert check_se_document(ARTIFACT, served) == []

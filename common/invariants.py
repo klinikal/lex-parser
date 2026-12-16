@@ -1,0 +1,1965 @@
+"""Mechanical completeness checks for a parsed UK document.
+
+CLML states its own provision count in the root NumberOfProvisions
+attribute and gives every provision a stable id, which together let us
+*prove* a parse lost nothing rather than sampling it. That is why the UK
+side has no LLM QA fan-out equivalent to the EU one.
+
+BUT structural completeness (right counts, right ids) is not the same as
+textual completeness. Ten real content bugs surfaced while building this
+parser and every one of them was invisible to a count — the object graph
+was correct while the text underneath it was wrong or missing (a quoted
+provision's number glued onto its body text; a whole schedule's content
+sitting in a <P> nothing looked at). Invariants 6 and 7 below exist because
+of that, and matter more than 1-5.
+
+WHAT THIS DOES AND DOES NOT PROVE — read this before trusting a clean run.
+
+Structural (1, 2, 4, 5): exact and complete within their own scope. 1 and
+2 both have one confirmed real blind spot each, documented at their call
+sites: 1 can't see a provision id collision hiding inside the same total
+count, and 2's set-based id check can't see one of two source elements
+sharing an id being dropped when its twin survives (uksi/2011/99,
+confirmed real — see _id_map).
+
+Textual (6a/6b together, 7): two directions, each incomplete alone, and
+even together they do NOT prove "identical to source" — only "no invented
+words" (6a) and "no dropped run of words" (6b) for a node's OWN text
+(the subtree scope each function's docstring defines), plus "no wholly
+silent unit" (7). Concretely, this harness CANNOT catch:
+
+  - A word-for-word SUBSTITUTION where every substitute word ALSO happens
+    to exist elsewhere in the same subtree: 6a only checks that output
+    words exist somewhere in source (it would find the substitute words
+    too, just not where they really came from), and 6b only checks that
+    source words appear somewhere in output (the swapped-out real words
+    would then look "covered" by an unrelated occurrence elsewhere). A
+    genuinely invented word not present anywhere in the subtree is still
+    caught by 6a; a genuinely dropped word not duplicated anywhere else in
+    the subtree is still caught by 6b. Only the specific case of a same-
+    subtree word swap can slip both checks at once.
+  - Any corruption landing entirely on a ';'/'|' boundary — deliberately
+    untracked on both sides (see _WORD_RE): there is no character-level
+    way to tell an inserted list/table separator from a genuine one
+    already in the prose.
+  - AnnexPart-level trailing_text with no id-bearing source element behind
+    it (a bare stray <P> with no id) — invariant 7 proves such content
+    isn't wholly silent, but 6a/6b have nothing to compare its wording
+    against.
+  - Corruption inside a node whose id collides with another source
+    element's (see _id_map): the "any candidate" tolerance is proven safe
+    against an unrelated decoy (see the duplicate-id test), but two
+    colliding elements with SIMILAR content could in principle mask a
+    small defect against each other. Not observed in any cached document;
+    flagged here as a residual, not a fixed limit.
+
+Every one of the above is a genuine, currently-undetectable gap, not a
+hedge — do not read a clean check_uk_document() run as "byte-identical to
+source", only as "no invention, no dropped run, and no wholly silent
+unit, that this specific set of checks knows how to look for".
+
+Returns a list of human-readable problems rather than raising, so a caller
+can report every failure at once instead of one per run.
+"""
+
+import re
+from bisect import bisect_right
+from collections import Counter
+
+from common.narrative_pdf import tidy
+from common.narrative import (
+    SPACED_DASH, _slug, join_pieces, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
+)
+
+from sources.uk.amendments import build_commentary_index
+from sources.uk.clml import (  # _para_children is the parser's own container splice, reused so both read a provision the same way
+    UNRESOLVED_CHARACTER_ATTR,
+    _child_provisions,
+    _para_children,
+    _para_container_tag,
+    _schedule_number,
+    _stray_prose,
+    _text,
+    dup_id,
+    provision_wrappers,
+    source_id_of,
+    source_ids,
+)
+from sources.uk.definitions import definition_body, is_real_definition
+
+NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
+
+# Elements whose id we expect to find in the output. Deliberately excludes
+# commentary ids (c...), term ids (term-...) and change ids (key-...):
+# those are annotations, not provisions.
+_PROVISION_TAGS = {f"{NS}P1", f"{NS}P2", f"{NS}P3", f"{NS}P4", f"{NS}P5"}
+
+_WHITESPACE_RE = re.compile(r"\s+")
+
+# sources.uk.amendments._render_text deliberately inserts two separator
+# characters that are NOT present in the source: "|" after table cells and
+# ";" after list items — real content sometimes already ends the same way
+# (a genuine trailing semicolon in ordinary prose, "...such applications;"),
+# and there is no character-level way to tell the two apart (both render
+# identically). So this treats ';' and '|' as WORD BOUNDARIES on both the
+# source and the output side of the comparison — never deleted, just never
+# required to line up either. That is symmetric (it can't manufacture a
+# false match, since both sides lose the same information) and resolves the
+# ambiguity the corresponding character-strip approach could not (see the
+# task report for the false-positive run that using a strip-not-boundary
+# approach produced on real documents).
+_WORD_RE = re.compile(r"[^\s;|]+")
+
+_PROVISION_LOCALNAMES = {"P1", "P2", "P3", "P4", "P5"}
+
+# A provision's own <Pnumber> is a sibling of its PNpara, not part of its
+# text — the parser never includes it in text/trailing_text (its value goes
+# to the `number`/`key` field instead), so the reference render must not
+# render it either, or its digit/letter glues onto whatever text happens to
+# follow it with no natural separator (real: a P2's own Pnumber "2"
+# followed immediately by its P2para's "In these Regulations—", which the
+# parser correctly keeps as separate "number" and "text" but a naive
+# render would show as source token "2In").
+_SKIP_LOCALNAMES = {"Pnumber"}
+
+# sources.uk.amendments._render_text always inserts a dedicated separator
+# character after a table cell (" |") — never present in source. _WORD_RE
+# treats it as a boundary, so the reference render only needs to force a
+# plain word-boundary SPACE at this tag, not reproduce the exact
+# punctuation, for the two sides to tokenize the same way. Without this, a
+# source that itself ends a cell with adjacent punctuation and nothing
+# else — real: a table cell's own text ending "...2012." immediately
+# followed by a sibling <AppendText>.</AppendText> with no separating
+# tail — renders as ONE glued reference token ("2012..") against an output
+# that the inserted "|" splits into two ("2012." + "."), which fails the
+# subsequence check despite carrying identical words.
+_SEPARATED_LOCALNAMES = {"td", "th"}
+
+# A <ListItem> gets the same treatment, EXCEPT the real renderer only
+# inserts its ";" separator when the item's own text isn't already
+# terminated (see sources.uk.amendments._LIST_ITEM_ALREADY_TERMINATED_RE)
+# — real: "...Regulations 2017." followed by a sibling
+# <AppendText>.</AppendText>, where forcing a boundary space here would
+# make the reference expect "2017. ." while the real renderer (correctly
+# not doubling the "." with a synthetic ";") produces "2017..". This must
+# mirror that condition exactly, or a genuinely already-terminated item
+# reads as node-gluing corruption that isn't there.
+_LIST_ITEM_LOCALNAMES = {"ListItem"}
+_LIST_ITEM_ALREADY_TERMINATED_RE = re.compile(r"[.,;:]\s*$|;\s*(or|and)\s*$", re.IGNORECASE)
+
+# The following four sets/regex, and _emit_ref, are an independent
+# reimplementation of sources.uk.amendments._emit's fragment-boundary rule —
+# NOT imported, to keep common/ independent of sources/uk/ (the reverse
+# dependency direction the rest of this codebase uses), but must stay
+# behaviourally IDENTICAL to it: this reference render exists specifically
+# so a regression in the real renderer's spacing logic still produces a
+# source reference that requires the separator it dropped. See
+# sources/uk/amendments.py's own comments for the real documents each one
+# was found against; duplicated here only where the reasoning differs.
+_ATTACHES_TO_PRECEDING = set(").,;:!?”’\"'—")
+_ATTACHES_TO_FOLLOWING = set("(“‘\"'")
+_ELLIPSIS_RE = re.compile(r"^\.{2,}")
+
+
+def _emit_ref(parts, text):
+    """See sources.uk.amendments._emit — identical rule, reimplemented."""
+    if not text:
+        return
+    attaches_to_preceding = text[0] in _ATTACHES_TO_PRECEDING and not _ELLIPSIS_RE.match(text)
+    if (
+        parts
+        and parts[-1]
+        and not parts[-1][-1].isspace()
+        and parts[-1][-1] not in _ATTACHES_TO_FOLLOWING
+        and not text[0].isspace()
+        and not attaches_to_preceding
+    ):
+        parts.append(" ")
+    parts.append(text)
+
+
+def _reference_render(element) -> str:
+    """Reconstruct the text `element`'s subtree SHOULD render to, applying
+    the same fragment-boundary spacing rule the real renderer uses (see
+    _emit_ref) to every child uniformly, skipping a provision's own
+    Pnumber entirely (see _SKIP_LOCALNAMES). This is the ground truth
+    invariant 6 checks the actual parsed text against.
+
+    An id-BEARING nested provision always gets a forced boundary space on
+    both sides — real output never actually concatenates its text into a
+    sibling's (it always becomes a separate Paragraph/Point via
+    lead_and_trailing_text/_child_provisions, which excludes it from this
+    element's own text entirely), so a hard boundary is always a safe
+    assumption for it, unlike every other child here, which only gets
+    `_emit_ref`'s generic collision check. This function alone walks the
+    FULL source subtree regardless of id (it is the superset check), so it
+    is the one place that must assume this on its own — real: a repealed
+    placeholder body ". . . . ." (space-separated dots, not the tight
+    "..." _ELLIPSIS_RE already handles) as an id-bearing nested P3,
+    immediately after a lead sentence ending "and—", would otherwise glue
+    into one token ("and—.") the real, structurally separate output never
+    produces.
+
+    An id-LESS nested provision (quoted, inside a BlockAmendment) is
+    treated exactly like the real renderer treats it: its own "(n) "
+    marker prepended, then generic collision detection only, no forced
+    boundary — because that IS how the real renderer's own provision
+    branch treats it (sources.uk.amendments._render_text never sees an
+    id-bearing provision inside a generic recursive walk; only a quoted
+    one, exactly the shape a BlockAmendment wraps).
+    """
+    parts = []
+    if element.text:
+        _emit_ref(parts, element.text)
+    for child in element:
+        local = child.tag.split("}")[-1]
+        if local in _SKIP_LOCALNAMES:
+            pass
+        elif local in _PROVISION_LOCALNAMES and child.get("id"):
+            _emit_ref(parts, " ")
+            _emit_ref(parts, _reference_render(child))
+            _emit_ref(parts, " ")
+        elif local in _PROVISION_LOCALNAMES:
+            marker = _quoted_marker(child)
+            _emit_ref(parts, marker + _reference_render(child))
+        elif local in _SEPARATED_LOCALNAMES:
+            _emit_ref(parts, _reference_render(child))
+            _emit_ref(parts, " ")
+        elif local in _LIST_ITEM_LOCALNAMES:
+            rendered_child = _reference_render(child)
+            _emit_ref(parts, rendered_child)
+            if not _LIST_ITEM_ALREADY_TERMINATED_RE.search(rendered_child):
+                _emit_ref(parts, " ")
+        else:
+            _emit_ref(parts, _reference_render(child))
+        if child.tail:
+            _emit_ref(parts, child.tail)
+    return "".join(parts)
+
+
+def _quoted_marker(element) -> str:
+    """The literal "(n) " marker text sources.uk.amendments._render_text
+    inserts for THIS element when it is a quoted (id-less) provision, or
+    "" if it has no printed number. Reimplemented locally rather than
+    imported from sources.uk.amendments to keep common/ independent of
+    sources/uk/ (the reverse dependency direction the rest of this codebase
+    uses) — the extraction itself is one line.
+    """
+    pnumber = element.find(f"{NS}Pnumber")
+    if pnumber is None:
+        return ""
+    number = _clean("".join(pnumber.itertext()))
+    return f"({number}) " if number else ""
+
+
+def _expected_markers(element) -> set[str]:
+    """Every "(n)" marker token that legitimately appears in `element`'s
+    OWN rendered text — one per id-less (quoted, BlockAmendment) nested
+    provision anywhere in its subtree. Used to scope invariant 6's
+    tolerance for marker tokens to markers this specific node's source
+    actually justifies, rather than stripping any "(word)"-shaped token
+    from anywhere in the output unconditionally (see the task report's
+    C2 fix: an unscoped strip could empty out — and so silently wave
+    through — a node whose real content was replaced by marker-shaped
+    text with nothing structural backing it).
+    """
+    markers = set()
+    for descendant in element.iter():
+        local = descendant.tag.split("}")[-1]
+        if local in _PROVISION_LOCALNAMES and not descendant.get("id"):
+            marker = _quoted_marker(descendant).strip()
+            if marker:
+                markers.add(marker)
+    return markers
+
+
+def _own_reference_render(element) -> str:
+    """Reference text for what `element`'s OWN output (text +
+    trailing_text) should account for — the coverage half of invariant 6.
+
+    Differs from _reference_render (which builds a SUPERSET the output is
+    checked against for invented content) in two ways, both needed because
+    coverage needs the two sides to line up closely, not just tolerate a
+    one-directional superset:
+
+    - A nested provision that carries its own `id` has its CONTENT excluded
+      (but still leaves a boundary space, exactly like _reference_render's
+      treatment of it) — that content is a separate Paragraph/Point in the
+      output, accounted for by ITS OWN coverage check. If it stayed in this
+      element's own scope, this node's coverage check would demand content
+      the parser correctly put somewhere else. The boundary space still
+      matters: real output legitimately has a lead sentence ending right
+      before such a child and a trailing sentence starting right after it
+      (e.g. "...having—" / points (a)-(c) / "in the United Kingdom."), and
+      without a forced boundary here those two would glue into one word
+      exactly the way excluding the child's tag ALSO excludes the natural
+      separation between what surrounds it.
+    - A nested provision with NO id (quoted, inside a BlockAmendment) is
+      rendered WITH its literal "(n) " marker text, not just a boundary
+      space — that marker is exactly what real output contains for it, so
+      generating it here means the coverage comparison needs no separate
+      marker-tolerance step at all (contrast _reference_render, which
+      can't do this because it has no way to know in which direction a
+      real regression might drop the marker).
+    """
+    parts = []
+    if element.text:
+        _emit_ref(parts, element.text)
+    for child in element:
+        local = child.tag.split("}")[-1]
+        if local in _SKIP_LOCALNAMES:
+            pass
+        elif local in _PROVISION_LOCALNAMES and child.get("id"):
+            _emit_ref(parts, " ")  # content excluded, but the boundary is real
+        elif local in _PROVISION_LOCALNAMES:
+            marker = _quoted_marker(child)
+            _emit_ref(parts, marker + _own_reference_render(child))
+        elif local in _SEPARATED_LOCALNAMES:
+            _emit_ref(parts, _own_reference_render(child))
+            _emit_ref(parts, " ")
+        else:
+            _emit_ref(parts, _own_reference_render(child))
+        if child.tail:
+            _emit_ref(parts, child.tail)
+    return "".join(parts)
+
+
+def _clean(text: str) -> str:
+    return _WHITESPACE_RE.sub(" ", text).strip()
+
+
+def _count_provisions(data):
+    """Top-level provisions plus schedule paragraphs — the P1-with-id
+    equivalents (see check_uk_document invariant 1 for why this is not
+    raw NumberOfProvisions). Every schedule item counts, whatever its id:
+    an item with no source element must not slip past the count."""
+    count = len(data.get("articles", []))
+    for annex in data.get("annexes", []):
+        for part in annex.get("parts", []):
+            count += len(part.get("items", []))
+    return count
+
+
+def _count_schedule_wrappers(root):
+    """Bare <P> wrappers of P2..P5 provisions in this instrument's own
+    schedules. The parser emits each as one schedule item (see
+    sources.uk.clml._schedule_wrapper) although it is not a P1."""
+    return sum(
+        len(list(provision_wrappers(body)))
+        for schedule in root.iter(f"{NS}Schedule")
+        if schedule.get("id")
+        for body in schedule.findall(f"{NS}ScheduleBody")
+    )
+
+
+def _id_map(root):
+    """Every element carrying an id, keyed by that id, as a LIST — ids are
+    assumed unique but real published CLML isn't always internally
+    consistent (confirmed real: uksi/2011/99 has two distinct <P3>
+    elements, in different schedule paragraphs, both id="schedule-5-
+    paragraph-2-1B-c" — a genuine source data quirk, not something this
+    parser produced or can resolve). Callers matching a single output node
+    against "its" source element should treat a match against ANY
+    candidate in the list as sufficient, since there is no ordinal
+    information here to say which of two colliding ids an output node
+    "really" corresponds to.
+    """
+    found: dict[str, list] = {}
+    for element in root.iter():
+        eid = element.get("id")
+        if eid:
+            found.setdefault(eid, []).append(element)
+    return found
+
+
+def _source_words(element):
+    """Reference word list for `element`, from _reference_render — see its
+    docstring for exactly where a boundary is (and isn't) forced."""
+    return _WORD_RE.findall(_reference_render(element))
+
+
+def _is_subsequence(needles, haystack):
+    it = iter(haystack)
+    for needle in needles:
+        for item in it:
+            if item == needle:
+                break
+        else:
+            return False
+    return True
+
+
+def check_uk_document(root, data) -> list[str]:
+    """Return every way this parse is provably incomplete. Empty == proved."""
+    problems = []
+
+    # 1. Provision count. NumberOfProvisions on the root counts EVERY P1
+    #    element in the document, including ones quoted verbatim inside a
+    #    <BlockAmendment> (another instrument's text, being
+    #    substituted/inserted/repealed by this one — CLML counts those too).
+    #    Every such quoted P1 lacks an id; every real provision of this
+    #    instrument has one (see sources.uk.clml module docstring). So the
+    #    number to reproduce is P1-elements-with-an-id, not raw
+    #    NumberOfProvisions — using the raw count would demand the parser
+    #    fabricate ids for text that belongs to a different instrument.
+    #    Verified against all three cached documents (262/183/311 vs raw
+    #    281/188/330 — the gap is exactly the BlockAmendment-quoted count).
+    declared = root.get("NumberOfProvisions")
+    if declared is not None:
+        own_p1_with_id = sum(
+            1 for e in root.iter(f"{NS}P1") if e.get("id")
+        )
+        own_p1_with_id += _count_schedule_wrappers(root)
+        actual = _count_provisions(data)
+        if actual != own_p1_with_id:
+            problems.append(
+                f"provision count: source has {own_p1_with_id} P1 element(s) "
+                f"carrying an id (of {declared} total incl. quoted "
+                f"BlockAmendment text), output has {actual}"
+            )
+
+    # 2. Id completeness. Every provision element carrying an id must appear
+    #    in the output exactly once. This is what proves nothing was dropped.
+    #    Real sources sometimes give two elements one id (uksi/2011/99 has two
+    #    distinct <P3> elements both id="schedule-5-paragraph-2-1B-c"; see
+    #    _id_map). Both are real text, so both are emitted (the later ones keyed
+    #    "-dup<n>").
+    #    Ids are counted, not held as a set, so losing either twin fails.
+    source_counts = Counter(
+        element.get("id")
+        for element in root.iter()
+        if element.tag in _PROVISION_TAGS and element.get("id")
+    )
+    known = _id_map(root)
+    emitted = Counter(
+        source_id_of(node.get("source_id") or node["id"], known) for node in _iter_units(data)
+    )
+    missing = {i for i, count in source_counts.items() if emitted[i] < count}
+    if missing:
+        sample = sorted(missing)[:10]
+        problems.append(
+            f"{len(missing)} provision id(s) in the source are absent from the "
+            f"output, e.g. {sample}"
+        )
+
+    # 3. Definition completeness. Every <Term> must yield a glossary entry
+    #    — EXCEPT one quoted inside a <BlockAmendment> (defines a term for
+    #    another instrument, not this one), sitting in <ExplanatoryNotes>
+    #    (explicitly not part of the law), or inside a footnote <Commentary>
+    #    (annotates the text, isn't the text) — same discriminator as
+    #    sources.uk.definitions._is_own_definition_site; a Term has no id of
+    #    its own to gate on, so ancestry is checked instead. Terms repeat
+    #    across a document, so compare distinct terms.
+    parents = {id(child): parent for parent in root.iter() for child in parent}
+    _non_law_tags = {f"{NS}{tag}" for tag in ("BlockAmendment", "ExplanatoryNotes", "Commentary")}
+
+    def _is_own_term(element):
+        node = element
+        while id(node) in parents:
+            node = parents[id(node)]
+            if node.tag in _non_law_tags:
+                return False
+        return True
+
+    # A Term whose every own occurrence has no real definition text (a name
+    # in an amending list, a repealed section's dots) is a mention, not a
+    # definition, and is not expected. The same shared test the extractor uses.
+    commentaries = build_commentary_index(root)
+    source_terms = set()
+    for t in root.iter(f"{NS}Term"):
+        term = " ".join("".join(t.itertext()).split())
+        if term and _is_own_term(t):
+            body = definition_body(t, parents, commentaries)
+            if body is not None and is_real_definition(body, term):
+                source_terms.add(term)
+    output_terms = {d["term"] for d in data.get("definitions", [])}
+    missing_terms = source_terms - output_terms
+    if missing_terms:
+        problems.append(
+            f"{len(missing_terms)} <Term> element(s) produced no glossary entry, "
+            f"e.g. {sorted(missing_terms)[:10]}"
+        )
+
+    #    3b. A glossary entry that is empty, punctuation only, or just its own
+    #    term ("X means X") is no definition.
+    bare = sorted(
+        d["citation_id"]
+        for d in data.get("definitions", [])
+        if not is_real_definition(d["text"], d["term"])
+    )
+    if bare:
+        problems.append(
+            f"{len(bare)} glossary entr(ies) have no real definition text "
+            f"(empty, punctuation only, or the bare term), e.g. {bare[:10]}"
+        )
+
+    #    3c. Every emitted unit carries an id, and no two share one. A
+    #    Paragraph that is an Article's only unnumbered paragraph shares its
+    #    Article's id by convention and is the one exemption.
+    problems.extend(_invariant_ids(data))
+
+    # 4. Amendment resolution. Every CommentaryRef must have resolved; an
+    #    empty note means provenance was silently lost.
+    def walk_amendments(node):
+        if isinstance(node, dict):
+            for amendment in node.get("amendments", []) or []:
+                if not amendment.get("note"):
+                    yield amendment.get("ref")
+            for value in node.values():
+                yield from walk_amendments(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from walk_amendments(value)
+
+    unresolved = [ref for ref in walk_amendments(data) if ref is not None]
+    if unresolved:
+        problems.append(
+            f"{len(unresolved)} amendment(s) have an unresolved commentary note, "
+            f"e.g. {unresolved[:5]}"
+        )
+
+    # 5. Regeneration determinism is checked by the test suite directly
+    #    (parsing the same file twice and diffing JSON) — nothing to check
+    #    against a single (root, data) pair here.
+
+    # 6. Text integrity, two directions. Neither alone proves completeness
+    #    — see each function's docstring — which is why both run.
+    #    6a: output invents nothing (no node-gluing corruption).
+    problems.extend(_invariant_6_no_invention(root, data))
+    #    6b: output omits nothing (no mid-provision truncation).
+    problems.extend(_invariant_6_coverage(root, data))
+    #    6c: a provision's own text among its subsections is neither invented
+    #    nor dropped.
+    problems.extend(_invariant_6_provision_text(root, data))
+
+    # 7. Nothing silently empty.
+    problems.extend(_invariant_7(root, data))
+
+    # 8. Unresolved <Character Name> glyphs. sources.uk.clml substitutes a
+    #    plain space for any Name it can't resolve via its explicit map or
+    #    unicodedata.lookup(), rather than aborting the parse (see that
+    #    module's _NAMED_CHARACTERS docstring) — this is what makes that
+    #    substitution visible instead of silent.
+    unresolved_names = [
+        element.get(UNRESOLVED_CHARACTER_ATTR)
+        for element in root.iter(f"{NS}Character")
+        if element.get(UNRESOLVED_CHARACTER_ATTR) is not None
+    ]
+    if unresolved_names:
+        problems.append(
+            f"{len(unresolved_names)} <Character> element(s) had an unmapped "
+            f"Name and were rendered as a plain space, e.g. {unresolved_names[:10]}"
+        )
+
+    # 9. Schedule paragraphs come out in source order. Ids and counts cannot
+    #    see a reorder: grouped-then-ungrouped emission once passed every
+    #    other check.
+    problems.extend(_invariant_schedule_order(root, data))
+
+    return problems
+
+
+def _invariant_schedule_order(root, data) -> list[str]:
+    """Each schedule Part's items (P1 paragraphs and bare-<P> wrappers) are
+    emitted in document order, under the key the exporter gives them.
+
+    Compared per Part, as the sequence of emitted keys against the keys the
+    source implies: the n-th source use of an id is keyed with sources.uk.clml
+    dup_id, so two items sharing a source id cannot be swapped unseen. An
+    id-less wrapper has only a generated key, so it is compared as a
+    placeholder: its position among the other items is checked, not which of
+    several id-less wrappers is which. A schedule count mismatch fails too.
+    """
+    known = source_ids(root)
+    uses = Counter()
+    nth = {}  # element -> which use of its id this is, in document order
+    for e in root.iter():
+        if e.get("id") and (e.tag in _PROVISION_TAGS or e.tag == f"{NS}P"):
+            uses[e.get("id")] += 1
+            nth[e] = uses[e.get("id")]
+
+    def key(e):
+        eid = e.get("id")
+        if not eid:
+            return "<wrapper>"
+        return eid if nth.get(e, 1) == 1 else dup_id(eid, nth[e])
+
+    schedules = [s for s in root.iter(f"{NS}Schedule") if s.get("id")]
+    annexes = data.get("annexes", [])
+    if len(schedules) != len(annexes):
+        return [f"schedule order: source has {len(schedules)} schedule(s), output has {len(annexes)}"]
+    commentaries = build_commentary_index(root)
+    problems = []
+    for schedule, annex in zip(schedules, annexes):
+        body = schedule.find(f"{NS}ScheduleBody")
+        if body is None:
+            continue
+        printed = _schedule_number(schedule)[1]
+        parts_src = body.findall(f"{NS}Part")
+        containers = parts_src or [body]
+        labels = []
+        for part in parts_src:
+            number = _text(part.find(f"{NS}Number"))
+            labels.append(f"{printed}, {number.title()}" if number else printed)
+        labels = labels or [printed]
+        if parts_src and _stray_prose(body, commentaries, skip_wrappers={"Part"})[0]:
+            labels.append(printed)  # prose beside the Parts gets its own, item-less Part
+        parts = annex.get("parts", [])
+        if [p.get("label") for p in parts] != labels:
+            problems.append(
+                f"schedule {schedule.get('id')}: parts are not in source order "
+                f"(source {labels}, output {[p.get('label') for p in parts]})"
+            )
+            continue
+        for container, part in zip(containers, parts):
+            wrappers = {id(w) for w in provision_wrappers(container)}
+            expected = [
+                key(e)
+                for e in container.iter()
+                if (e.tag == f"{NS}P1" and e.get("id")) or id(e) in wrappers
+            ]
+            emitted = [
+                item["id"] if source_id_of(item["id"], known) in known else "<wrapper>"
+                for item in part.get("items", [])
+            ]
+            if emitted != expected:
+                problems.append(
+                    f"schedule {schedule.get('id')} ({part.get('label')}): items are not in "
+                    f"source order (source {expected[:6]}..., output {emitted[:6]}...)"
+                )
+                continue  # sub-points are only paired once the items are
+            sources = [
+                e
+                for e in container.iter()
+                if (e.tag == f"{NS}P1" and e.get("id")) or id(e) in wrappers
+            ]
+            for element, item in zip(sources, part.get("items", [])):
+                _subpoint_order(element, item, key, known, f"schedule {schedule.get('id')} ({part.get('label')})", problems)
+    return problems
+
+
+def _subpoint_order(element, point, key, known, where, problems):
+    """Sub-points of one schedule item, at every depth, in source order.
+
+    The source children are read the way the parser reads them (a wrapper's
+    own provisions; otherwise the provisions inside the PNpara containers).
+    A sub-point with no source id compares as a placeholder, as an id-less
+    wrapper does. A level that is out of order is reported and not descended
+    into, since its children can no longer be paired."""
+    if element.tag == f"{NS}P":
+        children = [c for c in _child_provisions(element) if c.get("id")]
+    else:
+        tag = _para_container_tag(element)
+        children = _child_provisions(_para_children(element, tag)) if tag else []
+    expected = [key(c) if c.get("id") else "<unkeyed>" for c in children]
+    emitted = [
+        sub["id"] if source_id_of(sub["id"], known) in known else "<unkeyed>"
+        for sub in point.get("sub_points", [])
+    ]
+    if emitted != expected:
+        problems.append(
+            f"{where}: sub-points of {point.get('id')} are not in source order "
+            f"(source {expected[:6]}..., output {emitted[:6]}...)"
+        )
+        return
+    for child, sub in zip(children, point.get("sub_points", [])):
+        _subpoint_order(child, sub, key, known, where, problems)
+
+
+def _grouped_text_nodes(ids, data):
+    """(emitted nodes, source elements) per source id. A source id the
+    document repeats is emitted once per element (the later ones keyed
+    "-dup<n>", see sources.uk.clml.source_id_of), so a group can hold several."""
+    groups = {}
+    for node in _iter_text_nodes(data):
+        key = source_id_of(node.get("source_id") or node.get("id") or "", ids)
+        if ids.get(key):
+            groups.setdefault(key, []).append(node)
+    for key, nodes in groups.items():
+        yield nodes, ids[key]
+
+
+def _unmatched(nodes, candidates, fits):
+    """The nodes that do not fit their source. Every node must fit some
+    candidate element; where the source repeats an id, the emitted uses must
+    also fit DIFFERENT elements, so a twin whose text was replaced by its
+    sibling's is caught even though it fits the sibling's element, and a use
+    beyond the number of source elements (an invented citable provision) is
+    reported.
+
+    Residuals, by design: two twins whose texts are swapped with each other
+    still fit one element each and pass (pairing the n-th emitted use with the
+    n-th source element would catch it, but emitted order is only document
+    order for schedule paragraphs, see sources/uk/README.md), and the assignment search is
+    factorial in the number of uses of one id, which is two or three in
+    practice.
+    """
+    options = [[i for i, element in enumerate(candidates) if fits(node, element)] for node in nodes]
+    bad = [node for node, option in zip(nodes, options) if not option]
+    if len(nodes) > len(candidates):
+        return bad + [node for node in nodes[len(candidates):] if node not in bad]
+    if bad or len(nodes) == 1:
+        return bad
+
+    def place(k, used):
+        return k == len(nodes) or any(
+            i not in used and place(k + 1, used | {i}) for i in options[k]
+        )
+
+    return [] if place(0, frozenset()) else list(nodes)
+
+
+def _reconstructible(node, element) -> bool:
+    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    markers = _expected_markers(element)
+    return _is_subsequence([w for w in words if w not in markers], _source_words(element))
+
+
+def _covers(node, element) -> bool:
+    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    return _is_subsequence(_WORD_RE.findall(_own_reference_render(element)), words)
+
+
+def _invariant_6_no_invention(root, data) -> list[str]:
+    """Every provision's text + trailing_text must be built only from words
+    that exist, as whole words, somewhere in its source subtree (in order)
+    — after tokenizing so ';'/'|' act as word boundaries rather than
+    characters that must line up (see _WORD_RE) and filtering out only the
+    "(n)" marker tokens THIS SPECIFIC element's source actually justifies
+    (see _expected_markers) — not any "(word)"-shaped token anywhere in the
+    output. An earlier version filtered unconditionally via a blind regex;
+    that let a node whose real content had been replaced by marker-shaped
+    text with no corresponding source structure empty out to nothing and
+    vacuously pass. Scoping the filter to genuinely-expected markers closes
+    that hole: an unjustified "(a)"/"(b)"/"(c)" survives into output_words
+    and almost certainly fails to match anything in the source.
+
+    What this catches: two source text fragments spliced together with no
+    separator, producing a word absent from the source (the real historical
+    bug, "ethe person" glued from a Pnumber "e" and a body-text "the
+    person..."). Proven by test_invariant_6_catches_glued_text.
+
+    What this does NOT catch, on its own: OMISSION. A parser that drops an
+    entire clause from the middle of a paragraph, leaving real text on both
+    sides, produces a shorter but still valid subsequence of the source —
+    this check alone would pass it. That is exactly what
+    _invariant_6_coverage exists to catch; see its docstring. This function
+    also cannot catch corruption that reorders or substitutes one real word
+    for another real word already present in the same subtree (a word-level
+    subsequence check only detects invention, not identity swaps), a
+    genuine invented word that happens to coincide with a word already
+    present elsewhere in the same subtree, or invention landing exactly on
+    a ';'/'|' boundary (deliberately treated as unverifiable — no
+    character-level way exists to tell an inserted list/table separator
+    from a genuine one already in the text). It also cannot verify
+    AnnexPart-level trailing_text with no id-bearing source element to
+    compare against (a bare stray <P> with no id) — invariant 7 covers that
+    content's presence, not its exact wording.
+    """
+    ids = _id_map(root)
+    problems = []
+    bad = []
+
+    # A match against ANY candidate is enough for an id used once; an id the
+    # source repeats is emitted once per element, and each emitted use must
+    # match a DIFFERENT element (see _unmatched).
+    for nodes, candidates in _grouped_text_nodes(ids, data):
+        bad.extend(n["id"] for n in _unmatched(nodes, candidates, _reconstructible))
+
+    if bad:
+        problems.append(
+            f"{len(bad)} provision(s) have text not reconstructible from their "
+            f"source subtree (possible node-gluing corruption), e.g. {bad[:10]}"
+        )
+    return problems
+
+
+def _invariant_6_coverage(root, data) -> list[str]:
+    """Every word belonging to a provision's OWN source text — its subtree
+    minus any nested provision that carries its own id, which is accounted
+    for by THAT provision's own coverage check, not this one — must appear,
+    in order, somewhere in this provision's own output text
+    (text + trailing_text). This is the reverse direction from
+    _invariant_6_no_invention: that function proves the output invents
+    nothing; this one proves it omits nothing, which a subsequence check in
+    only one direction cannot do — a parser that silently drops a clause
+    from the middle of a paragraph, leaving real text on both sides, still
+    produces a valid (just shorter) subsequence of the source, and would
+    sail through the no-invention check alone.
+
+    Exact, not threshold-based: expected words must be a full subsequence
+    of the node's own output words, with no tolerance for a missing run —
+    any run of dropped words, however short, fails the check where it
+    starts. The reference (_own_reference_render) generates the literal
+    "(n) " marker text for an id-less quoted provision, matching exactly
+    what the real renderer produces for it, so — unlike the no-invention
+    direction — no separate marker-tolerance step is needed: an
+    _own_reference_render token and the real output token line up exactly
+    when nothing was dropped.
+
+    What this catches: a clause, sentence, or entire quoted sub-provision's
+    body silently deleted from a provision's own text while its
+    surrounding words survive — proven by
+    test_invariant_6_coverage_catches_a_deleted_clause. It also independently
+    catches the case a scoped no-invention filter alone cannot: a node
+    whose real content was replaced by marker-shaped text with nothing
+    behind it (see test_invariant_6_reports_a_marker_only_node) fails HERE
+    because the real quoted body's words are simply absent from the
+    output, not merely masked by a filter — proven by that same test.
+
+    What this does NOT catch: the same ';'/'|' boundary blind spot as the
+    no-invention check (a dropped run landing entirely on a semicolon/pipe
+    boundary is unverifiable, for the same character-level ambiguity
+    reason), a word-for-word SUBSTITUTION (replacing a dropped clause with
+    an equal-length run of different words leaves nothing "missing" to
+    detect), and — like the no-invention check — AnnexPart-level
+    trailing_text with no id-bearing source element to compare against.
+    """
+    ids = _id_map(root)
+    problems = []
+    bad = []
+
+    for nodes, candidates in _grouped_text_nodes(ids, data):
+        bad.extend(n["id"] for n in _unmatched(nodes, candidates, _covers))
+
+    if bad:
+        problems.append(
+            f"{len(bad)} provision(s) have source text unaccounted for in "
+            f"their own output (possible mid-provision omission), e.g. {bad[:10]}"
+        )
+    return problems
+
+
+def _iter_units(data):
+    """Every emitted Article, Paragraph, Point and Annex, except a Paragraph
+    that is an Article's only unnumbered paragraph and shares its id by
+    convention."""
+    def visit(node, parent_id=None):
+        if isinstance(node, dict):
+            node_id = node.get("id")
+            if "id" in node and any(k in node for k in ("text", "paragraphs", "parts", "type")):
+                if not ("points" in node and node_id and node_id == parent_id):
+                    yield node
+            for key, value in node.items():
+                yield from visit(value, node_id if key == "paragraphs" else None)
+        elif isinstance(node, list):
+            for value in node:
+                yield from visit(value, parent_id)
+
+    yield from visit(data.get("articles", []))
+    yield from visit(data.get("annexes", []))
+
+
+def _invariant_ids(data) -> list[str]:
+    empty, seen, duplicated = [], set(), set()
+    for node in _iter_units(data):
+        if not node["id"]:
+            empty.append((node.get("label") or node.get("text") or "")[:40])
+        elif node["id"] in seen:
+            duplicated.add(node["id"])
+        else:
+            seen.add(node["id"])
+    problems = []
+    if empty:
+        problems.append(f"{len(empty)} emitted unit(s) have an empty id, e.g. {empty[:5]}")
+    if duplicated:
+        problems.append(
+            f"{len(duplicated)} emitted id(s) are used by more than one unit, "
+            f"e.g. {sorted(duplicated)[:5]}"
+        )
+    return problems
+
+
+def _provision_text_segments(element):
+    """The text a provision carries outside its numbered subsections, as
+    {number of subsections before it: [source elements]}. The parser makes
+    one unit per entry (sources.uk.clml._with_provision_text)."""
+    sequence = _para_children(element, f"{NS}P1para")
+    if not any(child.tag == f"{NS}P2" for child in sequence):
+        return {}  # no subsections: the provision is one unnumbered paragraph, no units
+    segments, boundary = {}, 0
+    for child in sequence:
+        if child.tag == f"{NS}P2":
+            boundary += 1
+        elif child.tag not in _PROVISION_TAGS:
+            segments.setdefault(boundary, []).append(child)
+    return {
+        b: elements
+        for b, elements in segments.items()
+        if any("".join(e.itertext()).strip() for e in elements)  # as the parser: punctuation alone is text
+    }
+
+
+def _invariant_6_provision_text(root, data) -> list[str]:
+    """Text a provision carries OUTSIDE its numbered subsections (a lead-in, a
+    closing sentence, a formula or table among them) is emitted as unnumbered
+    "<provision id>-text-<n>" Paragraphs placed between the subsections where
+    it sits (sources.uk.clml._with_provision_text). Those units have no source
+    element of their own, so the checks that map one node to one source
+    element cannot see them. Each is checked against the source text between
+    the SAME two neighbouring subsections: it must hold all of those words in
+    order (nothing dropped) and only words from that stretch of the source, in
+    order (nothing invented, nothing borrowed from a subsection or moved from
+    elsewhere), and a stretch with such text must have exactly one unit.
+    """
+    ids = _id_map(root)
+    groups = {}
+    for article in data.get("articles", []):
+        key = source_id_of(article["id"], ids)
+        if any(e.tag == f"{NS}P1" for e in ids.get(key, [])):
+            groups.setdefault(key, []).append(article)
+    bad = []
+    for key, articles in groups.items():
+        elements = [e for e in ids[key] if e.tag == f"{NS}P1"]
+        bad.extend(
+            a["id"] for a in _unmatched(articles, elements, lambda a, e, key=key: _text_units_fit(a, e, key))
+        )
+    if bad:
+        return [
+            f"{len(bad)} provision(s) have text outside their subsections that is "
+            f"dropped, moved or not in the source, e.g. {bad[:10]}"
+        ]
+    return []
+
+
+def _text_units_fit(article, element, key) -> bool:
+    """Does `article`'s set of "<id>-text-<n>" units match the text `element`
+    carries between its subsections? Units are the article's own, so a keyed
+    twin ("X-dup2") is checked against its own source element."""
+    prefix = f"{key}-text-"
+    units, boundary = {}, 0
+    for paragraph in article.get("paragraphs", []):
+        if paragraph["id"].startswith(prefix) and not paragraph["number"]:
+            if boundary in units:
+                return False  # one unit per stretch
+            units[boundary] = paragraph
+        else:
+            boundary += 1
+    segments = _provision_text_segments(element)
+    return set(segments) == set(units) and all(_unit_matches(units[b], segments[b]) for b in segments)
+
+
+def _unit_matches(unit, elements) -> bool:
+    output_words = _WORD_RE.findall(f"{unit.get('text', '')} {unit.get('trailing_text', '')}")
+    expected = [w for e in elements for w in _WORD_RE.findall(_own_reference_render(e))]
+    markers = set().union(*(_expected_markers(e) for e in elements))
+    reference = [w for e in elements for w in _source_words(e)]
+    return _is_subsequence(expected, output_words) and _is_subsequence(
+        [w for w in output_words if w not in markers], reference
+    )
+
+
+def _iter_text_nodes(data):
+    """Every Paragraph/Point-shaped dict (has "id" and "text") anywhere
+    under articles or annexes, found recursively."""
+    def walk(node):
+        if isinstance(node, dict):
+            if "id" in node and "text" in node:
+                yield node
+            for value in node.values():
+                yield from walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from walk(value)
+
+    yield from walk(data.get("articles", []))
+    yield from walk(data.get("annexes", []))
+
+
+def _invariant_7(root, data) -> list[str]:
+    """No structural unit may be wholly empty unless its source subtree is
+    genuinely empty too (a fully repealed provision/schedule is legitimate;
+    silently dropped content is not — see the Money Laundering Regulations
+    Schedule 1 case in the task report). Recurses into Points/sub_points at
+    every nesting depth, not just the top-level Article/Paragraph/AnnexPart
+    shapes — a Point can be exactly as silently empty as a Paragraph."""
+    problems = []
+    ids = _id_map(root)
+
+    def check_points(points):
+        for point in points:
+            if _is_empty_point(point):
+                p_element = ids.get(point.get("source_id") or point.get("id"), [None])[0]
+                source_len = _own_text_len(p_element) if p_element is not None else 0
+                if source_len > 0:
+                    problems.append(
+                        f"point {point.get('id')!r} has no text, sub_points or "
+                        f"trailing_text but its source subtree has {source_len} "
+                        f"character(s) of text"
+                    )
+            check_points(point.get("sub_points", []))
+
+    for article in data.get("articles", []):
+        element = ids.get(article.get("id"), [None])[0]
+        paragraphs = article.get("paragraphs", [])
+        if not paragraphs:
+            source_len = _own_text_len(element) if element is not None else 0
+            if source_len > 0:
+                problems.append(
+                    f"article {article.get('id')!r} has zero paragraphs but its "
+                    f"source subtree has {source_len} character(s) of text"
+                )
+            continue
+        for paragraph in paragraphs:
+            if _is_empty_paragraph(paragraph):
+                p_element = ids.get(paragraph.get("id"), [None])[0]
+                source_len = _own_text_len(p_element) if p_element is not None else 0
+                if source_len > 0:
+                    problems.append(
+                        f"paragraph {paragraph.get('id')!r} has no text, points or "
+                        f"trailing_text but its source subtree has {source_len} "
+                        f"character(s) of text"
+                    )
+            check_points(paragraph.get("points", []))
+
+    for annex in data.get("annexes", []):
+        parts = annex.get("parts", [])
+        has_items = any(part.get("items") for part in parts)
+        has_trailing = any(part.get("trailing_text") for part in parts)
+        has_table = bool(annex.get("data_table"))
+        if not (has_items or has_trailing or has_table):
+            element = ids.get(annex.get("id"), [None])[0]
+            source_len = _schedule_body_text_len(element) if element is not None else 0
+            if source_len > 0:
+                problems.append(
+                    f"annex {annex.get('id')!r} has no items, data_table or "
+                    f"trailing text but its source schedule body has "
+                    f"{source_len} character(s) of text"
+                )
+        for part in parts:
+            check_points(part.get("items", []))
+
+    return problems
+
+
+def _is_empty_paragraph(paragraph) -> bool:
+    return (
+        not paragraph.get("text")
+        and not paragraph.get("points")
+        and not paragraph.get("trailing_text")
+    )
+
+
+def _is_empty_point(point) -> bool:
+    return (
+        not point.get("text")
+        and not point.get("sub_points")
+        and not point.get("trailing_text")
+    )
+
+
+def _own_text_len(element) -> int:
+    """Text length of `element`'s subtree, excluding its own <Pnumber> (a
+    lone provision number like "5" is not content)."""
+    if element is None:
+        return 0
+    parts = []
+    if element.text:
+        parts.append(element.text)
+    for child in element:
+        if child.tag.split("}")[-1] == "Pnumber":
+            if child.tail:
+                parts.append(child.tail)
+            continue
+        parts.append(" ".join(child.itertext()))
+        if child.tail:
+            parts.append(child.tail)
+    return len(_clean(" ".join(parts)))
+
+
+def _schedule_body_text_len(schedule_element) -> int:
+    """Text length of a <Schedule>'s <ScheduleBody>, excluding the
+    schedule's own title/number (a schedule with just a title is empty)."""
+    if schedule_element is None:
+        return 0
+    body = schedule_element.find(f"{NS}ScheduleBody")
+    if body is None:
+        return 0
+    return len(_clean(" ".join(body.itertext())))
+
+
+# --- Sweden -----------------------------------------------------------------
+#
+# sources/se maps a THIRD PARTY's tree (lagen.nu) onto the schema, and the
+# gateway adapter flattens that again. That two-step gap can hide silent
+# content loss — text present in the source,
+# absent from what `get`/`search` serve, with every count still reconciling —
+# and verify_pdf.py cannot see it: it checks lagen.nu's artifact, not our
+# mapping of it. This check closes the gap at the only place it can be
+# closed: source tree in, served units out.
+
+# lagen.nu's own editorial notes ("Har upphävts genom ..."), not the
+# instrument's text. Excluded by name so the exclusion is visible, not by a
+# type filter buried in a walker — that is how the first loss hid.
+SE_UNCHECKED_TYPES = frozenset({"redaktionell"})
+
+
+def check_se_document(artifact, units) -> list[str]:
+    """Every text-bearing node in the lagen.nu tree must appear in what the
+    gateway serves for the document. Containment, not counts: the second
+    loss was 1M characters that existed in the export under a key the
+    adapter never read, which any count of the export would have passed.
+
+    `units` is `gateway.adapters.se.provisions(document_id)`. Empty == proved,
+    within what this looks for: it cannot see reordering or duplication, and
+    `grafik` nodes (no text) are counted by the mapper, not here.
+    """
+    from sources.se.nodes import iter_nodes, node_text
+
+    served = _clean(
+        " ".join(
+            str(u.get(key) or "") for u in (units or []) for key in ("text", "label", "title")
+        )
+    )
+    problems = []
+    # Transitional provisions ride on `amendments`, not `structure` — a walk
+    # of the tree alone would never notice them dropped.
+    roots = [artifact.get("structure") or []]
+    roots.extend(a.get("content") or [] for a in artifact.get("amendments") or [])
+    for node, _page in iter_nodes(roots):
+        if node.get("type") in SE_UNCHECKED_TYPES:
+            continue
+        text = _clean(node_text(node))
+        if text and text not in served:
+            problems.append(
+                f"unserved {node.get('type')!r} text (id={node.get('id')}, "
+                f"{len(text)} chars): {text[:80]!r}"
+            )
+    if not units and problems:
+        problems.insert(0, "document serves NO units at all")
+    return problems
+
+
+# --- Guidance (narrative PDFs) ----------------------------------------------
+#
+# EBA Guidelines and (later) consultation papers have no structure in the
+# source: the "tree" is typography, derived by common/narrative.py. There is
+# no declared total to reconcile against (UK's NumberOfProvisions) and no
+# third party's artifact to diff against (Sweden's lagen.nu). So this is
+# built from the two things that CAN be checked mechanically, and it ships
+# with the parser because a parser without its gate would let that loss through.
+
+GUIDANCE_EXCLUSION_KINDS = frozenset(
+    {"header_lines", "page_number_lines", "footnote_lines", "footnote_markers", "word_repairs", "decoration_lines",
+     "table_header_rows", "closing_blocks", "amendment_markers",
+     "margin_note_lines", "page_note_lines", "footnote_rules", "heading_overprints", "line_splits"}
+)
+
+
+def _canon(text: str) -> str:
+    """Whitespace-free form. Whitespace is the one thing the extraction
+    legitimately normalises (line wraps, " ," -> ","), so it is the one thing
+    the comparison ignores — which also means a lost or added SPACE is
+    invisible here."""
+    return re.sub(r"\s+", "", text)
+
+
+def _alnum(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text)
+
+
+def _walk_nodes(node):
+    yield node
+    for child in (node.get("points") or []) + (node.get("sub_points") or []):
+        yield from _walk_nodes(child)
+
+
+def _guidance_units(articles):
+    """Every served text chunk, in reading order: (where, text)."""
+    for a in articles:
+        heading = f"{a.get('number') or ''} {a.get('title') or ''}".strip()
+        yield f"article {a.get('id')} heading", heading
+        for p in a.get("paragraphs") or []:
+            yield f"paragraph {p.get('id')}", p.get("text") or ""
+            yield from _guidance_points(p.get("points") or [])
+            if p.get("trailing_text"):
+                yield f"paragraph {p.get('id')} trailing_text", p["trailing_text"]
+
+
+def _guidance_points(points):
+    for pt in points:
+        yield f"point {pt.get('id')}", pt.get("text") or ""
+        yield from _guidance_points(pt.get("sub_points") or [])
+        if pt.get("trailing_text"):
+            yield f"point {pt.get('id')} trailing_text", pt["trailing_text"]
+
+
+def _heading_nouns(scheme) -> dict[str, str]:
+    """Article `type` -> the noun its label uses, as the scheme declares them
+    ("section", and "Title" for a rule that names one)."""
+    nouns = {scheme.section_noun.lower(): scheme.section_noun}
+    nouns.update({r.noun.lower(): r.noun for r in scheme.headings if r.noun})
+    return nouns
+
+
+def _restart_types(scheme) -> set[str]:
+    """Article types whose heading restarts numbering (an Annex)."""
+    return {r.noun.lower() for r in scheme.headings if r.restart and r.noun}
+
+
+def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
+    """(node, id, label) for every article, paragraph and point, in reading
+    order, where id and label are what the node's POSITION in the tree
+    implies: the source's own article at that position (re-derived from the
+    body, not read from the output), the restart heading it sits under, and
+    each node's parent chain plus own printed marker. Never read from the
+    node's own id/label fields, which a mutation can leave pointing at the old place.
+
+    `row_ids` are the ids of the table-row paragraphs the BODY yields (not the
+    output's claim): a served paragraph with one of those ids is the k-th row
+    of its article, everything else unnumbered is the next "uN".
+    """
+    unnumbered = 0
+
+    def _alabel(a):
+        n = a.get("number") or ""
+        return (f"{_heading_nouns(scheme).get(a.get('type'), scheme.section_noun)} {n}" if n else (a.get("title") or ""))
+
+    # an article label that repeats (an unnumbered heading set under every guideline) gives its unnumbered
+    # paragraphs no unique label by itself: those say which numbered paragraph they follow
+    repeated = ({lab for lab, c in Counter(_alabel(a) for a in articles if a.get("paragraphs")).items() if c > 1}
+                if scheme.closing_blocks else set())
+    source = narrative.articles
+    ptr = 0
+    for k, a in enumerate(articles):
+        # A served article is matched to the source article it CLAIMS to be, looking only forward, so one
+        # that was removed shows up as missing (and the ones after it keep their own positions) instead of
+        # shifting every later article onto the wrong source. An id that matches nothing falls back to the
+        # next source article in order, and then the id and label comparison fails the node.
+        # The source articles the scan steps over are NOT forgotten here: the source's marker trace is
+        # compared with the served one below ("served markers differ"), which names each as missing
+        # (sources/eba/tests/test_article_matching.py removes, duplicates, reorders and renames articles).
+        j = next((x for x in range(ptr, len(source)) if source[x].id == a.get("id")), None)
+        if j is None:
+            j = ptr
+        src = source[j] if j < len(source) else None
+        ptr = j + 1
+        aid = src.id if src else f"s?{k}"
+        alabel = src.label if src else ""
+        yield a, aid, alabel
+        rows = 0
+        unnumbered_here = 0
+        last_numbered = ""
+        restart = narrative.article_restart.get(aid)
+        for p in a.get("paragraphs") or []:
+            pnum = p.get("number") or ""
+            if pnum and restart:
+                ns = restart_ns(*restart)
+                pid, plabel = f"{ns}.p{pnum}", f"{restart_prefix(*restart)}{scheme.noun} {pnum}"
+            elif pnum:
+                pid, plabel = f"p{pnum}", f"{scheme.noun} {pnum}"
+                last_numbered = pnum
+            elif p.get("id") in row_ids:
+                rows += 1
+                pid, plabel = f"{aid}.r{rows}", f"{alabel}, row {rows}"
+            else:
+                unnumbered += 1
+                unnumbered_here += 1
+                pid = f"{aid}.u{unnumbered}"
+                # a `closing_blocks` document numbers them per article, so labels (and their bullets') are unique
+                plabel = (f"{alabel} (unnumbered paragraph {unnumbered_here}"
+                          f"{' after ' + scheme.noun + ' ' + last_numbered if alabel in repeated and last_numbered else ''})"
+                          if scheme.closing_blocks else f"{alabel} (unnumbered paragraph)")
+            yield p, pid, plabel
+            yield from _guidance_point_positions(p.get("points") or [], pid, plabel, scheme)
+
+
+def _guidance_point_positions(points, parent_id, parent_label, scheme):
+    for pt in points:
+        pid = f"{parent_id}.{pt.get('key')}"
+        plabel = f"{parent_label}{point_label(scheme, pt.get('key'))}"
+        yield pt, pid, plabel
+        yield from _guidance_point_positions(pt.get("sub_points") or [], pid, plabel, scheme)
+
+
+def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs=None) -> list[str]:
+    """Fidelity check for a narrative-PDF guidance document.
+
+    `body` is the `common.narrative_pdf.NarrativeBody` the parse was made
+    from, `data` the dict that will be written (`{"articles": [...],
+    "extraction": {...}}`), `scheme` the NumberingScheme, and `layout` the
+    PdfLayout (optional; enables the furniture-count check). With
+    `expected_paragraphs` (the registry's pinned count of numbered paragraphs)
+    a different count fails here, not only in ingest. Empty list == clean,
+    within what this looks for.
+
+    WHAT IT CHECKS
+      1. Numbering continuity: paragraph numbers run on from the first
+         number within each scope with no gap, repeat or reordering; every
+         point list is a prefix of a declared sequence (a, b, c ... / i, ii,
+         iii ...), so a dropped or duplicated marker breaks it.
+      2. Two-way containment against the extracted body. The served units
+         are laid against the body text in reading order. (a) Each unit must
+         be found in the body at or after the end of the previous one: an
+         invented, altered or mis-ordered word, or a duplicated unit, is not
+         found. (b) What lies BETWEEN consecutive units in the body must be
+         fully explained: nothing but one paragraph/point marker and the
+         document's headings. Anything else is text the parse dropped.
+      2b. Boundaries and completeness: no served text contains the marker
+         the splitter would have accepted NEXT at that point (the following
+         paragraph number, a point's next sibling, the first item of a
+         list), and the sequence of article/paragraph/point
+         ids equals the one the source's markers produce (same ids, same
+         order, same parents). The served ids are derived from each node's
+         position in the tree, and every node's own id and label must equal
+         what that position implies.
+      3. Named, counted exclusions: what extraction removed (running
+         headers, page numbers, footnote text and markers) and every word
+         repair is recorded in `data["extraction"]` and must equal what the
+         extractor counted; with `layout`, one header and one page number per
+         page.
+
+    WHAT A CLEAN RUN DOES NOT PROVE — read this before trusting it.
+      - Both sides come from the same pypdf extraction. If pypdf drops or
+        scrambles text from the PDF, body and units agree on the error. An
+        independent count (PDF tag tree, translation) is the cure; see the
+        PR notes for the spike.
+      - Whitespace is ignored on both sides: a lost or added space, or two
+        words wrongly glued, is invisible. Word repairs (rejoining "a r
+        emote") are trusted transformations: they are listed in
+        `extraction.word_repairs` and pinned by the tests, not re-derived.
+      - A dropped run that is exactly one marker-shaped token ("a)", "14.")
+        sitting between two units passes the gap check; the marker trace (2b)
+        and continuity (1) are what catch it.
+      - The marker trace re-runs the SPLITTER's rules over the body, so if a
+        rule is wrong the same way on both sides (a marker the splitter
+        never recognises, a paragraph it wrongly accepts) the two agree. The
+        boundary scan (2b-i) is the independent half: it catches an
+        unrecognised marker only when the token is still visible, in marker
+        form, in a unit's text.
+      - A line that OPENS like a marker and was not accepted as one (a
+        numbering jump, a misread "54." printed as "55.") fails the gate
+        unless the scheme declares it prose (`prose_line_starts`); this is the
+        check that catches a final paragraph folded into the one before, which
+        the id trace, built by the same splitter, repeats. The registry's
+        pinned paragraph count is checked here too. Neither real guideline has
+        such a line.
+      - The in-text boundary scan flags only the marker that WOULD be next, so
+        sentence-final cross-references ("... in paragraph 54.", "30 September
+        2019.") are prose, not boundaries. The price: a merge that swallows a
+        marker which is not next ("5" absorbing "7." with 6 served) is caught
+        by the id trace and continuity, not by the scan. This replaced a scan
+        that flagged every marker-shaped token, which EBA/GL/2019/02's
+        cross-references and dates made unusable.
+      - A node that carries a QUOTATION (an amending guideline quotes the text it
+        inserts, with its own lists and numbering) is not scanned for marker-shaped
+        tokens: they belong to the quoted document. The quote's extent is declared by
+        the scheme, and an unclosed one raises in the splitter.
+      - Hyphens and the spacing of a word cannot be read off this gate (both
+        sides share pypdf's spacing, and whitespace is ignored). EBA/GL/2019/02's
+        "sub - contractors", "up - to-date" (EBA/GL/2022/15) and a kerning
+        split no heuristic proposed were found only by the poppler comparison,
+        scripts/diff_guidance_vs_poppler.py: run it for every new guideline.
+      - Each article's heading is matched to the printed heading the splitter
+        derived it from (by body line, `Narrative.article_heading` and
+        `heading_spans`), not searched for by text, which finds
+        "Subject matter" inside "2. Subject matter, scope and definitions".
+      - A merge that strips the marker token as well as joining the texts
+        (so the unit reads as one sentence) still changes the id trace, so
+        it is caught there; what is not caught is two units that are
+        genuinely one in the source but were split by the printed layout.
+      - Ancestor headings (chapter and section titles above the lowest
+        heading) are not served as nodes. The list is re-derived from the
+        body and must equal the output's copy, but their text is not served
+        and their loss from the output would not be seen.
+      - EBA tables are flattened to running text by the extractor (the para 8
+        glossary entry is "Biometric data Personal data relating to ...");
+        no row/column structure exists to check. A layout that declares
+        `tables="tagged"` (ESMA) gets one served unit per row of the PDF's own
+        structure tree, cells joined by " | ": the gate checks the units are
+        exactly the rows the body yields (a merged or split row fails), that the
+        tree's rows agree with rows re-derived from text positions alone, and that
+        each declared table is term | text. Cell order and row order are
+        read from the tree and then checked against the page (cells left to
+        right, rows top to bottom); a tree wrong in a way the page does not show
+        (two cells swapped in a row whose text cannot be told apart by position,
+        which no real table has) passes. A layout that declares its tables
+        gapless (`table_rows_gapless`: rows set line after line, no extra space) gives
+        up the row COUNT check by position: each row must start level and the order is
+        checked, and the layout's `table_row_counts`, read off the PDF by eye, is what
+        notices a row merged or split in the tree. A PDF with no structure
+        tree has no tables at all (the layout fails loudly).
+      - Headings of a positional layout are cross-checked against the PDF's
+        typography: the lines printed entirely in a bold or italic face must be
+        exactly the headings the scheme found. An emphasised line that is not a
+        heading (a bold run-in alone on a line) fails until the scheme says so.
+      - Text moved across the point / trailing_text boundary is invisible:
+        units are compared as one reading-order sequence, so a sentence
+        shifted from the end of a point into the paragraph's or point's
+        `trailing_text` (or back) still sits in the right place. The
+        splitter never sets `trailing_text` (text after a list is appended
+        to the last point), so this cannot arise from the parse today.
+        MUST FIX before any consultation-paper adapter, whose text does
+        close after lists: the splitter must emit trailing_text and the
+        gate must check which field text lives in.
+      - Text in the PDF outside the declared body region is out of scope by
+        declaration, not proved absent.
+    """
+    problems: list[str] = []
+    articles = data.get("articles") or []
+    extraction = data.get("extraction") or {}
+    # re-derived from the body, never from the output
+    narrative = split(body, scheme)
+
+    # --- 1. continuity and ids -------------------------------------------
+    para_rx = re.compile(scheme.paragraph)
+    last: dict[str, int] = {}
+    last_sfx: dict[str, str] = {}
+    ids: dict[str, int] = {}
+    unnumbered = 0
+
+    def note_id(node_id, where):
+        if not node_id:
+            problems.append(f"{where}: empty id")
+        ids[node_id] = ids.get(node_id, 0) + 1
+
+    def check_points(points, owner):
+        keys = [p.get("key") for p in points]
+        if keys and not any(keys == sequence(r.sequence, len(keys)) for r in scheme.points):
+            problems.append(f"{owner}: point keys {keys} are not an unbroken run of any declared sequence")
+        for pt in points:
+            note_id(pt.get("id"), f"point under {owner}")
+            if not (pt.get("text") or "").strip():
+                problems.append(f"point {pt.get('id')}: empty text")
+            if not pt.get("label"):
+                problems.append(f"point {pt.get('id')}: empty label")
+            check_points(pt.get("sub_points") or [], f"point {pt.get('id')}")
+
+    for a in articles:
+        info = narrative.article_restart.get(a.get("id"))
+        ns = restart_ns(*info) + "|" if info else "|"
+        note_id(a.get("id"), "article")
+        if not a.get("label"):
+            problems.append(f"article {a.get('id')}: empty label")
+        for p in a.get("paragraphs") or []:
+            note_id(p.get("id"), f"paragraph in {a.get('id')}")
+            if not (p.get("text") or "").strip():
+                problems.append(f"paragraph {p.get('id')}: empty text")
+            if not p.get("label"):
+                problems.append(f"paragraph {p.get('id')}: empty label")
+            number = p.get("number") or ""
+            if number:
+                # the marker may or may not carry trailing punctuation ("14." vs "3.10")
+                m = next(
+                    (mm for cand in (number, number + ".")
+                     if (mm := para_rx.fullmatch(cand)) and mm.group("number") == number),
+                    None,
+                )
+                if not m:
+                    problems.append(f"paragraph {p.get('id')}: number {number!r} does not fit the scheme")
+                else:
+                    scope = ns + (m.groupdict().get("scope") or "")
+                    n = int(m.group("n"))
+                    leading = number in getattr(scheme, "leading_numbers", ()) and scope not in last
+                    sfx = m.groupdict().get("sfx") or ""
+                    want = last.get(scope, scheme.first_number - 1) + 1  # (a declared leading number is outside the count)
+                    prefix = number[: m.start("n") - m.start("number")]
+                    while f"{prefix}{want}" in getattr(scheme, "skipped_numbers", ()):
+                        want += 1
+                    if leading:
+                        pass  # declared: printed before the scope's first number, outside the count
+                    elif sfx:
+                        if n != last.get(scope) or sfx != next_suffix(last_sfx.get(scope, "")):
+                            problems.append(
+                                f"paragraph numbering: {number} is not the next insertion after "
+                                f"{last.get(scope)}{last_sfx.get(scope, '')} at {p.get('id')}"
+                                + (f" (scope {scope!r})" if scope else "")
+                            )
+                    elif n != want and (last.get(scope, scheme.first_number - 1), n) not in scheme.jumps:
+                        problems.append(
+                            f"paragraph numbering: expected {want}, got {n} at {p.get('id')}"
+                            + (f" (scope {scope!r})" if scope else "")
+                        )
+                    if not leading:
+                        last[scope] = n
+                        last_sfx[scope] = sfx
+            else:
+                unnumbered += 1
+            check_points(p.get("points") or [], f"paragraph {p.get('id')}")
+    for node_id, count in ids.items():
+        if count > 1:
+            problems.append(f"id {node_id!r} appears {count} times")
+
+    # --- 2. two-way containment ------------------------------------------
+    # The heading list explains away body text in the gap check, so it must
+    # not be taken from the output: a forged entry equal to a dropped sentence
+    # would hide the loss. It is re-derived from the body and the output's
+    # copy must equal it.
+    headings = narrative.headings
+    for (first, last), printed in zip(narrative.heading_spans, narrative.headings):
+        if scheme.max_heading_lines is not None and last - first + 1 > scheme.max_heading_lines:
+            problems.append(f"heading {printed[:60]!r} runs over {last - first + 1} lines (more than "
+                            f"{scheme.max_heading_lines}): text glued onto a heading?")
+    if (extraction.get("headings") or []) != headings:
+        problems.append("extraction.headings differ from the headings the body yields")
+    # headings a rule declares a count for: the count read must equal the declaration, and the output must say so
+    declared = [(r, n) for r, n in zip(scheme.headings, getattr(narrative, "rule_hits", [])) if r.expected is not None]
+    for rule, read in declared:
+        if read != rule.expected:
+            problems.append(f"heading rule {rule.noun or rule.pattern!r} declares {rule.expected} headings but read {read}")
+    recorded_decl = extraction.get("declared_headings")
+    want_decl = [{"rule": r.noun or r.pattern, "expected": r.expected, "read": n} for r, n in declared]
+    if (recorded_decl or []) != want_decl:
+        problems.append(f"extraction.declared_headings {recorded_decl} differ from the declared headings {want_decl}")
+    body_canon = _canon(body.text)
+    heading_canons = [_canon(h) for h in headings]
+    title_canons = [_canon(t) for t in narrative.title_lines]
+    # Longest first: a short heading ("Subject matter") is a substring of a
+    # longer one ("2. Subject matter, scope and definitions"), and removing the
+    # short one first would eat the middle of the long one.
+    heading_by_length = sorted({hc for hc in heading_canons if hc}, key=len, reverse=True)
+    marker_rxs = [re.compile(scheme.paragraph)] + [re.compile(r.pattern) for r in scheme.points]
+
+    def explained(gap: str, start: bool = False) -> bool:
+        if start:  # the document's title lines, at the very start only
+            for tc in title_canons:
+                if gap.startswith(tc):
+                    gap = gap[len(tc):]
+        for hc in heading_by_length:
+            if hc in gap:
+                gap = gap.replace(hc, "", 1)
+        return gap == "" or any(rx.fullmatch(gap) for rx in marker_rxs)
+
+    line_offsets = [0]
+    for body_line in body.lines:
+        line_offsets.append(line_offsets[-1] + len(_canon(body_line)))
+    cursor = 0
+    line_start_rules = [re.compile(r.pattern) for r in scheme.points if r.line_start_only]
+    block_start_lines = set(getattr(body, "block_starts", ()))
+    for where, text in _guidance_units(articles):
+        c = _canon(text)
+        if not c:
+            continue
+        if where.endswith("heading"):
+            # A served heading is "number title"; the source prints it with
+            # more ("Title V – Guidelines ...", "Chapter 1 First"). The
+            # splitter knows which printed heading each article is the lowest
+            # of, and on which body lines it sits (derived above from the body
+            # itself, not read from the output), so it is looked up, not
+            # searched for. The served words must be the tail of the printed
+            # heading once punctuation is ignored.
+            aid = where[len("article "):-len(" heading")]
+            hidx = narrative.article_heading.get(aid)
+            if hidx is None or hidx >= len(heading_canons):
+                problems.append(f"{where}: no printed heading in the body corresponds to this article")
+                continue
+            # exact, punctuation included (whitespace was normalised by the
+            # splitter): "third-party" must not pass as "thirdparty"
+            art = next((x for x in articles if f"article {x.get('id')} heading" == where), {})
+            if (art.get("number") or "", art.get("title") or "") != tuple(narrative.heading_parts[hidx]):
+                problems.append(
+                    f"{where}: served heading {text[:70]!r} is not the printed heading {headings[hidx][:70]!r}"
+                )
+                continue
+            start_line, end_line = narrative.heading_spans[hidx]
+            pos = line_offsets[start_line]
+            c = body_canon[pos:line_offsets[end_line + 1]]
+        else:
+            pos = body_canon.find(c, cursor)
+        if pos < cursor or pos < 0:
+            problems.append(
+                f"{where}: text not found in the body at or after the previous unit "
+                f"(invented, altered, duplicated or out of order): {text[:70]!r}"
+            )
+            continue
+        if not where.endswith("heading"):
+            # Spacing. Everything above compares with whitespace removed, so a
+            # word cut in two ("account able") or two glued ("ofthe") by anything
+            # after extraction passes. The unit's text must be, character for
+            # character, a stretch of the body lines it came from, joined and
+            # tidied the way the splitter joins them.
+            first_line = min(bisect_right(line_offsets, pos) - 1, len(body.lines) - 1)
+            last_line = min(bisect_right(line_offsets, pos + len(c) - 1) - 1, len(body.lines) - 1)
+            # A marker printed only at a line start also runs inline in text, so the scan for
+            # marker-shaped tokens skips such a rule; its position is judged here instead: a line
+            # of this unit's own stretch of the body, after its first, that opens with the marker
+            # is another unit's start that was merged in.
+            for k in range(first_line + 1, last_line + 1):
+                head = body.lines[k].split()[:1]
+                if (head and any(rx_.fullmatch(head[0]) for rx_ in line_start_rules)
+                        and not any(body.lines[k].startswith(pr) for pr in scheme.prose_line_starts)):
+                    problems.append(
+                        f"{where}: body line {k} starts with the marker {head[0]!r} inside this unit's text "
+                        f"(a point merged into it?)"
+                    )
+                    break
+            # One unit, one source block: a unit must not run across the start of a block that begins back
+            # at the paragraph indent after a list: that text is a closing paragraph, not part of this unit.
+            crossed = [k for k in range(first_line + 1, last_line + 1) if k in block_start_lines]
+            if crossed:
+                problems.append(
+                    f"{where}: runs across the start of a closing block at body line {crossed[0]} "
+                    f"({body.lines[crossed[0]][:40]!r}): two source blocks in one unit"
+                )
+            window = join_pieces(scheme, body.lines[first_line:last_line + 1])
+            if " ".join(text.split()) not in window:
+                problems.append(
+                    f"{where}: the spacing of the served text is not the body's "
+                    f"(a word split or glued after extraction?): {text[:70]!r}"
+                )
+        gap = body_canon[cursor:pos]
+        if not explained(gap, start=cursor == 0):
+            problems.append(f"body text not served before {where}: {gap[:90]!r}")
+        cursor = pos + len(c)
+    if not explained(body_canon[cursor:]):
+        problems.append(f"body text not served after the last unit: {body_canon[cursor:][:90]!r}")
+
+    # --- 2b. boundaries and completeness ---------------------------------
+    # Containment cannot see where one unit ends and the next begins: fold
+    # point (e) into (d) with " e) " left in the text and every word is still
+    # present, in order. Two checks close that, both built from the marker
+    # rules the splitter itself uses.
+    #  (i) No served text may contain a marker-shaped token. The splitter
+    #      splits at line starts; a unit's text is its lines joined, so a
+    #      token that matches a marker rule anywhere inside it is a split the
+    #      parse missed (or a unit merged afterwards).
+    #  (ii) The markers the source prints, in order, are re-derived from the
+    #      body (same scheme, same continuity and sequence rules) and must
+    #      equal, id for id and in order, what is served: a missing final
+    #      paragraph, a point under the wrong parent, a lost heading.
+    para_cmp = re.compile(scheme.paragraph)
+    point_cmp = [(r, re.compile(r.pattern)) for r in scheme.points]
+
+    def scan(where, text, next_para, own_key, node_id=None):
+        """Flag a token that is the marker the splitter would have accepted
+        NEXT here: the following paragraph number, a point's next sibling, or
+        the first item of a list. A token that merely LOOKS like a marker is
+        prose and is let through: "... in paragraph 54.", "30 September
+        2019.", "Section 8." end sentences and are not boundaries.
+
+        `scheme.scan_ignore` (regex, reason) pairs blank declared contexts first."""
+        for rx, _reason in getattr(scheme, "scan_ignore", ()):
+            text = re.sub(rx, lambda mm: " " * len(mm.group(0)), text)
+        tokens = text.split()
+        quoted = narrative.quoted.get(node_id)
+        if quoted:
+            # a quotation carries another document's markers: take exactly its tokens out and still
+            # scan the rest (the lead-in), where a real marker glued in must be found
+            q = quoted.split()
+            at = next((i for i in range(len(tokens) - len(q) + 1) if tokens[i:i + len(q)] == q), -1)
+            if at < 0:
+                problems.append(f"{where}: its quoted text is not in the text served (altered?)")
+                return
+            tokens = tokens[:at] + tokens[at + len(q):]
+        # the lead-in of a quotation says "point a) is replaced": point keys are references there,
+        # so only a PARAGRAPH marker (the next number) is judged in it
+        point_rules_here = [] if quoted else point_cmp
+        for tok in tokens:
+            m = para_cmp.fullmatch(tok)
+            if (m and next_para is not None and int(m.group("n")) == next_para
+                    and (m.groupdict().get("scope") or "") == cur_scope[0]):
+                problems.append(f"{where}: contains the marker-shaped token {tok!r} inside its text (units merged?)")
+                continue
+            for rule, rx in point_rules_here:
+                m = rx.fullmatch(tok)
+                if not m:
+                    continue
+                if rule.line_start_only:
+                    continue  # judged by position, against the body's lines, where the unit is located
+                if rule.sequence == "bullet":
+                    problems.append(f"{where}: contains the bullet {tok!r} inside its text (units merged?)")
+                    break
+                key = m.group("key")
+                allowed = {sequence(rule.sequence)[0]}
+                if own_key is not None and own_key in sequence(rule.sequence, 99):
+                    nxt = successor(rule.sequence, own_key)
+                    if nxt:
+                        allowed.add(nxt)
+                if key in allowed:
+                    problems.append(f"{where}: contains the marker-shaped token {tok!r} inside its text (units merged?)")
+                    break
+
+    def scan_points(points, next_para):
+        for pt in points:
+            scan(f"point {pt.get('id')}", pt.get("text") or "", next_para, pt.get("key"), pt.get("id"))
+            scan(f"point {pt.get('id')} trailing_text", pt.get("trailing_text") or "", next_para, pt.get("key"))
+            scan_points(pt.get("sub_points") or [], next_para)
+
+    # one running count per numbering namespace: the guidelines' own, and one per
+    # restart heading (an Annex); a section after an Annex goes on from the main count
+    running: dict[str, int] = {}
+    cur_scope = [""]  # the numbering scope ("3" for 3.10) of the paragraph being scanned
+    for a in articles:
+        info = narrative.article_restart.get(a.get("id"))
+        ns = restart_ns(*info) if info else ""
+        for p in a.get("paragraphs") or []:
+            number = p.get("number") or ""
+            m = next((mm for cand in (number, number + ".") if number
+                      and (mm := para_cmp.fullmatch(cand)) and mm.group("number") == number), None)
+            if m:
+                running[ns] = int(m.group("n"))
+                cur_scope[0] = m.groupdict().get("scope") or ""
+            nxt = running.get(ns, scheme.first_number - 1) + 1
+            scan(f"paragraph {p.get('id')}", p.get("text") or "", nxt, None, p.get("id"))
+            scan(f"paragraph {p.get('id')} trailing_text", p.get("trailing_text") or "", nxt, None)
+            scan_points(p.get("points") or [], nxt)
+    source_ids = narrative.trace
+    served_ids = []
+    for node, want_id, want_label in _guidance_positions(articles, scheme, narrative, {r.paragraph_id for r in narrative.rows}):
+        served_ids.append(want_id)
+        if node.get("id") != want_id:
+            problems.append(f"node id {node.get('id')!r} does not match its position, which implies {want_id!r}")
+        if node.get("label") != want_label:
+            problems.append(f"node {want_id}: label {node.get('label')!r} does not match its position, which implies {want_label!r}")
+    if source_ids != served_ids:
+        missing = [i for i in source_ids if i not in set(served_ids)]
+        extra = [i for i in served_ids if i not in set(source_ids)]
+        first = next((n for n, (a, b) in enumerate(zip(source_ids, served_ids)) if a != b), min(len(source_ids), len(served_ids)))
+        problems.append(
+            f"served markers differ from the source's: {len(source_ids)} in source, {len(served_ids)} served; "
+            f"missing {missing[:6]}, extra {extra[:6]}, first difference at position {first} "
+            f"(source {source_ids[first:first + 1]}, served {served_ids[first:first + 1]})"
+        )
+
+    for line_no, text in narrative.heading_like_in_list:
+        problems.append(f"body line {line_no} reads like a heading printed inside a list ({text[:70]!r}): declare it in "
+                        f"inline_headings, or it is glued onto the end of the item before it")
+    # A line that opens like a marker and was not accepted as one. Either the
+    # source numbers differently from what the scheme says (a jump, a misread
+    # marker: the splitter then folds the whole paragraph into the one before
+    # and the id trace, derived the same way, agrees), or it is prose wrapped
+    # to a line start, which the scheme must declare in `prose_line_starts`.
+    for line_no, text in narrative.unaccepted_markers:
+        if not any(text.startswith(p) for p in scheme.prose_line_starts):
+            problems.append(
+                f"body line {line_no} opens like a marker but was not accepted as one "
+                f"(numbering jump or misread marker? declare it in prose_line_starts only if it is prose): {text[:70]!r}"
+            )
+    if narrative.unclosed_quote and expected_paragraphs is None:
+        problems.append("the source's last quotation is unclosed: that is allowed only with a pinned paragraph "
+                        "count (expected_paragraphs), which fixes where the document ends")
+    for line_no, text in getattr(narrative, "inert_markers", []):
+        if any(text.startswith(prefix) for prefix, _reason in getattr(scheme, "inert_marker_ok", ())):
+            continue
+        problems.append(
+            f"body line {line_no} was declared inert (table cell or figure label) but is exactly the next "
+            f"paragraph or point marker, so it would have been served as one: {text[:70]!r}"
+        )
+    if expected_paragraphs is not None:
+        numbered = sum(1 for a in articles for p in a.get("paragraphs") or [] if p.get("number"))
+        if numbered != expected_paragraphs:
+            problems.append(f"{numbered} numbered paragraphs parsed, the registry pins {expected_paragraphs} (wrong page range or a changed PDF?)")
+
+    # --- 2d. headings against the PDF's own typography ----------------------
+    # A heading the scheme does not know is glued onto the paragraph above it
+    # and every word is still present, so containment is silent. The PDF sets
+    # headings apart in a bold or italic face; the lines printed entirely in
+    # one must be exactly the headings the splitter found, in order.
+    if layout is not None and getattr(layout, "positional_footnotes", False):
+        prose = set(scheme.emphasised_prose)
+        declared_prose, found_prose = Counter(scheme.emphasised_prose), Counter(x for x in body.emphasis_lines if x in prose)
+        if found_prose != declared_prose:
+            problems.append(
+                f"emphasised prose lines differ from the scheme's declaration: declared but not found "
+                f"{dict(declared_prose - found_prose)}, found more often than declared {dict(found_prose - declared_prose)}"
+            )
+        # A heading wraps onto a second line ("IV. Guidelines on ... the MiFID II compliance" / "function requirements"): that
+        # line is the rest of its title, so declaring it prose cuts the title short and leaves the words in a stray unit.
+        # A declared prose line that opens with a lower-case letter right under a heading line is read that way.
+        heading_lines = {k for first, last in narrative.heading_spans for k in range(first, last + 1)}
+        for k in range(1, len(body.lines)):
+            line = body.lines[k]
+            if line in prose and k - 1 in heading_lines and k not in heading_lines and line[:1].islower():
+                problems.append(
+                    f"emphasised prose line {line[:50]!r} sits right under a heading and opens in lower case: "
+                    f"is it the wrapped second line of that heading's title? (a heading's own line is not declared prose)"
+                )
+        seen = _canon("".join(x for x in body.emphasis_lines if x not in prose))
+        want = _canon("".join(narrative.title_lines + headings))
+        if seen != want:
+            at = next((i for i, (x, y) in enumerate(zip(seen, want)) if x != y), min(len(seen), len(want)))
+            problems.append(
+                f"the PDF's bold/italic lines are not the headings the scheme recognises "
+                f"(first difference near {seen[at:at + 50]!r} vs {want[at:at + 50]!r})"
+            )
+
+    # --- 2c. tables --------------------------------------------------------
+    # Containment cannot see a row merged with its neighbour or split in two
+    # (every word is still there, in order), so rows are checked directly:
+    # the rows the BODY yields are re-derived above (narrative.rows), and what
+    # is served must be exactly those, one paragraph per row, text equal to
+    # the cells joined by " | ".
+    problems += [f"table: {p}" for p in body.table_problems]
+    if layout is not None:
+        for n in getattr(layout, "heading_footnote_markers", ()):
+            if n not in {m for m, _pg, _sz in body.positional_markers}:
+                problems.append(f"the layout declares footnote {n} as a heading marker but no marker {n} was read")
+    # The author's spaced dashes ("not - to") the scheme keeps are declared; the body must hold
+    # exactly those, so a new one cannot slip through as a wrap artefact or the reverse.
+    found_dashes = Counter(m.group() for ln in body.lines for m in SPACED_DASH.finditer(ln))
+    for first, second in zip(body.lines, body.lines[1:]):  # a dash set at a line end ("do not -" / "also take")
+        for m in SPACED_DASH.finditer(first + " " + second):
+            if m.start() < len(first) < m.end() and m.group() in scheme.keep_spaced_dashes + scheme.wrapped_compounds:
+                found_dashes[m.group()] += 1  # only a declared one: an undeclared break is an ordinary wrap
+    if scheme.keep_spaced_dashes or scheme.wrapped_compounds or found_dashes:
+        declared = Counter(scheme.keep_spaced_dashes + scheme.wrapped_compounds)
+        if (scheme.keep_spaced_dashes or scheme.wrapped_compounds) and found_dashes != declared:
+            problems.append(
+                f"spaced dashes in the body differ from the scheme's declared list: "
+                f"undeclared {dict(found_dashes - declared)}, declared but absent {dict(declared - found_dashes)}"
+            )
+    served_paras = {p.get("id"): p for a in articles for p in a.get("paragraphs") or []}
+    derived_ids = {r.paragraph_id for r in narrative.rows}
+    for r in narrative.rows:
+        served = served_paras.get(r.paragraph_id)
+        if served is None:
+            problems.append(f"table row {r.paragraph_id} is in the body but not served (merged into another unit?)")
+        elif (served.get("text") or "") != " | ".join(r.cells) or served.get("points"):
+            problems.append(f"table row {r.paragraph_id}: served text is not its cells joined by ' | ' ({(served.get('text') or '')[:60]!r})")
+    for a in articles:
+        for p in a.get("paragraphs") or []:
+            if re.fullmatch(r"s.*\.r\d+", p.get("id") or "") and p.get("id") not in derived_ids:
+                problems.append(f"paragraph {p.get('id')} is shaped like a table row but the body has no such row")
+    kinds = scheme.tables
+    row_articles = {r.article_id: r for r in narrative.rows}
+    for a in articles:
+        kind = kinds.get(a.get("number") or a.get("title") or "")
+        if kind is None:
+            if a.get("id") in row_articles and kinds:
+                problems.append(f"article {a.get('id')} holds table rows but the scheme does not declare its table kind")
+            continue
+        for r in (r for r in narrative.rows if r.article_id == a.get("id")):
+            if len(r.cells) != 2 or not all(c.strip() for c in r.cells):
+                problems.append(
+                    f"table row {r.paragraph_id} has cells {r.cells!r}: a {kind} table is term | text, anything "
+                    f"else is a matrix and needs a design decision"
+                )
+    derived_tables = {}
+    for r in narrative.rows:
+        derived_tables.setdefault((r.article_id, r.table), []).append(r.paragraph_id)
+    recorded_tables = [(t.get("article"), t.get("table"), t.get("rows")) for t in extraction.get("tables") or []]
+    if recorded_tables != [(a, t, ids) for (a, t), ids in derived_tables.items()]:
+        problems.append("recorded tables differ from the rows the body yields")
+    glossary = [
+        {"term": r.cells[0], "text": r.cells[1], "citation_id": r.paragraph_id}
+        for r in narrative.rows
+        if len(r.cells) == 2 and kinds.get(next((x.get("number") or x.get("title") for x in articles if x.get("id") == r.article_id), "")) == "definition"
+    ]
+    if (data.get("definitions") or []) != glossary:
+        problems.append("served definitions differ from the definition-table rows in the body")
+
+    # The consolidation's marks: an end needs a start, and a start left open at the end of the region is
+    # allowed only if the layout says the last span runs to the end. Then every served node's
+    # Amendment records must be exactly those of the span it sits in, re-derived from the body.
+    active = False
+    orphans = 0
+    for _, ref in body.amendment_marks:
+        if ref:
+            active = True
+        elif not active:
+            orphans += 1
+        else:
+            active = False
+    if orphans != getattr(layout, "amendment_orphan_ends", 0):
+        problems.append(f"{orphans} amendment marks end a span that was never started; the layout declares "
+                        f"{getattr(layout, 'amendment_orphan_ends', 0)}")
+    active = False
+    for _, ref in body.amendment_marks:
+        if ref:
+            active = True
+        elif not active:
+            pass
+        else:
+            active = False
+    if active and not (layout is not None and getattr(layout, "amendment_open_at_end", False)):
+        problems.append("an amendment span is never closed (A1 without a following O) and the layout does not "
+                        "declare amendment_open_at_end")
+    for a in articles:
+        for p in a.get("paragraphs") or []:
+            for node in _walk_nodes(p):
+                got = [x.get("ref") for x in node.get("amendments") or []]
+                want = [narrative.amended_ids[node.get("id")]] if node.get("id") in narrative.amended_ids else []
+                if got != want:
+                    problems.append(f"{node.get('id')}: amendment records {got} do not match its marked span {want}")
+
+    # --- 3. exclusions ----------------------------------------------------
+    if body.unreviewed_repairs:
+        problems.append(
+            f"split-word candidates not reviewed (add to layout.word_repairs or layout.not_splits): "
+            f"{body.unreviewed_repairs}"
+        )
+    # --- 2e. headings that must be served --------------------------------
+    # A scheme may declare heading levels whose headings are always served as a title unit. A heading of
+    # such a level that opened no article would be in the headings list and nowhere else: its words
+    # served by nothing, with every other check clean.
+    served_headings = set(narrative.article_heading.values())
+    for i, level in enumerate(getattr(narrative, "heading_levels", [])):
+        if level in getattr(scheme, "title_unit_levels", ()) and i not in served_headings:
+            problems.append(f"heading {headings[i][:60]!r} (level {level}) is declared to be served as a title unit "
+                            f"but opened no article, so its words are served nowhere")
+    recorded = extraction.get("excluded") or {}
+    if dict(recorded) != dict(body.exclusions):
+        problems.append(f"recorded exclusions {dict(recorded)} differ from what extraction counted {dict(body.exclusions)}")
+    for kind in body.exclusions:
+        if kind not in GUIDANCE_EXCLUSION_KINDS:
+            problems.append(f"exclusion kind {kind!r} is not a declared kind")
+    if [list(r) for r in body.word_repairs] != [list(r) for r in extraction.get("word_repairs") or []]:
+        problems.append("recorded word repairs differ from the extractor's")
+    if layout is not None and (getattr(layout, "drawn_marker_lines", None) is not None or getattr(layout, "drawn_lists", ())):
+        want = {"lines": layout.drawn_marker_lines, "lists": [list(x) for x in layout.drawn_lists]}
+        got = getattr(body, "drawn", None) or {}
+        if layout.drawn_marker_lines is None:
+            want["lines"] = got.get("lines")
+        if got != want:
+            problems.append(f"glyph-less marker lines/lists found {got}, the layout declares {want}")
+        if (extraction.get("drawn_markers") or {}) != got:
+            problems.append("recorded drawn markers differ from the extractor's")
+    if body.wrapped_hyphens is not None and body.wrapped_hyphens != (extraction.get("wrapped_hyphens") or []):
+        problems.append("recorded wrapped-hyphen joins differ from the extractor's")
+    if layout is not None:
+        pages = layout.last_page - layout.first_page + 1
+        for kind in ("header_lines", "page_number_lines"):
+            if kind == "header_lines" and not getattr(layout, "has_running_head", True):
+                if body.exclusions.get(kind):
+                    problems.append(f"header_lines: removed {body.exclusions.get(kind)}, the layout declares no running head")
+                # and what was removed as furniture on each page must be nothing but its page number: a
+                # head-like line recorded as furniture is a head the declaration says does not exist
+                for page, lines in sorted((getattr(body, "furniture", None) or {}).items()):
+                    # a page number, or a line the layout declares: a footer pattern (every page), or a
+                    # decoration pattern on a declared decoration page (a cover sharing the page with the body)
+                    declared = [re.compile(f) for f in getattr(layout, "footer_patterns", ())]
+                    if page in getattr(layout, "decoration_pages", ()):
+                        declared += [re.compile(d) for d in getattr(layout, "decoration_patterns", ())]
+                    odd = [t for t in lines if not t.strip().isdigit() and not any(d.fullmatch(t) for d in declared)]
+                    if odd:
+                        problems.append(f"page {page}: furniture {odd[:3]} is not a page number, but the layout declares no running head")
+                continue
+            if kind == "header_lines" and getattr(layout, "positional_footnotes", False):
+                # furniture is tagged, not matched by pattern: the region's count of furniture
+                # lines other than the page number is declared in the layout, read off the PDF
+                if body.exclusions.get(kind) != layout.furniture_lines:
+                    problems.append(
+                        f"header_lines: removed {body.exclusions.get(kind)} lines of tagged furniture, "
+                        f"the layout declares {layout.furniture_lines}"
+                    )
+                continue
+            expected = pages * (getattr(layout, "header_lines_per_page", 1) if kind == "header_lines" else 1)
+            if kind == "header_lines" and not getattr(layout, "header_every_page", True):
+                if getattr(layout, "header_lines", None) is None:
+                    problems.append("the layout has no header on every page but does not declare header_lines")
+                    continue
+                expected = getattr(layout, "header_lines", None)
+            if body.exclusions.get(kind) != expected:
+                problems.append(
+                    f"{kind}: removed {body.exclusions.get(kind)}, expected one per page ({pages})"
+                    if expected == pages else
+                    f"{kind}: removed {body.exclusions.get(kind)}, expected {expected} (declared in the layout)")
+        if getattr(layout, "amendment_regions", ()):
+            if getattr(layout, "amendment_marker_count", None) is None:
+                problems.append("the layout has amendment regions but does not declare amendment_marker_count")
+            elif body.exclusions.get("amendment_markers") != getattr(layout, "amendment_marker_count", None):
+                problems.append(f"amendment_markers: removed {body.exclusions.get('amendment_markers')}, "
+                                f"the layout declares {getattr(layout, "amendment_marker_count", None)}")
+        declared = getattr(layout, "decoration_count", None)
+        if declared is not None and body.exclusions.get("decoration_lines") != declared:
+            problems.append(
+                f"decoration_lines: removed {body.exclusions.get('decoration_lines')}, the layout declares {declared}"
+            )
+        if getattr(layout, "footnote_count", None) == 0 and (body.footnotes or body.exclusions.get("footnote_markers")):
+            problems.append("the layout declares no footnotes but the extraction found some")
+        cited_twice = 0  # a footnote the layout declares as cited more than once: each extra marker is one more removed
+        for n in getattr(layout, "repeated_footnote_markers", ()):
+            cited_twice += max(0, sum(1 for m, _pg, _sz in body.positional_markers if m == n) - 1)
+        if layout.footnote_first is not None and body.exclusions.get("footnote_markers") - cited_twice != len(body.footnotes):
+            problems.append("footnote markers removed do not equal footnotes found")
+    return problems

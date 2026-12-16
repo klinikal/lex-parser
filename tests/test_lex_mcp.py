@@ -1,0 +1,94 @@
+"""MCP stdio transport — handshake, ingest gate, envelope pass-through."""
+
+import asyncio
+import json
+
+from mcp.shared.memory import create_connected_server_and_client_session
+
+from gateway import verbs as gateway
+from gateway.mcp import create_server
+
+READ_ONLY = {"get", "search", "define", "validate"}
+
+# Refs that resolve to an envelope without touching the network or cache.
+_MISS = "what is the meaning of life"
+
+
+def _names(server):
+    async def run():
+        async with create_connected_server_and_client_session(server) as session:
+            listed = await session.list_tools()
+            return {tool.name for tool in listed.tools}
+
+    return asyncio.run(run())
+
+
+def _payloads(server, calls):
+    """calls: list of (tool_name, arguments, expected_envelope)."""
+
+    async def run():
+        async with create_connected_server_and_client_session(server) as session:
+            out = []
+            for name, arguments, expected in calls:
+                result = await session.call_tool(name, arguments)
+                assert result.isError is False, (name, result)
+                payload = json.loads(result.content[0].text)
+                out.append((name, payload, expected))
+            return out
+
+    return asyncio.run(run())
+
+
+def test_tools_list_handshake_is_four_read_only_tools_by_default(monkeypatch):
+    monkeypatch.delenv("LEX_MCP_ALLOW_INGEST", raising=False)
+    assert _names(create_server()) == READ_ONLY
+
+
+def test_ingest_is_absent_when_the_env_var_is_not_exactly_one(monkeypatch):
+    monkeypatch.setenv("LEX_MCP_ALLOW_INGEST", "0")
+    assert _names(create_server()) == READ_ONLY
+
+
+def test_tools_list_includes_ingest_when_allow_ingest_is_one(monkeypatch):
+    monkeypatch.setenv("LEX_MCP_ALLOW_INGEST", "1")
+    assert _names(create_server()) == READ_ONLY | {"ingest"}
+
+
+def test_each_read_only_tool_returns_the_gateway_envelope_byte_for_byte(
+    monkeypatch,
+):
+    monkeypatch.delenv("LEX_MCP_ALLOW_INGEST", raising=False)
+    calls = [
+        ("get", {"ref": _MISS}, gateway.get(_MISS)),
+        ("get", {"ref": _MISS, "source": "sweden"}, gateway.get(_MISS, source="sweden")),
+        ("search", {"queries": ["zzzz-not-a-term"]}, gateway.search(["zzzz-not-a-term"])),
+        (
+            "search",
+            {"queries": ["a", "b"], "limit": 3},
+            gateway.search(["a", "b"], limit=3),
+        ),
+        ("define", {"term": "zzzz-not-a-term"}, gateway.define("zzzz-not-a-term")),
+        ("define", {"term": "client", "source": "fca"}, gateway.define("client", source="fca")),
+        ("validate", {"citation": _MISS}, gateway.validate(_MISS)),
+        (
+            "validate",
+            {"citation": _MISS, "quote": "nope", "provision": "006.001"},
+            gateway.validate(_MISS, quote="nope", provision="006.001"),
+        ),
+    ]
+    for name, payload, expected in _payloads(create_server(), calls):
+        assert payload == expected, name
+
+
+def test_ingest_returns_the_gateway_envelope_byte_for_byte(monkeypatch):
+    monkeypatch.setenv("LEX_MCP_ALLOW_INGEST", "1")
+    calls = [
+        ("ingest", {"ref": _MISS}, gateway.ingest(_MISS)),
+        (
+            "ingest",
+            {"ref": _MISS, "force": True},
+            gateway.ingest(_MISS, force=True),
+        ),
+    ]
+    for name, payload, expected in _payloads(create_server(), calls):
+        assert payload == expected, name

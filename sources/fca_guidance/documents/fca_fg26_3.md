@@ -1,0 +1,6 @@
+### FG26/3 (Operational Incident Reporting, March 2026)
+A Word export in the FG24/6 template (tagged, 27 pages, chapter-scoped paragraphs, no running head, no footnotes, a footer line "Financial Conduct Authority" / "Page N of 27"), with a cover (p1) and a contents page (p2). Chapters 1-7 (pp 3-27): 59 numbered paragraphs (5 / 8 / 11 / 7 / 5 / 5 / 18). Not served, by declaration: the cover and contents (pp 1-2). The reporting-template tables (pp 12-14, 18-27) are re-read by row.
+
+- **Lifecycle:** `legal_weight` `finalised_guidance`; `status` `published`; `published` 2026-03-01 at month precision (the PDF prints "March 2026" only); `applies_from` 2027-03-18 (2.7 and PS26/2 1.15: the rules this guidance supports start then). Not yet applicable. FG26/3 has no publication page of its own on fca.org.uk (the guessed names return 404): the page that hosts and links the PDF is PS26/2's, recorded as `landing_url`, as FG17/6 does.
+- **Headings equal the PDF's tag tree:** 7 chapters (the tagged H1s less "Contents"), 1 H2 ("Reporting") and 15 of 16 H3s; the 16th H3 is an 18pt bold run of a single space on p11, with no words to serve.
+- Token check against poppler -layout over the whole body: the only word-level differences are two compounds wrapped at their hyphen ("pre-existing", "post-incident"), plus the " | " joiners of the row-read tables.

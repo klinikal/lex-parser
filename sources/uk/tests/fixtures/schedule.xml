@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/692" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="0">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/692</dc:identifier>
+    <dc:title>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</dc:title>
+    <dct:valid>2026-06-30</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Schedules>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/1" id="schedule-1" RestrictStartDate="2026-06-30">
+        <Number>SCHEDULE 1</Number>
+        <TitleBlock>
+          <Title>Professional Bodies</Title>
+        </TitleBlock>
+        <Reference>
+Regulation 7(1)(b)</Reference>
+        <ScheduleBody>
+          <P RestrictStartDate="2026-06-30">
+            <OrderedList Type="arabic" Decoration="period">
+              <ListItem>
+                <Para>
+                  <Text>Association of Accounting Technicians</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of Chartered Certified Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of International Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Association of Taxation Technicians</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Legal Executives</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Management Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Chartered Institute of Taxation</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Council for Licensed Conveyancers</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Faculty of Advocates</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Faculty Office of the Archbishop of Canterbury</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>General Council of the Bar</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>General Council of the Bar of Northern Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Insolvency Practitioners Association</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Certified Bookkeepers</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants in England and Wales</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants in Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Chartered Accountants of Scotland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Institute of Financial Accountants</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <Substitution ChangeId="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0-1782828934228" CommentaryRef="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0">Institute of Accountants and Bookkeepers</Substitution>
+                  </Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society of Northern Ireland</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>Law Society of Scotland</Text>
+                </Para>
+              </ListItem>
+            </OrderedList>
+          </P>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+  </Secondary>
+  <Commentaries>
+    <Commentary id="key-e0f1b61f2238b1dc9cade6b1c6bdbbe0" Type="F">
+      <Para>
+        <Text>Words in <CitationSubRef id="c8n1ejz96-00063" SectionRef="schedule-1" URI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/1">Sch. 1</CitationSubRef> substituted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8n1ejz96-00064" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8n1ejz96-00064" id="c8n1ejz96-00065" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8n1ejz96-00064" id="c8n1ejz96-00066" SectionRef="regulation-34" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/34" Operative="true">34</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+  </Commentaries>
+</Legislation>

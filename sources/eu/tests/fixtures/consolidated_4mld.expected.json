@@ -1,0 +1,2609 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "2",
+      "id": "art_2",
+      "title": "",
+      "paragraphs": [
+        {
+          "id": "002.001",
+          "number": "1",
+          "text": "This Directive shall apply to the following obliged entities:",
+          "points": [
+            {
+              "id": "002.001.point_1",
+              "key": "1",
+              "text": "credit institutions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "credit institution",
+                  "citation_id": "003.001.point_1"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 2(1)(1)",
+              "amendments": []
+            },
+            {
+              "id": "002.001.point_2",
+              "key": "2",
+              "text": "financial institutions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "financial institution",
+                  "citation_id": "003.001.point_2"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 2(1)(2)",
+              "amendments": []
+            },
+            {
+              "id": "002.001.point_3",
+              "key": "3",
+              "text": "the following natural or legal persons acting in the exercise of their professional activities:",
+              "sub_points": [
+                {
+                  "id": "002.001.point_3.point_a",
+                  "key": "a",
+                  "text": "auditors, external accountants and tax advisors, and any other person that undertakes to provide, directly or by means of other persons to which that other person is related, material aid, assistance or advice on tax matters as principal business or professional activity;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(a)",
+                  "amendments": [
+                    {
+                      "type": "substitution",
+                      "ref": "32018L0843",
+                      "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "002.001.point_3.point_b",
+                  "key": "b",
+                  "text": "notaries and other independent legal professionals, where they participate, whether by acting on behalf of and for their client in any financial or real estate transaction, or by assisting in the planning or carrying out of transactions for their client concerning the:",
+                  "sub_points": [
+                    {
+                      "id": "002.001.point_3.point_b.point_i",
+                      "key": "i",
+                      "text": "buying and selling of real property or business entities;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [
+                        {
+                          "term": "property",
+                          "citation_id": "003.001.point_3"
+                        }
+                      ],
+                      "source_id": "",
+                      "label": "Article 2(1)(3)(b)(i)",
+                      "amendments": []
+                    },
+                    {
+                      "id": "002.001.point_3.point_b.point_ii",
+                      "key": "ii",
+                      "text": "managing of client money, securities or other assets;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 2(1)(3)(b)(ii)",
+                      "amendments": []
+                    },
+                    {
+                      "id": "002.001.point_3.point_b.point_iii",
+                      "key": "iii",
+                      "text": "opening or management of bank, savings or securities accounts;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 2(1)(3)(b)(iii)",
+                      "amendments": []
+                    },
+                    {
+                      "id": "002.001.point_3.point_b.point_iv",
+                      "key": "iv",
+                      "text": "organisation of contributions necessary for the creation, operation or management of companies;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 2(1)(3)(b)(iv)",
+                      "amendments": []
+                    },
+                    {
+                      "id": "002.001.point_3.point_b.point_v",
+                      "key": "v",
+                      "text": "creation, operation or management of trusts, companies, foundations, or similar structures;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 2(1)(3)(b)(v)",
+                      "amendments": []
+                    }
+                  ],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "002.001.point_3.point_c",
+                  "key": "c",
+                  "text": "trust or company service providers not already covered under point (a) or (b);",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "trust or company service provider",
+                      "citation_id": "003.001.point_7"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(c)",
+                  "amendments": []
+                },
+                {
+                  "id": "002.001.point_3.point_d",
+                  "key": "d",
+                  "text": "estate agents including when acting as intermediaries in the letting of immovable property, but only in relation to transactions for which the monthly rent amounts to EUR 10 000 or more;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "property",
+                      "citation_id": "003.001.point_3"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(d)",
+                  "amendments": [
+                    {
+                      "type": "substitution",
+                      "ref": "32018L0843",
+                      "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "002.001.point_3.point_e",
+                  "key": "e",
+                  "text": "other persons trading in goods to the extent that payments are made or received in cash in an amount of EUR 10 000 or more, whether the transaction is carried out in a single operation or in several operations which appear to be linked;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(e)",
+                  "amendments": []
+                },
+                {
+                  "id": "002.001.point_3.point_f",
+                  "key": "f",
+                  "text": "providers of gambling services;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "gambling services",
+                      "citation_id": "003.001.point_14"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(f)",
+                  "amendments": []
+                },
+                {
+                  "id": "002.001.point_3.point_g",
+                  "key": "g",
+                  "text": "providers engaged in exchange services between virtual currencies and fiat currencies;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "virtual currencies",
+                      "citation_id": "003.001.point_18"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(g)",
+                  "amendments": [
+                    {
+                      "type": "addition",
+                      "ref": "32018L0843",
+                      "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "002.001.point_3.point_h",
+                  "key": "h",
+                  "text": "custodian wallet providers;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "custodian wallet provider",
+                      "citation_id": "003.001.point_19"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(h)",
+                  "amendments": [
+                    {
+                      "type": "addition",
+                      "ref": "32018L0843",
+                      "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "002.001.point_3.point_i",
+                  "key": "i",
+                  "text": "persons trading or acting as intermediaries in the trade of works of art, including when this is carried out by art galleries and auction houses, where the value of the transaction or a series of linked transactions amounts to EUR 10 000 or more;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(i)",
+                  "amendments": [
+                    {
+                      "type": "addition",
+                      "ref": "32018L0843",
+                      "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "002.001.point_3.point_j",
+                  "key": "j",
+                  "text": "persons storing, trading or acting as intermediaries in the trade of works of art when this is carried out by free ports, where the value of the transaction or a series of linked transactions amounts to EUR 10 000 or more.",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 2(1)(3)(j)",
+                  "amendments": [
+                    {
+                      "type": "addition",
+                      "ref": "32018L0843",
+                      "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(1)(3)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(1)",
+          "amendments": [],
+          "ordinal": 1
+        },
+        {
+          "id": "002.002",
+          "number": "2",
+          "text": "With the exception of casinos, and following an appropriate risk assessment, Member States may decide to exempt, in full or in part, providers of certain gambling services from national provisions transposing this Directive on the basis of the proven low risk posed by the nature and, where appropriate, the scale of operations of such services. Among the factors considered in their risk assessments, Member States shall assess the degree of vulnerability of the applicable transactions, including with respect to the payment methods used. In their risk assessments, Member States shall indicate how they have taken into account any relevant findings in the reports issued by the Commission pursuant to Article 6. Any decision taken by a Member State pursuant to the first subparagraph shall be notified to the Commission, together with a justification based on the specific risk assessment. The Commission shall communicate that decision to the other Member States.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [
+            {
+              "term": "gambling services",
+              "citation_id": "003.001.point_14"
+            }
+          ],
+          "label": "Article 2(2)",
+          "amendments": [],
+          "ordinal": 2
+        },
+        {
+          "id": "002.003",
+          "number": "3",
+          "text": "Member States may decide that persons that engage in a financial activity on an occasional or very limited basis where there is little risk of money laundering or terrorist financing do not fall within the scope of this Directive, provided that all of the following criteria are met:",
+          "points": [
+            {
+              "id": "002.003.point_a",
+              "key": "a",
+              "text": "the financial activity is limited in absolute terms;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(a)",
+              "amendments": []
+            },
+            {
+              "id": "002.003.point_b",
+              "key": "b",
+              "text": "the financial activity is limited on a transaction basis;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(b)",
+              "amendments": []
+            },
+            {
+              "id": "002.003.point_c",
+              "key": "c",
+              "text": "the financial activity is not the main activity of such persons;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(c)",
+              "amendments": []
+            },
+            {
+              "id": "002.003.point_d",
+              "key": "d",
+              "text": "the financial activity is ancillary and directly related to the main activity of such persons;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(d)",
+              "amendments": []
+            },
+            {
+              "id": "002.003.point_e",
+              "key": "e",
+              "text": "the main activity of such persons is not an activity referred to in points (a) to (d) or point (f) of paragraph 1(3);",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(e)",
+              "amendments": []
+            },
+            {
+              "id": "002.003.point_f",
+              "key": "f",
+              "text": "the financial activity is provided only to the customers of the main activity of such persons and is not generally offered to the public.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(3)(f)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "The first subparagraph shall not apply to persons engaged in the activity of money remittance as defined in point (13) of Article 4 of Directive 2007/64/EC of the European Parliament and of the Council ( 2 ).",
+          "terms_used": [],
+          "label": "Article 2(3)",
+          "amendments": [],
+          "ordinal": 3
+        },
+        {
+          "id": "002.004",
+          "number": "4",
+          "text": "For the purposes of point (a) of paragraph 3, Member States shall require that the total turnover of the financial activity does not exceed a threshold which must be sufficiently low. That threshold shall be established at national level, depending on the type of financial activity.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(4)",
+          "amendments": [],
+          "ordinal": 4
+        },
+        {
+          "id": "002.005",
+          "number": "5",
+          "text": "For the purposes of point (b) of paragraph 3, Member States shall apply a maximum threshold per customer and per single transaction, whether the transaction is carried out in a single operation or in several operations which appear to be linked. That maximum threshold shall be established at national level, depending on the type of financial activity. It shall be sufficiently low in order to ensure that the types of transactions in question are an impractical and inefficient method for money laundering or terrorist financing, and shall not exceed EUR 1 000 .",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(5)",
+          "amendments": [],
+          "ordinal": 5
+        },
+        {
+          "id": "002.006",
+          "number": "6",
+          "text": "For the purposes of point (c) of paragraph 3, Member States shall require that the turnover of the financial activity does not exceed 5 % of the total turnover of the natural or legal person concerned.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(6)",
+          "amendments": [],
+          "ordinal": 6
+        },
+        {
+          "id": "002.007",
+          "number": "7",
+          "text": "In assessing the risk of money laundering or terrorist financing for the purposes of this Article, Member States shall pay particular attention to any financial activity which is considered to be particularly likely, by its nature, to be used or abused for the purposes of money laundering or terrorist financing.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(7)",
+          "amendments": [],
+          "ordinal": 7
+        },
+        {
+          "id": "002.008",
+          "number": "8",
+          "text": "Decisions taken by Member States pursuant to paragraph 3 shall state the reasons on which they are based. Member States may decide to withdraw such decisions where circumstances change. They shall notify such decisions to the Commission. The Commission shall communicate such decisions to the other Member States.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(8)",
+          "amendments": [],
+          "ordinal": 8
+        },
+        {
+          "id": "002.009",
+          "number": "9",
+          "text": "Member States shall establish risk-based monitoring activities or take other adequate measures to ensure that the exemption granted by decisions pursuant to this Article is not abused.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 2(9)",
+          "amendments": [],
+          "ordinal": 9
+        }
+      ],
+      "label": "Article 2",
+      "amendments": [],
+      "ordinal": 1,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    },
+    {
+      "type": "article",
+      "number": "3",
+      "id": "art_3",
+      "title": "",
+      "paragraphs": [
+        {
+          "id": "003.001",
+          "number": "",
+          "text": "For the purposes of this Directive, the following definitions apply:",
+          "points": [
+            {
+              "id": "003.001.point_1",
+              "key": "1",
+              "text": "‘credit institution’ means a credit institution as defined in point (1) of Article 4(1) of Regulation (EU) No 575/2013 of the European Parliament and of the Council ( 3 ), including branches thereof, as defined in point (17) of Article 4(1) of that Regulation, located in the Union, whether its head office is situated within the Union or in a third country;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(1)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_2",
+              "key": "2",
+              "text": "‘financial institution’ means:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_2.point_a",
+                  "key": "a",
+                  "text": "an undertaking other than a credit institution, which carries out one or more of the activities listed in points (2) to (12), (14) and (15) of Annex I to Directive 2013/36/EU of the European Parliament and of the Council ( 4 ), including the activities of currency exchange offices (bureaux de change);",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "credit institution",
+                      "citation_id": "003.001.point_1"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(2)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_2.point_b",
+                  "key": "b",
+                  "text": "an insurance undertaking as defined in point (1) of Article 13 of Directive 2009/138/EC of the European Parliament and of the Council ( 5 ), insofar as it carries out life assurance activities covered by that Directive;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(2)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_2.point_c",
+                  "key": "c",
+                  "text": "an investment firm as defined in point (1) of Article 4(1) of Directive 2004/39/EC of the European Parliament and of the Council ( 6 );",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(2)(c)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_2.point_d",
+                  "key": "d",
+                  "text": "a collective investment undertaking marketing its units or shares;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(2)(d)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_2.point_e",
+                  "key": "e",
+                  "text": "an insurance intermediary as defined in point (5) of Article 2 of Directive 2002/92/EC of the European Parliament and of the Council ( 7 ) where it acts with respect to life insurance and other investment-related services, with the exception of a tied insurance intermediary as defined in point (7) of that Article;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(2)(e)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_2.point_f",
+                  "key": "f",
+                  "text": "branches, when located in the Union, of financial institutions as referred to in points (a) to (e), whether their head office is situated in a Member State or in a third country;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "financial institution",
+                      "citation_id": "003.001.point_2"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(2)(f)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(2)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_3",
+              "key": "3",
+              "text": "‘property’ means assets of any kind, whether corporeal or incorporeal, movable or immovable, tangible or intangible, and legal documents or instruments in any form including electronic or digital, evidencing title to or an interest in such assets;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(3)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_4",
+              "key": "4",
+              "text": "‘criminal activity’ means any kind of criminal involvement in the commission of the following serious crimes:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_4.point_a",
+                  "key": "a",
+                  "text": "terrorist offences, offences related to a terrorist group and offences related to terrorist activities as set out in Titles II and III of Directive (EU) 2017/541 ( 8 );",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "group",
+                      "citation_id": "003.001.point_15"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(4)(a)",
+                  "amendments": [
+                    {
+                      "type": "substitution",
+                      "ref": "32018L0843",
+                      "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "003.001.point_4.point_b",
+                  "key": "b",
+                  "text": "any of the offences referred in Article 3(1)(a) of the 1988 United Nations Convention against Illicit Traffic in Narcotic Drugs and Psychotropic Substances;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(4)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_4.point_c",
+                  "key": "c",
+                  "text": "the activities of criminal organisations as defined in Article 1(1) of Council Framework Decision 2008/841/JHA ( 9 );",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(4)(c)",
+                  "amendments": [
+                    {
+                      "type": "substitution",
+                      "ref": "32018L0843",
+                      "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "003.001.point_4.point_d",
+                  "key": "d",
+                  "text": "fraud affecting the Union's financial interests, where it is at least serious, as defined in Article 1(1) and Article 2(1) of the Convention on the protection of the European Communities' financial interests ( 10 );",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(4)(d)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_4.point_e",
+                  "key": "e",
+                  "text": "corruption;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(4)(e)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_4.point_f",
+                  "key": "f",
+                  "text": "all offences, including tax crimes relating to direct taxes and indirect taxes and as defined in the national law of the Member States, which are punishable by deprivation of liberty or a detention order for a maximum of more than one year or, as regards Member States that have a minimum threshold for offences in their legal system, all offences punishable by deprivation of liberty or a detention order for a minimum of more than six months;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(4)(f)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(4)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_5",
+              "key": "5",
+              "text": "‘self-regulatory body’ means a body that represents members of a profession and has a role in regulating them, in performing certain supervisory or monitoring type functions and in ensuring the enforcement of the rules relating to them;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(5)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_6",
+              "key": "6",
+              "text": "‘beneficial owner’ means any natural person(s) who ultimately owns or controls the customer and/or the natural person(s) on whose behalf a transaction or activity is being conducted and includes at least:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_6.point_a",
+                  "key": "a",
+                  "text": "in the case of corporate entities:",
+                  "sub_points": [
+                    {
+                      "id": "003.001.point_6.point_a.point_i",
+                      "key": "i",
+                      "text": "the natural person(s) who ultimately owns or controls a legal entity through direct or indirect ownership of a sufficient percentage of the shares or voting rights or ownership interest in that entity, including through bearer shareholdings, or through control via other means, other than a company listed on a regulated market that is subject to disclosure requirements consistent with Union law or subject to equivalent international standards which ensure adequate transparency of ownership information. A shareholding of 25 % plus one share or an ownership interest of more than 25 % in the customer held by a natural person shall be an indication of direct ownership. A shareholding of 25 % plus one share or an ownership interest of more than 25 % in the customer held by a corporate entity, which is under the control of a natural person(s), or by multiple corporate entities, which are under the control of the same natural person(s), shall be an indication of indirect ownership. This applies without prejudice to the right of Member States to decide that a lower percentage may be an indication of ownership or control. Control through other means may be determined, inter alia, in accordance with the criteria in Article 22(1) to (5) of Directive 2013/34/EU of the European Parliament and of the Council ( 11 );",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(a)(i)",
+                      "amendments": []
+                    },
+                    {
+                      "id": "003.001.point_6.point_a.point_ii",
+                      "key": "ii",
+                      "text": "if, after having exhausted all possible means and provided there are no grounds for suspicion, no person under point (i) is identified, or if there is any doubt that the person(s) identified are the beneficial owner(s), the natural person(s) who hold the position of senior managing official(s), the obliged entities shall keep records of the actions taken in order to identify the beneficial ownership under point (i) and this point;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [
+                        {
+                          "term": "beneficial owner",
+                          "citation_id": "003.001.point_6"
+                        }
+                      ],
+                      "source_id": "",
+                      "label": "Article 3(6)(a)(ii)",
+                      "amendments": []
+                    }
+                  ],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(6)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_6.point_b",
+                  "key": "b",
+                  "text": "in the case of trusts, all following persons:",
+                  "sub_points": [
+                    {
+                      "id": "003.001.point_6.point_b.point_i",
+                      "key": "i",
+                      "text": "the settlor(s);",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(b)(i)",
+                      "amendments": [
+                        {
+                          "type": "substitution",
+                          "ref": "32018L0843",
+                          "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "003.001.point_6.point_b.point_ii",
+                      "key": "ii",
+                      "text": "the trustee(s);",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(b)(ii)",
+                      "amendments": [
+                        {
+                          "type": "substitution",
+                          "ref": "32018L0843",
+                          "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "003.001.point_6.point_b.point_iii",
+                      "key": "iii",
+                      "text": "the protector(s), if any;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(b)(iii)",
+                      "amendments": [
+                        {
+                          "type": "substitution",
+                          "ref": "32018L0843",
+                          "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "003.001.point_6.point_b.point_iv",
+                      "key": "iv",
+                      "text": "the beneficiaries or where the individuals benefiting from the legal arrangement or entity have yet to be determined, the class of persons in whose main interest the legal arrangement or entity is set up or operates;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(b)(iv)",
+                      "amendments": [
+                        {
+                          "type": "substitution",
+                          "ref": "32018L0843",
+                          "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "003.001.point_6.point_b.point_v",
+                      "key": "v",
+                      "text": "any other natural person exercising ultimate control over the trust by means of direct or indirect ownership or by other means;",
+                      "sub_points": [],
+                      "trailing_text": "",
+                      "terms_used": [],
+                      "source_id": "",
+                      "label": "Article 3(6)(b)(v)",
+                      "amendments": [
+                        {
+                          "type": "substitution",
+                          "ref": "32018L0843",
+                          "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                        }
+                      ]
+                    }
+                  ],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(6)(b)",
+                  "amendments": [
+                    {
+                      "type": "substitution",
+                      "ref": "32018L0843",
+                      "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                    }
+                  ]
+                },
+                {
+                  "id": "003.001.point_6.point_c",
+                  "key": "c",
+                  "text": "in the case of legal entities such as foundations, and legal arrangements similar to trusts, the natural person(s) holding equivalent or similar positions to those referred to in point (b);",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(6)(c)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(6)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_7",
+              "key": "7",
+              "text": "‘trust or company service provider’ means any person that, by way of its business, provides any of the following services to third parties:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_7.point_a",
+                  "key": "a",
+                  "text": "the formation of companies or other legal persons;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(7)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_7.point_b",
+                  "key": "b",
+                  "text": "acting as, or arranging for another person to act as, a director or secretary of a company, a partner of a partnership, or a similar position in relation to other legal persons;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(7)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_7.point_c",
+                  "key": "c",
+                  "text": "providing a registered office, business address, correspondence or administrative address and other related services for a company, a partnership or any other legal person or arrangement;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(7)(c)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_7.point_d",
+                  "key": "d",
+                  "text": "acting as, or arranging for another person to act as, a trustee of an express trust or a similar legal arrangement;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(7)(d)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_7.point_e",
+                  "key": "e",
+                  "text": "acting as, or arranging for another person to act as, a nominee shareholder for another person other than a company listed on a regulated market that is subject to disclosure requirements in accordance with Union law or subject to equivalent international standards;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(7)(e)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(7)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_8",
+              "key": "8",
+              "text": "‘correspondent relationship’ means:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_8.point_a",
+                  "key": "a",
+                  "text": "the provision of banking services by one bank as the correspondent to another bank as the respondent, including providing a current or other liability account and related services, such as cash management, international funds transfers, cheque clearing, payable-through accounts and foreign exchange services;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(8)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_8.point_b",
+                  "key": "b",
+                  "text": "the relationships between and among credit institutions and financial institutions including where similar services are provided by a correspondent institution to a respondent institution, and including relationships established for securities transactions or funds transfers;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "credit institution",
+                      "citation_id": "003.001.point_1"
+                    },
+                    {
+                      "term": "financial institution",
+                      "citation_id": "003.001.point_2"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(8)(b)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(8)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_9",
+              "key": "9",
+              "text": "‘politically exposed person’ means a natural person who is or who has been entrusted with prominent public functions and includes the following:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_9.point_a",
+                  "key": "a",
+                  "text": "heads of State, heads of government, ministers and deputy or assistant ministers;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_b",
+                  "key": "b",
+                  "text": "members of parliament or of similar legislative bodies;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_c",
+                  "key": "c",
+                  "text": "members of the governing bodies of political parties;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(c)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_d",
+                  "key": "d",
+                  "text": "members of supreme courts, of constitutional courts or of other high-level judicial bodies, the decisions of which are not subject to further appeal, except in exceptional circumstances;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(d)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_e",
+                  "key": "e",
+                  "text": "members of courts of auditors or of the boards of central banks;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(e)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_f",
+                  "key": "f",
+                  "text": "ambassadors, chargés d'affaires and high-ranking officers in the armed forces;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(f)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_g",
+                  "key": "g",
+                  "text": "members of the administrative, management or supervisory bodies of State-owned enterprises;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(g)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_9.point_h",
+                  "key": "h",
+                  "text": "directors, deputy directors and members of the board or equivalent function of an international organisation.",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 3(9)(h)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "No public function referred to in points (a) to (h) shall be understood as covering middle-ranking or more junior officials;",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(9)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_10",
+              "key": "10",
+              "text": "‘family members’ includes the following:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_10.point_a",
+                  "key": "a",
+                  "text": "the spouse, or a person considered to be equivalent to a spouse, of a politically exposed person;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "politically exposed person",
+                      "citation_id": "003.001.point_9"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(10)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_10.point_b",
+                  "key": "b",
+                  "text": "the children and their spouses, or persons considered to be equivalent to a spouse, of a politically exposed person;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "politically exposed person",
+                      "citation_id": "003.001.point_9"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(10)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_10.point_c",
+                  "key": "c",
+                  "text": "the parents of a politically exposed person;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "politically exposed person",
+                      "citation_id": "003.001.point_9"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(10)(c)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(10)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_11",
+              "key": "11",
+              "text": "‘persons known to be close associates’ means:",
+              "sub_points": [
+                {
+                  "id": "003.001.point_11.point_a",
+                  "key": "a",
+                  "text": "natural persons who are known to have joint beneficial ownership of legal entities or legal arrangements, or any other close business relations, with a politically exposed person;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "politically exposed person",
+                      "citation_id": "003.001.point_9"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(11)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "003.001.point_11.point_b",
+                  "key": "b",
+                  "text": "natural persons who have sole beneficial ownership of a legal entity or legal arrangement which is known to have been set up for the de facto benefit of a politically exposed person.",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [
+                    {
+                      "term": "politically exposed person",
+                      "citation_id": "003.001.point_9"
+                    }
+                  ],
+                  "source_id": "",
+                  "label": "Article 3(11)(b)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(11)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_12",
+              "key": "12",
+              "text": "‘senior management’ means an officer or employee with sufficient knowledge of the institution's money laundering and terrorist financing risk exposure and sufficient seniority to take decisions affecting its risk exposure, and need not, in all cases, be a member of the board of directors;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(12)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_13",
+              "key": "13",
+              "text": "‘business relationship’ means a business, professional or commercial relationship which is connected with the professional activities of an obliged entity and which is expected, at the time when the contact is established, to have an element of duration;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(13)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_14",
+              "key": "14",
+              "text": "‘gambling services’ means a service which involves wagering a stake with monetary value in games of chance, including those with an element of skill such as lotteries, casino games, poker games and betting transactions that are provided at a physical location, or by any means at a distance, by electronic means or any other technology for facilitating communication, and at the individual request of a recipient of services;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(14)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_15",
+              "key": "15",
+              "text": "‘group’ means a group of undertakings which consists of a parent undertaking, its subsidiaries, and the entities in which the parent undertaking or its subsidiaries hold a participation, as well as undertakings linked to each other by a relationship within the meaning of Article 22 of Directive 2013/34/EU;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(15)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_16",
+              "key": "16",
+              "text": "‘electronic money’ means electronic money as defined in point (2) of Article 2 of Directive 2009/110/EC, but excluding monetary value as referred to in Article 1(4) and (5) of that Directive;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(16)",
+              "amendments": [
+                {
+                  "type": "substitution",
+                  "ref": "32018L0843",
+                  "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "003.001.point_17",
+              "key": "17",
+              "text": "‘shell bank’ means a credit institution or financial institution, or an institution that carries out activities equivalent to those carried out by credit institutions and financial institutions, incorporated in a jurisdiction in which it has no physical presence, involving meaningful mind and management, and which is unaffiliated with a regulated financial group;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "credit institution",
+                  "citation_id": "003.001.point_1"
+                },
+                {
+                  "term": "financial institution",
+                  "citation_id": "003.001.point_2"
+                },
+                {
+                  "term": "group",
+                  "citation_id": "003.001.point_15"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 3(17)",
+              "amendments": []
+            },
+            {
+              "id": "003.001.point_18",
+              "key": "18",
+              "text": "‘virtual currencies’ means a digital representation of value that is not issued or guaranteed by a central bank or a public authority, is not necessarily attached to a legally established currency and does not possess a legal status of currency or money, but is accepted by natural or legal persons as a means of exchange and which can be transferred, stored and traded electronically;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 3(18)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "003.001.point_19",
+              "key": "19",
+              "text": "‘custodian wallet provider’ means an entity that provides services to safeguard private cryptographic keys on behalf of its customers, to hold, store and transfer virtual currencies.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "virtual currencies",
+                  "citation_id": "003.001.point_18"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 3(19)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 3",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 3",
+      "amendments": [],
+      "ordinal": 2,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    },
+    {
+      "type": "article",
+      "number": "18",
+      "id": "art_18",
+      "title": "",
+      "paragraphs": [
+        {
+          "id": "018.001",
+          "number": "1",
+          "text": "►M1 In the cases referred to in Articles 18a to 24, as well as in other cases of higher risk that are identified by Member States or obliged entities, Member States shall require obliged entities to apply enhanced customer due diligence measures to manage and mitigate those risks appropriately. ◄ Enhanced customer due diligence measures need not be invoked automatically with respect to branches or majority-owned subsidiaries of obliged entities established in the Union which are located in high-risk third countries, where those branches or majority-owned subsidiaries fully comply with the group-wide policies and procedures in accordance with Article 45. Member States shall ensure that those cases are handled by obliged entities by using a risk-based approach.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18(1)",
+          "amendments": [],
+          "ordinal": 1
+        },
+        {
+          "id": "018.002",
+          "number": "2",
+          "text": "Member States shall require obliged entities to examine, as far as reasonably possible, the background and purpose of all transactions that fulfil at least one of the following conditions:",
+          "points": [
+            {
+              "id": "018.002.point_i",
+              "key": "i",
+              "text": "they are complex transactions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18(2)(i)",
+              "amendments": [
+                {
+                  "type": "substitution",
+                  "ref": "32018L0843",
+                  "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018.002.point_ii",
+              "key": "ii",
+              "text": "they are unusually large transactions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18(2)(ii)",
+              "amendments": [
+                {
+                  "type": "substitution",
+                  "ref": "32018L0843",
+                  "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018.002.point_iii",
+              "key": "iii",
+              "text": "they are conducted in an unusual pattern;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18(2)(iii)",
+              "amendments": [
+                {
+                  "type": "substitution",
+                  "ref": "32018L0843",
+                  "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018.002.point_iv",
+              "key": "iv",
+              "text": "they do not have an apparent economic or lawful purpose.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18(2)(iv)",
+              "amendments": [
+                {
+                  "type": "substitution",
+                  "ref": "32018L0843",
+                  "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "In particular, obliged entities shall increase the degree and nature of monitoring of the business relationship, in order to determine whether those transactions or activities appear suspicious.",
+          "terms_used": [
+            {
+              "term": "business relationship",
+              "citation_id": "003.001.point_13"
+            }
+          ],
+          "label": "Article 18(2)",
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "32018L0843",
+              "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 2
+        },
+        {
+          "id": "018.003",
+          "number": "3",
+          "text": "When assessing the risks of money laundering and terrorist financing, Member States and obliged entities shall take into account at least the factors of potentially higher-risk situations set out in Annex III.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18(3)",
+          "amendments": [],
+          "ordinal": 3
+        },
+        {
+          "id": "018.004",
+          "number": "4",
+          "text": "►M2 By 26 June 2017, the ESAs shall issue guidelines, addressed to competent authorities and the credit institutions and financial institutions, in accordance with Article 16 of Regulation (EU) No 1093/2010 on the risk factors to be taken into consideration and the measures to be taken in situations where enhanced customer due diligence measures are appropriate. From 1 January 2020, EBA shall, where appropriate, issue such guidelines. ◄ Specific account shall be taken of the nature and size of the business, and, where appropriate and proportionate, specific measures shall be laid down.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [
+            {
+              "term": "credit institution",
+              "citation_id": "003.001.point_1"
+            },
+            {
+              "term": "financial institution",
+              "citation_id": "003.001.point_2"
+            }
+          ],
+          "label": "Article 18(4)",
+          "amendments": [],
+          "ordinal": 4
+        }
+      ],
+      "label": "Article 18",
+      "amendments": [],
+      "ordinal": 3,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    },
+    {
+      "type": "article",
+      "number": "18a",
+      "id": "art_18a",
+      "title": "",
+      "paragraphs": [
+        {
+          "id": "018a.001",
+          "number": "1",
+          "text": "With respect to business relationships or transactions involving high-risk third countries identified pursuant to Article 9(2), Member States shall require obliged entities to apply the following enhanced customer due diligence measures:",
+          "points": [
+            {
+              "id": "018a.001.point_a",
+              "key": "a",
+              "text": "obtaining additional information on the customer and on the beneficial owner(s);",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "beneficial owner",
+                  "citation_id": "003.001.point_6"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(1)(a)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.001.point_b",
+              "key": "b",
+              "text": "obtaining additional information on the intended nature of the business relationship;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "business relationship",
+                  "citation_id": "003.001.point_13"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(1)(b)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.001.point_c",
+              "key": "c",
+              "text": "obtaining information on the source of funds and source of wealth of the customer and of the beneficial owner(s);",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "beneficial owner",
+                  "citation_id": "003.001.point_6"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(1)(c)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.001.point_d",
+              "key": "d",
+              "text": "obtaining information on the reasons for the intended or performed transactions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(1)(d)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.001.point_e",
+              "key": "e",
+              "text": "obtaining the approval of senior management for establishing or continuing the business relationship;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "senior management",
+                  "citation_id": "003.001.point_12"
+                },
+                {
+                  "term": "business relationship",
+                  "citation_id": "003.001.point_13"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(1)(e)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.001.point_f",
+              "key": "f",
+              "text": "conducting enhanced monitoring of the business relationship by increasing the number and timing of controls applied, and selecting patterns of transactions that need further examination.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "business relationship",
+                  "citation_id": "003.001.point_13"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(1)(f)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "Member States may require obliged entities to ensure, where applicable, that the first payment be carried out through an account in the customer’s name with a credit institution subject to customer due diligence standards that are not less robust than those laid down in this Directive.",
+          "terms_used": [
+            {
+              "term": "business relationship",
+              "citation_id": "003.001.point_13"
+            },
+            {
+              "term": "credit institution",
+              "citation_id": "003.001.point_1"
+            }
+          ],
+          "label": "Article 18a(1)",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 1
+        },
+        {
+          "id": "018a.002",
+          "number": "2",
+          "text": "In addition to the measures provided in paragraph 1 and in compliance with the Union’s international obligations, Member States shall require obliged entities to apply, where applicable, one or more additional mitigating measures to persons and legal entities carrying out transactions involving high-risk third countries identified pursuant to Article 9(2). Those measures shall consist of one or more of the following:",
+          "points": [
+            {
+              "id": "018a.002.point_a",
+              "key": "a",
+              "text": "the application of additional elements of enhanced due diligence;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(2)(a)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.002.point_b",
+              "key": "b",
+              "text": "the introduction of enhanced relevant reporting mechanisms or systematic reporting of financial transactions;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(2)(b)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.002.point_c",
+              "key": "c",
+              "text": "the limitation of business relationships or transactions with natural persons or legal entities from the third countries identified as high risk countries pursuant to Article 9(2).",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "business relationship",
+                  "citation_id": "003.001.point_13"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(2)(c)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18a(2)",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 2
+        },
+        {
+          "id": "018a.003",
+          "number": "3",
+          "text": "In addition to the measures provided in paragraph 1, Member States shall apply, where applicable, one or several of the following measures with regard to high-risk third countries identified pursuant to Article 9(2) in compliance with the Union’s international obligations:",
+          "points": [
+            {
+              "id": "018a.003.point_a",
+              "key": "a",
+              "text": "refusing the establishment of subsidiaries or branches or representative offices of obliged entities from the country concerned, or otherwise taking into account the fact that the relevant obliged entity is from a country that does not have adequate AML/CFT regimes;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(3)(a)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.003.point_b",
+              "key": "b",
+              "text": "prohibiting obliged entities from establishing branches or representative offices in the country concerned, or otherwise taking into account the fact that the relevant branch or representative office would be in a country that does not have adequate AML/CFT regimes;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(3)(b)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.003.point_c",
+              "key": "c",
+              "text": "requiring increased supervisory examination or increased external audit requirements for branches and subsidiaries of obliged entities located in the country concerned;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 18a(3)(c)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.003.point_d",
+              "key": "d",
+              "text": "requiring increased external audit requirements for financial groups with respect to any of their branches and subsidiaries located in the country concerned;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "group",
+                  "citation_id": "003.001.point_15"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(3)(d)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "018a.003.point_e",
+              "key": "e",
+              "text": "requiring credit and financial institutions to review and amend, or if necessary terminate, correspondent relationships with respondent institutions in the country concerned.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "financial institution",
+                  "citation_id": "003.001.point_2"
+                },
+                {
+                  "term": "correspondent relationship",
+                  "citation_id": "003.001.point_8"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 18a(3)(e)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18a(3)",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 3
+        },
+        {
+          "id": "018a.004",
+          "number": "4",
+          "text": "When enacting or applying the measures set out in paragraphs 2 and 3, Member States shall take into account, as appropriate relevant evaluations, assessments or reports drawn up by international organisations and standard setters with competence in the field of preventing money laundering and combating terrorist financing, in relation to the risks posed by individual third countries.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18a(4)",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 4
+        },
+        {
+          "id": "018a.005",
+          "number": "5",
+          "text": "Member States shall notify the Commission before enacting or applying the measures set out in paragraphs 2 and 3.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 18a(5)",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 5
+        }
+      ],
+      "label": "Article 18a",
+      "amendments": [
+        {
+          "type": "addition",
+          "ref": "32018L0843",
+          "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+        }
+      ],
+      "ordinal": 4,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    },
+    {
+      "type": "article",
+      "number": "31a",
+      "id": "art_31a",
+      "title": "Implementing acts",
+      "paragraphs": [
+        {
+          "id": "031a.001",
+          "number": "",
+          "text": "Where necessary in addition to the implementing acts adopted by the Commission in accordance with Article 24 of Directive (EU) 2017/1132 and in accordance with the scope of Article 30 and 31 of this Directive, the Commission shall adopt by means of implementing acts technical specifications and procedures necessary to provide for the interconnection of Member States’ central registers as referred to in Article 30(10) and Article 31(9), with regard to:",
+          "points": [
+            {
+              "id": "031a.001.point_a",
+              "key": "a",
+              "text": "the technical specification defining the set of the technical data necessary for the platform to perform its functions as well as the method of storage, use and protection of such data;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(a)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.point_b",
+              "key": "b",
+              "text": "the common criteria according to which beneficial ownership information is available through the system of interconnection of registers, depending on the level of access granted by Member States;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(b)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.point_c",
+              "key": "c",
+              "text": "the technical details on how the information on beneficial owners is to be made available;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "beneficial owner",
+                  "citation_id": "003.001.point_6"
+                }
+              ],
+              "source_id": "",
+              "label": "Article 31a(c)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.point_d",
+              "key": "d",
+              "text": "the technical conditions of availability of services provided by the system of interconnection of registers;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(d)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.point_e",
+              "key": "e",
+              "text": "the technical modalities how to implement the different types of access to information on beneficial ownership based on Article 30(5) and Article 31(4);",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(e)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.point_f",
+              "key": "f",
+              "text": "the payment modalities where access to beneficial ownership information is subject to the payment of a fee according to Article 30(5a) and Article 31(4a) taking into account available payment facilities such as remote payment transactions.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(f)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 64a(2). In its implementing acts, the Commission shall strive to reuse proven technology and existing practices. The Commission shall ensure that the systems to be developed shall not incur costs above what is absolutely necessary in order to implement this Directive. The Commission’s implementing acts shall be characterised by transparency and the exchange of experiences and information between the Commission and the Member States.",
+          "terms_used": [],
+          "label": "Article 31a",
+          "amendments": [
+            {
+              "type": "addition",
+              "ref": "32018L0843",
+              "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 31a",
+      "amendments": [
+        {
+          "type": "addition",
+          "ref": "32018L0843",
+          "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+        }
+      ],
+      "ordinal": 5,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    },
+    {
+      "type": "article",
+      "number": "47",
+      "id": "art_47",
+      "title": "",
+      "paragraphs": [
+        {
+          "id": "047.001",
+          "number": "1",
+          "text": "Member States shall ensure that providers of exchange services between virtual currencies and fiat currencies, and custodian wallet providers, are registered, that currency exchange and cheque cashing offices, and trust or company service providers are licensed or registered, and that providers of gambling services are regulated.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [
+            {
+              "term": "virtual currencies",
+              "citation_id": "003.001.point_18"
+            },
+            {
+              "term": "custodian wallet provider",
+              "citation_id": "003.001.point_19"
+            },
+            {
+              "term": "trust or company service provider",
+              "citation_id": "003.001.point_7"
+            },
+            {
+              "term": "gambling services",
+              "citation_id": "003.001.point_14"
+            }
+          ],
+          "label": "Article 47(1)",
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "32018L0843",
+              "note": "Text replaced by Directive (EU) 2018/843 (marker ▼M1)"
+            }
+          ],
+          "ordinal": 1
+        },
+        {
+          "id": "047.002",
+          "number": "2",
+          "text": "Member States shall require competent authorities to ensure that the persons who hold a management function in the entities referred to in paragraph 1, or are the beneficial owners of such entities, are fit and proper persons.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [
+            {
+              "term": "beneficial owner",
+              "citation_id": "003.001.point_6"
+            }
+          ],
+          "label": "Article 47(2)",
+          "amendments": [],
+          "ordinal": 2
+        },
+        {
+          "id": "047.003",
+          "number": "3",
+          "text": "With respect to the obliged entities referred to in point (3)(a), (b) and (d) of Article 2(1), Member States shall ensure that competent authorities take the necessary measures to prevent criminals convicted in relevant areas or their associates from holding a management function in or being the beneficial owners of those obliged entities.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [
+            {
+              "term": "beneficial owner",
+              "citation_id": "003.001.point_6"
+            }
+          ],
+          "label": "Article 47(3)",
+          "amendments": [],
+          "ordinal": 3
+        }
+      ],
+      "label": "Article 47",
+      "amendments": [
+        {
+          "type": "addition",
+          "ref": "32018L0843",
+          "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+        }
+      ],
+      "ordinal": 6,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "I",
+      "number": "1",
+      "id": "anx_I",
+      "title": "",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_I.001.point_i",
+              "key": "i",
+              "text": "the purpose of an account or relationship;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex I(i)",
+              "amendments": []
+            },
+            {
+              "id": "anx_I.001.point_ii",
+              "key": "ii",
+              "text": "the level of assets to be deposited by a customer or the size of transactions undertaken;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex I(ii)",
+              "amendments": []
+            },
+            {
+              "id": "anx_I.001.point_iii",
+              "key": "iii",
+              "text": "the regularity or duration of the business relationship.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [
+                {
+                  "term": "business relationship",
+                  "citation_id": "003.001.point_13"
+                }
+              ],
+              "source_id": "",
+              "label": "Annex I(iii)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "The following is a non-exhaustive list of risk variables that obliged entities shall consider when determining to what extent to apply customer due diligence measures in accordance with Article 13(3):",
+          "label": "Annex I",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex I"
+    },
+    {
+      "type": "annex",
+      "roman": "IV",
+      "number": "4",
+      "id": "anx_IV",
+      "title": "Correlation table",
+      "parts": [],
+      "data_table": [
+        [
+          "This Directive",
+          "Directive 2005/60/EC",
+          "Directive 2006/70/EC"
+        ],
+        [
+          "—",
+          "",
+          "Article 1"
+        ],
+        [
+          "—",
+          "",
+          "Article 3"
+        ],
+        [
+          "—",
+          "",
+          "Article 5"
+        ],
+        [
+          "—",
+          "",
+          "Article 6"
+        ],
+        [
+          "—",
+          "",
+          "Article 7"
+        ],
+        [
+          "Article 1",
+          "Article 1",
+          ""
+        ],
+        [
+          "Article 2",
+          "Article 2",
+          ""
+        ],
+        [
+          "Article 2(3) to (9)",
+          "",
+          "Article 4"
+        ],
+        [
+          "Article 3",
+          "Article 3",
+          ""
+        ],
+        [
+          "Article 3(9), (10) and (11)",
+          "",
+          "Article 2(1), (2) and (3)"
+        ],
+        [
+          "Article 4",
+          "Article 4",
+          ""
+        ],
+        [
+          "Article 5",
+          "Article 5",
+          ""
+        ],
+        [
+          "Articles 6 to 8",
+          "—",
+          ""
+        ],
+        [
+          "Article 10",
+          "Article 6",
+          ""
+        ],
+        [
+          "Article 11",
+          "Article 7",
+          ""
+        ],
+        [
+          "Article 13",
+          "Article 8",
+          ""
+        ],
+        [
+          "Article 14",
+          "Article 9",
+          ""
+        ],
+        [
+          "Article 11(d)",
+          "Article 10(1)",
+          ""
+        ],
+        [
+          "—",
+          "Article 10(2)",
+          ""
+        ],
+        [
+          "Articles 15, 16 and 17",
+          "Article 11",
+          ""
+        ],
+        [
+          "—",
+          "Article 12",
+          ""
+        ],
+        [
+          "Articles 18 to 24",
+          "Article 13",
+          ""
+        ],
+        [
+          "Article 22",
+          "",
+          "Article 2(4)"
+        ],
+        [
+          "Article 25",
+          "Article 14",
+          ""
+        ],
+        [
+          "—",
+          "Article 15",
+          ""
+        ],
+        [
+          "Article 26",
+          "Article 16",
+          ""
+        ],
+        [
+          "—",
+          "Article 17",
+          ""
+        ],
+        [
+          "Article 27",
+          "Article 18",
+          ""
+        ],
+        [
+          "Article 28",
+          "—",
+          ""
+        ],
+        [
+          "Article 29",
+          "Article 19",
+          ""
+        ],
+        [
+          "Article 30",
+          "—",
+          ""
+        ],
+        [
+          "Article 31",
+          "—",
+          ""
+        ],
+        [
+          "—",
+          "Article 20",
+          ""
+        ],
+        [
+          "Article 32",
+          "Article 21",
+          ""
+        ],
+        [
+          "Article 33",
+          "Article 22",
+          ""
+        ],
+        [
+          "Article 34",
+          "Article 23",
+          ""
+        ],
+        [
+          "Article 35",
+          "Article 24",
+          ""
+        ],
+        [
+          "Article 36",
+          "Article 25",
+          ""
+        ],
+        [
+          "Article 37",
+          "Article 26",
+          ""
+        ],
+        [
+          "Article 38",
+          "Article 27",
+          ""
+        ],
+        [
+          "Article 39",
+          "Article 28",
+          ""
+        ],
+        [
+          "—",
+          "Article 29",
+          ""
+        ],
+        [
+          "Article 40",
+          "Article 30",
+          ""
+        ],
+        [
+          "Article 45",
+          "Article 31",
+          ""
+        ],
+        [
+          "Article 42",
+          "Article 32",
+          ""
+        ],
+        [
+          "Article 44",
+          "Article 33",
+          ""
+        ],
+        [
+          "Article 45",
+          "Article 34",
+          ""
+        ],
+        [
+          "Article 46",
+          "Article 35",
+          ""
+        ],
+        [
+          "Article 47",
+          "Article 36",
+          ""
+        ],
+        [
+          "Article 48",
+          "Article 37",
+          ""
+        ],
+        [
+          "Article 49",
+          "—",
+          ""
+        ],
+        [
+          "Article 50",
+          "Article 37a",
+          ""
+        ],
+        [
+          "Article 51",
+          "Article 38",
+          ""
+        ],
+        [
+          "Articles 52 to 57",
+          "—",
+          ""
+        ],
+        [
+          "Articles 58 to 61",
+          "Article 39",
+          ""
+        ],
+        [
+          "—",
+          "Article 40",
+          ""
+        ],
+        [
+          "—",
+          "Article 41",
+          ""
+        ],
+        [
+          "—",
+          "Article 41a",
+          ""
+        ],
+        [
+          "—",
+          "Article 41b",
+          ""
+        ],
+        [
+          "Article 65",
+          "Article 42",
+          ""
+        ],
+        [
+          "—",
+          "Article 43",
+          ""
+        ],
+        [
+          "Article 66",
+          "Article 44",
+          ""
+        ],
+        [
+          "Article 67",
+          "Article 45",
+          ""
+        ],
+        [
+          "Article 68",
+          "Article 46",
+          ""
+        ],
+        [
+          "Article 69",
+          "Article 47",
+          ""
+        ]
+      ],
+      "label": "Annex IV"
+    }
+  ],
+  "definitions": [
+    {
+      "term": "credit institution",
+      "aliases": [],
+      "text": "‘credit institution’ means a credit institution as defined in point (1) of Article 4(1) of Regulation (EU) No 575/2013 of the European Parliament and of the Council ( 3 ), including branches thereof, as defined in point (17) of Article 4(1) of that Regulation, located in the Union, whether its head office is situated within the Union or in a third country;",
+      "citation_id": "003.001.point_1"
+    },
+    {
+      "term": "financial institution",
+      "aliases": [],
+      "text": "‘financial institution’ means:",
+      "citation_id": "003.001.point_2"
+    },
+    {
+      "term": "property",
+      "aliases": [],
+      "text": "‘property’ means assets of any kind, whether corporeal or incorporeal, movable or immovable, tangible or intangible, and legal documents or instruments in any form including electronic or digital, evidencing title to or an interest in such assets;",
+      "citation_id": "003.001.point_3"
+    },
+    {
+      "term": "criminal activity",
+      "aliases": [],
+      "text": "‘criminal activity’ means any kind of criminal involvement in the commission of the following serious crimes:",
+      "citation_id": "003.001.point_4"
+    },
+    {
+      "term": "self-regulatory body",
+      "aliases": [],
+      "text": "‘self-regulatory body’ means a body that represents members of a profession and has a role in regulating them, in performing certain supervisory or monitoring type functions and in ensuring the enforcement of the rules relating to them;",
+      "citation_id": "003.001.point_5"
+    },
+    {
+      "term": "beneficial owner",
+      "aliases": [],
+      "text": "‘beneficial owner’ means any natural person(s) who ultimately owns or controls the customer and/or the natural person(s) on whose behalf a transaction or activity is being conducted and includes at least:",
+      "citation_id": "003.001.point_6"
+    },
+    {
+      "term": "trust or company service provider",
+      "aliases": [],
+      "text": "‘trust or company service provider’ means any person that, by way of its business, provides any of the following services to third parties:",
+      "citation_id": "003.001.point_7"
+    },
+    {
+      "term": "correspondent relationship",
+      "aliases": [],
+      "text": "‘correspondent relationship’ means:",
+      "citation_id": "003.001.point_8"
+    },
+    {
+      "term": "politically exposed person",
+      "aliases": [],
+      "text": "‘politically exposed person’ means a natural person who is or who has been entrusted with prominent public functions and includes the following:",
+      "citation_id": "003.001.point_9"
+    },
+    {
+      "term": "family members",
+      "aliases": [],
+      "text": "‘family members’ includes the following:",
+      "citation_id": "003.001.point_10"
+    },
+    {
+      "term": "persons known to be close associates",
+      "aliases": [],
+      "text": "‘persons known to be close associates’ means:",
+      "citation_id": "003.001.point_11"
+    },
+    {
+      "term": "senior management",
+      "aliases": [],
+      "text": "‘senior management’ means an officer or employee with sufficient knowledge of the institution's money laundering and terrorist financing risk exposure and sufficient seniority to take decisions affecting its risk exposure, and need not, in all cases, be a member of the board of directors;",
+      "citation_id": "003.001.point_12"
+    },
+    {
+      "term": "business relationship",
+      "aliases": [],
+      "text": "‘business relationship’ means a business, professional or commercial relationship which is connected with the professional activities of an obliged entity and which is expected, at the time when the contact is established, to have an element of duration;",
+      "citation_id": "003.001.point_13"
+    },
+    {
+      "term": "gambling services",
+      "aliases": [],
+      "text": "‘gambling services’ means a service which involves wagering a stake with monetary value in games of chance, including those with an element of skill such as lotteries, casino games, poker games and betting transactions that are provided at a physical location, or by any means at a distance, by electronic means or any other technology for facilitating communication, and at the individual request of a recipient of services;",
+      "citation_id": "003.001.point_14"
+    },
+    {
+      "term": "group",
+      "aliases": [],
+      "text": "‘group’ means a group of undertakings which consists of a parent undertaking, its subsidiaries, and the entities in which the parent undertaking or its subsidiaries hold a participation, as well as undertakings linked to each other by a relationship within the meaning of Article 22 of Directive 2013/34/EU;",
+      "citation_id": "003.001.point_15"
+    },
+    {
+      "term": "electronic money",
+      "aliases": [],
+      "text": "‘electronic money’ means electronic money as defined in point (2) of Article 2 of Directive 2009/110/EC, but excluding monetary value as referred to in Article 1(4) and (5) of that Directive;",
+      "citation_id": "003.001.point_16"
+    },
+    {
+      "term": "shell bank",
+      "aliases": [],
+      "text": "‘shell bank’ means a credit institution or financial institution, or an institution that carries out activities equivalent to those carried out by credit institutions and financial institutions, incorporated in a jurisdiction in which it has no physical presence, involving meaningful mind and management, and which is unaffiliated with a regulated financial group;",
+      "citation_id": "003.001.point_17"
+    },
+    {
+      "term": "virtual currencies",
+      "aliases": [],
+      "text": "‘virtual currencies’ means a digital representation of value that is not issued or guaranteed by a central bank or a public authority, is not necessarily attached to a legally established currency and does not possess a legal status of currency or money, but is accepted by natural or legal persons as a means of exchange and which can be transferred, stored and traded electronically;",
+      "citation_id": "003.001.point_18"
+    },
+    {
+      "term": "custodian wallet provider",
+      "aliases": [],
+      "text": "‘custodian wallet provider’ means an entity that provides services to safeguard private cryptographic keys on behalf of its customers, to hold, store and transfer virtual currencies.",
+      "citation_id": "003.001.point_19"
+    }
+  ]
+}

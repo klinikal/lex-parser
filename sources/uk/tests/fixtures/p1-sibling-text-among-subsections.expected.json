@@ -1,0 +1,55 @@
+{
+  "document": {
+    "jurisdiction": "UK"
+  },
+  "articles": [
+    {
+      "id": "regulation-14",
+      "paragraphs": [
+        {
+          "id": "regulation-14-1",
+          "number": "1",
+          "ordinal": 1,
+          "text": "Where—",
+          "trailing_text": ""
+        },
+        {
+          "id": "regulation-14-text-1",
+          "number": "",
+          "ordinal": 2,
+          "label": "regulation 14",
+          "text": "the applicant may make an assessment for the purposes of regulation 13(3) on the basis of a representative portion assumed to be used for the issuance of electronic money, provided that the representative portion can be reasonably estimated on the basis of historical data and to the satisfaction of the Authority."
+        },
+        {
+          "id": "regulation-14-2",
+          "number": "2",
+          "ordinal": 3,
+          "trailing_text": ""
+        }
+      ]
+    },
+    {
+      "id": "section-790I",
+      "paragraphs": [
+        {
+          "id": "section-790I-text-1",
+          "number": "",
+          "ordinal": 1,
+          "label": "section 790I",
+          "text": "Schedule 1B contains provisions for when a person (whether an individual or a legal entity) fails to comply with—"
+        },
+        {
+          "id": "section-790I-a",
+          "number": "a",
+          "ordinal": 2
+        },
+        {
+          "id": "section-790I-b",
+          "number": "b",
+          "ordinal": 3
+        }
+      ]
+    }
+  ],
+  "check_uk_document": []
+}

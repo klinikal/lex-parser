@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" DocumentURI="http://www.legislation.gov.uk/uksi/2017/752" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752" RestrictExtent="E+W+S+N.I." SchemaVersion="1.0" NumberOfProvisions="1">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/752</dc:identifier>
+    <dc:title>The Payment Services Regulations 2017</dc:title>
+    <dct:valid>2026-04-28</dct:valid>
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+    </ukm:SecondaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Body>
+      <P1group RestrictExtent="E+W+S+N.I." RestrictStartDate="2018-01-13">
+        <Title>Reliance</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/36" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/36" id="regulation-36">
+          <Pnumber>36</Pnumber>
+          <P1para>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/36/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/36/1" id="regulation-36-1">
+              <Pnumber>1</Pnumber>
+              <P2para>
+                <Text>Where an authorised payment institution <Substitution ChangeId="key-a2f662da1d3841629f48419055bc0fc8-1580210468470" CommentaryRef="key-a2f662da1d3841629f48419055bc0fc8">, a small payment institution or a registered account information service provider</Substitution>  relies on a third party for the performance of operational functions it must take all reasonable steps to ensure that these Regulations are complied with.</Text>
+              </P2para>
+            </P2>
+            <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/752/regulation/36/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/752/regulation/36/2" id="regulation-36-2">
+              <Pnumber>2</Pnumber>
+              <P2para>
+                <Text>Without prejudice to paragraph (1), an authorised payment institution <Substitution ChangeId="key-a2f662da1d3841629f48419055bc0fc8-1580210518846" CommentaryRef="key-a2f662da1d3841629f48419055bc0fc8">, a small payment institution or a registered account information service provider</Substitution>  is responsible, to the same extent as if it had expressly permitted it, for anything done or omitted by any of its employees, any agent or branch providing payment services on its behalf, or any entity to which activities are outsourced.</Text>
+              </P2para>
+            </P2>
+          </P1para>
+        </P1>
+      </P1group>
+    </Body>
+  </Secondary>
+  <Commentaries>
+    <Commentary id="key-a2f662da1d3841629f48419055bc0fc8" Type="F">
+      <Para>
+        <Text>Words in reg. 36 substituted (13.1.2018) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2017/1173" id="cnk1k9ie3-00007" Class="UnitedKingdomStatutoryInstrument" Year="2017" Number="1173" Title="The Payment Systems and Services and Electronic Money (Miscellaneous Amendments) Regulations 2017">The Payment Systems and Services and Electronic Money (Miscellaneous Amendments) Regulations 2017 (S.I. 2017/1173)</Citation>, <CitationSubRef id="cnk1k9ie3-00008" CitationRef="cnk1k9ie3-00007" URI="http://www.legislation.gov.uk/id/uksi/2017/1173/regulation/1/4" SectionRef="regulation-1-4">regs. 1(4)</CitationSubRef>, <CitationSubRef id="cnk1k9ie3-00009" CitationRef="cnk1k9ie3-00007" URI="http://www.legislation.gov.uk/id/uksi/2017/1173/regulation/7/e" SectionRef="regulation-7-e" Operative="true">7(e)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+  </Commentaries>
+</Legislation>

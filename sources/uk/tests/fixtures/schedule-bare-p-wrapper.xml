@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="0" SchemaVersion="1.0">
+  <ukm:Metadata>
+    <ukm:PrimaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+      </ukm:DocumentClassification>
+    </ukm:PrimaryMetadata>
+  </ukm:Metadata>
+  <Secondary>
+    <Body />
+    <Schedules>
+      <Schedule id="schedule-3">
+        <Number>SCHEDULE 3</Number>
+        <TitleBlock><Title>Relevant markets</Title></TitleBlock>
+        <ScheduleBody>
+        <Part id="schedule-3-part-A1"><Number>PART<Character Name="NonBreakingSpace"> </Character>A1</Number><Title>Criteria for Relevant UK Markets</Title><P><Text>The criteria for a “relevant UK market” are—</Text><P3 id="schedule-3-paragraph-a"><Pnumber>a</Pnumber><P3para><Text>the head office of the market must be situated in the United Kingdom; and</Text></P3para></P3><P3 id="schedule-3-paragraph-b"><Pnumber>b</Pnumber><P3para><Text>the market must satisfy any requirements of the law of the United Kingdom as to—</Text><P4 id="schedule-3-paragraph-b-i"><Pnumber>i</Pnumber><P4para><Text>the manner in which it operates;</Text></P4para></P4><P4 id="schedule-3-paragraph-b-ii"><Pnumber>ii</Pnumber><P4para><Text>the means by which access may be had to the facilities it provides;</Text></P4para></P4><P4 id="schedule-3-paragraph-b-iii"><Pnumber>iii</Pnumber><P4para><Text>the conditions to be satisfied before an investment may be traded or dealt in by means of its facilities; and</Text></P4para></P4><P4 id="schedule-3-paragraph-b-iii"><Pnumber>iii</Pnumber><P4para><Text>the reporting and publication of transactions effected by means of its facilities.</Text></P4para></P4></P3para></P3></P></Part>
+        <Part id="schedule-3-part-I"><Number><Strong>PART I</Strong></Number><Title><Emphasis>Criteria for Relevant EEA or Gibraltar  Markets</Emphasis></Title><P1group id="schedule-3-part-I-paragraph-wrapper1n1" shortId="schedule-3-paragraph-wrapper1"><Title /><P id="schedule-3-part-I-paragraph-wrapper1n2" shortId="schedule-3-paragraph-wrapper1"><Text>The criteria are—</Text><P3 id="schedule-3-paragraph-wrapper1-a"><Pnumber>a</Pnumber><P3para><Text>the head office of the market must be situated in an EEA State or in Gibraltar; and</Text></P3para></P3><P3 id="schedule-3-paragraph-wrapper1-b"><Pnumber>b</Pnumber><P3para><Text>the market must be subject to requirements in the EEA State in which its head office is situated or (where its head office is situated in Gibraltar), in Gibraltar  as to—</Text><P4 id="schedule-3-paragraph-wrapper1-b-i"><Pnumber>i</Pnumber><P4para><Text>the manner in which it operates;</Text></P4para></P4><P4 id="schedule-3-paragraph-wrapper1-b-ii"><Pnumber>ii</Pnumber><P4para><Text>the means by which access may be had to the facilities it provides;</Text></P4para></P4><P4 id="schedule-3-paragraph-wrapper1-b-iii"><Pnumber>iii</Pnumber><P4para><Text>the conditions to be satisfied before an investment may be traded or dealt in by means of its facilities;</Text></P4para></P4><P4 id="schedule-3-paragraph-wrapper1-b-iv"><Pnumber>iv</Pnumber><P4para><Text>the reporting and publication of transactions effected by means of its facilities.</Text></P4para></P4></P3para></P3></P></P1group></Part>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+  </Secondary>
+</Legislation>

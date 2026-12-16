@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # sources/fca_guidance reads FCA PDFs with pdftotext and pdftohtml:
+      # pypdf cannot read their inter-word spaces. ubuntu-latest ships
+      # poppler-utils; installing it makes that a declared dependency, not luck.
+      - name: Install poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      # The budget step below runs the suite again inside check_skip_budget.py.
+      # Deselecting that script's own integration test here keeps CI to two
+      # passes instead of three - it shells out to the script, which forks a
+      # third. It still runs locally.
+      - name: Run test suite
+        run: >-
+          python -m pytest tests/ sources/ common/ -v
+          --deselect tests/test_skip_budget.py::test_script_runs_clean_on_this_tree
+
+      - name: Check skip budget
+        run: python scripts/check_skip_budget.py
+
+      - name: Check AGENTS.md is generated from CLAUDE.md
+        run: python3 scripts/gen-agents.py --check
+
+      - name: Check .agents/skills/ mirrors .claude/skills/
+        run: python3 scripts/mirror-skills.py --check

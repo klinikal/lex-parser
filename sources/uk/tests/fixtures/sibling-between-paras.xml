@@ -1,0 +1,158 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:m="http://www.w3.org/1998/Math/MathML" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3" NumberOfProvisions="2" xsi:schemaLocation="http://www.legislation.gov.uk/namespaces/legislation http://www.legislation.gov.uk/schema/legislation.xsd" SchemaVersion="1.0" RestrictExtent="E+W+S+N.I." RestrictStartDate="2026-09-16">
+  <ukm:Metadata>
+    <ukm:PrimaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="primary" />
+        <ukm:DocumentMainType Value="UnitedKingdomPublicGeneralAct" />
+        <ukm:DocumentStatus Value="revised" />
+      </ukm:DocumentClassification>
+    </ukm:PrimaryMetadata>
+  </ukm:Metadata>
+  <Primary>
+    <Body>
+      <P1group RestrictStartDate="2007-04-06">
+        <Title>Value received where part of share issue treated as made in previous tax year</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3/section/219" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3/section/219" id="section-219">
+          <Pnumber PuncAfter="">219</Pnumber>
+          <P1para>
+            <P2 DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3/section/219/2" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3/section/219/2" id="section-219-2">
+              <Pnumber>2</Pnumber>
+              <P2para>
+                <Text>This subsection explains how the calculation under section 213(2) is to be made.</Text>
+              </P2para>
+              <P2para>
+                <Text>
+                  <Emphasis>Step 1</Emphasis>
+                </Text>
+              </P2para>
+              <P2para>
+                <Text>Apportion the amount referred to as  “<Term id="term-r">R</Term>” between the tax year in which the shares were issued and the previous tax year by multiplying that amount by the fraction—</Text>
+              </P2para>
+              <Formula AltVersionRefs="v00315">
+                <m:math overflow="scroll">
+                  <m:mrow>
+                    <m:mfrac>
+                      <m:mrow>
+                        <m:mi>A</m:mi>
+                      </m:mrow>
+                      <m:mrow>
+                        <m:mi>B</m:mi>
+                      </m:mrow>
+                    </m:mfrac>
+                  </m:mrow>
+                </m:math>
+                <Where>
+                  <Para>
+                    <Text>where—</Text>
+                    <BlockText>
+                      <Text>A is the amount on which the investor obtains EIS relief in respect of the shares treated as issued in the tax year in question, and</Text>
+                    </BlockText>
+                    <BlockText>
+                      <Text>B is the sum of that amount and the corresponding amount in respect of the shares treated as issued in the other tax year.</Text>
+                    </BlockText>
+                  </Para>
+                </Where>
+              </Formula>
+              <P2para>
+                <Text>
+                  <Emphasis>Step 2</Emphasis>
+                </Text>
+              </P2para>
+              <P2para>
+                <Text>In relation to each of the amounts (“<Term id="term-r1">R1</Term>” and  “<Term id="term-r2">R2</Term>”) so apportioned to the two tax years, calculate the amounts (“<Term id="term-x1">X1</Term>” and  “<Term id="term-x2">X2</Term>”) that would be given by the formula if there were separate issues of shares in those tax years.</Text>
+              </P2para>
+              <P2para>
+                <Text>In calculating amounts X1 and X2, apply section 220 if appropriate but do not apply section 218.</Text>
+              </P2para>
+              <P2para>
+                <Text>
+                  <Emphasis>Step 3</Emphasis>
+                </Text>
+              </P2para>
+              <P2para>
+                <Text>Add amounts X1 and X2 together.</Text>
+              </P2para>
+              <P2para>
+                <Text>The result is the required amount.</Text>
+              </P2para>
+            </P2>
+          </P1para>
+        </P1>
+      </P1group>
+      <P1group RestrictExtent="E+W+S+N.I." RestrictStartDate="2012-07-17">
+        <Title>Power to require information in other cases</Title>
+        <P1 DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3/section/243" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3/section/243" id="section-243">
+          <Pnumber PuncAfter="">243</Pnumber>
+          <P1para>
+            <P2 DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3/section/243/4" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3/section/243/4" id="section-243-4">
+              <Pnumber>4</Pnumber>
+              <P2para>
+                <Text>For the purposes of subsection (2), in a case falling within a provision listed in column 1 of the following table, the person concerned is given by the corresponding entry in column 2 of the table.</Text>
+              </P2para>
+              <Tabular Orientation="portrait">
+                <xhtml:table cols="2">
+                  <xhtml:tbody>
+                    <xhtml:tr>
+                      <xhtml:th rowspan="1" colspan="1">
+                        <Emphasis>Provision </Emphasis>
+                      </xhtml:th>
+                      <xhtml:th rowspan="1" colspan="1">
+                        <Emphasis>The person concerned</Emphasis>
+                      </xhtml:th>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">Subsection (1)(a)</xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">The claimant, the company and any person controlling the company</xhtml:td>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">Subsection (1)(b)</xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">The claimant</xhtml:td>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">Subsection (1)(c)</xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">The claimant, the company, any other company in question and any person controlling the company or any other company in question</xhtml:td>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">Subsection (1)(d)</xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">The claimant, the company and any person connected with the company</xhtml:td>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">
+                        <Addition ChangeId="key-00b2ea7a89eb53289685e0d1b4959818-1524567493926" CommentaryRef="key-00b2ea7a89eb53289685e0d1b4959818">Subsection (1)(da) </Addition>
+                      </xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">
+                        <Addition ChangeId="key-00b2ea7a89eb53289685e0d1b4959818-1524567493926" CommentaryRef="key-00b2ea7a89eb53289685e0d1b4959818">The claimant, the company, any person controlling the company and any person whom an officer of Revenue and Customs has reason to believe may be a party to the arrangements in question</Addition>
+                      </xhtml:td>
+                    </xhtml:tr>
+                    <xhtml:tr>
+                      <xhtml:td rowspan="1" colspan="1">Subsection (1)(e)</xhtml:td>
+                      <xhtml:td rowspan="1" colspan="1">The company and any person controlling the company</xhtml:td>
+                    </xhtml:tr>
+                  </xhtml:tbody>
+                </xhtml:table>
+              </Tabular>
+              <P2para>
+                <Text>References in this subsection to the claimant include references to any person to whom the claimant appears to have made such a transfer as is mentioned in section 245 (spouses or civil partners) of any of the shares in question.</Text>
+              </P2para>
+            </P2>
+          </P1para>
+        </P1>
+      </P1group>
+    </Body>
+  </Primary>
+  <Commentaries>
+    <Commentary id="key-00b2ea7a89eb53289685e0d1b4959818" Type="F">
+      <Para>
+        <Text>Words in s. 243(4) inserted (17.7.2012) (with effect in accordance with Sch. 7 para. 22 of the amending Act) by <Citation URI="http://www.legislation.gov.uk/id/ukpga/2012/14" id="cxzv8lqg2-00023" Class="UnitedKingdomPublicGeneralAct" Year="2012" Number="14" Title="Finance Act 2012">Finance Act 2012 (c. 14)</Citation>, <CitationSubRef id="cxzv8lqg2-00024" CitationRef="cxzv8lqg2-00023" URI="http://www.legislation.gov.uk/id/ukpga/2012/14/schedule/7/paragraph/19/b" SectionRef="schedule-7-paragraph-19-b" Operative="true">Sch. 7 para. 19(b)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="key-f13df57b0a7e2c4260211543f1df53e8" Type="F">
+      <Para>
+        <Text>S. 243(1)(da) inserted (17.7.2012) (with effect in accordance with Sch. 7 para. 22 of the amending Act) by <Citation URI="http://www.legislation.gov.uk/id/ukpga/2012/14" id="cxzv8lqg2-00015" Class="UnitedKingdomPublicGeneralAct" Year="2012" Number="14" Title="Finance Act 2012">Finance Act 2012 (c. 14)</Citation>, <CitationSubRef id="cxzv8lqg2-00016" CitationRef="cxzv8lqg2-00015" URI="http://www.legislation.gov.uk/id/ukpga/2012/14/schedule/7/paragraph/19/a" SectionRef="schedule-7-paragraph-19-a" Operative="true">Sch. 7 para. 19(a)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+  </Commentaries>
+</Legislation>

@@ -1,0 +1,543 @@
+# gateway
+
+One interface over every source this repo knows about (EU legislation,
+UK legislation, the FCA Handbook, Swedish legislation, FFFS rules, and regulator
+guidance from EBA, ESMA, the FCA (non-Handbook: FG/PS/CP) and JMLSG):
+five verbs, one envelope shape, one CLI. It sits on top of
+`sources.eu`, `sources.uk`, `sources/fca`, `sources/se`, `sources/eba`, `sources/esma`,
+`sources/fca_guidance` and `sources/jmlsg` — those
+packages are unchanged and don't know this exists. Use the
+gateway when you want "get me this citation" or "search everything" and
+don't want to care which source answers; use a source's own module
+directly when you need something gateway-agnostic (e.g. crawling a
+whole FCA sourcebook, or the rich EU annex tree).
+
+```bash
+.venv/bin/python -m gateway.cli sources
+.venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"
+.venv/bin/python -m gateway.cli get "COBS 4.12A.1"
+```
+
+Every call prints one JSON envelope to stdout and exits `0` only when
+`status` is `"ok"` — a shell caller can branch on the exit code alone
+without parsing the body.
+
+Guidance from four publishers is cached under `output/guidance/<issuer>/`
+(`eba`, `esma`, `fca`, `jmlsg`) and served by the one `guidance` source. Which
+documents are ingested is listed in each publisher's README
+(`sources/eba`, `sources/esma`, `sources/fca_guidance`, `sources/jmlsg`), not here. One
+`get` per publisher:
+
+```bash
+.venv/bin/python -m gateway.cli get "EBA/GL/2022/15, paragraph 14"
+.venv/bin/python -m gateway.cli get "ESMA35-43-3448, paragraph 19(b)"
+.venv/bin/python -m gateway.cli get "PS25/12, paragraph 2.1"
+.venv/bin/python -m gateway.cli get "JMLSG Part I, paragraph 5.3.12"
+.venv/bin/python -m gateway.cli search "Next steps" --source guidance --limit 5
+```
+
+A paragraph lookup includes its points. Headings are also searchable units, and
+so are parent headings (a Part or chapter title above its sub-headings): their
+article id is `h-<n>` and the unit is served as `h-<n>-title`. Reach them with
+`get "<document>" --limit 0` or `search`; they have no paragraph citation. Ids are stable citations:
+adding a parent heading never moves an existing id. Guidance results carry `issuer`,
+`doc_type`, `legal_weight`, `lifecycle_status`, `title` and `references`;
+`comply_or_explain` identifies the guideline's legal weight. A reference
+marked `resolved_document` identifies the cached act but its cited division
+is not modelled. A `resolved` reference with no label cites the act itself.
+References are extracted in document order so earlier paragraphs can supply an antecedent.
+Guidance does not offer `define`. Its lifecycle status is as recorded in the
+cached document's `status_as_of`, not a live status check.
+
+## The envelope
+
+Every verb — `get`, `search`, `define`, `validate`, `ingest` — returns
+exactly these seven keys, always, never raises:
+
+```json
+{
+  "status": "ok",
+  "source": "eu",
+  "provisions": [],
+  "document": null,
+  "result": null,
+  "error": null,
+  "hint": null
+}
+```
+
+- **`status`** — one of `ok`, `not_cached`, `not_found`, `too_large`,
+  `blocked`, `unsupported`, `error`. See below for what each means and
+  what to do about it.
+- **`source`** — which adapter answered (`eu`/`uk`/`fca`/`se`/`guidance`), or `null`
+  when the call is source-agnostic (e.g. `sources`, or a `search`/
+  `define` run across every source).
+- **`provisions`** — always a list, never `null`, so a caller can
+  iterate it unconditionally. Empty on every non-`ok` status.
+- **`document`** — the rich per-source tree, or `null`. See "Two
+  tiers" below.
+- **`result`** — verb-specific metadata (counts, definitions,
+  exists/quote_found, the sources table). `null` when nothing to
+  report.
+- **`error`** — a message, or `null` on success.
+- **`hint`** — the concrete next step when one exists (an exact
+  `ingest` call to fix `not_cached`, the `limit=0` override for
+  `too_large`), or `null`.
+
+### Every status, explained
+
+| status | means | what to do |
+|---|---|---|
+| `ok` | Worked. `provisions`/`document`/`result` carry the answer. | Use the answer. |
+| `not_cached` | Resolved to a real document, but nothing's on disk yet. **Not an error** — this is the normal shape of "haven't fetched this yet." | Read `hint` — it names the exact `ingest` call to run, then retry `get`. |
+| `not_found` | The reference doesn't resolve to anything this source recognises, or a named citation doesn't exist inside a document that *is* cached. | Check the reference/citation string; this is a real miss, not a cache gap. |
+| `too_large` | The full result is bigger than the default page (see "The limit/offset gate" below) and was refused rather than silently truncated. | Read `hint` — it names `limit=0` (everything) or a paging pattern. |
+| `blocked` | The underlying fetch/ingest was blocked (e.g. a WAF challenge that couldn't be solved). | Not a cache gap and not a bad reference — an infrastructure problem on the `ingest` path. |
+| `unsupported` | **Not an error.** The source genuinely doesn't offer this verb — e.g. FCA has no glossary endpoint, so `define --source fca` always returns this. | Don't retry; the capability doesn't exist for this source. Check `sources` for what each source actually supports. |
+| `error` | Something broke that isn't one of the above — a bad argument, an unexpected exception while checking. | Read `error` for detail. This is the only status that represents a genuine failure rather than a legitimate outcome. |
+
+The distinction that matters most: `not_cached`, `not_found`,
+`too_large`, and `unsupported` are all **legitimate answers**, not
+failures — each one tells you something true and, where relevant,
+hands you the fix in `hint`. Only `error` (and, for `ingest`,
+`blocked`) means something actually went wrong.
+
+## The five verbs
+
+### `get` — cache-only read
+
+```bash
+.venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"
+.venv/bin/python -m gateway.cli get "uksi/2017/752" --granularity document
+.venv/bin/python -m gateway.cli get "COBS 4.12A.1" --source fca
+```
+
+Never fetches. `source` is auto-detected from the reference shape
+(a CELEX number or EUR-Lex citation, a `uksi/`/`ukpga/` id, an FCA
+sourcebook citation like `COBS 4.12A.1`) unless `--source` is passed
+explicitly.
+
+**The `limit`/`offset` gate.** This is the one piece of behaviour worth
+reading twice: **omitting `limit` does not return a truncated
+answer — it gates an oversized document behind `status: "too_large"`
+and returns *no* provisions at all.** MiCA alone is ~2,100 provisions;
+silently handing back the first 200 with no signal anything was cut is
+exactly the kind of answer that looks complete and isn't. `limit=0` is
+the explicit override that returns everything; `limit=N`/`offset=M`
+pages through it N at a time. There is no "give me a reasonable
+default slice" behaviour — you either ask for everything or you page.
+
+```bash
+.venv/bin/python -m gateway.cli get mica
+# -> status: too_large, result.total: 2126, hint names limit=0
+
+.venv/bin/python -m gateway.cli get mica --limit 0
+# -> status: ok, all 2126 provisions
+```
+
+### `search` — full-text search across every cached source at once
+
+```bash
+.venv/bin/python -m gateway.cli search safeguarding custody "segregation of client funds" --limit 20
+.venv/bin/python -m gateway.cli search client clients --source uk
+```
+
+Takes one or more query strings, ORed together — query expansion
+("safeguarding" → "safeguarding", "custody", "segregation of client
+funds") is the caller's job, not this tool's, same convention as
+`common/query.py`. Spans every cached document from every source
+unless `--source` narrows it — this is the thing `common/query.py`
+cannot do: that tool only indexes the top-level `output/*.json` files,
+missing `output/secondary/`, `output/uk/`, and all of FCA entirely.
+`result.provisions_indexed`/`result.documents_indexed` report exactly
+how much was searched, so a caller never has to guess at coverage.
+`result.skipped` lists unreadable sources or documents as objects with
+`source`, `document_id` (`null` for a source-wide failure), and `error`.
+Matches still return `ok`; if there are no matches and anything was skipped,
+the status is `error` because absence cannot be established reliably.
+
+Unscoped `search`, `define` and the `sources` document count cover each
+source's **current** text only: a UK point-in-time version
+(`ukpga/2007/3@2026-03-01`) is left out so the same provision never comes
+back twice with historical text mixed in. A dated version stays reachable by
+its own id through `get` and `validate`.
+
+### `define` — exact glossary lookup
+
+```bash
+.venv/bin/python -m gateway.cli define crypto-asset
+.venv/bin/python -m gateway.cli define DLT --source eu
+.venv/bin/python -m gateway.cli define client --source fca   # -> status: unsupported
+```
+
+Matches the canonical term or any alias, not fuzzy. Searches every
+source with a glossary unless `--source` narrows it. FCA has no
+`define` capability at all (see the source table below) — calling it
+against FCA, or against every source with FCA in the mix, returns
+`unsupported` rather than pretending to search a glossary that doesn't
+exist.
+`result.skipped` reports read failures in the same form as search. Definitions
+still return `ok`; no matches with a read failure returns `error`.
+
+### `validate` — does this citation exist, and is this quote genuine?
+
+```bash
+.venv/bin/python -m gateway.cli validate "mica" --quote "some genuine sentence from the document"
+.venv/bin/python -m gateway.cli validate "COBS 4.12A.1" --quote "prescribed form of risk warning"
+```
+
+Three outcomes stay distinct, and conflating any two of them is the
+exact bug this verb exists to prevent:
+
+- `result.exists: false` — checked, genuinely absent.
+- `result.exists: true, result.quote_found: false` — the citation is
+  real but the quote isn't in it (a likely misquote/hallucination).
+- `status: "error"` — the check itself **could not complete** (a real
+  read failure). This is never reported as `exists: false` — a failed
+  check and a confirmed absence are different facts, and collapsing
+  them into the same signal would hide real failures (`sources/fca/lookup.py`
+  follows the same rule).
+
+**Name the provision, or you are checking the whole document.** Only
+FCA references carry a provision on their own — `"COBS 4.12A.1"`
+resolves to a document *plus* that exact provision. EU and UK
+references (`"mica"`, `"uksi/2017/752"`) name a document only, so add
+`--provision`, which accepts either the citation id or the printed
+label:
+
+```bash
+# Checks the quote against the WHOLE regulation. scope: "document".
+.venv/bin/python -m gateway.cli validate mica --quote "..."
+
+# Checks it against Article 6(1) alone. scope: "provision".
+.venv/bin/python -m gateway.cli validate mica --provision 006.001 --quote "..."
+.venv/bin/python -m gateway.cli validate mica --provision "Article 6(1)" --quote "..."
+```
+
+`result.scope` always says which check actually ran, so a caller can
+tell a precise verification from a loose one rather than having to
+infer it. This matters: without a provision, a quote lifted from
+Article 90 will happily "verify" a citation to Article 3 — the exact
+hallucination this verb exists to catch. Treat a `"document"`-scope
+pass as "this text is somewhere in this document", which is a weaker
+claim than it looks.
+
+A bare provision number with no document context (`validate
+"Article 3(1)" --source eu`) still returns `not_found` — "Article 3(1)"
+names no regulation, so there is nothing to look in. That is a
+malformed request, not evidence the citation is fabricated.
+
+### `ingest` — fetch, parse, cache
+
+```bash
+.venv/bin/python -m gateway.cli ingest "Regulation (EU) 2019/2088"
+.venv/bin/python -m gateway.cli ingest "uksi/2017/752" --force
+```
+
+**The only verb with side effects.** It touches the network, may drive
+a browser (EU side), may take tens of seconds, and writes new files
+under `output/`. Deliberately separate from `get` so nothing behind a
+read call ever surprises a caller with a fetch.
+
+A consolidated EU text is ingested by its own CELEX
+(`ingest "02015L0849-20240709"`, or the dated ELI URL) and is a separate
+document from the original (`32015L0849`). Cite provisions through that
+document id and each provision's `label` ("Article 47(1)",
+"Article 2(1)(3)(g)"). See `sources/eu/README.md` for how its amendment
+markers are recorded.
+
+**`--force` genuinely re-fetches for UK only.** `sources.uk`'s ingest
+entry point accepts a force flag and honours it. EU and FCA do not:
+`sources.eu.ingest.ingest()` takes no force parameter at all and always
+short-circuits to the cached result if one exists, so `--force` against
+an EU reference silently does nothing beyond report the cached `ok` —
+this repo's policy is not to modify `sources.eu`, so that gap stays.
+FCA's `crawl_chapter()` (which `ingest` calls) always re-fetches regardless of the flag, so
+`--force` is a no-op there too, just a harmless one (it re-fetches
+either way) rather than a silently-ignored one.
+
+### `sources` — capability discovery
+
+```bash
+.venv/bin/python -m gateway.cli sources
+```
+
+Returns, per source, which verbs it answers and how many documents are
+currently cached (`result.sources.<name>.verbs` / `.documents`). This
+is how a caller finds out FCA has no `define` without having to try it
+and get `unsupported` back first.
+If a source cannot list its documents, its `documents` is `null` and its
+`error` contains the reason.
+
+### What the UK adapter serves from `trailing_text`
+
+Besides paragraphs, points and schedule items, the UK adapter serves prose
+that sits outside any provision:
+
+- an article's `trailing_text`, after its last paragraph, as `<article id>-closing`
+  (label: the article's);
+- a schedule part's `trailing_text`, after that part's items, as
+  `<schedule id>-text-<n>` for the n-th part (label: the part's). The parser
+  keeps a part's lead-in and closing prose in one field, so for a part that has
+  items the prose cannot be placed before or after them — it is served after.
+
+**Not served (named exclusion):** dot-fill (`. . . .`), the placeholder left
+where text was repealed. It carries no words. Only strings made of dots,
+spaces and the ellipsis character count as dot-fill. Seen in `ukpga/2000/8` section 136,
+`uksi/2005/1529` Schedule 3, Part 2 and `uksi/2017/692` Schedule 3ZA. A
+`trailing_text` with any letter or digit is served.
+
+`gateway.adapters.uk.unserved_text(data, units)` checks containment: every
+non-empty `text`/`trailing_text` of a recital, paragraph, point, sub-point and
+schedule item, plus article and schedule-part `trailing_text`, must appear
+(whitespace-normalised) inside some served unit. It runs over every cached UK
+document in `tests/test_lex_adapter_uk.py`.
+
+**Not checked:** a field split across two units (the check joins all served
+text before matching, so it passes; no cached document has one — every
+field in the 8 cached documents sits whole inside a single unit); order of units (tests cover it on hand-built data); text that
+is served twice or in the wrong unit (a substring match cannot tell); titles
+and headings, `amendments`, `terms_used`, `data_table`, `definitions`,
+`preliminary` and `explanatory_notes` (deliberately not flattened); a field
+whose words are lost inside a longer served unit that happens to contain
+them.
+
+## The two tiers, and when `document` is `None`
+
+Every verb that returns provisions returns them as a **flat list** —
+tier 1, the "provision" shape below — regardless of source. Some
+sources additionally have a **tier 2**: the full nested document tree
+(recitals/articles/paragraphs/points/annexes for EU and UK), returned
+in the `document` key when `get` is called with
+`--granularity document`.
+
+`document` is `None` whenever:
+- `--granularity provision` (the default) was used — tier 2 wasn't
+  asked for.
+- The source has no tree to offer at all. **FCA is always `None`
+  here** — the Handbook API returns a flat provision list with HTML
+  content blobs, not a hierarchy this codebase can rebuild into a tree.
+  This is exactly what an optional tier 2 is for: FCA simply doesn't
+  have one, and that's a real property of the source, not a gap to
+  fill in.
+
+## The flat provision shape
+
+Every entry in `provisions` — from `get`, `search`, or the single-item
+list `validate` returns — is the same shape regardless of source:
+
+```json
+{
+  "source": "eu",
+  "document_id": "mica",
+  "id": "003.001.point_5",
+  "label": "Article 3(1)(5)",
+  "text": "'crypto-asset' means...",
+  "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32023R1114"
+}
+```
+
+`label` is always the real citation string for that jurisdiction
+("Article 3(1)(5)", "regulation 5(1)(a)", "COBS 4.12A.1") — build
+citations from it, never from `id` (an internal key) or a class name.
+`url` is `None` when it can't be constructed with confidence (see the
+FCA row below). Adapters may add extra keys (FCA adds
+`provision_type`); the six above are guaranteed on every source.
+
+**Closing words (EU and UK).** A paragraph or point that has a lead-in, sub-items
+and closing words ("…the person must give notice to the Authority.", or a
+"but if…" proviso) is served in statute order: the node's unit carries the
+lead-in only, its sub-items follow, and the closing words come last as a
+unit with id `<node id>-closing` and the node's own label. A node with no
+sub-items keeps its text and closing words in one unit. An empty lead-in
+stays an empty unit, so the closing words never move ahead of the points.
+
+**Annex part text (EU).** An annex part's `trailing_text` (its lead-in and/or
+closing prose, which the parser keeps in one field) is served as one unit after
+the part's last item, with id `<annex id>-text-<n>` (n = the part's 1-based
+position in the annex; parts have no id of their own) and the part's label
+("Annex V, Part II: Validation rules"), or the annex's label when the part has
+no title. The id is extended (`-text-1-2`, …) if a real id holds it. This is
+the same scheme the UK adapter uses for schedule parts.
+
+**Titles and annex data tables (EU).** Headings and tables with no paragraph to
+sit in are served as their own units, so `get`, `search` and `validate` find them:
+
+- an article's `title` as `<article id>-title` (label: the article's, or its id
+  when it has none), ahead of its paragraphs;
+- an annex's `title` as `<annex id>-title` (label: the annex's), ahead of its parts;
+- an annex part's `title` as `<annex id>-part-<n>-title` (n = the part's 1-based
+  position), ahead of that part's items; the label is the part's, which already
+  reads "Annex V, Part II: Validation rules";
+- an annex's `data_table` as one unit `<annex id>-table`, after the annex's parts
+  (its position among them is not recoverable). Rows are on their own lines and
+  cells joined by ` | `; row and column structure is not preserved (the UK
+  flattening). Rows with no words are dropped.
+
+Ids are extended (`-title-2`, …) if a real id holds them. **Not served (named
+exclusions):** `terms_used` (citation links, no text of their own) and
+`definitions` (answered by `define`; the same words are in the articles).
+
+`gateway.adapters.eu.unserved_text(data, units)` checks containment per unit.
+`provisions()` records the exact id it allocated for every field (including a
+`-2`/`-3` extension), and each non-empty field must appear (whitespace-normalised)
+inside the unit with that exact id: the node's own id for a recital, paragraph,
+point, sub-point or annex item `text`; for `trailing_text`, the node's
+`<id>-closing` unit when the node has sub-items (its lead-in does not count), or
+the node's own unit for a leaf; `<id>-title`, `<annex id>-part-<n>-title`,
+`<annex id>-text-<n>` and `<annex id>-table` for the other fields (an article's
+own `trailing_text` is served as `<article id>-closing`, after its paragraphs).
+The same words elsewhere in the document, or in a real unit with a lookalike
+id, do not satisfy it, and a field split across two units is reported. It runs
+over every cached EU document in `tests/test_lex_adapter_eu.py`, which also
+deletes the title units and asserts the check reports them.
+
+**Not checked:** order of units (tests cover it on hand-built data); text served
+twice; a field whose words sit inside a longer unit of the right id.
+
+Consequences: `get` by label for a paragraph with closing words returns two
+units (the lead-in and the `-closing` unit; the points have their own
+labels). A `validate` quote that runs from the lead-in into the closing words
+does not match as one unit, because the statute text between them is the
+points. If a real id ever equals a generated `-closing` id, the generated id is
+extended (`-closing-2`, `-closing-3`, …) until it is free, so a generated id
+never clashes with a real one and the real one keeps its own. Real ids are
+served unchanged; their uniqueness is checked at ingest.
+
+## Sources
+
+| source | `get` | `search` | `define` | `validate` | `ingest` | tier 2 (`document`) | notes |
+|---|---|---|---|---|---|---|---|
+| `eu` | yes | yes | yes | yes | yes | yes | EUR-Lex, via `sources.eu`. `ingest` needs a real browser (Playwright) to clear EUR-Lex's WAF. |
+| `uk` | yes | yes | yes | yes | yes | yes | legislation.gov.uk, via `sources.uk`. `ingest` is a plain HTTP fetch, no browser needed. |
+| `fca` | yes | yes | **no** | yes | yes | **no** | FCA Handbook API, via `sources/fca`. |
+| `se` | yes | yes | **no** | yes | yes | yes | Swedish statutes (SFS) and Finansinspektionen's FFFS code, via `sources/se`. Reads a **local mirror of a third-party corpus** — `ingest` makes no network call. |
+| `guidance` | yes | yes | **no** | yes | yes | yes | Guidance from EBA, ESMA, the FCA (FG/PS/CP) and JMLSG, via `sources/eba`, `sources/esma`, `sources/fca_guidance`, `sources/jmlsg`. |
+
+**FCA has no `define` and no tier-2 tree** — both are real, permanent
+properties of this source, not gaps waiting to be filled: the
+Handbook's Glossary endpoint isn't built (its `filter_by` param 500s
+regardless of value, an upstream API bug — see
+`sources/fca/README.md`), and the API itself returns a flat provision
+list with no document hierarchy, so there is no tree to expose.
+
+**Sweden has no `define`, and its text is third-party-derived.**
+Swedish statutes do define terms ("I denna lag avses med ..."), but the
+upstream corpus does not mark them up, so a glossary here would have to
+be invented — the verb is omitted rather than answered emptily, the
+same reasoning as FCA's. More importantly, `se` provisions come from
+[lagen.nu](https://lagen.nu/), which is **not an official source**: the
+text is consolidated but not authentic, and the structure was derived
+by a parser that its own maintainers say can introduce errors. Every
+`se` document carries an `authority` block saying so. See
+[`sources/se/README.md`](../sources/se/README.md) before citing
+anything from it.
+
+**A Swedish provision awaiting amendment is returned TWICE.**
+Consolidated Swedish text prints both the version in force and the one
+replacing it, under the same number. Both come back, each carrying
+`in_force_from`/`ceases` — **check those dates before quoting a
+provision as current.** Returning one silently would answer "what does
+2 § say" with a date-dependent guess.
+
+```bash
+python -m gateway.cli get "1 kap. 2 § lag (2017:630)"
+# -> 1 kap. 2 §   ceases=<date>
+#    1 kap. 2 §   in_force_from=<date>
+```
+
+**FCA chapters are cached on demand.** Gateway `get`, `search` and
+`validate` read only cached chapters. `get` and `validate` on an
+uncached FCA citation return `not_cached` with the hint `call ingest
+with ref=<citation>`; `ingest` fetches that chapter from the Handbook
+API (needs `FCA_HANDBOOK_API_TOKEN` in `.env`) and caches it. `search`
+never fetches, so an uncached chapter gives no hits. Any chapter of the
+Handbook can be cached this way; the default crawl scope (COBS 4 and all
+of CASS) is set in `sources/fca/scope.py`. FCA guidance PDFs (FG/PS/CP)
+are the separate `guidance` source.
+
+**FCA URLs are chapter-level only.** `provision["url"]` for an FCA hit
+points at the chapter page (e.g.
+`https://www.handbook.fca.org.uk/handbook/COBS/4/`), never a
+section-level deep link — the Handbook site returns HTTP 200 for
+nonexistent sections, so a constructed section URL can't be verified
+and could silently be wrong. Cite by `label` (the `COBS 4.12A.1`-style
+string), not by URL, when precision matters.
+
+Run `.venv/bin/python -m gateway.cli sources` for the live version
+of this table (verb list plus how many documents are cached).
+
+## MCP
+
+The same five verbs are available over MCP stdio, so an MCP client can
+query the corpus without shelling out to the CLI. This is a transport:
+every tool returns the seven-key envelope above, unchanged. There is
+no extra query logic.
+
+Read-only tools, always registered: `get`, `search`, `define`,
+`validate`. `ingest` is the only verb with side effects and is
+registered **only** when `LEX_MCP_ALLOW_INGEST=1`.
+
+Start the server (stdio; your client talks to stdin/stdout):
+
+```bash
+.venv/bin/python -m gateway.mcp
+```
+
+Confirm it loads and lists the four read-only tools:
+
+```bash
+.venv/bin/python -c "import asyncio; from gateway.mcp import create_server; print(sorted(t.name for t in asyncio.run(create_server().list_tools())))"
+```
+
+Expected: `['define', 'get', 'search', 'validate']`. Repeat with
+`LEX_MCP_ALLOW_INGEST=1` in the environment to see `ingest` as well.
+
+The command must be an interpreter that has this repo's dependencies
+(including `mcp==1.28.1` from `requirements.txt`). `cwd` must be the
+directory that contains the `gateway/` package (the repo root).
+
+### Claude Code
+
+Drop this as `.mcp.json` in the repo root, replacing both paths:
+
+```json
+{
+  "mcpServers": {
+    "lex": {
+      "command": "/ABSOLUTE/PATH/TO/.venv/bin/python",
+      "args": ["-m", "gateway.mcp"],
+      "cwd": "/ABSOLUTE/PATH/TO/lex-parser"
+    }
+  }
+}
+```
+
+Or from the repo root:
+
+```bash
+claude mcp add --transport stdio --scope project lex -- /ABSOLUTE/PATH/TO/.venv/bin/python -m gateway.mcp
+```
+
+To expose `ingest` as well, add `"env": {"LEX_MCP_ALLOW_INGEST": "1"}`
+next to `cwd` in `.mcp.json`, or pass `-e LEX_MCP_ALLOW_INGEST=1` to
+`claude mcp add`.
+
+### Codex
+
+Add this to `~/.codex/config.toml` (or the project's Codex config),
+replacing both paths:
+
+```toml
+[mcp_servers.lex]
+command = "/ABSOLUTE/PATH/TO/.venv/bin/python"
+args = ["-m", "gateway.mcp"]
+cwd = "/ABSOLUTE/PATH/TO/lex-parser"
+```
+
+To expose `ingest`:
+
+```toml
+[mcp_servers.lex.env]
+LEX_MCP_ALLOW_INGEST = "1"
+```

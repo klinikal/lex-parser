@@ -1,0 +1,144 @@
+{
+  "document": {
+    "jurisdiction": "UK",
+    "id": "uksi/2017/692",
+    "title": "The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017",
+    "type": "secondary"
+  },
+  "articles": [
+    {
+      "id": "regulation-5",
+      "number": "5",
+      "label": "regulation 5",
+      "title": "Meaning of beneficial owner: bodies corporate or partnership",
+      "paragraphs": [
+        {
+          "id": "regulation-5-1",
+          "number": "1",
+          "label": "regulation 5(1)",
+          "text": "In these Regulations, “beneficial owner”, in relation to a body corporate which is not a company whose securities are listed on a regulated market, means—",
+          "points": [
+            {
+              "id": "regulation-5-1-a",
+              "key": "a",
+              "label": "regulation 5(1)(a)",
+              "text": "any individual who exercises ultimate control over the management of the body corporate;"
+            },
+            {
+              "id": "regulation-5-1-b",
+              "key": "b",
+              "label": "regulation 5(1)(b)",
+              "text": "any individual who ultimately owns or controls (in each case whether directly or indirectly), including through bearer share holdings or by other means, more than 25% of the shares or voting rights in the body corporate; or"
+            },
+            {
+              "id": "regulation-5-1-c",
+              "key": "c",
+              "label": "regulation 5(1)(c)",
+              "text": "an individual who controls the body corporate."
+            }
+          ]
+        },
+        {
+          "id": "regulation-5-2",
+          "number": "2",
+          "label": "regulation 5(2)",
+          "text": "For the purposes of paragraph (1)(c), an individual controls a body corporate if—",
+          "points": [
+            {
+              "id": "regulation-5-2-a",
+              "key": "a",
+              "label": "regulation 5(2)(a)",
+              "text": "the body corporate is a company or a limited liability partnership and that individual satisfies one or more of the conditions set out in Part 1 of Schedule 1A to the Companies Act 2006 (people with significant control over a company) ; or"
+            },
+            {
+              "id": "regulation-5-2-b",
+              "key": "b",
+              "label": "regulation 5(2)(b)",
+              "text": "the body corporate would be a subsidiary undertaking of the individual (if the individual was an undertaking) under section 1162 (parent and subsidiary undertakings) of the Companies Act 2006 read with Schedule 7 to that Act."
+            }
+          ]
+        },
+        {
+          "id": "regulation-5-3",
+          "number": "3",
+          "label": "regulation 5(3)",
+          "text": "In these Regulations, “beneficial owner”, in relation to a partnership (other than a limited liability partnership), means any individual who—",
+          "points": [
+            {
+              "id": "regulation-5-3-a",
+              "key": "a",
+              "label": "regulation 5(3)(a)",
+              "text": "ultimately is entitled to or controls (in each case whether directly or indirectly) more than 25% share of the capital or profits of the partnership or more than 25% of the voting rights in the partnership;"
+            },
+            {
+              "id": "regulation-5-3-b",
+              "key": "b",
+              "label": "regulation 5(3)(b)",
+              "text": "satisfies one or more the conditions set out in Part 1 of Schedule 1 to the Scottish Partnerships (Register of People with Significant Control) Regulations 2017 (references to people with significant control over an eligible Scottish partnership) ; or"
+            },
+            {
+              "id": "regulation-5-3-c",
+              "key": "c",
+              "label": "regulation 5(3)(c)",
+              "text": "otherwise exercises ultimate control over the management of the partnership."
+            }
+          ]
+        },
+        {
+          "id": "regulation-5-4",
+          "number": "4",
+          "label": "regulation 5(4)",
+          "text": "In this regulation “limited liability partnership” has the meaning given by the Limited Liability Partnerships Act 2000 ."
+        }
+      ]
+    }
+  ],
+  "annexes": [
+    {
+      "id": "schedule-1",
+      "number": "1",
+      "label": "Schedule 1",
+      "title": "Professional Bodies",
+      "roman": null,
+      "data_table": null,
+      "parts": [
+        {
+          "title": null,
+          "label": "Schedule 1",
+          "trailing_text": "Association of Accounting Technicians ; Association of Chartered Certified Accountants ; Association of International Accountants ; Association of Taxation Technicians ; Chartered Institute of Legal Executives ; Chartered Institute of Management Accountants ; Chartered Institute of Taxation ; Council for Licensed Conveyancers ; Faculty of Advocates ; Faculty Office of the Archbishop of Canterbury ; General Council of the Bar ; General Council of the Bar of Northern Ireland ; Insolvency Practitioners Association ; Institute of Certified Bookkeepers ; Institute of Chartered Accountants in England and Wales ; Institute of Chartered Accountants in Ireland ; Institute of Chartered Accountants of Scotland ; Institute of Financial Accountants ; Institute of Accountants and Bookkeepers ; Law Society ; Law Society of Northern Ireland ; Law Society of Scotland ;",
+          "items": [],
+          "amendments": [
+            {
+              "type": "substitution",
+              "ref": "key-e0f1b61f2238b1dc9cade6b1c6bdbbe0",
+              "note": "Words in Sch. 1 substituted (30.6.2026) by The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621), regs. 1(2), 34"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "definitions": [
+    {
+      "term": "beneficial owner",
+      "citation_id": "term-beneficial-owner",
+      "text": "In these Regulations, “beneficial owner”, in relation to a body corporate which is not a company whose securities are listed on a regulated market, means— (a) any individual who exercises ultimate control over the management of the body corporate; (b) any individual who ultimately owns or controls (in each case whether directly or indirectly), including through bearer share holdings or by other means, more than 25% of the shares or voting rights in the body corporate; or (c) an individual who controls the body corporate."
+    },
+    {
+      "term": "beneficial owner",
+      "citation_id": "term-beneficial-owner-regulation-5-3",
+      "text": "In these Regulations, “beneficial owner”, in relation to a partnership (other than a limited liability partnership), means any individual who— (a) ultimately is entitled to or controls (in each case whether directly or indirectly) more than 25% share of the capital or profits of the partnership or more than 25% of the voting rights in the partnership; (b) satisfies one or more the conditions set out in Part 1 of Schedule 1 to the Scottish Partnerships (Register of People with Significant Control) Regulations 2017 (references to people with significant control over an eligible Scottish partnership) ; or (c) otherwise exercises ultimate control over the management of the partnership."
+    },
+    {
+      "term": "limited liability partnership",
+      "citation_id": "term-limited-liability-partnership",
+      "text": "In this regulation “limited liability partnership” has the meaning given by the Limited Liability Partnerships Act 2000 ."
+    }
+  ],
+  "explanatory_notes": [
+    "(This note is not part of the Regulations)",
+    "These Regulations replace the Money Laundering Regulations 2007 (S.I. 2007/2157) and the Transfer of Funds (Information on the Payer) Regulations 2007 (S.I. 2007/3298) with updated provisions that implement in part the Fourth Money Laundering Directive 2015/849/EU (“fourth money laundering directive”) of the European Parliament and of the Council of 20th May 2015 on the prevention of the use of the financial system for the purpose of money laundering or terrorist financing (OJ L 141, 05.06.2015, p.73) and the Funds Transfer Regulation 2015/847/EU (“funds transfer regulation”) of the European Parliament and of the Council of 20th May 2015 on information accompanying transfers of funds (OJ L 141, 05.06.2015, p.1)."
+  ],
+  "preliminary": "2017 No. 692 Financial Services The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017 Made at 9.20 a.m. on 22nd June 2017 Laid before Parliament at 4.30 p.m. on 22nd June 2017 Coming into force 26th June 2017 The Treasury are designated for the purposes of section 2(2) of the European Communities Act 1972 in relation to the prevention of money laundering and terrorist financing. The Treasury in exercise of the powers conferred by section 2(2) of that Act and by sections 168(4)(b), 402(1)(b), 417(1) and 428(3) of the Financial Services and Markets Act 2000 , make the following Regulations.",
+  "check_uk_document": []
+}

@@ -1,0 +1,211 @@
+"""UK adapter: cached legislation.gov.uk output -> flat provisions.
+
+Reads only. Unlike the EU adapter there is one output directory and one
+naming scheme, and each document carries its own metadata block — so the
+URL comes from the source rather than being constructed.
+
+document_id is the slug id ("uksi/2017/752"), not the file stem
+("uksi-2017-752"), because that is what a caller cites and what
+sources.uk.resolve produces. A point-in-time version is its own document,
+addressed "ukpga/2007/3@2026-03-01"; the bare id is always the current text.
+
+documents() lists current text only, so unscoped search/define and the
+sources count never mix in historical versions. A dated version is still
+read by its own id (get, validate), which does not go through documents().
+"""
+
+import json
+import re
+
+from common.paths import OUTPUT_DIR
+from gateway.schema import provision
+from sources.uk.resolve import UnresolvableReference
+from sources.uk.resolve import resolve as uk_resolve
+
+NAME = "uk"
+CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
+
+UK_OUTPUT_DIR = OUTPUT_DIR / "uk"
+
+
+def _path_for(document_id):
+    return UK_OUTPUT_DIR / f"{document_id.replace('/', '-')}.json"
+
+
+def documents():
+    if not UK_OUTPUT_DIR.exists():
+        return []
+    return sorted(
+        path.stem.replace("-", "/", 2) for path in UK_OUTPUT_DIR.glob("*.json") if "@" not in path.stem
+    )
+
+
+def resolve(ref):
+    try:
+        _url, slug = uk_resolve(ref)
+    except UnresolvableReference:
+        return None
+    return slug.replace("-", "/", 2), None
+
+
+def document(document_id):
+    path = _path_for(document_id)
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _full_text(node):
+    return " ".join(t for t in (node.get("text", ""), node.get("trailing_text", "")) if t)
+
+
+def _all_ids(tree):
+    """Every string `id` anywhere in the parsed document."""
+    if isinstance(tree, dict):
+        found = {tree["id"]} if isinstance(tree.get("id"), str) else set()
+        for value in tree.values():
+            found |= _all_ids(value)
+        return found
+    if isinstance(tree, list):
+        return set().union(set(), *(_all_ids(v) for v in tree))
+    return set()
+
+
+def _closing_id(node_id, taken):
+    """`<id>-closing`, extended (-2, -3, ...) while a real or earlier id holds it."""
+    candidate, n = f"{node_id}-closing", 1
+    while candidate in taken:
+        n += 1
+        candidate = f"{node_id}-closing-{n}"
+    taken.add(candidate)
+    return candidate
+
+
+def _is_text(value):
+    """False for empty text and for dot-fill (dots, spaces, ellipsis only).
+
+    Dot-fill (". . . .") is the placeholder left where text was repealed:
+    typography standing in for removed words, so it is not served. Any other
+    string is served, whether or not it has a letter or digit in it.
+    """
+    return bool(value) and not re.fullmatch(r"[\s.\u2026]*", value)
+
+
+def _text_id(annex_id, n, taken):
+    """`<annex id>-text-<n>` for the n-th part's prose, extended while taken."""
+    candidate, k = f"{annex_id}-text-{n}", 1
+    while candidate in taken:
+        k += 1
+        candidate = f"{annex_id}-text-{n}-{k}"
+    taken.add(candidate)
+    return candidate
+
+
+def _add_node(node, children, document_id, url, out, taken):
+    """Emit a node, its descendants, then its closing words.
+
+    A node with children serves its lead-in alone, and its trailing_text
+    follows the last descendant as "<id>-closing" — statute order. A leaf has
+    nothing to come after, so its text and trailing_text stay joined.
+    """
+    label = node.get("label") or node["id"]
+    if not children:
+        out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url))
+        return
+    out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url))
+    _add_points(children, document_id, url, out, taken)
+    if node.get("trailing_text"):
+        out.append(provision(NAME, document_id, _closing_id(node["id"], taken), label, node["trailing_text"], url))
+
+
+def _add_points(points, document_id, url, out, taken):
+    for point in points:
+        _add_node(point, point.get("sub_points", []), document_id, url, out, taken)
+
+
+def provisions(document_id):
+    data = document(document_id)
+    if data is None:
+        return None
+    url = (data.get("document") or {}).get("source_url")
+    out = []
+    taken = _all_ids(data)
+    # UK instruments have no recitals; the loop is a no-op but keeps this
+    # adapter shaped identically to the EU one.
+    for recital in data.get("recitals", []):
+        out.append(
+            provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url)
+        )
+    for article in data.get("articles", []):
+        for paragraph in article.get("paragraphs", []):
+            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken)
+        # Prose after the article's last paragraph with no provision of its own.
+        if _is_text(article.get("trailing_text")):
+            label = article.get("label") or article["id"]
+            out.append(provision(NAME, document_id, _closing_id(article["id"], taken), label, article["trailing_text"], url))
+    for annex in data.get("annexes", []):
+        for n, part in enumerate(annex.get("parts", []), 1):
+            _add_points(part.get("items", []), document_id, url, out, taken)
+            # The parser keeps a part's lead-in and closing prose in one field, so
+            # its position among the items is not recoverable; it follows them.
+            if _is_text(part.get("trailing_text")):
+                unit_id = _text_id(annex["id"], n, taken)
+                label = part.get("label") or annex.get("label") or annex["id"]
+                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url))
+    # `preliminary` and `explanatory_notes` are deliberately not flattened —
+    # they are commentary, not citable provisions, and would pollute search.
+    return out
+
+
+def _fields(data):
+    """Every (where, text) pair the parser holds as statutory text."""
+    def node_fields(node):
+        for key in ("text", "trailing_text"):
+            yield node["id"] + "." + key, node.get(key)
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield from node_fields(child)
+
+    for recital in data.get("recitals", []):
+        yield from node_fields(recital)
+    for article in data.get("articles", []):
+        yield article.get("id", "?") + ".trailing_text", article.get("trailing_text")
+        for paragraph in article.get("paragraphs", []):
+            yield from node_fields(paragraph)
+    for annex in data.get("annexes", []):
+        for n, part in enumerate(annex.get("parts", []), 1):
+            yield f"{annex.get('id', '?')}.part{n}.trailing_text", part.get("trailing_text")
+            for item in part.get("items", []):
+                yield from node_fields(item)
+
+
+def unserved_text(data, units):
+    """Text fields of a parsed document that no served unit contains.
+
+    Containment, not counts: each non-empty `text`/`trailing_text` on a
+    recital, paragraph, point, sub-point or schedule item, plus an article's
+    and a schedule part's `trailing_text`, must appear (whitespace-normalised)
+    inside the text of the units `provisions()` returned. Dot-fill is the one
+    named exclusion. Returns the (where, text) pairs that are missing.
+    """
+    served = " ".join(" ".join(u["text"].split()) for u in units)
+    missing = []
+    for where, text in _fields(data):
+        text = " ".join((text or "").split())
+        if _is_text(text) and text not in served:
+            missing.append((where, text))
+    return missing
+
+
+def definitions(document_id=None):
+    data = document(document_id) if document_id else None
+    return list(data.get("definitions", [])) if data else []
+
+
+def ingest(ref, force=False):
+    """Delegates to the existing UK entry point. Network, no browser needed.
+
+    Imported lazily so reading cached output never pulls in the fetch stack.
+    """
+    from sources.uk.ingest import ingest as uk_ingest
+
+    return uk_ingest(ref, force=force)

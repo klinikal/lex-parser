@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/ukpga/2007/3" IdURI="http://www.legislation.gov.uk/id/ukpga/2007/3" NumberOfProvisions="4" SchemaVersion="1.0">
+  <ukm:Metadata>
+    <ukm:PrimaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="primary" />
+        <ukm:DocumentMainType Value="UnitedKingdomPublicGeneralAct" />
+        <ukm:DocumentStatus Value="revised" />
+      </ukm:DocumentClassification>
+    </ukm:PrimaryMetadata>
+  </ukm:Metadata>
+  <Primary>
+    <Body>
+      <P1group><Title>“<Term id="term-the-applicable-period">The applicable period</Term>” in relation to shares</Title><P1 id="section-489"><Pnumber>489</Pnumber><P1para><P2 id="section-489-1"><Pnumber>1</Pnumber><P2para><Text>This section sets out how the applicable period in relation to any shares (“the relevant shares”) is determined for the purposes of section 488.</Text></P2para></P2><P2 id="section-489-2"><Pnumber>2</Pnumber><P2para><Text>The length of the applicable period depends on whether any shares in the relevant company were readily convertible assets at the time the relevant shares were acquired by the trustees.</Text></P2para></P2></P1para></P1></P1group>
+      <P1group><Title>Meaning of  “<Term id="term-non-qualifying-income">non-qualifying income</Term>” for the purposes of section 1025</Title><P1 id="section-1026"><Pnumber>1026</Pnumber><P1para><Text>For the purposes of section 1025 an amount included in a person's total income is non-qualifying income if it is—</Text><P3 id="section-1026-a"><Pnumber>a</Pnumber><P3para><Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text></P3para></P3><P3 id="section-1026-b"><Pnumber>b</Pnumber><P3para><Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text></P3para></P3><P3 id="section-1026-c"><Pnumber>c</Pnumber><P3para><Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text></P3para></P3><P3 id="section-1026-d"><Pnumber>d</Pnumber><P3para><Text>income on which an individual is liable to income tax as a result of section 465 of ITTOIA 2005 or trustees are so liable as a result of section 467 of that Act (gains from contracts for life insurance etc), being income to which section 530 of that Act applies (income tax treated as paid etc),</Text></P3para></P3><P3 id="section-1026-e"><Pnumber>e</Pnumber><P3para><Text>income which is included in the aggregate income of an estate as a result of section 664(2)(c), (d) or (e) of ITTOIA 2005 (income arising to personal representatives and corresponding to income within paragraph (b), (c) or (d)), or </Text></P3para></P3><P3 id="section-1026-f"><Pnumber>f</Pnumber><P3para><Text>income on which income tax is treated as paid under section 685A(3) of ITTOIA 2005 (settlor-interested settlements), ...</Text></P3para></P3><P3 id="section-1026-g"><Pnumber>g</Pnumber><P3para><Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text></P3para></P3></P1para></P1></P1group>
+      <P1group><Title>Meaning of  “<Term id="term-home-state">home State</Term>” in relation to transferable securities</Title><P1 id="section-102C"><Pnumber>102C</Pnumber><P1para><Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text></P1para></P1></P1group>
+      <P1group><Title>Amendment listing terms by name</Title>
+        <P1 id="section-9"><Pnumber>9</Pnumber><P1para>
+      <P2 id="schedule-20-paragraph-4-2"><Pnumber>2</Pnumber><P2para><Text>In section 76 (expenses of management: insurance companies), in subsection (8), omit the definitions of—</Text><UnorderedList Decoration="none" Class="Definition"><ListItem><Para><Text>“<Term id="term-the-1986-act">the 1986 Act</Term>”;</Text></Para></ListItem><ListItem><Para><Text>“<Term id="term-authorised-person">authorised person</Term>”;</Text></Para></ListItem><ListItem><Para><Text>“<Term id="term-investment-business">investment business</Term>”;</Text></Para></ListItem></UnorderedList></P2para></P2>
+        </P1para></P1>
+      </P1group>
+    </Body>
+  </Primary>
+</Legislation>

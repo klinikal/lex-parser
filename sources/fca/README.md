@@ -1,0 +1,262 @@
+# FCA Handbook API
+
+Self-contained source module: client code, docs, tests, and cache
+config all live under this one folder (`sources/fca/`). Every source
+follows the same shape.
+
+First-party reference for the FCA's Handbook API — Handbook, Technical
+Standards, and Glossary text as a live authenticated JSON API. The
+official docs are gated behind a personal login and are thin even once
+you're in (`https://handbook.fca.org.uk/handbook-api`, "Manage Token") —
+this doc combines what they say with behaviour observed against the live API.
+
+This module reads the Handbook API only. It does not read PDFs; FCA
+guidance PDFs (FG/PS/CP) are a separate source, `sources/fca_guidance/`.
+
+**Getting started.** Get an API key from
+[handbook.fca.org.uk/handbook-api](https://handbook.fca.org.uk/handbook-api)
+and put it in `.env` (repo root, gitignored) as `FCA_HANDBOOK_API_TOKEN`;
+see `.env.example`. Any user with a token can look up and cache any part
+of the Handbook. Nothing is limited to the default scope below.
+
+## Base URL and auth
+
+```
+https://api.handbook.fca.org.uk
+```
+
+`Authorization: Bearer <token>` on every route (`HTTPBearer`).
+
+**Cloudflare blocks bare Python `urllib` requests** — returns a
+disguised `403` with body `error code: 1010`, not our API rejecting the
+token. A normal `User-Agent` header clears it (`fetch.py` sends
+`curl/8.7.1`). If you're writing a new client against this API in any
+language and get an inexplicable 403 with that body, this is why.
+
+Rate-limited per user + endpoint path; over-limit returns `429` with a
+`Retry-After` header. `fetch.py`'s `post_json` retries once
+automatically, sleeping for the given `Retry-After`.
+
+## Date handling
+
+Where `timeline_date` is accepted: format `YYYY-MM-DD`, omitted defaults
+to today, future dates are accepted (this is a timeline/versioning
+API — a future date returns the Handbook as it will read once that
+date's changes take effect). **Past dates are rejected with `422`**, not
+the `400` the spec's own error table implies
+(`{"detail":[{"type":"value_error", ..., "msg":"...cannot be
+a past date..."}]}`, FastAPI's validation-error shape). A dated lookup
+always goes live and is never read from or written to the cache — see
+"Cache and dated lookups" below.
+
+## Direct provision lookup — one call, no tree walk
+
+`chapter_id` is not opaque. It's `sourcebook.lower() + chapter_number`,
+no separator, letter suffix kept:
+
+| Citation | chapter_id |
+|---|---|
+| `COBS 4.12A.1` | `cobs4` |
+| `PRIN 1.1.1` | `prin1` |
+| `SYSC 4.1.1` | `sysc4` |
+| `COBS 9A.2.1` | `cobs9a` |
+
+So looking up a single provision never needs `get_all_handbook_tree` —
+`citation.derive_chapter_id` derives the id, then one call to
+`get_latest_handbook_provisions` gets the whole chapter, filtered
+locally for the exact `ProvisionName`. `lookup.lookup()` does exactly
+this, cache-first (checks `output/fca/<sourcebook>/<chapter_id>.json`
+before hitting the API; on a miss it calls the live API and caches that
+chapter), with a tree-walk fallback only if the derived
+id turns out wrong (see "Known API quirks" below).
+
+```
+.venv/bin/python sources/fca/scripts/lookup.py "COBS 4.12A.1"
+```
+
+## Endpoints (in scope: Handbook provisions)
+
+All `POST`, all require auth. Only the two Handbook endpoints are built
+here so far — Technical Standards and Glossary follow the same pattern
+later.
+
+### `/get_all_handbook_tree`
+Nested Handbook hierarchy (`blocks` → `sourcebook` → `chapter` →
+`section`) for a given date. `tree.py`'s only consumer — used for
+discovering a sourcebook's chapter list when crawling, never for a
+single lookup. A sourcebook node's `contains` field is its short code
+(e.g. `"COBS"`) — match on that, not `name` (the full title).
+
+Body: `{"timeline_date": "YYYY-MM-DD"}` (optional). The whole tree is
+about 63 sourcebooks and 968 chapters.
+
+### `/get_latest_handbook_provisions`
+Rule/guidance text for one chapter — the workhorse endpoint. Real
+example (`chapter_id: "cobs4"`, filtered for `COBS 4.12A.1`):
+
+```json
+{
+  "Id": 100648,
+  "ProvisionName": "COBS 4.12A.1",
+  "ProvisionType": "Guidance",
+  "ProvisionId": "p42929",
+  "Content": "<div class=\"section-content\">...</div>",
+  "ProvisionDate": "2024-04-02",
+  "SubSectionName": "Purpose",
+  "SectionName": "COBS 4.12A Promotion of restricted mass market investments",
+  "ChapterName": "COBS 4 Communicating with clients, including financial promotions",
+  "SourcebookName": "COBS Conduct of Business Sourcebook",
+  "BlockName": "Business Standards",
+  "HandbookTreeHierarchy": "Business Standards | COBS Conduct of Business Sourcebook | COBS 4 ...",
+  "TimeLine": "2023-02-01",
+  "metaData": []
+}
+```
+
+`chapter_id` required, 1–64 chars, `[a-zA-Z0-9._-]` — enforced by
+`crawl._validated()` before it ever reaches a filesystem path (see
+"Security" below). `Content` is HTML, not plain text — `query.strip_html`
+tag-strips and entity-decodes it for search/validation.
+
+## Known API quirks (not in the official docs)
+
+- **Unknown `chapter_id` returns `400`, not `404`.** The docs' own error
+  table lists `400` as "invalid chapter format or past timeline_date"
+  and `401`/`429`/`500` separately — a syntactically valid but
+  non-existent chapter_id (e.g. `cobs99`) also comes back `400`
+  (`{"detail":"Invalid chapter_id 'cobs99'. ..."}`), not `404`.
+  `lookup.lookup()` treats `FcaNotFound` (404) and `FcaInvalidRequest`
+  (400) as "the chapter_id itself was wrong, try the tree-walk
+  fallback" — and *only* those two, not the base `FcaApiError`, so an
+  auth/rate-limit/server error from the same call correctly propagates
+  instead of being reinterpreted as a misleading "not found" (see
+  "Error handling" below).
+- **Past `timeline_date` returns `422`, not `400`.** See "Date handling"
+  above.
+- **`get_latest_glossary`'s `filter_by` param 500s regardless of
+  value.** Omit it; the endpoint returns the full glossary without it.
+  Glossary is not built here, but this matters if you add it.
+
+## Error handling
+
+`fetch.py` raises typed exceptions per HTTP status, all subclassing
+`FcaApiError`: `FcaAuthError` (401), `FcaInvalidRequest` (400),
+`FcaNotFound` (404), `FcaRateLimited` (429, carries `retry_after`),
+`FcaServerError` (500/503) — and the base `FcaApiError` for anything
+else, including a non-JSON 200 response (a malformed/unexpected body
+raises this rather than a raw `json.JSONDecodeError` leaking out of the
+client). **Catch the specific subclass you actually mean**, not the
+base class, when deciding what a failure implies. `lookup.py` catches
+only `(FcaNotFound, FcaInvalidRequest)` to decide "try the tree-walk
+fallback"; catching the base `FcaApiError` would turn auth, rate-limit
+and server errors into a misleading `ProvisionNotFound`. `validate.check_citation()` has
+the same discipline one layer up — it treats `ProvisionNotFound` as a
+genuine "doesn't exist" answer but lets a real API failure raise rather
+than reporting `exists: False` for it.
+
+## Security: chapter_id path validation
+
+`chapter_id` flows into a filesystem path (`output/fca/<sourcebook>/
+<chapter_id>.json`). A CLI or library caller can pass an arbitrary
+string — `crawl._validated()` rejects anything outside
+`[A-Za-z0-9._-]{1,64}` (the API's own documented constraint) before it
+ever reaches path construction, closing off `../`-style traversal.
+Enforced once, at the one place the risk actually exists (not scattered
+checks), and only when a path is actually built — a dated lookup
+(`cache=False`) never builds one, so it isn't validated at that layer
+either (nothing to protect).
+
+## Cache and dated lookups
+
+`output/fca/<sourcebook>/<chapter_id>.json` is a single **dateless**
+cache slot per chapter (today's snapshot), same "regenerable cache,
+never hand-edited" rule as `output/uk/*.json`. A `timeline_date` lookup
+always fetches live and is passed `cache=False` — it's never read from
+the cache (a historical snapshot must never be served as if it were
+today's, and vice versa) and never written to it either (a dated
+snapshot would silently corrupt the dateless slot for every future
+undated lookup of that chapter).
+
+## Full Handbook mirror (playbook)
+
+`crawl.crawl_sourcebook(name)` already scales from "one pilot chapter"
+to "every chapter in a sourcebook" — it does one `get_all_handbook_tree`
+call to discover the sourcebook's chapters, then `crawl_chapter` for
+each, paced 0.5s apart as a rate-limit courtesy. Mirroring the **whole**
+Handbook is the same function, run over every sourcebook name from the
+tree:
+
+```python
+from sources.fca.tree import fetch_tree, _walk
+from sources.fca.crawl import crawl_sourcebook
+
+tree = fetch_tree()
+sourcebook_names = {n["contains"] for n in _walk(tree["tree"], "sourcebook", lambda n: True)}  # 63 of them
+for name in sourcebook_names:
+    crawl_sourcebook(name)
+```
+
+At 968 total chapters and 0.5s pacing, a full mirror is roughly 8+
+minutes of pacing alone, before request time — reasonable for a one-off
+overnight run, not something to trigger casually or repeatedly. Run it
+only when full-corpus search is wanted.
+
+## Configured mirror scope and sync
+
+`scope.py` is the source of truth for the default crawl scope: each
+`SCOPE` entry is `(sourcebook, chapters)`, where `chapters` is a tuple such
+as `("4",)` or the literal `"all"`. The default is COBS chapter 4 and all of
+CASS. To widen it, edit `SCOPE` and run `sync.py`; or crawl a single chapter
+(`scripts/ingest.py <chapter_id>`) or a whole sourcebook
+(`crawl.crawl_sourcebook`) without touching the scope.
+
+**What happens to an uncached citation.**
+
+- `lookup.lookup()` / `scripts/lookup.py` and `validate.check_citation()`:
+  read the cache, and on a miss fetch the chapter from the live API
+  (one call) and cache it. They need a token. A dated lookup always goes
+  live and is never cached.
+- Gateway `get` and `validate`: read the cache only. An uncached citation
+  returns status `not_cached` with the hint `call ingest with ref=<citation>`.
+  `ingest` crawls and caches the whole chapter; run the verb again after.
+- Gateway `search`: searches cached chapters only, so an uncached chapter
+  simply produces no hits.
+
+Preview the configured chapters without reading the cache or calling the
+API:
+
+```
+.venv/bin/python sources/fca/scripts/sync.py --dry-run
+```
+
+Without `--dry-run`, `sync.py` checks each configured chapter's existing
+cache first, fetches only misses through `crawl_chapter()`, and reports
+`cached`, `fetched`, or `failed` per chapter. For an `"all"` entry it uses
+the existing Handbook-tree discovery helper to expand that sourcebook.
+
+## Common errors
+
+`400` invalid format / unknown chapter_id · `401` missing/invalid token
+· `404` no data for the date (tree/provisions endpoints only) · `422`
+past `timeline_date` · `429` rate limit · `500` server error · `503`
+database unavailable (`get_all_handbook_tree` only, per spec).
+
+## Files
+
+- `fetch.py` — HTTP client (auth, Cloudflare UA fix, 429 retry/backoff, typed errors)
+- `citation.py` — citation → chapter_id derivation (pure, no I/O)
+- `tree.py` — full-tree fetch + sourcebook chapter discovery (crawl-only, never a single lookup)
+- `crawl.py` — fetch+cache one chapter or a whole sourcebook, chapter_id path validation
+- `scope.py` — configured sourcebooks and chapters to mirror
+- `lookup.py` — one-call cache-first citation lookup
+- `query.py` — FTS5 search over cached chapters
+- `validate.py` — existence + quote-match check for agent-produced citations
+- `scripts/ingest.py`, `scripts/lookup.py`, `scripts/sync.py` — CLI entry points
+- `tests/` — unit, real-fixture and regression tests
+
+## Agent skill
+
+`.claude/skills/fca-handbook-query/SKILL.md` (repo root, where Claude Code
+discovers skills)
+teaches an agent how to use this module: citation lookup, search,
+validation, and when to reach for each.

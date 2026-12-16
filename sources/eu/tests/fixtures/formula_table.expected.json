@@ -1,0 +1,55 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "2",
+      "id": "art_2",
+      "title": "Indicators for assessing significance on international scale",
+      "paragraphs": [
+        {
+          "id": "002.002",
+          "number": "2",
+          "text": "For the purposes of paragraph 1, point (a), the EBA shall consider all of the following sub-indicators:",
+          "points": [
+            {
+              "id": "002.002.point_a",
+              "key": "a",
+              "text": "the market share of value of cross-border transactions in asset-referenced tokens or e-money tokens into the Union (inflow transactions);",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(2)(a)",
+              "amendments": []
+            },
+            {
+              "id": "002.002.point_b",
+              "key": "b",
+              "text": "the market share of value of cross-border transactions in asset-referenced tokens or e-money tokens from the Union (outflow transactions).",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 2(2)(b)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "The EBA shall calculate the sub-indicator referred to in the first subparagraph, point (a), in accordance with the following formula: the total aggregate value of transactions of which the payer is outside the Union and the payee is inside the Union in a given asset-referenced token or e-money token during the relevant period / the total aggregate value of transactions of which the payer is outside the Union and the payee is inside the Union in all asset-referenced tokens and e-money tokens during the relevant period The EBA shall calculate the sub-indicator referred to in the first subparagraph, point (b), in accordance with the following formula: the total aggregate value of transactions of which the payer is within the Union and the payee is outside the Union in a given asset-referenced token or e-money token during the relevant period / the total aggregate value of transactions of which the payer is within the Union and the payee is outside the Union in all asset-referrenced tokens and e-money tokens during the relevant period",
+          "terms_used": [],
+          "label": "Article 2(2)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 2",
+      "amendments": [],
+      "ordinal": 2,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

@@ -1,0 +1,55 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "16",
+      "id": "art_16",
+      "title": "Authorisation",
+      "paragraphs": [
+        {
+          "id": "016.002",
+          "number": "2",
+          "text": "Paragraph 1 shall not apply where:",
+          "points": [
+            {
+              "id": "016.002.point_a",
+              "key": "a",
+              "text": "over a period of 12 months, calculated at the end of each calendar day, the average outstanding value of the asset-referenced token issued by an issuer never exceeds EUR 5 000 000, or the equivalent amount in another official currency, and the issuer is not linked to a network of other exempt issuers; or",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 16(2)(a)",
+              "amendments": []
+            },
+            {
+              "id": "016.002.point_b",
+              "key": "b",
+              "text": "the offer to the public of the asset-referenced token is addressed solely to qualified investors and the asset-referenced token can only be held by such qualified investors.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 16(2)(b)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "Where this paragraph applies, issuers of asset-referenced tokens shall draw up a crypto-asset white paper as provided for in Article 19 and notify that crypto-asset white paper and, upon request, any marketing communications, to the competent authority of their home Member State.",
+          "terms_used": [],
+          "label": "Article 16(2)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 16",
+      "amendments": [],
+      "ordinal": 16,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

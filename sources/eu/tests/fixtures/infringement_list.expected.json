@@ -1,0 +1,48 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "V",
+      "number": "5",
+      "id": "anx_V",
+      "title": "LIST OF INFRINGEMENTS REFERRED TO IN TITLES III AND VI FOR ISSUERS OF SIGNIFICANT ASSET-REFERENCED TOKENS",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_V.001.point_1",
+              "key": "1",
+              "text": "The issuer infringes Article 22(1) by not reporting, for each significant asset-referenced token with an issue value that is higher than EUR 100 000 000, on a quarterly basis to EBA the information referred to in the first subparagraph, points (a) to (d), of that paragraph.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            },
+            {
+              "id": "anx_V.001.point_2",
+              "key": "2",
+              "text": "The issuer infringes Article 23(1) by not stopping issuing a significant asset-referenced token upon reaching the thresholds provided for in that paragraph or by not submitting a plan to EBA within 40 working days of reaching those thresholds to ensure that the estimated quarterly average number and average aggregate value of the transactions per day are kept below those thresholds.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex V",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex V"
+    }
+  ],
+  "definitions": []
+}

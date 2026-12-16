@@ -1,0 +1,49 @@
+"""Which sources exist and which one a reference belongs to.
+
+A hand-written three-entry dict, on purpose. There is no plugin
+protocol, no entry-point discovery, no dynamic import — see
+docs/specs/prd-v2-gateway.md section 6. An abstraction designed from one
+hypothetical fourth source would be wrong; source #4 gets to define it.
+
+Detection asks each adapter in registry order and takes the first that
+claims the reference. Verified 2026-09-08 that the three reference
+shapes are mutually exclusive, so order changes no answer today — it is
+fixed anyway so behaviour stays deterministic if a future source
+overlaps.
+
+Sweden (added 2026-09-18) is the fourth, and the one place that
+non-overlap stopped being obvious: Swedish instruments are numbered
+`year:number` ("2017:630", "FFFS 2017:2"), which no EU, UK or FCA
+reference shape contains — EU uses a slash or a bare CELEX, UK uses
+`type/year/number`, FCA uses dots. That is asserted in
+tests/test_lex_registry.py in both directions, not assumed.
+"""
+
+from gateway.adapters import eu, fca, guidance, se, uk
+
+ADAPTERS = {"eu": eu, "uk": uk, "fca": fca, "se": se, "guidance": guidance}
+
+
+def adapter_for(source):
+    return ADAPTERS.get(source)
+
+
+def detect(ref):
+    """(adapter, document_id, provision_label) for `ref`, or None.
+
+    Never raises — every adapter's resolve() swallows its own
+    UnresolvableReference/UnparsableCitation and returns None instead.
+    """
+    if not ref or not ref.strip():
+        return None
+    for adapter in ADAPTERS.values():
+        resolved = adapter.resolve(ref)
+        if resolved is not None:
+            document_id, provision_label = resolved
+            return adapter, document_id, provision_label
+    return None
+
+
+def capabilities():
+    """source -> sorted verb list, for list_sources()."""
+    return {name: sorted(adapter.CAPABILITIES) for name, adapter in ADAPTERS.items()}
