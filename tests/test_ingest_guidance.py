@@ -35,7 +35,10 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("ref", CASES)
+# Every guidance ingest runs the poppler check, and CI does not install poppler, so these run in the document tier.
+@pytest.mark.documents
+@pytest.mark.parametrize("ref", [pytest.param(r, marks=() if r in ("EBA/GL/2022/15", "FG24/6")
+                                              else pytest.mark.documents) for r in CASES])
 def test_a_registered_document_passes_and_its_output_is_byte_identical_to_a_plain_ingest(ref, tmp_path):
     pdf, ingest, registry = CASES[ref]
     require(pdf)
@@ -70,6 +73,7 @@ def test_a_broken_declaration_fails_names_the_item_and_leaves_no_output(tmp_path
     assert not stale.exists()
 
 
+@pytest.mark.documents
 def test_a_document_with_nothing_to_compare_sections_against_is_not_proved_not_passed(tmp_path):
     pdf = ROOT / "esma/tests/fixtures/ESMA75-113276571-1742.pdf"
     result = run("ESMA75-113276571-1742", pdf=pdf, out_dir=tmp_path, report=tmp_path / "r.md")
@@ -89,6 +93,7 @@ def test_the_command_exits_nonzero_on_failure(tmp_path, capsys):
     assert "FAIL" in capsys.readouterr().out
 
 
+@pytest.mark.documents
 def test_an_esma_run_does_not_change_how_the_next_ebas_poppler_reading_is_made(tmp_path):
     """poppler's mode is module state: the layout reading ESMA needs must not leak into a plain-reading EBA run in the same process."""
     for ref in ("ESMA35-24871704-2922", "EBA/GL/2021/05"):

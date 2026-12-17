@@ -61,7 +61,11 @@ ROOT = Path(__file__).resolve().parent.parent
 # those tests. They run for anyone who places the PDFs listed in the two fixtures/README.md files.
 # Raised to 891 (+31): the shared guidance tests are parametrized over every registered
 # document, so each one adds a skip per licensed FCA/JMLSG document whose PDF is absent (and the fault-file test skips).
-SKIP_BUDGET = 891
+# Lowered to 596 (-295): the whole-document checks of every non-representative document, and the per-document test
+# modules, moved to the `documents` tier and an exhaustive repeat or two to `slow` (pytest.ini; both deselected by default).
+# Deselected tests are not skips, so every licensed FCA/JMLSG document they parametrised over no longer adds one here.
+# 593 (-3): the poppler-dependent guidance tests moved to the documents tier (CI no longer installs poppler); the 3 that skipped for an absent licensed PDF are now deselected instead.
+SKIP_BUDGET = 593
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
 

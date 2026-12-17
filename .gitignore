@@ -23,3 +23,6 @@ node_modules/
 /sources/fca_guidance/tests/fixtures/*.pdf
 /sources/fca_guidance/tests/fixtures/faults/
 /sources/jmlsg/tests/fixtures/*.pdf
+
+# Agent worktrees created inside the checkout
+/.claude/worktrees/

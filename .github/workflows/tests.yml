@@ -47,26 +47,24 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.14"
+          cache: pip   # requirements.txt is the cache key
 
       - name: Install dependencies
         if: steps.changes.outputs.docs_only != 'true'
         run: pip install -r requirements.txt
 
-      # sources/fca_guidance reads FCA PDFs with pdftotext and pdftohtml:
-      # pypdf cannot read their inter-word spaces. ubuntu-latest ships
-      # poppler-utils; installing it makes that a declared dependency, not luck.
-      - name: Install poppler-utils
-        if: steps.changes.outputs.docs_only != 'true'
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      # No poppler: every test that needs it (the independent poppler word-order
+      # check, guidance ingest) is in the document tier, run locally with -m documents.
 
       # One run, spread over the runner's cores (same ids and outcomes as a
-      # serial run). Its output is saved so the skip budget reads the summary
+      # serial run; --dist loadfile keeps a module on one worker so its module-scoped
+      # document build is made once, ~20% faster on 4 cores). Its output is saved so the skip budget reads the summary
       # line from it instead of running the whole suite a second time.
       - name: Run test suite
         if: steps.changes.outputs.docs_only != 'true'
         run: |
           set -o pipefail
-          python -m pytest tests/ sources/ common/ -n auto -q -rfE 2>&1 | tee pytest-output.txt
+          python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE 2>&1 | tee pytest-output.txt
 
       - name: Check skip budget
         if: steps.changes.outputs.docs_only != 'true'

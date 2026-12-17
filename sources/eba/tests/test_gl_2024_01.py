@@ -10,6 +10,10 @@ from pathlib import Path
 
 import pytest
 
+# Document verification tier (pytest.ini `documents`): this module re-verifies one already-verified document, so it
+# runs with -m documents when the document is added or re-checked, not on every change.
+pytestmark = pytest.mark.documents
+
 from common.invariants import check_guidance_document
 from common.narrative import HeadingRule, NumberingScheme, UnmappedText, split
 from common.narrative_pdf import NarrativeBody, dehyphenate

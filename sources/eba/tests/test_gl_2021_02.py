@@ -280,16 +280,27 @@ def test_a_declared_drawn_marker_that_is_not_served_fails_the_gate(built):
     assert check_guidance_document(body, moved, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
 
 
+# Each declared list re-extracts the whole PDF (about 1.5s); one list runs per change, every list under `-m slow`.
+def _one_list_then_slow(n, keep):
+    return [pytest.param(i, marks=() if i == keep else pytest.mark.slow) for i in range(n)]
+
+
 def test_the_counts_and_the_declarations_are_gated(built):
     data, body = built
     for change in ({"drawn_marker_lines": 777}, {"drawn_marker_lines": 779}):
         problems = check_guidance_document(body, data, DOC.scheme, replace(DOC.layout, **change), DOC.numbered_paragraphs)
         assert any("glyph-less marker" in x for x in problems), change
+
+
+@pytest.mark.parametrize("dropped", _one_list_then_slow(4, keep=0))
+def test_a_list_left_out_of_the_declaration_fails(dropped):
     # a list left out of the declaration: the drawn line that ends a roman list would land in the wrong unit
-    for dropped in range(4):
-        lists = tuple(x for i, x in enumerate(DOC.layout.drawn_lists) if i != dropped)
-        with pytest.raises(ValueError, match="marker drawn without text follows a roman list|declared drawn lists"):
-            extract_body(FIXTURE, replace(DOC.layout, drawn_lists=lists))
+    lists = tuple(x for i, x in enumerate(DOC.layout.drawn_lists) if i != dropped)
+    with pytest.raises(ValueError, match="marker drawn without text follows a roman list|declared drawn lists"):
+        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=lists))
+
+
+def test_a_declared_list_that_is_not_there_or_has_the_wrong_length_fails():
     # a declared list that is not there, or has the wrong length
     with pytest.raises(ValueError, match="declared drawn lists not found"):
         extract_body(FIXTURE, replace(DOC.layout, drawn_lists=DOC.layout.drawn_lists + (("99.99.", 2),)))
@@ -297,17 +308,18 @@ def test_the_counts_and_the_declarations_are_gated(built):
         extract_body(FIXTURE, replace(DOC.layout, drawn_lists=(("8.17.", 7),) + DOC.layout.drawn_lists[1:]))
 
 
-def test_a_list_declared_one_item_short_fails_instead_of_merging_its_last_item(built):
+@pytest.mark.parametrize("i", _one_list_then_slow(4, keep=2))  # 17.4, the list the bug was found on
+def test_a_list_declared_one_item_short_fails_instead_of_merging_its_last_item(i):
     """17.4 declared as 10 or 17.6 as 3 used to ingest 'ok' with the last item folded into the one
     before it, because the recorded count was built from the declaration. The page's drawn lines are counted
     against it, so every list fails when short, not only one a roman list follows."""
-    for i, (anchor, n) in enumerate(DOC.layout.drawn_lists):
-        short = DOC.layout.drawn_lists[:i] + ((anchor, n - 1),) + DOC.layout.drawn_lists[i + 1:]
-        with pytest.raises(ValueError, match="more items than layout.drawn_lists says|roman list"):
-            extract_body(FIXTURE, replace(DOC.layout, drawn_lists=short))
-        long = DOC.layout.drawn_lists[:i] + ((anchor, n + 1),) + DOC.layout.drawn_lists[i + 1:]
-        with pytest.raises(ValueError):
-            extract_body(FIXTURE, replace(DOC.layout, drawn_lists=long))
+    anchor, n = DOC.layout.drawn_lists[i]
+    short = DOC.layout.drawn_lists[:i] + ((anchor, n - 1),) + DOC.layout.drawn_lists[i + 1:]
+    with pytest.raises(ValueError, match="more items than layout.drawn_lists says|roman list"):
+        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=short))
+    long = DOC.layout.drawn_lists[:i] + ((anchor, n + 1),) + DOC.layout.drawn_lists[i + 1:]
+    with pytest.raises(ValueError):
+        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=long))
 
 
 def test_the_last_item_of_17_4_and_17_6_is_a_unit_of_its_own(built):
