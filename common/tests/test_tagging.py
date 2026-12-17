@@ -25,11 +25,40 @@ def test_singular_and_plural_share_a_stem(singular, plural):
     assert _stem(singular) == _stem(plural)
 
 
-def test_other_stem_cases_unchanged():
-    assert _stem("trading") == _stem("trade")
-    assert _stem("issued") == _stem("issue")
+def test_non_plural_stems_unchanged_by_plural_handling():
     assert _stem("business") == "business"
     assert _stem("ass") == "ass"
+
+
+@pytest.mark.parametrize(
+    "a, b",
+    [("note", "not"), ("rate", "rat"), ("here", "her"), ("more", "mor"), ("were", "wer")],
+)
+def test_no_new_conflations(a, b):
+    assert _stem(a) != _stem(b)
+
+
+# Expected values are what origin/main's _stem returns: none of these ends in
+# "s" (bar the sibilant/ss cases), so plural handling must not change them.
+_UNCHANGED = {
+    "note": "note", "rate": "rate", "date": "date", "state": "state",
+    "here": "here", "where": "where", "were": "were", "more": "more",
+    "article": "article", "measure": "measure", "base": "base",
+    "close": "close", "rule": "rule", "type": "type", "use": "use",
+    "case": "case", "time": "time", "the": "the", "issue": "issue",
+    "trade": "trade", "service": "service", "licence": "licence",
+    "notice": "notice", "license": "license", "fee": "fee", "fund": "fund",
+    "address": "address", "branch": "branch", "box": "box",
+    "business": "business", "pass": "pass", "price": "price",
+    "place": "place", "entity": "entity", "person": "person", "name": "name",
+    "cause": "cause", "purpose": "purpose", "scope": "scope",
+    "trading": "trad", "issued": "issu",
+}
+
+
+@pytest.mark.parametrize("word, expected", sorted(_UNCHANGED.items()))
+def test_non_plural_words_stem_as_on_main(word, expected):
+    assert _stem(word) == expected
 
 
 def _d(term, cid, aliases=()):

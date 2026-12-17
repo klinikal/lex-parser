@@ -25,25 +25,25 @@ def _stem(word):
     assumed) — not a general-purpose stemmer. Applied symmetrically to both
     glossary terms and body-text words, so a plural-form definition (e.g.
     "funds") still matches a singular occurrence ("fund") and vice versa.
+
+    Only plural handling differs from the original stemmer; a word not
+    ending in "s" stems exactly as before (no trailing-"e" removal, which
+    would conflate note/not, rate/rat, here/her). Sibilant plurals
+    (addresses, boxes, branches, dishes, buzzes) drop "-es"; every other
+    plural drops just the "s" (services, licences, notices, fees), so it
+    agrees with its singular without touching the singular's final "e".
     """
     w = word.lower()
     if w.endswith("ies") and len(w) > 4:
-        w = w[:-3] + "y"
-    elif w.endswith("ing") and len(w) > 5:
-        w = w[:-3]
-    elif w.endswith("ed") and len(w) > 4:
-        w = w[:-2]
-    elif w.endswith(("sses", "xes", "ches", "shes", "zzes")):
-        # Sibilant plurals take "-es" (addresses, boxes, branches).
-        w = w[:-2]
-    elif w.endswith("s") and len(w) > 3 and not w.endswith("ss"):
-        # Every other plural is the singular + "s" (services, licences,
-        # notices): stripping just the "s" keeps the singular's final "e".
-        w = w[:-1]
-    # Drop a trailing "e" so "service"/"services"/"serviced" and
-    # "licence"/"licences" all meet at one root ("servic", "licenc").
-    if w.endswith("e") and len(w) > 3:
-        w = w[:-1]
+        return w[:-3] + "y"
+    if w.endswith("ing") and len(w) > 5:
+        return w[:-3]
+    if w.endswith("ed") and len(w) > 4:
+        return w[:-2]
+    if w.endswith(("sses", "xes", "ches", "shes", "zzes")):
+        return w[:-2]
+    if w.endswith("s") and len(w) > 3 and not w.endswith("ss"):
+        return w[:-1]
     return w
 
 
