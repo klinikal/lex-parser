@@ -62,9 +62,13 @@ Every verb returns exactly these seven keys, always, and never raises:
 {"status": "...", "source": "...", "provisions": [], "document": null, "result": null, "error": null, "hint": null}
 ```
 
-`status` is one of `ok`, `not_cached`, `not_found`, `too_large`,
-`blocked`, `unsupported`, `error`. The two easiest to misread as
-failures when they aren't:
+`status` is one of `ok`, `partial`, `not_cached`, `not_found`,
+`too_large`, `blocked`, `unsupported`, `error`. The two easiest to
+misread as failures when they aren't:
+
+- **`partial`** — a `search`/`define` found hits but some documents were
+  unreadable (listed in `result.skipped`). Use the hits, but do not treat
+  them as exhaustive.
 
 - **`unsupported`** — the source genuinely doesn't offer that verb
   (FCA has no `define`). Not an error; don't retry, check `sources`
@@ -73,7 +77,7 @@ failures when they aren't:
   the exact `ingest` call to run.
 
 Only `status: "error"` (and, for `ingest`, `blocked`) represents an
-actual failure. Exit code is `0` only when `status` is `"ok"`.
+actual failure. Exit code is `0` only when `status` is `"ok"` (so `partial` exits non-zero).
 
 ## Scope and limits
 

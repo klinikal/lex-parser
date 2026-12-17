@@ -10,11 +10,14 @@ sources/fca/query.py::_iter_cached_provisions (FCA) independently
 arrived at the same tuple.
 """
 
+# "partial" is a corpus-wide read (search/define) that found something but
+# could not read every document; the unread ones are in result.skipped.
 # "unsupported" is a status, not an error: `define` against FCA is a
 # capability that source doesn't offer, not a failure. Conflating the two
 # teaches consumers to treat real errors as noise.
 STATUSES = (
     "ok",
+    "partial",
     "not_cached",
     "not_found",
     "too_large",

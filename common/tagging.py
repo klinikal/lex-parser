@@ -28,15 +28,22 @@ def _stem(word):
     """
     w = word.lower()
     if w.endswith("ies") and len(w) > 4:
-        return w[:-3] + "y"
-    if w.endswith("ing") and len(w) > 5:
-        return w[:-3]
-    if w.endswith("ed") and len(w) > 4:
-        return w[:-2]
-    if w.endswith("es") and len(w) > 3:
-        return w[:-2]
-    if w.endswith("s") and len(w) > 3 and not w.endswith("ss"):
-        return w[:-1]
+        w = w[:-3] + "y"
+    elif w.endswith("ing") and len(w) > 5:
+        w = w[:-3]
+    elif w.endswith("ed") and len(w) > 4:
+        w = w[:-2]
+    elif w.endswith(("sses", "xes", "ches", "shes", "zzes")):
+        # Sibilant plurals take "-es" (addresses, boxes, branches).
+        w = w[:-2]
+    elif w.endswith("s") and len(w) > 3 and not w.endswith("ss"):
+        # Every other plural is the singular + "s" (services, licences,
+        # notices): stripping just the "s" keeps the singular's final "e".
+        w = w[:-1]
+    # Drop a trailing "e" so "service"/"services"/"serviced" and
+    # "licence"/"licences" all meet at one root ("servic", "licenc").
+    if w.endswith("e") and len(w) > 3:
+        w = w[:-1]
     return w
 
 
@@ -45,7 +52,14 @@ def _tokenize(text):
 
 
 def _build_stem_index(definitions):
-    """(stemmed word tuple) -> (canonical_term, citation_id, word_count)"""
+    """(stemmed word tuple) -> list of (canonical_term, citation_id, word_count)
+
+    Several definitions can share a stem tuple (a term and its plural defined
+    separately, or an instrument redefining a term per Part). A later one
+    must not silently replace an earlier one, so every distinct
+    (term, citation_id) is kept, in definition order, and a usage is tagged
+    with all of them. An alias repeating its own term is not a collision.
+    """
     index = {}
     for d in definitions:
         for term in [d.term, *d.aliases]:
@@ -53,7 +67,10 @@ def _build_stem_index(definitions):
             if not words:
                 continue
             stemmed = tuple(_stem(w) for w in words)
-            index[stemmed] = (d.term, d.citation_id, len(words))
+            entry = (d.term, d.citation_id, len(words))
+            entries = index.setdefault(stemmed, [])
+            if entry not in entries:
+                entries.append(entry)
     return index
 
 
@@ -67,7 +84,7 @@ def _find_usages(text, stem_index, exclude_citation):
         return []
     tokens = _tokenize(text)
     stems = [_stem(t) for t in tokens]
-    max_len = max(v[2] for v in stem_index.values())
+    max_len = max(e[2] for v in stem_index.values() for e in v)
     seen = {}
     i = 0
     while i < len(stems):
@@ -75,9 +92,9 @@ def _find_usages(text, stem_index, exclude_citation):
         for length in range(min(max_len, len(stems) - i), 0, -1):
             window = tuple(stems[i : i + length])
             if window in stem_index:
-                term, citation_id, _ = stem_index[window]
-                if citation_id != exclude_citation:
-                    seen[(term, citation_id)] = True
+                for term, citation_id, _ in stem_index[window]:
+                    if citation_id != exclude_citation:
+                        seen[(term, citation_id)] = True
                 matched_len = length
                 break
         i += matched_len if matched_len else 1

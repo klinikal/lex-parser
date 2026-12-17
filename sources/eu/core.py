@@ -169,7 +169,12 @@ def _parse_unnumbered_article_body(div, article_number):
     result = []
     for i, para in enumerate(paragraphs, start=1):
         paragraph_id = f"{article_number:03d}.{i:03d}"
-        points = [parse_point_table(table, paragraph_id) for table in para["tables"]]
+        # dash_index=j+1: unlettered "—" bullets get distinct ids
+        # (bullet_1, bullet_2, ...) as in points.parse_points.
+        points = [
+            parse_point_table(table, paragraph_id, dash_index=j)
+            for j, table in enumerate(para["tables"], start=1)
+        ]
         trailing_text = " ".join(t for t in para["trailing"] if t)
         result.append(
             Paragraph(

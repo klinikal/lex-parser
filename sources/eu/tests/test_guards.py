@@ -103,3 +103,46 @@ def test_unmapped_body_in_numbered_article_raises(position, body):
     """)
     with pytest.raises(ValueError, match="article 7: unsupported"):
         parse_articles(soup)
+
+
+def _dash_table(text):
+    return (
+        '<table><tbody><tr><td><p class="oj-normal">&#8212;</p></td>'
+        f'<td><p class="oj-normal">{text}</p></td></tr></tbody></table>'
+    )
+
+
+def test_dash_bullets_get_distinct_ids_in_unnumbered_article():
+    """Item 2 of issue 11: every unlettered dash in an unnumbered article
+    used to become `bullet_0`, so all ids collided."""
+    div = _soup(
+        f'<div><p class="oj-normal">The following apply:</p>'
+        f'{_dash_table("one")}{_dash_table("two")}{_dash_table("three")}</div>'
+    ).div
+    (para,) = _parse_unnumbered_article_body(div, 7)
+    ids = [p.id for p in para.points]
+    assert ids == [
+        "007.001.point_bullet_1",
+        "007.001.point_bullet_2",
+        "007.001.point_bullet_3",
+    ]
+    assert [p.text for p in para.points] == ["one", "two", "three"]
+
+
+def test_dash_bullets_get_distinct_ids_in_annex_part():
+    """Same bug at the annexes.py call site; ids restart per Part."""
+    from sources.eu.annexes import parse_annexes
+
+    html = (
+        '<div class="eli-container" id="anx_I">'
+        '<p class="oj-doc-ti">ANNEX I</p><p class="oj-doc-ti">TITLE</p>'
+        '<p class="oj-ti-grseq-1">Part A</p>'
+        f'{_dash_table("one")}{_dash_table("two")}'
+        '<p class="oj-ti-grseq-1">Part B</p>'
+        f'{_dash_table("three")}{_dash_table("four")}'
+        "</div>"
+    )
+    (annex,) = parse_annexes(_soup(html))
+    ids = [i.id for part in annex.parts for i in part.items]
+    assert len(ids) == 4 and len(set(ids)) == 4
+    assert [i.key for i in annex.parts[0].items] == ["bullet_1", "bullet_2"]

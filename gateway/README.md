@@ -66,8 +66,8 @@ exactly these seven keys, always, never raises:
 }
 ```
 
-- **`status`** — one of `ok`, `not_cached`, `not_found`, `too_large`,
-  `blocked`, `unsupported`, `error`. See below for what each means and
+- **`status`** — one of `ok`, `partial`, `not_cached`, `not_found`,
+  `too_large`, `blocked`, `unsupported`, `error`. See below for what each means and
   what to do about it.
 - **`source`** — which adapter answered (`eu`/`uk`/`fca`/`se`/`guidance`), or `null`
   when the call is source-agnostic (e.g. `sources`, or a `search`/
@@ -89,6 +89,7 @@ exactly these seven keys, always, never raises:
 | status | means | what to do |
 |---|---|---|
 | `ok` | Worked. `provisions`/`document`/`result` carry the answer. | Use the answer. |
+| `partial` | A corpus-wide `search`/`define` returned hits, but some documents or sources could not be read. `provisions`/`result` hold what was found; `result.skipped` lists what was not. **Not a complete answer**: absence from the hits proves nothing about the skipped documents. | Read `result.skipped`; fix or re-ingest those documents and retry before treating the result as exhaustive. |
 | `not_cached` | Resolved to a real document, but nothing's on disk yet. **Not an error** — this is the normal shape of "haven't fetched this yet." | Read `hint` — it names the exact `ingest` call to run, then retry `get`. |
 | `not_found` | The reference doesn't resolve to anything this source recognises, or a named citation doesn't exist inside a document that *is* cached. | Check the reference/citation string; this is a real miss, not a cache gap. |
 | `too_large` | The full result is bigger than the default page (see "The limit/offset gate" below) and was refused rather than silently truncated. | Read `hint` — it names `limit=0` (everything) or a paging pattern. |
