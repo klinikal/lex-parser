@@ -164,11 +164,17 @@ def test_landing_is_advisory_and_locates_nearly_every_unit(case):
 
 def test_reference_files_preserve_printed_line_lengths():
     # A fixed token wrap passes the ordered-word comparison but destroys line evidence.
+    from common.tests.guidance_support import pdf_path
+    from sources.eba.poppler_cases import CASES as EBA
+
     for issuer in ("eba", "esma"):
-        for path in fixtures_dir(issuer).glob("*.poppler-sequence.txt"):
+        stems = {EBA[slug]["fixture"] if issuer == "eba" else pdf_path(issuer, slug).stem
+                 for publisher, slug in CASES if publisher == issuer}
+        assert stems, issuer
+        for stem in sorted(stems):
+            path = fixtures_dir(issuer) / f"{stem}.poppler-sequence.txt"
             lengths = [len(line.split()) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-            if len(lengths) >= 10:
-                assert len(set(lengths[:-1])) > 1, f"{path.name}: regenerate with --relayout"
+            assert len(lengths) >= 10 and len(set(lengths[:-1])) > 1, f"{path.name}: regenerate with --relayout"
 
 
 def test_page_header_does_not_create_a_gap_inside_a_continuing_paragraph():
