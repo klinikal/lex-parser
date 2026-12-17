@@ -323,3 +323,26 @@ def test_registry_routes_a_consolidated_celex_to_eu():
 
     adapter, document_id, _ = registry.detect(CONSOLIDATED)
     assert adapter is eu and document_id == CONSOLIDATED
+
+
+def test_citation_scope_and_evidence_follow_the_article_tree(monkeypatch):
+    from pathlib import Path
+
+    from gateway import verbs
+    from sources.eu.export import to_json
+
+    data = to_json(Path(__file__).resolve().parents[1] / "sources/eu/tests/fixtures/trailing_text.html")
+    monkeypatch.setattr(eu, "document", lambda _: data)
+    ref = "32022R2554"
+    for parent in ("art_32", "Article 32", "032.004", "Article 32(4)"):
+        closing = verbs.validate(ref, provision=parent, quote="seek the advice of independent experts")
+        assert closing["result"]["quote_found"]
+        assert closing["provisions"][0]["id"] == "032.004-closing"
+        assert verbs.validate(ref, provision=parent, quote="the Chairpersons")["result"]["quote_found"]
+
+    hit = verbs.validate(ref, quote="the Chairpersons")
+    assert hit["provisions"][0]["id"] == "032.004.point_a"
+    for other in ("Article 32(4)(b)", "032.004-closing", "art_32-title"):
+        assert verbs.validate(ref, provision=other, quote="the Chairpersons")["result"]["quote_found"] is False
+    assert verbs.validate(ref, provision="Article 32(4)", quote="  ")["status"] == "error"
+    assert verbs.validate(ref, provision="Article 32(4)")["result"]["quote_found"] is None

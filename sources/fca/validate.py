@@ -38,6 +38,6 @@ def check_citation(citation: str, quote: str | None = None) -> dict:
     if quote is not None:
         text = strip_html(provision.get("Content", ""))
         normalized_quote = " ".join(quote.split())
-        result["quote_found"] = normalized_quote in text
+        result["quote_found"] = bool(normalized_quote) and normalized_quote in text
 
     return result

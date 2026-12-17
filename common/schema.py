@@ -141,7 +141,7 @@ class Article:
     ordinal: int = 0
     # Prose that sits outside any provision and has no article of its own, so
     # it is attached to the last article parsed. Same shape as
-    # AnnexPart.trailing_text. Always empty for EU documents.
+    # AnnexPart.trailing_text. EU: closing prose after numbered paragraphs.
     #
     # UK: a repealed Part's ". . ." placeholder sitting directly in Body.
     # Sweden: a stray table BETWEEN two provisions. Swedish content after the

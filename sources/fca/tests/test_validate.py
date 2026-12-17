@@ -44,3 +44,9 @@ def test_existence_only_check_has_no_quote_found_verdict():
     result = check_citation("COBS 4.12A.1")
     assert result["exists"] is True
     assert result["quote_found"] is None
+
+
+@pytest.mark.parametrize("quote", ["", " \t\n"])
+def test_blank_text_is_never_evidence(monkeypatch, quote):
+    monkeypatch.setattr("sources.fca.validate.lookup", lambda _: {"Content": "Some text"})
+    assert check_citation("COBS 4.12A.1", quote)["quote_found"] is False

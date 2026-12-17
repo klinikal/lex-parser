@@ -56,7 +56,10 @@ def _select(units, provision_label, provision):
     wanted = provision if provision is not None else provision_label
     if wanted is None:
         return units, None
-    selected = [u for u in units if u["id"] == wanted or u["label"] == wanted]
+    selected = [
+        u for u in units
+        if u["id"] == wanted or u["label"] == wanted or wanted in u.get("ancestor_refs", ())
+    ]
     # Guidance paragraphs own their points; selecting a parent includes its
     # descendants, but selecting a point never admits a sibling paragraph.
     if selected and selected[0]["source"] == "guidance":
@@ -320,6 +323,8 @@ def validate(citation, quote=None, source=None, provision=None):
     is the bug sources/fca/lookup.py was corrected for; the same mistake
     one layer up would be just as misleading.
     """
+    if quote is not None and not quote.strip():
+        return response("error", source=source, error="quote must contain non-whitespace text")
     resolved = _resolve(citation, source)
     if isinstance(resolved, dict):
         return resolved
@@ -363,7 +368,10 @@ def validate(citation, quote=None, source=None, provision=None):
     quote_found = None
     if quote is not None:
         normalized_quote = " ".join(quote.split())
-        quote_found = any(normalized_quote in " ".join(u["text"].split()) for u in units)
+        match = next((u for u in units if normalized_quote in " ".join(u["text"].split())), None)
+        quote_found = match is not None
+        if quote_found:
+            units = [match]
 
     return response(
         "ok",

@@ -14,6 +14,7 @@ SLUG = "uksi-2017-752"
     "http://www.legislation.gov.uk/uksi/2017/752",
     "https://legislation.gov.uk/uksi/2017/752",
     "www.legislation.gov.uk/uksi/2017/752",
+    "www.legislation.gov.uk/uksi/2017/752#https://eur-lex.europa.eu/",
     "https://www.legislation.gov.uk/uksi/2017/752/",
     "uksi/2017/752",
 ])
@@ -53,6 +54,10 @@ def test_other_document_classes(ref, expected_slug):
     "not a reference",
     "https://eur-lex.europa.eu/eli/reg/2023/1114/oj",
     "uksi/752",
+    "https://[invalid",
+    "https://legislation.gov.uk:bad/uksi/2017/752",
+    "https://legislation.gov.uk/search?q=/uksi/2017/752",
+    "https://legislation.gov.uk/#/uksi/2017/752/2020-01-01",
     "https://www.legislation.gov.uk/",
 ])
 def test_rejects_what_it_cannot_resolve(ref):
@@ -89,6 +94,7 @@ DATED_SLUG = "uksi-2017-752@2020-01-01"
     "https://www.legislation.gov.uk/uksi/2017/752/2020-01-01",
     "https://www.legislation.gov.uk/uksi/2017/752/2020-01-01/data.xml",
     "https://www.legislation.gov.uk/uksi/2017/752/regulation/2/2020-01-01",
+    "https://legislation.gov.uk/uksi/2017/752/2020-01-01?view=plain#anchor",
     "uksi/2017/752@2020-01-01",
 ])
 def test_a_date_in_the_reference_selects_that_version(ref):
@@ -133,7 +139,9 @@ BASE_URL = "https://www.legislation.gov.uk/uksi/2017/752"
     "/data.xml/2020-01-01",
     "/data.xml?version=enacted",
     "/regulation/5?version=enacted",
-    "/?view=plain",
+    "/?view=plain&version=enacted",
+    "?unknown=value",
+    "/2020-01-01;version=enacted",
 ])
 def test_anything_after_the_id_that_is_not_a_known_shape_is_refused(tail):
     with pytest.raises(UnresolvableReference):
@@ -143,9 +151,10 @@ def test_anything_after_the_id_that_is_not_a_known_shape_is_refused(tail):
 @pytest.mark.parametrize("tail", [
     "", "/", "/data.xml", "/contents", "/introduction", "/regulation/2",
     "/regulation/2/1", "/regulation/2A", "/schedule/1", "/schedule/1/paragraph/2",
+    "?view=plain", "/?view=plain", "#/uksi/2011/99/2020-01-01",
     "/regulation/2#anchor", "/regulation/2/data.xml",
 ])
-def test_every_previously_accepted_undated_shape_still_resolves(tail):
+def test_undated_shapes_resolve_to_the_current_instrument(tail):
     assert resolve(BASE_URL + tail) == (DATA_URL, SLUG)
 
 
