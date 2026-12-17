@@ -78,6 +78,50 @@ def _is_own_definition_site(term_element, parents) -> bool:
     return not any(node.tag in _NON_LAW_TAGS for node in _ancestor(term_element, parents))
 
 
+# A drafting LABEL is a name given to a thing for use within one clause, e.g.
+# 'An authorised person (“A”) must ...', 'the amounts (“X1” and “X2”)',
+# 'the amount referred to as “V”'. CLML marks these with <Term> exactly as it
+# marks a real definition, but they define nothing and are not law-wide terms.
+# Left in, they make the glossary contain ~27 "A"s (FSMA 2000) and make
+# common.tagging tag every "a" in the Act. Rule (is_placeholder_label):
+#   1. Term text is one capital letter plus optional digits/prime (A, B, X1,
+#      R2, P′), and is not followed by definitional wording; or
+#   2. Term text is 2-3 capitals (CL, BC, UA) written as a parenthesised
+#      quoted label — preceded by (“ (or by “ after another label's ” and “)
+#      and followed by ”) — again with no definitional wording. Abbreviations
+#      such as “VCT”, “PEP”, “ICTA” appear as `“X” means ...`, not in
+#      parentheses, so are kept.
+_LABEL_SINGLE_RE = re.compile(r"[A-Z]\d*['′]?")
+_LABEL_CAPS_RE = re.compile(r"[A-Z]{2,3}\d*")
+_OPEN_PAREN_QUOTE_RE = re.compile(r"\(\s*[“\"‘]\s*$|[”\"’]\s*(?:and|or|,)\s*[“\"‘]\s*$")
+_CLOSE_PAREN_QUOTE_RE = re.compile(r"^\s*[”\"’]\s*(?:\)|(?:and|or|,)\s*[“\"‘])")
+_DEFINITIONAL_RE = re.compile(
+    r"^\s*[”\"’]?\s*,?\s*(?:means|mean|has the meaning|have the meaning|have the same meaning|"
+    r"has the same meaning|includes|include|is defined|are defined)\b",
+    re.IGNORECASE,
+)
+
+
+def is_placeholder_label(term_element, parents) -> bool:
+    """True for a drafting label such as (“A”), (“X1”), (“CL”): see above."""
+    term = " ".join("".join(term_element.itertext()).split())
+    single = bool(_LABEL_SINGLE_RE.fullmatch(term))
+    if not single and not _LABEL_CAPS_RE.fullmatch(term):
+        return False
+    tail = term_element.tail or ""
+    if _DEFINITIONAL_RE.match(tail):
+        return False
+    if single:
+        return True
+    parent = parents.get(id(term_element))
+    if parent is None:
+        return False
+    siblings = list(parent)
+    i = next(k for k, c in enumerate(siblings) if c is term_element)
+    prev = (parent.text if i == 0 else siblings[i - 1].tail) or ""
+    return bool(_OPEN_PAREN_QUOTE_RE.search(prev) and _CLOSE_PAREN_QUOTE_RE.match(tail))
+
+
 def _enclosing_id(term_element, parents):
     """The nearest ancestor id — normally the enclosing regulation/section/
     schedule-paragraph — used to disambiguate a term id that collides with
@@ -144,7 +188,7 @@ def definition_body(term_element, parents, commentaries) -> str | None:
     return None
 
 
-def extract_definitions(root) -> list[Definition]:
+def extract_definitions(root, skipped: list | None = None) -> list[Definition]:
     """Every defined term of THIS instrument, in document order.
 
     Excludes Terms quoted inside a BlockAmendment (another instrument's
@@ -152,6 +196,10 @@ def extract_definitions(root) -> list[Definition]:
     definition (same id/slug AND same text); an id collision with different
     text is a scoped redefinition and is kept, with its id disambiguated by
     the enclosing provision's id.
+
+    Placeholder drafting labels (is_placeholder_label) are excluded; if
+    `skipped` is a list, each excluded term's text is appended to it so the
+    exclusion is counted rather than silent.
     """
     commentaries = build_commentary_index(root)
     parents = {id(child): parent for parent in root.iter() for child in parent}
@@ -164,6 +212,10 @@ def extract_definitions(root) -> list[Definition]:
             continue
         term = " ".join("".join(term_element.itertext()).split())
         if not term:
+            continue
+        if is_placeholder_label(term_element, parents):
+            if skipped is not None:
+                skipped.append(term)
             continue
 
         body = definition_body(term_element, parents, commentaries)

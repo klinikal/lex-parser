@@ -85,7 +85,7 @@ from sources.uk.clml import (  # _para_children is the parser's own container sp
     source_id_of,
     source_ids,
 )
-from sources.uk.definitions import definition_body, is_real_definition
+from sources.uk.definitions import definition_body, is_placeholder_label, is_real_definition
 
 NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
 
@@ -465,14 +465,31 @@ def check_uk_document(root, data) -> list[str]:
     # in an amending list, a repealed section's dots) is a mention, not a
     # definition, and is not expected. The same shared test the extractor uses.
     commentaries = build_commentary_index(root)
+    #
+    # Drafting labels — (“A”), (“X1”), (“CL”) — are excluded from the glossary
+    # on purpose (sources.uk.definitions.is_placeholder_label). They are
+    # COUNTED here, not silently dropped: a term seen only as a label must be
+    # absent from the output glossary (else the exclusion did not happen), and
+    # every other Term must be present (else a real definition was lost).
     source_terms = set()
+    label_terms = set()
     for t in root.iter(f"{NS}Term"):
         term = " ".join("".join(t.itertext()).split())
         if term and _is_own_term(t):
             body = definition_body(t, parents, commentaries)
             if body is not None and is_real_definition(body, term):
-                source_terms.add(term)
+                if is_placeholder_label(t, parents):
+                    label_terms.add(term)
+                else:
+                    source_terms.add(term)
+    label_terms -= source_terms  # a term that is a label here but a real definition elsewhere stays expected
     output_terms = {d["term"] for d in data.get("definitions", [])}
+    leaked_labels = label_terms & output_terms
+    if leaked_labels:
+        problems.append(
+            f"{len(leaked_labels)} drafting label(s) leaked into the glossary, "
+            f"e.g. {sorted(leaked_labels)[:10]}"
+        )
     missing_terms = source_terms - output_terms
     if missing_terms:
         problems.append(

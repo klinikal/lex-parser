@@ -339,3 +339,24 @@ def test_invariant_fails_on_a_glossary_entry_that_is_its_own_term():
     data["definitions"][0]["text"] = "“" + data["definitions"][0]["term"] + "”;"
     problems = check_uk_document(root, data)
     assert any("bare term" in p for p in problems), problems
+
+
+def test_placeholder_drafting_labels_are_not_definitions():
+    """FSMA writes 'A person (“A”) must ...': CLML marks the label <Term> like
+    a definition, but it defines nothing and would tag every "a" in the Act."""
+    root = doc(
+        '<P1 id="section-1"><Pnumber>1</Pnumber><P1para><Text>'
+        'A person (“<Term id="term-a">A</Term>”) must tell a client (“<Term>CL</Term>”) '
+        'about the amounts (“<Term>X1</Term>” and “<Term>X2</Term>”) and A must act.'
+        "</Text>"
+        '<UnorderedList Class="Definition"><ListItem><Para><Text>'
+        '“<Term id="term-vct">VCT</Term>” means a venture capital trust;'
+        "</Text></Para></ListItem>"
+        '<ListItem><Para><Text>'
+        '“<Term id="term-pep">PEP</Term>” has the meaning given by regulation 35;'
+        "</Text></Para></ListItem></UnorderedList></P1para></P1>"
+    )
+    skipped = []
+    definitions = extract_definitions(root, skipped)
+    assert sorted(d.term for d in definitions) == ["PEP", "VCT"]
+    assert sorted(skipped) == ["A", "CL", "X1", "X2"]
