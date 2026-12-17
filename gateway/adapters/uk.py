@@ -101,7 +101,13 @@ def _text_id(annex_id, n, taken):
     return candidate
 
 
-def _add_node(node, children, document_id, url, out, taken):
+def _own(owners, where, unit_id):
+    """Record that the field `where` is served by unit `unit_id` (several, if ids repeat)."""
+    if owners is not None:
+        owners.setdefault(where, []).append(unit_id)
+
+
+def _add_node(node, children, document_id, url, out, taken, owners=None):
     """Emit a node, its descendants, then its closing words.
 
     A node with children serves its lead-in alone, and its trailing_text
@@ -109,56 +115,71 @@ def _add_node(node, children, document_id, url, out, taken):
     nothing to come after, so its text and trailing_text stay joined.
     """
     label = node.get("label") or node["id"]
+    _own(owners, node["id"] + ".text", node["id"])
     if not children:
+        _own(owners, node["id"] + ".trailing_text", node["id"])
         out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url))
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url))
     start = len(out)
-    _add_points(children, document_id, url, out, taken)
+    _add_points(children, document_id, url, out, taken, owners)
     if node.get("trailing_text"):
-        out.append(provision(NAME, document_id, _closing_id(node["id"], taken), label, node["trailing_text"], url))
+        closing = _closing_id(node["id"], taken)
+        _own(owners, node["id"] + ".trailing_text", closing)
+        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
     mark_descendants(out, start, node)
 
 
-def _add_points(points, document_id, url, out, taken):
+def _add_points(points, document_id, url, out, taken, owners=None):
     for point in points:
-        _add_node(point, point.get("sub_points", []), document_id, url, out, taken)
+        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners)
 
 
 def provisions(document_id):
     data = document(document_id)
     if data is None:
         return None
+    return _build(data, document_id)[0]
+
+
+def _build(data, document_id):
+    """(units, owners): the flat units and, per parser field, the unit id(s) serving it."""
+    owners = {}
     url = (data.get("document") or {}).get("source_url")
     out = []
     taken = _all_ids(data)
     # UK instruments have no recitals; the loop is a no-op but keeps this
     # adapter shaped identically to the EU one.
     for recital in data.get("recitals", []):
+        for key in ("text", "trailing_text"):
+            _own(owners, recital["id"] + "." + key, recital["id"])
         out.append(
             provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url)
         )
     for article in data.get("articles", []):
         start = len(out)
         for paragraph in article.get("paragraphs", []):
-            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken)
+            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken, owners)
         # Prose after the article's last paragraph with no provision of its own.
         if _is_text(article.get("trailing_text")):
             label = article.get("label") or article["id"]
-            out.append(provision(NAME, document_id, _closing_id(article["id"], taken), label, article["trailing_text"], url))
+            closing = _closing_id(article["id"], taken)
+            _own(owners, article["id"] + ".trailing_text", closing)
+            out.append(provision(NAME, document_id, closing, label, article["trailing_text"], url))
         mark_descendants(out, start, article)
     for annex in data.get("annexes", []):
         for n, part in enumerate(annex.get("parts", []), 1):
-            _add_points(part.get("items", []), document_id, url, out, taken)
+            _add_points(part.get("items", []), document_id, url, out, taken, owners)
             # The parser keeps a part's lead-in and closing prose in one field, so
             # its position among the items is not recoverable; it follows them.
             if _is_text(part.get("trailing_text")):
                 unit_id = _text_id(annex["id"], n, taken)
+                _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
                 out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url))
     # `preliminary` and `explanatory_notes` are deliberately not flattened —
     # they are commentary, not citable provisions, and would pollute search.
-    return out
+    return out, owners
 
 
 def _fields(data):
@@ -183,19 +204,25 @@ def _fields(data):
 
 
 def unserved_text(data, units):
-    """Text fields of a parsed document that no served unit contains.
+    """Text fields of a parsed document that their own served unit lacks.
 
-    Containment, not counts: each non-empty `text`/`trailing_text` on a
+    Containment, per unit, not counts: each non-empty `text`/`trailing_text` on a
     recital, paragraph, point, sub-point or schedule item, plus an article's
     and a schedule part's `trailing_text`, must appear (whitespace-normalised)
-    inside the text of the units `provisions()` returned. Dot-fill is the one
-    named exclusion. Returns the (where, text) pairs that are missing.
+    inside the unit(s) `provisions()` allocated to that field (recorded by id as
+    the units are built), so words dropped from one unit are not excused by the
+    same words appearing in another. Dot-fill is the one named exclusion. Returns the (where, text) pairs that are missing.
     """
-    served = " ".join(" ".join(u["text"].split()) for u in units)
+    owners = _build(data, "")[1]
+    by_id = {}
+    for u in units:
+        by_id.setdefault(u["id"], []).append(" ".join(u["text"].split()))
     missing = []
     for where, text in _fields(data):
         text = " ".join((text or "").split())
-        if _is_text(text) and text not in served:
+        if _is_text(text) and not any(
+            text in t for uid in owners.get(where, []) for t in by_id.get(uid, [])
+        ):
             missing.append((where, text))
     return missing
 

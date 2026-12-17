@@ -26,7 +26,13 @@ def _error_result(error):
     return {"status": "error", "celex": None, "qa_status": None, "path": None, "error": str(error)}
 
 
-def ingest(reference_or_url: str) -> dict:
+def ingest(reference_or_url: str, force: bool = False) -> dict:
+    """Resolve, fetch, parse, write output/ondemand/<celex>.json.
+
+    An existing output is returned as-is unless `force`, which re-parses
+    (from the cached source capture; fetch() only goes to the network when
+    no capture exists) and overwrites it.
+    """
     try:
         celex = resolve(reference_or_url)
     except UnresolvableReference as e:
@@ -34,7 +40,7 @@ def ingest(reference_or_url: str) -> dict:
 
     ONDEMAND_DIR.mkdir(parents=True, exist_ok=True)
     out_path = ONDEMAND_DIR / f"{celex}.json"
-    if out_path.exists():
+    if out_path.exists() and not force:
         return {
             "status": "ok",
             "celex": celex,

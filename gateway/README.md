@@ -18,9 +18,10 @@ whole FCA sourcebook, or the rich EU annex tree).
 .venv/bin/python -m gateway.cli get "COBS 4.12A.1"
 ```
 
-Every call prints one JSON envelope to stdout and exits `0` only when
-`status` is `"ok"` — a shell caller can branch on the exit code alone
-without parsing the body.
+Every call prints one JSON envelope to stdout and exits `0` for `"ok"`,
+`2` for `"partial"` (hits found, some documents not read; a warning goes to
+stderr, stdout JSON is unchanged) and `1` for every other status — a shell
+caller can branch on the exit code alone without parsing the body.
 
 Guidance from four publishers is cached under `output/guidance/<issuer>/`
 (`eba`, `esma`, `fca`, `jmlsg`) and served by the one `guidance` source. Which
@@ -66,14 +67,14 @@ exactly these seven keys, always, never raises:
 }
 ```
 
-- **`status`** — one of `ok`, `not_cached`, `not_found`, `too_large`,
-  `blocked`, `unsupported`, `error`. See below for what each means and
+- **`status`** — one of `ok`, `partial`, `not_cached`, `not_found`,
+  `too_large`, `blocked`, `unsupported`, `error`. See below for what each means and
   what to do about it.
 - **`source`** — which adapter answered (`eu`/`uk`/`fca`/`se`/`guidance`), or `null`
   when the call is source-agnostic (e.g. `sources`, or a `search`/
   `define` run across every source).
 - **`provisions`** — always a list, never `null`, so a caller can
-  iterate it unconditionally. Empty on every non-`ok` status.
+  iterate it unconditionally. Empty on every non-`ok` status except `partial`.
 - **`document`** — the rich per-source tree, or `null`. See "Two
   tiers" below.
 - **`result`** — verb-specific metadata (counts, definitions,
@@ -89,6 +90,7 @@ exactly these seven keys, always, never raises:
 | status | means | what to do |
 |---|---|---|
 | `ok` | Worked. `provisions`/`document`/`result` carry the answer. | Use the answer. |
+| `partial` | A corpus-wide `search`/`define` returned hits, but some documents or sources could not be read. `provisions`/`result` hold what was found; `result.skipped` lists what was not. **A degraded success: use the hits, but do not treat them as exhaustive.** Absence from the hits proves nothing about the skipped documents. | Read `result.skipped`; fix or re-ingest those documents and retry before relying on the absence of a hit. |
 | `not_cached` | Resolved to a real document, but nothing's on disk yet. **Not an error** — this is the normal shape of "haven't fetched this yet." | Read `hint` — it names the exact `ingest` call to run, then retry `get`. |
 | `not_found` | The reference doesn't resolve to anything this source recognises, or a named citation doesn't exist inside a document that *is* cached. | Check the reference/citation string; this is a real miss, not a cache gap. |
 | `too_large` | The full result is bigger than the default page (see "The limit/offset gate" below) and was refused rather than silently truncated. | Read `hint` — it names `limit=0` (everything) or a paging pattern. |
@@ -153,8 +155,10 @@ missing `output/secondary/`, `output/uk/`, and all of FCA entirely.
 how much was searched, so a caller never has to guess at coverage.
 `result.skipped` lists unreadable sources or documents as objects with
 `source`, `document_id` (`null` for a source-wide failure), and `error`.
-Matches still return `ok`; if there are no matches and anything was skipped,
-the status is `error` because absence cannot be established reliably.
+Matches with anything skipped return `partial` (hits in `provisions`,
+unread documents in `result.skipped`); no matches and anything skipped is
+`error`, because absence cannot be established reliably; no matches and
+nothing skipped is `not_found`.
 
 Unscoped `search`, `define` and the `sources` document count cover each
 source's **current** text only: a UK point-in-time version

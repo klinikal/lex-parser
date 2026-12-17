@@ -109,7 +109,16 @@ def main(argv=None):
         result = verbs.list_sources()
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
-    return 0 if result["status"] == "ok" else 1
+    if result["status"] == "ok":
+        return 0
+    if result["status"] == "partial":
+        skipped = len((result.get("result") or {}).get("skipped") or [])
+        print(
+            f"partial: {skipped} document(s) not read, see result.skipped",
+            file=sys.stderr,
+        )
+        return 2
+    return 1
 
 
 if __name__ == "__main__":

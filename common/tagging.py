@@ -16,7 +16,10 @@ from dataclasses import replace
 
 from common.schema import TermUse
 
-_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z\-]*")
+# Digits are part of a token ("1", "A1", "2023", "1990s"): "scope 1 emissions"
+# and "scope 2 emissions" must not collapse to the same words, nor "A1" to "a".
+# A token starts with a letter or digit and may continue with either or a hyphen.
+_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*")
 
 
 def _stem(word):
@@ -25,15 +28,26 @@ def _stem(word):
     assumed) — not a general-purpose stemmer. Applied symmetrically to both
     glossary terms and body-text words, so a plural-form definition (e.g.
     "funds") still matches a singular occurrence ("fund") and vice versa.
+
+    Only plural handling differs from the original stemmer; a word not
+    ending in "s" stems exactly as before (no trailing-"e" removal, which
+    would conflate note/not, rate/rat, here/her). Sibilant plurals
+    (addresses, boxes, branches, dishes, buzzes) drop "-es"; every other
+    plural drops just the "s" (services, licences, notices, fees), so it
+    agrees with its singular without touching the singular's final "e".
     """
     w = word.lower()
+    if any(c.isdigit() for c in w):
+        # digit-bearing tokens ("A1", "1990s", "2nd") are identifiers, not
+        # inflected words: compared as written (lower-cased), never suffix-stripped.
+        return w
     if w.endswith("ies") and len(w) > 4:
         return w[:-3] + "y"
     if w.endswith("ing") and len(w) > 5:
         return w[:-3]
     if w.endswith("ed") and len(w) > 4:
         return w[:-2]
-    if w.endswith("es") and len(w) > 3:
+    if w.endswith(("sses", "xes", "ches", "shes", "zzes")):
         return w[:-2]
     if w.endswith("s") and len(w) > 3 and not w.endswith("ss"):
         return w[:-1]
@@ -45,7 +59,18 @@ def _tokenize(text):
 
 
 def _build_stem_index(definitions):
-    """(stemmed word tuple) -> (canonical_term, citation_id, word_count)"""
+    """(stemmed word tuple) -> (canonical_term, citation_id, word_count)
+
+    ONE entry per stem tuple; when several definitions share it the LAST one
+    in iteration order wins (a plain overwrite, as on origin/main). This is
+    deliberate. Tokens keep their digits, so "scope 1 X" and "scope 2 X" are
+    different stem tuples and never collide. What still shares a stem tuple
+    is the same expression written as a case or plural variant
+    (company/Company/companies, defined at several sites or Parts), and one
+    tag per usage is the correct answer for those: tagging every variant only
+    multiplies tags without adding meaning. The glossary (define) still keeps
+    every definition site; only usage tagging picks one.
+    """
     index = {}
     for d in definitions:
         for term in [d.term, *d.aliases]:

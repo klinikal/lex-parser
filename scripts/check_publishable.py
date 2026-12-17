@@ -21,7 +21,8 @@ import sys
 ZERO = "0" * 40
 ALLOWED_PDF_DIRS = ("sources/eba/tests/fixtures/", "sources/esma/tests/fixtures/")
 LICENSED_FIXTURE_DIRS = ("sources/fca_guidance/tests/fixtures/", "sources/jmlsg/tests/fixtures/")
-MAX_SCAN_BYTES = 5_000_000
+CHUNK_BYTES = 4_000_000
+OVERLAP = 4_096  # longer than any secret we match (private-key header is the longest)
 
 SECRET_PATTERNS = [
     ("GitHub token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b")),
@@ -60,6 +61,36 @@ def secret_problems(text: str) -> list[tuple[int, str]]:
     return hits
 
 
+def secret_problems_in_bytes(data: bytes) -> list[tuple[int, str]]:
+    """Like secret_problems, for a blob of any size or content.
+
+    Binary data is read as latin-1 so every byte survives and ASCII secrets
+    match wherever they sit. Large blobs are scanned in chunks that overlap by
+    OVERLAP bytes, so a secret straddling a boundary is still seen whole; a hit
+    in the overlap is reported once. For binary data "line" is the line in the
+    blob as split on newlines (or 1 if there are none).
+    """
+    hits: list[tuple[int, str]] = []
+    seen = set()
+    lines_before = 0
+    pos = 0
+    while pos < len(data):
+        end = min(pos + CHUNK_BYTES, len(data))
+        chunk = data[pos:end].decode("latin-1")
+        for n, kind in secret_problems(chunk):
+            hit = (lines_before + n, kind)
+            if hit not in seen:
+                seen.add(hit)
+                hits.append(hit)
+        if end == len(data):
+            break
+        # advance, keeping OVERLAP bytes of context; count newlines left behind
+        nxt = end - OVERLAP
+        lines_before += data.count(b"\n", pos, nxt)
+        pos = nxt
+    return hits
+
+
 def _git(*args: str) -> bytes:
     return subprocess.run(["git", *args], capture_output=True, check=True).stdout
 
@@ -73,16 +104,6 @@ def _changed_paths(commit: str) -> list[str]:
     return [p for p in out.decode().split("\0") if p]
 
 
-def _blob_text(commit: str, path: str) -> str | None:
-    size = int(_git("cat-file", "-s", f"{commit}:{path}").decode().strip())
-    if size > MAX_SCAN_BYTES:
-        return None
-    data = _git("cat-file", "blob", f"{commit}:{path}")
-    if b"\0" in data[:8000]:
-        return None  # binary
-    return data.decode("utf-8", errors="replace")
-
-
 def check(pairs: list[tuple[str, str]]) -> list[str]:
     """pairs: (commit, path). Returns one message per problem."""
     problems, seen = [], set()
@@ -94,8 +115,8 @@ def check(pairs: list[tuple[str, str]]) -> list[str]:
         if reason:
             problems.append(f"{commit[:8]} {path}: {reason}")
             continue
-        text = _blob_text(commit, path)
-        for n, kind in secret_problems(text or ""):
+        data = _git("cat-file", "blob", f"{commit}:{path}")
+        for n, kind in secret_problems_in_bytes(data):
             problems.append(f"{commit[:8]} {path}:{n}: looks like a {kind}")
     return problems
 

@@ -22,10 +22,15 @@ CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 _CELEX_RE = re.compile(r"^(?:3\d{4}[A-Z]\d{4}|0\d{4}[A-Z]\d{4}-\d{8})$")
 
 
+_ONDEMAND = OUTPUT_DIR / "ondemand"
+
+
 def _paths():
     """document_id -> path, for every cached EU document."""
     found = {}
-    for directory in (OUTPUT_DIR, OUTPUT_DIR / "secondary", OUTPUT_DIR / "ondemand"):
+    # ondemand/ first: it is only ever written by an explicit `ingest`, so on a
+    # stem collision with secondary/ it is the fresher parse and must win.
+    for directory in (_ONDEMAND, OUTPUT_DIR, OUTPUT_DIR / "secondary"):
         if not directory.exists():
             continue
         for path in sorted(directory.glob("*.json")):
@@ -71,6 +76,12 @@ def documents():
 def resolve(ref):
     paths = _paths()
     if ref in paths:
+        # A friendly slug (output/mica.json) names the same act as its CELEX.
+        # If an explicit ingest has since written output/ondemand/<celex>.json,
+        # that is the fresher parse, so the slug follows it.
+        celex = _celex_for(ref)
+        if celex and celex != ref and paths.get(celex, None) == _ONDEMAND / f"{celex}.json":
+            return celex, None
         return ref, None
     try:
         celex = eu_resolve(ref)
@@ -285,4 +296,4 @@ def ingest(ref, force=False):
     """
     from sources.eu.ingest import ingest as eu_ingest
 
-    return eu_ingest(ref)
+    return eu_ingest(ref, force=force)

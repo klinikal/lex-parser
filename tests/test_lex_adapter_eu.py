@@ -346,3 +346,36 @@ def test_citation_scope_and_evidence_follow_the_article_tree(monkeypatch):
         assert verbs.validate(ref, provision=other, quote="the Chairpersons")["result"]["quote_found"] is False
     assert verbs.validate(ref, provision="Article 32(4)", quote="  ")["status"] == "error"
     assert verbs.validate(ref, provision="Article 32(4)")["result"]["quote_found"] is None
+
+
+def _isolate(monkeypatch, tmp_path):
+    out = tmp_path / "output"
+    for sub in ("ondemand", "secondary"):
+        (out / sub).mkdir(parents=True)
+    monkeypatch.setattr(eu, "OUTPUT_DIR", out)
+    monkeypatch.setattr(eu, "_ONDEMAND", out / "ondemand")
+    monkeypatch.setattr(eu, "CONVERSION_INDEX_PATH", tmp_path / "none.json")
+    return out
+
+
+def test_ondemand_output_wins_over_secondary_and_slug_follows_it(monkeypatch, tmp_path):
+    import json
+    out = _isolate(monkeypatch, tmp_path)
+    celex = "32023R1114"
+    (out / "secondary" / f"{celex}.json").write_text(json.dumps({"articles": [], "marker": "old"}))
+    (out / "ondemand" / f"{celex}.json").write_text(json.dumps({"articles": [], "marker": "new"}))
+    assert eu.document(celex)["marker"] == "new"
+
+    (out / "mica.json").write_text(json.dumps({"articles": [], "marker": "stale"}))
+    (tmp_path / "idx.json").write_text(json.dumps({"base_regulations": [{"slug": "mica", "celex": celex}]}))
+    monkeypatch.setattr(eu, "CONVERSION_INDEX_PATH", tmp_path / "idx.json")
+    document_id, _ = eu.resolve("mica")
+    assert eu.document(document_id)["marker"] == "new"
+
+
+def test_adapter_ingest_passes_force_to_eu_ingest(monkeypatch):
+    import sources.eu.ingest as eu_ingest_module
+    seen = {}
+    monkeypatch.setattr(eu_ingest_module, "ingest", lambda ref, force=False: seen.update(force=force) or {})
+    eu.ingest("x", force=True)
+    assert seen["force"] is True

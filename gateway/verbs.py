@@ -153,6 +153,24 @@ def list_sources():
     return response("ok", result={"sources": sources})
 
 
+def _status(found, skipped):
+    """Status of a corpus-wide read: a clean `ok` only if nothing was skipped.
+
+    Hits with unread documents are `partial` (the answer may be missing
+    parts of the corpus); no hits with unread documents is `error` (absence
+    cannot be established); no hits and nothing skipped is `not_found`.
+    """
+    if found:
+        return "partial" if skipped else "ok"
+    return "error" if skipped else "not_found"
+
+
+def _incomplete_error(verb, found, skipped):
+    if not skipped:
+        return None
+    return f"{verb} incomplete: {len(skipped)} document(s)/source(s) could not be read (see result.skipped)"
+
+
 def _iter_all_provisions(source, skipped):
     """Every provision from every cached document across every source.
 
@@ -252,12 +270,12 @@ def search(queries, source=None, limit=20):
                 hit[key] = unit[key]
     documents_indexed = len({(u["source"], u["document_id"]) for u in units})
     return response(
-        "ok" if hits else "error" if skipped else "not_found",
+        _status(bool(hits), skipped),
         source=source,
         provisions=hits,
         result={"documents_indexed": documents_indexed, "provisions_indexed": len(units),
                 "skipped": skipped},
-        error="search incomplete" if skipped and not hits else None,
+        error=_incomplete_error("search", bool(hits), skipped),
     )
 
 
@@ -304,10 +322,10 @@ def define(term, source=None):
                     found.append({"source": adapter.NAME, "document_id": document_id, **entry})
 
     return response(
-        "ok" if found else "error" if skipped else "not_found",
+        _status(bool(found), skipped),
         source=source,
         result={"definitions": found, "skipped": skipped},
-        error="definition lookup incomplete" if skipped and not found else None,
+        error=_incomplete_error("definition lookup", bool(found), skipped),
     )
 
 

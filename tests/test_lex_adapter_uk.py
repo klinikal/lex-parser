@@ -370,3 +370,21 @@ def test_containment_check_passes_on_the_adapter_and_catches_a_drop(monkeypatch)
         "schedule-2.part1.trailing_text",
         "schedule-2.part3.trailing_text",
     }
+
+
+def test_containment_is_per_unit_not_pooled_across_units(monkeypatch):
+    # Same words in two regulations: dropping them from one must not be excused
+    # by the other still containing them.
+    tree = {
+        "document": {"source_url": "http://example.test/uksi/2099/3"},
+        "articles": [
+            {"id": "regulation-1", "label": "regulation 1", "paragraphs": [_node("regulation-1-1", "regulation 1(1)", "The payer must consent.")]},
+            {"id": "regulation-2", "label": "regulation 2", "paragraphs": [_node("regulation-2-1", "regulation 2(1)", "The payer must consent.")]},
+        ],
+        "annexes": [],
+    }
+    monkeypatch.setattr(uk, "document", lambda document_id: tree)
+    units = uk.provisions(DOC)
+    assert uk.unserved_text(tree, units) == []
+    dropped = [dict(u, text="") if u["id"] == "regulation-2-1" else u for u in units]
+    assert uk.unserved_text(tree, dropped) == [("regulation-2-1.text", "The payer must consent.")]

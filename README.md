@@ -136,8 +136,9 @@ One worked example per verb:
 ```
 
 Every call prints one JSON envelope (`status`/`source`/`provisions`/
-`document`/`result`/`error`/`hint`) and exits `0` only on `status:
-"ok"`. Full verb-by-verb reference, the envelope contract, and the
+`document`/`result`/`error`/`hint`) and exits `0` on `status:
+"ok"`, `2` on `"partial"` (hits found, some documents unread) and `1` on
+everything else. Full verb-by-verb reference, the envelope contract, and the
 current source capability table: [`gateway/README.md`](gateway/README.md).
 
 This is the recommended way in. The per-source entry points

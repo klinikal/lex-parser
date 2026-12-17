@@ -153,3 +153,17 @@ def test_ingest_maps_parse_exception_to_error_status(isolated_dirs, monkeypatch,
     assert result["status"] == "error"
     assert result["path"] is None
     assert result["error"] is not None
+
+
+def test_force_reparses_existing_output(isolated_dirs, monkeypatch):
+    isolated_dirs.mkdir(parents=True)
+    existing = isolated_dirs / "32099R0001.json"
+    existing.write_text('{"stale": true}')
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32099R0001")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("h.html", "h.pdf"))
+    monkeypatch.setattr(ingest_module, "to_json", lambda path: {"fresh": True})
+
+    assert ingest("x")["status"] == "ok"
+    assert json.loads(existing.read_text()) == {"stale": True}  # default: cached, untouched
+    assert ingest("x", force=True)["status"] == "ok"
+    assert json.loads(existing.read_text()) == {"fresh": True}

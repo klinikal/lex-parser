@@ -39,7 +39,8 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
 
     monkeypatch.setattr(verbs.registry, "ADAPTERS", {"partial": Partial, "broken": Broken})
     result = verbs.search(["matching"])
-    assert result["status"] == "ok"
+    assert result["status"] == "partial"
+    assert "incomplete" in result["error"]
     assert [hit["document_id"] for hit in result["provisions"]] == ["good"]
     assert result["result"]["skipped"] == [
         {"source": "partial", "document_id": "bad", "error": "OSError: broken document"},
@@ -48,7 +49,8 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
     assert len(result) == 7
     assert verbs.search(["absent"])["status"] == "error"
     definitions = verbs.define("matching")
-    assert definitions["status"] == "ok"
+    assert definitions["status"] == "partial"
+    assert len(definitions) == 7
     assert definitions["result"]["definitions"][0]["document_id"] == "good"
     assert definitions["result"]["skipped"] == [
         {"source": "partial", "document_id": "bad", "error": "ValueError: broken glossary"},

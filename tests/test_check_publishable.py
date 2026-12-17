@@ -97,3 +97,36 @@ def test_file_added_then_deleted_is_still_caught(tmp_path, monkeypatch):
 
     assert cp.main([]) == 0  # final tree is clean
     assert cp.main([f"{base}..HEAD"]) == 1  # but the push range is not
+
+
+KEY = "ghp_" + "a" * 36
+
+
+def test_secret_in_binary_blob_is_caught():
+    data = b"\x00\x01\x02" * 100 + KEY.encode() + b"\x00\xff" * 50
+    assert [k for _, k in cp.secret_problems_in_bytes(data)] == ["GitHub token"]
+
+
+def test_secret_in_large_file_is_caught_including_across_a_chunk_boundary():
+    for offset in (0, cp.CHUNK_BYTES - 10, cp.CHUNK_BYTES - len(KEY) // 2, 5_500_000):
+        data = bytearray(b"x\n" * 3_000_000)  # 6 MB
+        data[offset : offset + len(KEY) + 1] = KEY.encode() + b"\n"
+        hits = cp.secret_problems_in_bytes(bytes(data))
+        assert [k for _, k in hits] == ["GitHub token"], offset
+
+
+def test_large_and_binary_files_are_scanned_end_to_end(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    big = tmp_path / "big.txt"
+    big.write_bytes(b"line\n" * 1_200_000 + KEY.encode() + b"\n")
+    binary = tmp_path / "blob.bin"
+    binary.write_bytes(b"\x00\x01" * 5000 + KEY.encode())
+    clean = tmp_path / "clean.bin"
+    clean.write_bytes(b"\x00\x01" * 5000)
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-q", "-m", "x")
+    monkeypatch.chdir(tmp_path)
+    problems = cp.check(cp.pairs_for_head())
+    assert any("big.txt" in p for p in problems)
+    assert any("blob.bin" in p for p in problems)
+    assert not any("clean.bin" in p for p in problems)

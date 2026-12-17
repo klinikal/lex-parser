@@ -145,7 +145,13 @@ def parse_annexes(soup):
 
                 if is_point_table:
                     item_id = f"{div['id']}.{len(parts) + 1:03d}"
-                    current_items.append(parse_point_table(tag, item_id))
+                    # dash_index: position within the part, so unlettered
+                    # "—" items get distinct ids (bullet_1, bullet_2, ...).
+                    current_items.append(
+                        parse_point_table(
+                            tag, item_id, dash_index=len(current_items) + 1
+                        )
+                    )
                 else:
                     # Treat as data table
                     rows_data = (
