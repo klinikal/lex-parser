@@ -78,7 +78,9 @@ ESMA_TABLE_CASES = [("esma", slug) for slug in ("esma35-43-3448", "esma35-43-317
                                                 "esma75-223375936-6132")]
 
 
-@pytest.mark.parametrize("case", ESMA_TABLE_CASES, ids=lambda c: c[1])
+# two table documents guard the net in the per-change suite; the rest are document verification
+@pytest.mark.parametrize("case", [pytest.param(c, id=c[1], marks=() if c[1] in ("esma35-43-3448", "esma35-24871704-2922")
+                                               else pytest.mark.documents) for c in ESMA_TABLE_CASES])
 def test_a_merged_table_row_fails_the_gate_and_a_wrong_row_count_fails_the_extraction(case):
     import dataclasses
 

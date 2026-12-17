@@ -9,6 +9,10 @@ from pathlib import Path
 
 import pytest
 
+# `slow` (pytest.ini): a measurement of a scheme no registered document uses, minutes-class on a cold runner;
+# run with -m slow when changing common/default_scheme.py.
+pytestmark = pytest.mark.slow
+
 from common.licensed_fixtures import require
 
 from scripts.measure_default_scheme import measure

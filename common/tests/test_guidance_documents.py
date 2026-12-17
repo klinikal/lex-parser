@@ -11,10 +11,10 @@ import re
 
 import pytest
 
-from common.tests.guidance_support import built, case_id, cases, documents, esma_served_tokens, fixtures_dir, paragraphs, tag_counts
+from common.tests.guidance_support import built, case_id, tiered, cases, documents, esma_served_tokens, fixtures_dir, paragraphs, tag_counts
 
 CASES = cases()
-ids = pytest.mark.parametrize("case", CASES, ids=case_id)
+ids = pytest.mark.parametrize("case", tiered(CASES))
 
 
 def _check(name, case, **extra):
@@ -158,7 +158,7 @@ LETTERS_EXEMPT = {"fca-ps21-3"}
 KNOWN_PYPDF_ONLY = {("fca-ps26-13", 72): ("Relevant concepts in the application provisions 1", "Releva appli")}
 
 
-@pytest.mark.parametrize("case", [c for c in FCA_CASES if c[1] not in LETTERS_EXEMPT], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in FCA_CASES if c[1] not in LETTERS_EXEMPT]))
 def test_every_page_has_exactly_the_letters_pypdf_reads(case):
     """pypdf is a different engine from the extractor (poppler): on every page the served lines plus the page's own
     furniture and footnote text hold the same letters and digits, in both directions."""
@@ -198,7 +198,7 @@ TAG_LEVEL = {"/FCA_Heading_1__chapter_title_": 1, "/FCA_Heading_1__foreword_titl
 TAG_LEVEL_OVERRIDE = {"fca-fg22-5": {"/FCA_Heading_1_Chapte": 1, "/FCA_Heading_2": 2, "/FCA_Heading_3": 3, "/FCA_Heading_4": 4}}
 
 
-@pytest.mark.parametrize("slug", TAG_TREE_EXACT)
+@pytest.mark.parametrize("slug", tiered(TAG_TREE_EXACT, key=str))
 def test_the_headings_are_the_pdf_s_own_heading_tags_level_by_level(slug):
     """The headings the layout reads by font equal the tagged PDF's own heading tags, level by level: a heading read one level
     too deep or too shallow keeps the total and fails here."""
@@ -263,7 +263,7 @@ def _reference_stem(case):
             "esma": lambda: built(*case)[3].stem}[case[0]]()
 
 
-@pytest.mark.parametrize("case", COMMITTED, ids=case_id)
+@pytest.mark.parametrize("case", tiered(COMMITTED))
 def test_every_served_word_is_a_word_an_independent_engine_reads(case):
     """A vocabulary check, NOT an independent verification of order (that is the sequence check): set membership against the
     words of the same poppler reading. It is the only independent look at heading words, and it catches a kerning fragment
@@ -276,7 +276,7 @@ def test_every_served_word_is_a_word_an_independent_engine_reads(case):
     assert not stray, f"served words no second engine reads (a split word left in the text?): {sorted(stray)}"
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c[0] == "eba"], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in CASES if c[0] == "eba"]))
 def test_served_text_equals_the_committed_poppler_sequence_in_order(case):
     """Every served token aligned, in order, to the EBA guideline's `*.poppler-sequence.txt` with only the declared classes of
     difference (`sources/eba/poppler_cases.py`)."""
@@ -330,7 +330,7 @@ def esma_sequence_problems(case, data):
                        moved_runs=doc.layout.moved_number_runs)
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c[0] == "esma"], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in CASES if c[0] == "esma"]))
 def test_served_text_equals_the_committed_poppler_sequence_in_order_esma(case):
     """The ESMA counterpart of the EBA test above: poppler's committed `-layout` reading, so no poppler is needed at test time
     (the live comparison depends on the installed poppler version)."""
@@ -339,7 +339,7 @@ def test_served_text_equals_the_committed_poppler_sequence_in_order_esma(case):
     assert found == [], found[:3]
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c[0] == "esma"], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in CASES if c[0] == "esma"]))
 def test_a_widened_moved_number_window_is_needed_not_generous(case):
     """poppler prints a paragraph number up to a few hundred words from where it sits (beside long lists). A document declares
     a window above the default only because the default fails it: a leniency that is not needed cannot grow unnoticed."""
@@ -362,7 +362,7 @@ def test_a_widened_moved_number_window_is_needed_not_generous(case):
         gs._BUILT[case] = saved
 
 
-@pytest.mark.parametrize("case", ESMA_CASES, ids=case_id)
+@pytest.mark.parametrize("case", tiered(ESMA_CASES))
 def test_only_the_declared_headings_are_taken_out_of_poppler_as_a_bag_of_words(case):
     """The bag fallback ignores the order of a heading's words, so it is a declared exception
     (`PdfLayout.poppler_bagged_headings`), not a convenience: every other ESMA document uses none."""
@@ -413,7 +413,7 @@ def test_an_undeclared_bag_heading_fails_the_comparison():
 PRINTED_NUMBER_EXEMPT = {"fca-fcg"}
 
 
-@pytest.mark.parametrize("case", [c for c in FCA_CASES if c[1] not in PRINTED_NUMBER_EXEMPT], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in FCA_CASES if c[1] not in PRINTED_NUMBER_EXEMPT]))
 def test_the_numbers_are_the_ones_poppler_prints_independently(case):
     """Every paragraph number `pdftotext -layout` lists at a line start is served, and nothing else is, without going through
     the splitter. The only printed numbers not served are a declared wrapped cross-reference ("6.45 to 6.50)", `prose_line_starts`)

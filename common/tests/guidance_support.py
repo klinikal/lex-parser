@@ -10,6 +10,8 @@ from importlib import import_module
 from pathlib import Path
 
 
+import pytest
+
 from common.licensed_fixtures import require
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +36,17 @@ def cases():
 
 def case_id(case):
     return case[1]
+
+
+# The per-change suite runs each whole-document check on ONE representative document per publisher (the same ones the
+# mutation tests use), as a regression guard for the shared code. Every other registered document's run of the same check
+# is marked `documents`: deselected by default, run when a document is added or re-checked (`-m documents`).
+REPRESENTATIVE = {"eba-gl-2019-02", "esma35-43-3448", "fca-ps26-12", "jmlsg-part-1"}
+
+
+def tiered(cases, key=case_id):
+    """`cases` as pytest params, all but the representative ones marked `documents`."""
+    return [pytest.param(c, id=key(c), marks=() if key(c) in REPRESENTATIVE else pytest.mark.documents) for c in cases]
 
 
 def pdf_path(issuer, slug):

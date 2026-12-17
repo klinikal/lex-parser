@@ -14,7 +14,7 @@ import pytest
 from common.landing import LandingWarning, align, check_landing, read_reference, served_stream
 from common.landing_faults import near_miss_titles, section_mutations
 from common.sections import check_document_sections, check_sections
-from common.tests.guidance_support import built, case_id, cases, fixtures_dir, section_inputs
+from common.tests.guidance_support import built, case_id, tiered, cases, fixtures_dir, section_inputs
 
 CASES = cases()
 SEQUENCE_STEM = {}  # filled lazily: the committed poppler-sequence fixture of an EBA or ESMA document
@@ -69,7 +69,7 @@ def _check(case, headings, levels):
     return check_sections(pdf, headings, levels, layout.first_page, layout.last_page, variants, unlisted, declared=declared)
 
 
-@pytest.mark.parametrize("case", CASES, ids=case_id)
+@pytest.mark.parametrize("case", tiered(CASES))
 def test_top_level_sections_match_the_pdf(case):
     """BLOCKING: the outline or contents page names the same top-level sections, in order, and the pinned set of documents
     with no independent source is exactly the set that reports `source None`."""
@@ -81,7 +81,7 @@ def test_top_level_sections_match_the_pdf(case):
     assert case[1] in NO_INDEPENDENT_SOURCE or result.compared > 0  # a clean run that compared nothing proves nothing
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c[1] not in NO_INDEPENDENT_SOURCE], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in CASES if c[1] not in NO_INDEPENDENT_SOURCE]))
 def test_a_dropped_or_renamed_section_is_caught(case):
     """BLOCKING bar: the real heading list with the FIRST, a middle or the LAST top-level section dropped, or the first or last
     renamed, must fail. The few that cannot are listed in KNOWN_BLIND with the reason."""
@@ -92,7 +92,7 @@ def test_a_dropped_or_renamed_section_is_caught(case):
         assert caught != ((case[1], name) in KNOWN_BLIND), (case[1], name, "caught" if caught else "NOT caught", KNOWN_BLIND.get((case[1], name)))
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c[1] not in NO_INDEPENDENT_SOURCE and (c[1], "rename first") not in KNOWN_BLIND], ids=case_id)
+@pytest.mark.parametrize("case", tiered([c for c in CASES if c[1] not in NO_INDEPENDENT_SOURCE and (c[1], "rename first") not in KNOWN_BLIND]))
 def test_a_near_miss_title_is_a_different_section(case):
     """A plural, an extension, a truncation or a one-word change of a real top-level title is not that title."""
     _, headings, levels, *_ = _sections(case)
@@ -149,7 +149,7 @@ def _landing(case, data=None, **override):
     return check_landing(served, units, ref, at=align(served, ref), **{**options, **override})
 
 
-@pytest.mark.parametrize("case", LANDING_CASES, ids=case_id)
+@pytest.mark.parametrize("case", tiered(LANDING_CASES))
 def test_landing_is_advisory_and_locates_nearly_every_unit(case):
     """Warnings (result.problems) never fail: the bar is the words in order and the top-level sections. What is asserted is
     that the check really located the units, so a silent no-op cannot pass."""

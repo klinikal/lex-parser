@@ -35,7 +35,9 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("ref", CASES)
+# One document per publisher runs per change (ESMA through the run below); the rest re-verify documents (`documents`).
+@pytest.mark.parametrize("ref", [pytest.param(r, marks=() if r in ("EBA/GL/2022/15", "FG24/6")
+                                              else pytest.mark.documents) for r in CASES])
 def test_a_registered_document_passes_and_its_output_is_byte_identical_to_a_plain_ingest(ref, tmp_path):
     pdf, ingest, registry = CASES[ref]
     require(pdf)

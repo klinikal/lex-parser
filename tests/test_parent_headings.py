@@ -100,7 +100,9 @@ STABLE["fca-ps25-12"] = (FCA, fca_export, "fca-ps25-12", ROOT / "fca_guidance/te
 STABLE["eba-2021-02"] = (EBA, eba_export, "eba-gl-2021-02", ROOT / "eba/tests/fixtures/EBA-GL-2021-02.pdf", [], None)
 
 
-@pytest.mark.parametrize("case", STABLE)
+# eba-2019-02 and esma-2030 guard the id stability per publisher; the other documents' re-run is document verification.
+@pytest.mark.parametrize("case", [pytest.param(c, marks=() if c in ("eba-2019-02", "esma-2030", "fca-fcg", "fca-ps25-12")
+                                               else pytest.mark.documents) for c in STABLE])
 def test_serving_parent_headings_does_not_move_any_existing_id(case):
     """The same document read as it was before (only the levels it already served: `title_unit_levels` without `title_unit_h_levels`) and as it is: every id of the old reading is in the
     new one and names the same unit (same label, same text). Positional documents (`s-<ordinal>`: FCG, PS25/12, ESMA 3172,
