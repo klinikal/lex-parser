@@ -1,7 +1,6 @@
 """How ESMA75-453128700-1396 (ESMA Statement on MiCA Transitional Measures, 2024-12-17) prints its structure.
 
-A statement of 2 pages with no numbered paragraphs: the printed title is the one heading, the text under it
-is read as one unit per section (placement inside a section is best effort; every word is present, in order).
+A two-page statement with no numbered paragraphs. Vertical gaps separate unnumbered paragraphs.
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
@@ -9,13 +8,14 @@ from common.narrative_pdf import PdfLayout
 
 # Notes on this document (a statement). No numbered paragraphs and no sub-headings: doc_type "statement",
 # legal_weight "non_binding", numbered_paragraphs=0, dates inferred from the cover. The printed title is a
-# literal heading, so the statement is one unit with its "bullet" lines as points. No landing page was found
-# by search, so the PDF URL stands in (ASSUMPTION in the registry).
+# literal heading. The five paragraphs below it are separated by gaps.
 LAYOUT = PdfLayout(
     first_page=1,
     last_page=2,
     header_patterns=(),
     positional_footnotes=True,
+    block_starts=True,
+    blank_line_blocks=True,
     footnote_first=1,
     footnote_count=2,
     furniture_lines=3,
@@ -24,6 +24,7 @@ LAYOUT = PdfLayout(
 )
 
 SCHEME = NumberingScheme(
+    closing_blocks=True,
     noun="paragraph",
     headings=(HeadingRule(1, r"(?P<number>ZZZ)\s+(?P<title>Never)"),),
     literal_headings={

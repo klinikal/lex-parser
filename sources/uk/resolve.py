@@ -76,11 +76,17 @@ def _valid_date(value: str) -> str:
     return value
 
 
-_FRAGMENT_WORDS = {
-    "regulation", "section", "article", "rule", "schedule", "part", "chapter",
-    "paragraph", "contents", "introduction",
-}
-_ARG_RE = re.compile(r"\d{1,4}[A-Za-z]{0,2}|[A-Za-z]")
+# Each numbered fragment needs at least one argument, even in a chain
+# such as /schedule/1/paragraph/2. Preserve empty segments so // fails.
+_NUMBERED_FRAGMENT = (
+    r"/(?:regulation|section|article|rule|schedule|part|chapter|paragraph)"
+    r"(?:/(?:\d{1,4}[a-z]{0,2}|[a-z]))+"
+)
+_PATH_RE = re.compile(
+    rf"(?:/contents|/introduction|(?:{_NUMBERED_FRAGMENT})+)?"
+    r"(?:/(?P<date>\d{4}-\d{2}-\d{2}))?(?:/data\.xml)?/?",
+    re.IGNORECASE,
+)
 
 
 def _path_date(reference: str, path: str) -> str | None:
@@ -92,28 +98,22 @@ def _path_date(reference: str, path: str) -> str | None:
     or second date — would otherwise be discarded and the current text
     recorded as if it were what the caller asked for.
     """
-    segments = [s for s in path.split("/") if s]
-    found = None
-    after_fragment = False
-    for position, segment in enumerate(segments):
-        lowered = segment.lower()
-        if lowered in ("enacted", "made"):
+    match = _PATH_RE.fullmatch(path)
+    if match:
+        levels = [part for part in path.lower().split("/") if part.isalpha() and len(part) > 1]
+        if len(set(levels)) != len(levels):
+            raise UnresolvableReference(f"{reference!r}: repeated fragment level")
+        return match.group("date")
+    for segment in path.split("/"):
+        if segment.lower() in ("enacted", "made"):
             raise UnresolvableReference(
                 f"{reference!r} asks for the original ({segment}) version, which is "
                 "not supported — it would otherwise be recorded as the current text"
             )
-        if found is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", segment):
-            found = segment
-        elif lowered == "data.xml" and position == len(segments) - 1:
-            pass
-        elif found is None and (lowered in _FRAGMENT_WORDS or (after_fragment and _ARG_RE.fullmatch(segment))):
-            after_fragment = True
-        else:
-            raise UnresolvableReference(
-                f"{reference!r}: unrecognised path segment {segment!r} — expected a "
-                "fragment (regulation/5, schedule/1) and/or one YYYY-MM-DD date"
-            )
-    return found
+    raise UnresolvableReference(
+        f"{reference!r}: unrecognised path {path!r} — expected a "
+        "fragment (regulation/5, schedule/1) and/or one YYYY-MM-DD date"
+    )
 
 
 def resolve(reference: str, date: str | None = None) -> tuple[str, str]:

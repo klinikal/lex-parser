@@ -68,23 +68,33 @@ class Reference:
         return i + 1 >= len(self.tokens) or (i + 1) in self.line_starts
 
 
-def read_reference(text: str) -> Reference:
-    tokens: list[str] = []
-    starts: set[int] = set()
-    gaps: set[int] = set()
-    for page in text.split("\f"):  # a form feed ends a page: its first line follows no gap
-        blank = False
-        first = True
+def poppler_lines(text: str, drop=()):
+    """Yield words and same-page gaps. The ESMA running header is page furniture."""
+    for page in text.split("\f"):
+        first, blank = True, False
         for line in page.split("\n"):
             words = line.split()
             if not words:
                 blank = True
                 continue
-            starts.add(len(tokens))
-            if blank and not first:
-                gaps.add(len(tokens))
-            blank = first = False
-            tokens.extend(words)
+            kept = [w for w in words if w not in drop]
+            if not kept:
+                continue
+            yield kept, blank and not first
+            if words != ["ESMA", "PUBLIC", "USE"]:
+                first = False
+            blank = False
+
+
+def read_reference(text: str, drop=()) -> Reference:
+    tokens: list[str] = []
+    starts: set[int] = set()
+    gaps: set[int] = set()
+    for words, gap in poppler_lines(text, drop):
+        starts.add(len(tokens))
+        if gap:
+            gaps.add(len(tokens))
+        tokens.extend(words)
     return Reference(tokens, starts, gaps)
 
 

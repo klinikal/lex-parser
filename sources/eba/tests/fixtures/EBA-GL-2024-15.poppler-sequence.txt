@@ -1,222 +1,318 @@
-1. This document contains guidelines issued pursuant to Article 16 of Regulation (EU) No 1093/20101. In accordance with Article 16(3)
-of Regulation (EU) No 1093/2010, competent authorities, PSPs and CASPs must make every effort to comply with the guidelines. 2.
-Guidelines set out the EBA view of appropriate supervisory practices within the European System of Financial Supervision or of how
-Union law should be applied in a particular area. Competent authorities, as defined in Article 4, point (2) of Regulation
-(EU) No 1093/2010 to whom guidelines apply, should comply by incorporating them into their practices as appropriate (e.g. by amending
-their legal framework or their supervisory processes), including where guidelines are directed primarily at institutions. 3. According to Article 16(3)
-of Regulation (EU) No 1093/2010, competent authorities must notify the EBA as to whether they comply or intend to comply
-with these guidelines, or otherwise with reasons for non-compliance, by [dd.mm.yyyy]. In the absence of any notification by this deadline,
-competent authorities will be considered by the EBA to be non-compliant. Notifications should be sent by submitting the form available
-on the EBA website with the reference ‘EBA/GL/2024/15’. Notifications should be submitted by persons with appropriate authority to report compliance
-on behalf of their competent authorities. Any change in the status of compliance must also be reported to EBA. 4.
-Notifications will be published on the EBA website, in line with Article 16(3). 5. These guidelines specify the internal policies,
-procedures and controls payment service providers (PSPs) and crypto-asset service providers (CASPs) should put in place to ensure the effective
-implementation of Union and national restrictive measures when performing transfers of funds and crypto-assets as defined in Regulation (EU) 2023/1113
-of the European Parliament and of the Council2. 6. These guidelines are addressed to: a. competent authorities responsible for supervising
-PSPs and CASPs for compliance with their obligations under Regulation (EU) 2023/1113; b. financial institutions as defined in Article 4,
-point (1) of Regulation (EU) No 1093/2010, which are PSPs as defined in Article 3, point (5) of Regulation (EU)
-2023/1113 and CASPs as defined in Article 3, point (15) of Regulation (EU) 2023/1113. 7. Terms used and defined in
-Regulation (EU) 2023/1113 have the same meaning in these Guidelines. In addition, for the purposes of these Guidelines, the following
-definitions apply: Restrictive measures Targeted financial sanctions means Union restrictive measures as defined in Article 2, point (1) of Directive
-(EU) 2024/1226 and national restrictive measures adopted by Member States in compliance with their national legal order (to the extent
-that they apply to financial institutions). means both asset freezing and prohibitions to make funds or other assets available, directly
-or Sectoral restrictive measures indirectly, for the benefit of designated persons and entities pursuant to Council Decisions adopted on the
-basis of Article 29 TEU and Council Regulations adopted on the basis of Article 215 TFEU. means restrictive measures such
-as arms and related equipment embargoes or economic and financial measures (e.g. import and export restrictions, and restrictions on the
-provision of certain services, such as banking services). 8. These Guidelines apply from 30 December 2025. 1. PSPs and CASPs
-should put in place policies, procedures and controls to be able to comply with restrictive measures. Such policies, procedures and
-controls should follow the Guidelines EBA/GL/2024/14 on internal policies, procedures and controls to ensure the implementation of Union and national
-restrictive measures. 2. These policies, procedures and controls should enable PSPs and CASPs to identify subjects of restrictive measures. They
-should also enable PSPs and CASPs to take the measures necessary to ensure that they do not make any funds
-or crypto-assets available to those subjects, they do not carry out financial transactions or services prohibited by restrictive measures, and
-they manage risks of circumvention of restrictive measures. 3. PSPs and CASPs should put in place an effective screening system
-to reliably identify targets of restrictive measures as further specified in Section 4.4. 4. PSPs and CASPs should use their
-restrictive measures exposure assessment to decide which screening system they will use, or to validate the screening system they are
-using, to comply with applicable restrictive measures. The screening system should be adapted to the size, nature and complexity of
-the PSPs’ and CASPs’ business and its restrictive measures exposure. 5. When taking a decision on their screening system, PSPs
-and CASPs should consider whether they have access to the resources necessary to use their chosen system effectively. 6. PSPs
-and CASPs should regularly review the performance of the screening system to ensure that it remains effective and continues to
-reliably identify targets of restrictive measures. PSPs and CASPs should carry out a review of the used screening system at
-least once per year and immediately should they have grounds for concern that the system may not be fit for
-purpose. 7. Pursuant to Article 8 of Regulation (EU) 2022/2554, PSPs and CASPs should understand and document the screening system’s
-capabilities and limitations. PSPs and CASPs should be able to demonstrate to their competent authority that their screening system is
-adequate. 8. PSPs and CASPs should specify in their policies and procedures restrictive measures they have to apply. 9. PSPs
-and CASPs should have policies and procedures to: a. identify when a new set of restrictive measures is adopted, or
-an existing restrictive measure is updated or lifted; b. update their internal dataset to be screened in compliance with Section
-4.1.3 immediately after a new restrictive measure enters into force, or an existing restrictive measure is updated or lifted. 10.PSPs
-and CASPs should define in their policies and procedures the types of data they will screen for each type of
-restrictive measure, taking into account the outcome of their restrictive measures exposure assessment and the restrictive measures they have to
-apply. 11.When deciding on the set of data to be screened according to the type of applicable restrictive measure, PSPs
-and CASPs should consider all data they hold about their customers, including information obtained: a. when applying customer due diligence
-measures pursuant to Union law and national law transposing Union law; and b. when complying with Regulation (EU) 2023/1113. 12.In
-compliance with requirements of Regulation (EU) 2023/1113, PSPs and CASPs should assess whether the data they hold is sufficiently accurate,
-up to date and detailed to enable them to determine if a party to the transfer, their beneficial owner or
-any person purporting or being authorised to act on their behalf is subject to restrictive measures. 13.To avoid repeated false
-alerts concerning a natural or legal person, entity or body that is not subject to restrictive measures but has been
-falsely identified as such by the existing screening system, PSPs and CASPs may decide to include such persons on a
-specific internal list (whitelisting). The reasons for such a decision needs to be documented. PSPs and CASPs should review such
-a list immediately after a new or amended restrictive measure enters into force, or if the customer information has changed.
-14.PSPs and CASPs should set out in their policies and procedures how they will screen their customer base. 15.PSPs and
-CASPs should screen their entire customer database regularly and determine the frequency of that customer screening based on their restrictive
-measures exposure assessment. 16.PSPs and CASPs should stipulate in an internal decision trigger events when screening of their customers should
-always take place and keep such decisions up to date. Trigger events should include at least: a. a change in
-any of the existing designations or restrictive measures, a new designation or the entry into force of a new restrictive
-measure; b. at customer onboarding or before a business relationship has been established; c. if significant changes in the customer
-due diligence data of an existing customer occur, such as change of name, residence, nationality or change of business operations;
-d. if reasonable grounds exist to suspect that the customer, or any person purporting or being authorised to act on
-behalf of the customer, is attempting to circumvent restrictive measures. 17.PSPs and CASPs should screen at least the following customer
-information, in line with the applicable restrictive measures: a. in the case of a natural person: a. the first name
-and surname, in the original and/or transliteration of such data; and b. date of birth. b. in the case of
-a legal person: the name of the legal person, in the original and/or transliteration of such data; c. in the
-case of a natural person, legal person, body or entity: any other names, aliases, trade names, wallet addresses, where available
-in the restrictive measures related lists. PSPs and CASPs should duly justify through the restrictive measures exposure assessment the choice
-of not screening such information when available. 18.When screening customers that are legal persons, natural persons, bodies or entities, PSPs
-and CASPs should, to the extent that this information is available, also screen: a. beneficial owners through ownership interest; b.
-beneficial owners through control; c. any person purporting or being authorised to act on behalf of the customer. 19.Except in
-cases covered in Article 5d of Regulation (EU) No.260/2012, PSPs should screen transfers of funds before making the funds available
-to the payee, and CASPs should screen all transfers of crypto-assets before making the crypto-assets available to the beneficiary, whether
-they are carried out as part of a business relationship or as part of a one-off transaction. 20.PSPs and CASPs
-should screen all parties to transfers of funds or crypto-assets against applicable restrictive measures. PSPs and CASPs should pay special
-attention in their restrictive measures exposure assessment to the soundness and reliability of the restrictive measures policies and procedures put
-in place by PSPs and CASPs with which they are doing business to ensure compliance with restrictive measures. 21.All data
-that may be relevant for assessing whether a transaction could be affected by applicable restrictive measures should be screened against
-applicable restrictive measures. Data to be screened should include at least: a. information on the payer and payee pursuant to
-Article 4 of Regulation (EU) 2023/1113; b. information on the originator and beneficiary pursuant to Article 14 of Regulation (EU)
-2023/1113; c. the purpose of the transfer of funds or crypto-assets and if information available and subject to restrictive measures
-exposure assessment, other free-text fields that provide further information on the actual sender/recipient of funds or crypto-assets; d. details of
-PSPs and CASPs involved in the transfer of funds or crypto-assets, including intermediate institutions, correspondents, with screening of identification codes
-such as BIC, SWIFT and other; e. other details of the transfer of funds or crypto-assets, depending on the nature,
-type of the operation, the supporting documentation received, if information available and subject to restrictive measures exposure assessment; f. wallet
-addresses of the originator and of the beneficiary of a transfer of crypto-assets, to the extent that this information is
-available in official lists of wallet addresses linked to restrictive measures. 22.In line with the provisions in Section 4.6 of
-the Guidelines EBA/GL/2024/11 on information requirements in relation to transfers of funds and certain crypto-assets transfers under Regulation (EU) 2023/1113
-(‘The Travel Rule Guidelines’) any new information obtained subsequently, before or after executing the transfer, should also be screened. 23.Where
-appropriate based on the volume and number of transfers of crypto-assets, CASPs should consider incorporating blockchain analysis for transaction monitoring
-purposes into the existing framework. 24.PSPs and CASPs should determine how to calibrate the settings of an automated screening system
-to maximise alert quality and leading to unambiguous identification while ensuring compliance with restrictive measures. Based on their restrictive measures
-exposure assessment and regular testing, PSPs and CASPs should at least: a. define, for each applicable restrictive measure, the appropriate
-parameters of matching that is likely to generate a reasonable alert that allows the PSPs and CASPs to comply with
-their restrictive measures obligation, by checking the thresholds of true positive results associated with different percentages of matching. Calibration should
-be neither too sensitive, causing a high number of false positive matches, nor insufficiently sensitive, leading to designated persons, entities
-and bodies not being detected or freeformat information not used for other restrictive measures; b. use a screening system that
-allows for algorithm-based technique that can match one name or string of words, where the content of the information being
-screened is not identical, but its spelling, pattern or sound is a close match to the contents contained in a
-dataset used for screening (‘fuzzy matching’ techniques) and calibrate the degree of ‘fuzzy matching’ in their screening system. 25.PSPs and
-CASPs should decide on the calibration both before developing a new screening system and periodically, in line with their restrictive
-measures exposure assessment. They should document their rationale and make it available to competent authorities upon request. 26.PSPs and CASPs
-should set out in their policies and procedures what action will be taken by the PSPs, CASPs, or by outsourced
-service providers to ensure compliance with applicable restrictive measures. For outsourcing of services, PSPs and CASPs, considering Guidelines EBA/GL/2019/02 where
-applicable3, should apply the following key principles: a. the ultimate responsibility for compliance with restrictive measures, whether or not specific
-functions are outsourced, lies with the PSPs or CASPs; b. the rights and obligations of the PSPs or CASPs and
-of the service provider should be clearly allocated and set out in writing; c. the PSPs or CASPs relying on
-an outsourcing agreement should remain accountable for monitoring and overseeing the quality of the service provided by the service provider;
-d. Intra-group outsourcing should be subject to the same regulatory framework as outsourcing to service providers outside the group. 27.PSPs
-and CASPs should put in place and apply the controls necessary to ensure that the use of outsourced service providers
-does not expose them to the risk of breaches of restrictive measures, and document those controls in the outsourcing agreement.
-28.Where service providers should update data to be used by PSPs and CASPs concerning natural persons, legal persons, entities and
-bodies that are subject to applicable restrictive measures, PSPs and CASPs should ensure that a service agreement minimises the risk
-of breaches of restrictive measures by the PSPs or CASPs. 29.When outsourcing agreements are in place, PSPs and CASPs should
-carry out a regular control of compliance by the service provider with the duties arising from the agreement, assess the
-effectiveness of the services covered by an agreement and take any needed mitigating measures, including renegotiating the agreement. 30.Provisions of
-this section are without affecting duties and tasks of PSPs and CASPs on digital operational resilience as set out in
-Regulation (EU) 2022/25544. 31.PSPs and CASPs should have in place policies and procedures to investigate alerts in relation to restrictive
-measures. These policies and procedures should enable PSPs and CASPs to confirm whether an alert is a true positive match
-and, if so, determine the action needed in order to comply with the applicable restrictive measure. 32.Such policies and procedures
-should include: a. steps for starting to investigate without delay all potential matches, for each transfer of funds or transfer
-of crypto-assets; b. rules following the general record-keeping policy of the PSPs and CASPs, for the documentation of any decision
-taken in respect of alerts; c. measures to comply with Section 4.2.2 of these guidelines; d. different levels of review
-to be carried out in line with the restrictive measures exposure assessment, by implementing at least a review by two
-people in relation to higher exposure situations. 33.The alert generated by the screening system should indicate the element of the
-respective restrictive measure. Alerts should be analysed by staff members with the needed expertise and who are sufficiently trained5. 34.When
-in doubt about the trueness of a match, PSPs and CASPs should use additional information they may hold and/or obtain
-to support the analysis of alerts to the extent that this information is available, such as: a. identification data of
-a natural person, legal person, entity or body that was not used at the screening stage; b. information on residence
-of natural person and information on seat or registered address of legal person, entity or body not used at the
-screening stage; c. information on nationalities, citizenships of natural persons not used at the screening stage; d. representative, management and
-organisational structure of legal persons not used at the screening stage; e. contact details not used at the screening stage.
-35.PSPs and CASPs should set out in their policies and procedures how to deal with cases where it is not
-possible to conclude an unambiguous identification after additional due diligence, that a match is a true positive match, a false
-positive match or a situation of homonyms. PSPs and CASPs should refrain from providing financial services to a party to
-a transfer before coming to an informed decision. 36.PSPs and CASPs should set out in their policies and procedures how
-they will assess whether a legal person or entity is owned or controlled by a designated person or entity. 37.PSPs
-and CASPs should: a. apply the criteria set out in EU Council Sanctions Guidelines6 and in Section VIII EU Council
-Best Practices7 to determine whether a legal entity is owned or controlled by another person or entity; b. apply the
-criteria used for the identification of a beneficial owner under the applicable legislation8; c. use available public sources of information,
-such as registers of owned and controlled entities and beneficial ownership registers. 38.If an assessment remains inconclusive, PSPs and CASPs
-should consider engaging with the national authority competent for the implementation of restrictive measures. The ultimate responsibility for complying with
-the restrictive measures lies with the PSPs and CASPs. 39.PSPs and CASPs should take into account the restrictive measures exposure
-assessment when defining the types of controls they will apply to comply with restrictive measures. As part of this, PSPs
-and CASPs should determine what available information connected to a transaction will be screened. 40.PSPs and CASPs should pay particular
-attention to sectoral restrictive measures that are related to a specific jurisdiction or territory. Under such restrictive measures, PSPs and
-CASPs should screen all underlying information relating to the transfer of funds or crypto-assets to or from that specific jurisdiction
-or territory or to transfers of funds or crypto-assets initiated by customers who are known to conduct business in that
-specific jurisdiction or territory. To the extent that this is available, PSPs and CASPs should screen: a. information on the
-country (ies) of nationality, place of birth; b. information on the usual place of residence or principal place of business
-through other addresses, in line with the restrictive measures exposure assessment; c. information on the country to or from which
-the transfer of funds is carried out, where the transfer of funds is executed; d. purpose of the transfer of
-funds or crypto-assets and other free-text fields that provide further information on the goods, vessels, country of destination or country
-of origin of the goods for which the payment is made, in line with the restrictive measures exposure assessment. 41.If
-warranted by the restrictive measures exposure assessment, PSPs and CASPs should consider incorporating in their screening system geolocation tools and
-tools to detect the use of proxy services to identify and prevent IP addresses that originate from a country for
-which restrictive measures are taken because of a situation affecting this country from accessing the PSP’s and CASP’s website and
-services for an activity that is prohibited under restrictive measures regimes. 42.According to their restrictive measures exposure assessment, PSPs and
-CASPs may consider applying specific controls, such as: a. upon establishing business relations, acquiring the relevant information about the customer’s
-type of business and countries where the customer is conducting business; b. requesting additional information from the customer, such as
-a description of dual-use goods or any goods subject to sectoral restrictive measures, information about the appropriate licence for dealing
-with the dual-use goods, country of origin of the goods, information about the end user of the goods; c. requesting
-more detailed information from the customer about the purpose of a transfer of funds or crypto-assets; d. using the following
-data: shipping registers, real estate records and other publicly available datasets (where available). 43.Where PSPs and CASPs use features to
-automatically read information from documents associated with the transfer of funds or crypto-assets, such as optical character recognition algorithms or
-machine-readable zone verifications, they should take the steps necessary to ensure that these tools capture information in an accurate and
-consistent manner. 44.PSPs and CASPs should stay informed of typologies and trends in the circumvention of restrictive measures. Relevant sources
-of information to which PSPs and CASPs should always refer include at least reports shared by: a. relevant national authorities
-competent for the implementation of restrictive measures9 and/or national supervisory authorities; b. FIUs and law enforcement authorities; c. relevant public-private
-partnerships on a national or EU level; d. EU authorities10. 45.Due diligence policies and procedures should allow PSPs and CASPs
-to detect possible attempts to circumvent restrictive measures, such as attempts to: a. omit, delete or alter information in payment
-messages; b. channel transfers through persons connected with a customer who is subject to restrictive measures; c. structure transfers of
-funds or crypto-assets to conceal the involvement of a designated party; d. conceal the beneficial ownership or control of assets;
-e. use counterfeited or fraudulent background documentation for the transfer of funds or crypto-assets. 46.PSPs and CASPs that are particularly
-exposed to the risk of being used for circumvention purposes should also consider carrying out an aggregated analysis of payment
-flows to or from countries subject to restrictive measures and countries known to be used to circumvent restrictive measures. 47.PSPs
-should have in place policies and procedures to suspend, without delay, operation triggering an alert of a possible match with
-a designated person or entity, or owned, held or controlled by a designated person or entity, or whose beneficial owner
-is a designated person. 48.If PSPs’ internal analysis of such alert confirms that the possible match is the designated person
-or entity, or owned, held or controlled by a designated person or entity, or whose beneficial owner is a designated
-person, PSPs should immediately: a. freeze the corresponding funds; b. stop the execution of transfer of funds that would be
-in violation of restrictive measures. 49.CASPs should have in place policies and procedures when an internal analysis of an alert
-confirms that the possible match is the designated person or entity, or owned, held or controlled by a designated person
-or entity, or whose beneficial owner is a designated person to immediately freeze and block the funds in a suspense
-account until the relevant national authority competent for the implementation of restrictive measures instructed the CASP on what action to
-take for those funds. The ultimate responsibility for complying with the restrictive measures lies with the CASP. 50.Under applicable Union
-and national requirements, PSPs and CASPs should have clear processes for reporting without delay, or within specified deadline, to the
-relevant national authority competent for the implementation of restrictive measures and/or to the competent supervisory authority: a. any action taken
-for a specific transfer related to a restrictive measure; b. the discovery of a violation of restrictive measures; and c.
-the execution of any transfers of funds or crypto-assets that violates an applicable restrictive measure by providing information on the
-circumstances, such as an incident in the functioning of the screening system in relation to such transfer. 51.When suspecting a
-possible circumvention of restrictive measures, or detecting an attempted transfer of funds or crypto-assets by or to a natural person,
-legal person, entity or body, PSPs and CASPs should: a. report it to the relevant national authority competent for the
-implementation of restrictive measures if specifically required in an EU Regulation on restrictive measures; b. file the suspicious transaction report
-if required under the applicable legislation. 52.PSPs and CASPs should have policies and procedures to determine whether exemptions, licence regimes
-or derogations apply, and if they apply, how to proceed, in order to comply with applicable Union law or national
-law. PSPs and CASPs should set out in their policies and procedures which information they will provide to customers who
-would like to request a derogation to use their frozen funds, if such derogation is allowed under the applicable legal
-framework. This information should include information about the customer’s rights in such a situation. 53.PSPs and CASPs should have policies
-and procedures in place that will stipulate action concerning funds and crypto-assets subject to specific restrictive measures once such a
-measure has been lifted. 54.To be effective, a PSP’s and CASP’s restrictive measures screening policies, procedures and systems should enable
-to: a. reliably detect positive matches; b. upon confirmation of positive matches, immediately suspend the execution of any fund transfers,
-block any incoming transfers and deposit them in a suspense account, freezing the funds or crypto-assets without delay and reporting
-such actions to the relevant national authority competent for the implementation of restrictive measures for further instructions; c. report frozen
-assets to the relevant national authorities competent for the implementation of restrictive measures and/or to the competent supervisory authority as
-required by the applicable laws without delay or within deadlines stipulated by applicable Union law or national law; d. report
-suspicion of circumvention or attempt of circumvention of restrictive measures to the relevant national authority competent for the implementation of
-restrictive measures or the national FIU if required under the applicable legislation. 55.PSPs and CASPs should regularly test their screening
-system settings to determine whether the screening system remains appropriate in light of the PSP’s and CASP’s restrictive measures exposure
-assessment, and that it remains effective. PSPs and CASPs should determine the frequency of checks based on the restrictive measures
-exposure assessment and record them in their policies and procedures. 56.When testing their screening system, PSPs and CASPs should: a.
-test the calibration of the screening system as set out in Section 4.1.6; b. assess the accuracy of the list
-management with the use of applicable and up-to-date restrictive measures; c. assess whether all customers and transfers of funds and
-crypto-assets are being screened when required; d. assess the adequacy and relevance of the information fields used in the screening
-system, such as the scope of the transfers of funds or crypto-assets feeding into the screening system; e. assess the
-timeliness of the automatic suspension of operations; f. assess whether the processes and resources available for the analysis of alerts
-makes prompt reporting of true positive matches possible. 57.PSPs and CASPs should report significant weaknesses or deficiencies of the screening
-system to the management body and take corrective measures without delay.
+1. This document contains guidelines issued pursuant to Article 16 of Regulation (EU) No
+1093/20101. In accordance with Article 16(3) of Regulation (EU) No 1093/2010, competent
+authorities, PSPs and CASPs must make every effort to comply with the guidelines.
+2. Guidelines set out the EBA view of appropriate supervisory practices within the European System of Financial Supervision or of how Union law should be applied in a particular area. Competent authorities, as defined in Article 4, point (2) of Regulation (EU) No 1093/2010 to whom
+guidelines apply, should comply by incorporating them into their practices as appropriate
+(e.g. by amending their legal framework or their supervisory processes), including where
+guidelines are directed primarily at institutions.
+3. According to Article 16(3) of Regulation (EU) No 1093/2010, competent authorities must notify the EBA as to whether they comply or intend to comply with these guidelines, or otherwise with reasons for non-compliance, by [dd.mm.yyyy]. In the absence of any notification by
+this deadline, competent authorities will be considered by the EBA to be non-compliant. Notifications should be sent by submitting the form available on the EBA website with the reference ‘EBA/GL/2024/15’. Notifications should be submitted by persons with appropriate authority to report compliance on behalf of their competent authorities. Any change in the status of compliance must also be reported to EBA.
+4. Notifications will be published on the EBA website, in line with Article 16(3).
+5. These guidelines specify the internal policies, procedures and controls payment service providers (PSPs) and crypto-asset service providers (CASPs) should put in place to ensure the effective implementation of Union and national restrictive measures when performing transfers
+of funds and crypto-assets as defined in Regulation (EU) 2023/1113 of the European Parliament and of the Council2.
+6. These guidelines are addressed to:
+a. competent authorities responsible for supervising PSPs and CASPs for compliance
+with their obligations under Regulation (EU) 2023/1113;
+b. financial institutions as defined in Article 4, point (1) of Regulation (EU) No
+1093/2010, which are PSPs as defined in Article 3, point (5) of Regulation (EU)
+2023/1113 and CASPs as defined in Article 3, point (15) of Regulation (EU) 2023/1113.
+7. Terms used and defined in Regulation (EU) 2023/1113 have the same meaning in these
+Guidelines. In addition, for the purposes of these Guidelines, the following definitions apply:
+Restrictive measures
+Targeted financial sanctions
+means Union restrictive measures as defined in
+Article 2, point (1) of Directive (EU) 2024/1226
+and national restrictive measures adopted by
+Member States in compliance with their national legal order (to the extent that they apply
+to financial institutions).
+means both asset freezing and prohibitions to
+make funds or other assets available, directly or
+Sectoral restrictive measures
+indirectly, for the benefit of designated persons
+and entities pursuant to Council Decisions
+adopted on the basis of Article 29 TEU and Council Regulations adopted on the basis of Article
+215 TFEU.
+means restrictive measures such as arms and related equipment embargoes or economic and financial measures (e.g. import and export restrictions, and restrictions on the provision of
+certain services, such as banking services).
+8. These Guidelines apply from 30 December 2025.
+1. PSPs and CASPs should put in place policies, procedures and controls to be able to comply with
+restrictive measures. Such policies, procedures and controls should follow the Guidelines
+EBA/GL/2024/14 on internal policies, procedures and controls to ensure the implementation of
+Union and national restrictive measures.
+2. These policies, procedures and controls should enable PSPs and CASPs to identify subjects of
+restrictive measures. They should also enable PSPs and CASPs to take the measures necessary
+to ensure that they do not make any funds or crypto-assets available to those subjects, they do
+not carry out financial transactions or services prohibited by restrictive measures, and they manage risks of circumvention of restrictive measures.
+3. PSPs and CASPs should put in place an effective screening system to reliably identify targets of
+restrictive measures as further specified in Section 4.4.
+4. PSPs and CASPs should use their restrictive measures exposure assessment to decide which
+screening system they will use, or to validate the screening system they are using, to comply
+with applicable restrictive measures. The screening system should be adapted to the size, nature
+and complexity of the PSPs’ and CASPs’ business and its restrictive measures exposure.
+5. When taking a decision on their screening system, PSPs and CASPs should consider whether they
+have access to the resources necessary to use their chosen system effectively.
+6. PSPs and CASPs should regularly review the performance of the screening system to ensure that
+it remains effective and continues to reliably identify targets of restrictive measures. PSPs and
+CASPs should carry out a review of the used screening system at least once per year and immediately should they have grounds for concern that the system may not be fit for purpose.
+7. Pursuant to Article 8 of Regulation (EU) 2022/2554, PSPs and CASPs should understand and document the screening system’s capabilities and limitations. PSPs and CASPs should be able to
+demonstrate to their competent authority that their screening system is adequate.
+8. PSPs and CASPs should specify in their policies and procedures restrictive measures they have
+to apply.
+9. PSPs and CASPs should have policies and procedures to:
+a. identify when a new set of restrictive measures is adopted, or an existing restrictive
+measure is updated or lifted;
+b. update their internal dataset to be screened in compliance with Section 4.1.3 immediately after a new restrictive measure enters into force, or an existing restrictive measure is updated or lifted.
+10.PSPs and CASPs should define in their policies and procedures the types of data they will screen
+for each type of restrictive measure, taking into account the outcome of their restrictive
+measures exposure assessment and the restrictive measures they have to apply.
+11.When deciding on the set of data to be screened according to the type of applicable restrictive
+measure, PSPs and CASPs should consider all data they hold about their customers, including
+information obtained:
+a. when applying customer due diligence measures pursuant to Union law and national
+law transposing Union law; and
+b. when complying with Regulation (EU) 2023/1113.
+12.In compliance with requirements of Regulation (EU) 2023/1113, PSPs and CASPs should assess
+whether the data they hold is sufficiently accurate, up to date and detailed to enable them to
+determine if a party to the transfer, their beneficial owner or any person purporting or being
+authorised to act on their behalf is subject to restrictive measures.
+13.To avoid repeated false alerts concerning a natural or legal person, entity or body that is not
+subject to restrictive measures but has been falsely identified as such by the existing screening
+system, PSPs and CASPs may decide to include such persons on a specific internal list (whitelisting). The reasons for such a decision needs to be documented. PSPs and CASPs should review
+such a list immediately after a new or amended restrictive measure enters into force, or if the
+customer information has changed.
+14.PSPs and CASPs should set out in their policies and procedures how they will screen their customer base.
+15.PSPs and CASPs should screen their entire customer database regularly and determine the frequency of that customer screening based on their restrictive measures exposure assessment.
+16.PSPs and CASPs should stipulate in an internal decision trigger events when screening of their
+customers should always take place and keep such decisions up to date. Trigger events should
+include at least:
+a. a change in any of the existing designations or restrictive measures, a new designation or the entry into force of a new restrictive measure;
+b. at customer onboarding or before a business relationship has been established;
+c. if significant changes in the customer due diligence data of an existing customer occur, such as change of name, residence, nationality or change of business operations;
+d. if reasonable grounds exist to suspect that the customer, or any person purporting or
+being authorised to act on behalf of the customer, is attempting to circumvent restrictive measures.
+17.PSPs and CASPs should screen at least the following customer information, in line with the applicable restrictive measures:
+a. in the case of a natural person:
+a. the first name and surname, in the original and/or transliteration of
+such data; and
+b. date of birth.
+b. in the case of a legal person: the name of the legal person, in the original and/or
+transliteration of such data;
+c. in the case of a natural person, legal person, body or entity: any other names, aliases,
+trade names, wallet addresses, where available in the restrictive measures related
+lists. PSPs and CASPs should duly justify through the restrictive measures exposure
+assessment the choice of not screening such information when available.
+18.When screening customers that are legal persons, natural persons, bodies or entities, PSPs and
+CASPs should, to the extent that this information is available, also screen:
+a. beneficial owners through ownership interest;
+b. beneficial owners through control;
+c. any person purporting or being authorised to act on behalf of the customer.
+19.Except in cases covered in Article 5d of Regulation (EU) No.260/2012, PSPs should screen transfers of funds before making the funds available to the payee, and CASPs should screen all transfers of crypto-assets before making the crypto-assets available to the beneficiary, whether they
+are carried out as part of a business relationship or as part of a one-off transaction.
+20.PSPs and CASPs should screen all parties to transfers of funds or crypto-assets against applicable
+restrictive measures. PSPs and CASPs should pay special attention in their restrictive measures
+exposure assessment to the soundness and reliability of the restrictive measures policies and
+procedures put in place by PSPs and CASPs with which they are doing business to ensure compliance with restrictive measures.
+21.All data that may be relevant for assessing whether a transaction could be affected by applicable
+restrictive measures should be screened against applicable restrictive measures. Data to be
+screened should include at least:
+a. information on the payer and payee pursuant to Article 4 of Regulation (EU)
+2023/1113;
+b. information on the originator and beneficiary pursuant to Article 14 of Regulation
+(EU) 2023/1113;
+c. the purpose of the transfer of funds or crypto-assets and if information available and
+subject to restrictive measures exposure assessment, other free-text fields that provide further information on the actual sender/recipient of funds or crypto-assets;
+d. details of PSPs and CASPs involved in the transfer of funds or crypto-assets, including
+intermediate institutions, correspondents, with screening of identification codes such
+as BIC, SWIFT and other;
+e. other details of the transfer of funds or crypto-assets, depending on the nature, type
+of the operation, the supporting documentation received, if information available and
+subject to restrictive measures exposure assessment;
+f. wallet addresses of the originator and of the beneficiary of a transfer of crypto-assets,
+to the extent that this information is available in official lists of wallet addresses linked
+to restrictive measures.
+22.In line with the provisions in Section 4.6 of the Guidelines EBA/GL/2024/11 on information requirements in relation to transfers of funds and certain crypto-assets transfers under Regulation
+(EU) 2023/1113 (‘The Travel Rule Guidelines’) any new information obtained subsequently, before or after executing the transfer, should also be screened.
+23.Where appropriate based on the volume and number of transfers of crypto-assets, CASPs should
+consider incorporating blockchain analysis for transaction monitoring purposes into the existing
+framework.
+24.PSPs and CASPs should determine how to calibrate the settings of an automated screening system to maximise alert quality and leading to unambiguous identification while ensuring compliance with restrictive measures. Based on their restrictive measures exposure assessment and
+regular testing, PSPs and CASPs should at least:
+a. define, for each applicable restrictive measure, the appropriate parameters of matching that is likely to generate a reasonable alert that allows the PSPs and CASPs to comply with their restrictive measures obligation, by checking the thresholds of true positive results associated with different percentages of matching. Calibration should be
+neither too sensitive, causing a high number of false positive matches, nor insufficiently
+sensitive, leading to designated persons, entities and bodies not being detected or freeformat information not used for other restrictive measures;
+b. use a screening system that allows for algorithm-based technique that can match one
+name or string of words, where the content of the information being screened is not
+identical, but its spelling, pattern or sound is a close match to the contents contained
+in a dataset used for screening (‘fuzzy matching’ techniques) and calibrate the degree
+of ‘fuzzy matching’ in their screening system.
+25.PSPs and CASPs should decide on the calibration both before developing a new screening system
+and periodically, in line with their restrictive measures exposure assessment. They should document their rationale and make it available to competent authorities upon request.
+26.PSPs and CASPs should set out in their policies and procedures what action will be taken by the
+PSPs, CASPs, or by outsourced service providers to ensure compliance with applicable restrictive
+measures. For outsourcing of services, PSPs and CASPs, considering Guidelines EBA/GL/2019/02
+where applicable3, should apply the following key principles:
+a. the ultimate responsibility for compliance with restrictive measures, whether or not
+specific functions are outsourced, lies with the PSPs or CASPs;
+b. the rights and obligations of the PSPs or CASPs and of the service provider should be
+clearly allocated and set out in writing;
+c. the PSPs or CASPs relying on an outsourcing agreement should remain accountable for
+monitoring and overseeing the quality of the service provided by the service provider;
+d. Intra-group outsourcing should be subject to the same regulatory framework as outsourcing to service providers outside the group.
+27.PSPs and CASPs should put in place and apply the controls necessary to ensure that the use of
+outsourced service providers does not expose them to the risk of breaches of restrictive
+measures, and document those controls in the outsourcing agreement.
+28.Where service providers should update data to be used by PSPs and CASPs concerning natural
+persons, legal persons, entities and bodies that are subject to applicable restrictive measures,
+PSPs and CASPs should ensure that a service agreement minimises the risk of breaches of restrictive measures by the PSPs or CASPs.
+29.When outsourcing agreements are in place, PSPs and CASPs should carry out a regular control
+of compliance by the service provider with the duties arising from the agreement, assess the
+effectiveness of the services covered by an agreement and take any needed mitigating
+measures, including renegotiating the agreement.
+30.Provisions of this section are without affecting duties and tasks of PSPs and CASPs on digital
+operational resilience as set out in Regulation (EU) 2022/25544.
+31.PSPs and CASPs should have in place policies and procedures to investigate alerts in relation to
+restrictive measures. These policies and procedures should enable PSPs and CASPs to confirm
+whether an alert is a true positive match and, if so, determine the action needed in order to
+comply with the applicable restrictive measure.
+32.Such policies and procedures should include:
+a. steps for starting to investigate without delay all potential matches, for each transfer
+of funds or transfer of crypto-assets;
+b. rules following the general record-keeping policy of the PSPs and CASPs, for the documentation of any decision taken in respect of alerts;
+c. measures to comply with Section 4.2.2 of these guidelines;
+d. different levels of review to be carried out in line with the restrictive measures exposure assessment, by implementing at least a review by two people in relation to higher
+exposure situations.
+33.The alert generated by the screening system should indicate the element of the respective restrictive measure. Alerts should be analysed by staff members with the needed expertise and
+who are sufficiently trained5.
+34.When in doubt about the trueness of a match, PSPs and CASPs should use additional information
+they may hold and/or obtain to support the analysis of alerts to the extent that this information
+is available, such as:
+a. identification data of a natural person, legal person, entity or body that was not used
+at the screening stage;
+b. information on residence of natural person and information on seat or registered address of legal person, entity or body not used at the screening stage;
+c. information on nationalities, citizenships of natural persons not used at the screening
+stage;
+d. representative, management and organisational structure of legal persons not used at
+the screening stage;
+e. contact details not used at the screening stage.
+35.PSPs and CASPs should set out in their policies and procedures how to deal with cases where it
+is not possible to conclude an unambiguous identification after additional due diligence, that a
+match is a true positive match, a false positive match or a situation of homonyms. PSPs and
+CASPs should refrain from providing financial services to a party to a transfer before coming to
+an informed decision.
+36.PSPs and CASPs should set out in their policies and procedures how they will assess whether a
+legal person or entity is owned or controlled by a designated person or entity.
+37.PSPs and CASPs should:
+a. apply the criteria set out in EU Council Sanctions Guidelines6 and in Section VIII EU
+Council Best Practices7 to determine whether a legal entity is owned or controlled by
+another person or entity;
+b. apply the criteria used for the identification of a beneficial owner under the applicable
+legislation8;
+c. use available public sources of information, such as registers of owned and controlled
+entities and beneficial ownership registers.
+38.If an assessment remains inconclusive, PSPs and CASPs should consider engaging with the national authority competent for the implementation of restrictive measures. The ultimate responsibility for complying with the restrictive measures lies with the PSPs and CASPs.
+39.PSPs and CASPs should take into account the restrictive measures exposure assessment when
+defining the types of controls they will apply to comply with restrictive measures. As part of this,
+PSPs and CASPs should determine what available information connected to a transaction will be
+screened.
+40.PSPs and CASPs should pay particular attention to sectoral restrictive measures that are related
+to a specific jurisdiction or territory. Under such restrictive measures, PSPs and CASPs should
+screen all underlying information relating to the transfer of funds or crypto-assets to or from
+that specific jurisdiction or territory or to transfers of funds or crypto-assets initiated by customers who are known to conduct business in that specific jurisdiction or territory. To the extent
+that this is available, PSPs and CASPs should screen:
+a. information on the country (ies) of nationality, place of birth;
+b. information on the usual place of residence or principal place of business through other
+addresses, in line with the restrictive measures exposure assessment;
+c. information on the country to or from which the transfer of funds is carried out, where
+the transfer of funds is executed;
+d. purpose of the transfer of funds or crypto-assets and other free-text fields that provide
+further information on the goods, vessels, country of destination or country of origin
+of the goods for which the payment is made, in line with the restrictive measures exposure assessment.
+41.If warranted by the restrictive measures exposure assessment, PSPs and CASPs should consider
+incorporating in their screening system geolocation tools and tools to detect the use of proxy
+services to identify and prevent IP addresses that originate from a country for which restrictive
+measures are taken because of a situation affecting this country from accessing the PSP’s and
+CASP’s website and services for an activity that is prohibited under restrictive measures regimes.
+42.According to their restrictive measures exposure assessment, PSPs and CASPs may consider applying specific controls, such as:
+a. upon establishing business relations, acquiring the relevant information about the customer’s type of business and countries where the customer is conducting business;
+b. requesting additional information from the customer, such as a description of dual-use
+goods or any goods subject to sectoral restrictive measures, information about the appropriate licence for dealing with the dual-use goods, country of origin of the goods,
+information about the end user of the goods;
+c. requesting more detailed information from the customer about the purpose of a transfer of funds or crypto-assets;
+d. using the following data: shipping registers, real estate records and other publicly available datasets (where available).
+43.Where PSPs and CASPs use features to automatically read information from documents associated with the transfer of funds or crypto-assets, such as optical character recognition algorithms
+or machine-readable zone verifications, they should take the steps necessary to ensure that
+these tools capture information in an accurate and consistent manner.
+44.PSPs and CASPs should stay informed of typologies and trends in the circumvention of restrictive
+measures. Relevant sources of information to which PSPs and CASPs should always refer include
+at least reports shared by:
+a. relevant national authorities competent for the implementation of restrictive
+measures9 and/or national supervisory authorities;
+b. FIUs and law enforcement authorities;
+c. relevant public-private partnerships on a national or EU level;
+d. EU authorities10.
+45.Due diligence policies and procedures should allow PSPs and CASPs to detect possible attempts
+to circumvent restrictive measures, such as attempts to:
+a. omit, delete or alter information in payment messages;
+b. channel transfers through persons connected with a customer who is subject to restrictive measures;
+c. structure transfers of funds or crypto-assets to conceal the involvement of a designated
+party;
+d. conceal the beneficial ownership or control of assets;
+e. use counterfeited or fraudulent background documentation for the transfer of funds
+or crypto-assets.
+46.PSPs and CASPs that are particularly exposed to the risk of being used for circumvention purposes should also consider carrying out an aggregated analysis of payment flows to or from
+countries subject to restrictive measures and countries known to be used to circumvent restrictive measures.
+47.PSPs should have in place policies and procedures to suspend, without delay, operation triggering an alert of a possible match with a designated person or entity, or owned, held or controlled
+by a designated person or entity, or whose beneficial owner is a designated person.
+48.If PSPs’ internal analysis of such alert confirms that the possible match is the designated person
+or entity, or owned, held or controlled by a designated person or entity, or whose beneficial
+owner is a designated person, PSPs should immediately:
+a. freeze the corresponding funds;
+b. stop the execution of transfer of funds that would be in violation of restrictive
+measures.
+49.CASPs should have in place policies and procedures when an internal analysis of an alert confirms that the possible match is the designated person or entity, or owned, held or controlled
+by a designated person or entity, or whose beneficial owner is a designated person to immediately freeze and block the funds in a suspense account until the relevant national authority competent for the implementation of restrictive measures instructed the CASP on what action to
+take for those funds. The ultimate responsibility for complying with the restrictive measures lies
+with the CASP.
+50.Under applicable Union and national requirements, PSPs and CASPs should have clear processes
+for reporting without delay, or within specified deadline, to the relevant national authority competent for the implementation of restrictive measures and/or to the competent supervisory authority:
+a. any action taken for a specific transfer related to a restrictive measure;
+b. the discovery of a violation of restrictive measures; and
+c. the execution of any transfers of funds or crypto-assets that violates an applicable restrictive measure by providing information on the circumstances, such as an incident
+in the functioning of the screening system in relation to such transfer.
+51.When suspecting a possible circumvention of restrictive measures, or detecting an attempted
+transfer of funds or crypto-assets by or to a natural person, legal person, entity or body, PSPs
+and CASPs should:
+a. report it to the relevant national authority competent for the implementation of restrictive measures if specifically required in an EU Regulation on restrictive measures;
+b. file the suspicious transaction report if required under the applicable legislation.
+52.PSPs and CASPs should have policies and procedures to determine whether exemptions, licence
+regimes or derogations apply, and if they apply, how to proceed, in order to comply with applicable Union law or national law. PSPs and CASPs should set out in their policies and procedures
+which information they will provide to customers who would like to request a derogation to use
+their frozen funds, if such derogation is allowed under the applicable legal framework. This information should include information about the customer’s rights in such a situation.
+53.PSPs and CASPs should have policies and procedures in place that will stipulate action concerning funds and crypto-assets subject to specific restrictive measures once such a measure has
+been lifted.
+54.To be effective, a PSP’s and CASP’s restrictive measures screening policies, procedures and systems should enable to:
+a. reliably detect positive matches;
+b. upon confirmation of positive matches, immediately suspend the execution of any fund
+transfers, block any incoming transfers and deposit them in a suspense account, freezing the funds or crypto-assets without delay and reporting such actions to the relevant
+national authority competent for the implementation of restrictive measures for further instructions;
+c. report frozen assets to the relevant national authorities competent for the implementation of restrictive measures and/or to the competent supervisory authority as required by the applicable laws without delay or within deadlines stipulated by applicable
+Union law or national law;
+d. report suspicion of circumvention or attempt of circumvention of restrictive measures
+to the relevant national authority competent for the implementation of restrictive
+measures or the national FIU if required under the applicable legislation.
+55.PSPs and CASPs should regularly test their screening system settings to determine whether the
+screening system remains appropriate in light of the PSP’s and CASP’s restrictive measures exposure assessment, and that it remains effective. PSPs and CASPs should determine the frequency of checks based on the restrictive measures exposure assessment and record them in
+their policies and procedures.
+56.When testing their screening system, PSPs and CASPs should:
+a. test the calibration of the screening system as set out in Section 4.1.6;
+b. assess the accuracy of the list management with the use of applicable and up-to-date
+restrictive measures;
+c. assess whether all customers and transfers of funds and crypto-assets are being
+screened when required;
+d. assess the adequacy and relevance of the information fields used in the screening system, such as the scope of the transfers of funds or crypto-assets feeding into the
+screening system;
+e. assess the timeliness of the automatic suspension of operations;
+f. assess whether the processes and resources available for the analysis of alerts makes
+prompt reporting of true positive matches possible.
+57.PSPs and CASPs should report significant weaknesses or deficiencies of the screening system to
+the management body and take corrective measures without delay.

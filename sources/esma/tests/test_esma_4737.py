@@ -1,8 +1,8 @@
 """ESMA65-294529287-4737 (revised guidelines on outsourcing to cloud service providers, 30 September 2025), committed fixture.
 
 Chapters 1-5 (no dot), sections 2.1-4.2, nine "Guideline N." headings, paragraphs 1-48, "a)" points with "i." sub-points
-under 20(a), 13 footnotes. The three tables (references, abbreviations, definitions) are read as lines: the PDF's table
-tags cut a row that runs over a page into a second table, so they are not used; poppler reads those columns in another
+under 20(a), 13 footnotes. Abbreviations are read by row. The references and definitions are read as lines:
+the PDF's table tags cut a row that runs over a page into a second table, so they are not used; poppler reads those columns in another
 order, which the ordered comparison declares as two bag windows. Every word is present and in order (the committed
 comparison); paragraph and point placement inside a section is best effort.
 """
@@ -61,6 +61,16 @@ def test_the_2_3_heading_is_read_although_its_bold_face_is_lost(built):
     """"2.3 Definitions" is set in the regular face at 14pt: a line set clearly larger than the body counts as a heading line."""
     _, body = built
     assert "2.3 Definitions" in body.lines and "2.3 Definitions" in body.emphasis_lines
+
+
+def test_the_abbreviations_are_separate_rows(built):
+    data, _ = built
+    rows = next(a["paragraphs"] for a in data["articles"] if a["number"] == "2.2")
+    assert [p["text"] for p in rows] == [
+        "CSP | Cloud service provider",
+        "ESMA | European Securities and Markets Authority",
+        "EU | European Union",
+    ]
 
 
 def test_lists_and_nested_roman_points(built):

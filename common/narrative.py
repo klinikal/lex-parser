@@ -551,6 +551,21 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                 return rule, key, rest.strip(), in_stack
         return None
 
+    def open_point(cls):
+        rule, key, rest, idx = cls
+        if idx is not None:
+            del point_stack[idx:]
+        parent = point_stack[-1][2] if point_stack else None
+        chain = [p[1] for p in point_stack] + [key]
+        pid = f"{para.id}." + ".".join(chain)
+        label = para.label + "".join(point_label(scheme, k) for k in chain)
+        node = Point(id=pid, key=key, text="", label=label)
+        (parent.sub_points if parent else para.points).append(node)
+        point_stack.append((rule.kind, key, node))
+        point_kinds[pid] = rule.kind
+        trace.append(node.id)
+        append(node, rest)
+
     def starts_unit(text):
         first = text.split(" ", 1)[0]
         return bool(para_rx.fullmatch(first) or text in scheme.literal_headings
@@ -613,7 +628,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
             spans.append([line_no, line_no])
             continue
 
-        # 0b. a table row: one served unit, cells in print order joined by " | "
+        # 0b. A row retains its id even if its description has further paragraphs or lists.
         row = rows_by_line.get(line_no)
         if row is not None:
             if not stack:
@@ -626,6 +641,24 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
             art.paragraphs.append(para)
             trace.append(para.id)
             narrative_rows.append(NarrativeRow(para.id, art.id, row.table, cells))
+            point_stack = []
+            first = para
+            paragraph_no = 1
+            for offset in range(1, row.continuations + 1):
+                block = body.lines[line_no + offset]
+                cls = classify_point(block)
+                if cls:
+                    open_point(cls)
+                    continue
+                if any(rx.fullmatch(block.split()[0]) for _, rx in point_rules):
+                    unaccepted.append((line_no + offset, block))
+                paragraph_no += 1
+                para = Paragraph(id=f"{first.id}.u{paragraph_no}", number="", text=tidy_pieces([block]),
+                                 label=f"{first.label}, paragraph {paragraph_no}", ordinal=len(art.paragraphs) + 1)
+                art.paragraphs.append(para)
+                trace.append(para.id)
+                point_stack = []
+            skip = row.continuations
             point_stack = []
             para = None
             continue
@@ -778,19 +811,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
         if para is not None and line_no not in inert:
             cls = classify_point(line)
             if cls:
-                rule, key, rest, idx = cls
-                if idx is not None:
-                    del point_stack[idx:]
-                parent = point_stack[-1][2] if point_stack else None
-                chain = [p[1] for p in point_stack] + [key]
-                pid = f"{para.id}." + ".".join(chain)
-                label = para.label + "".join(point_label(scheme, k) for k in chain)
-                node = Point(id=pid, key=key, text="", label=label)
-                (parent.sub_points if parent else para.points).append(node)
-                point_stack.append((rule.kind, key, node))
-                point_kinds[pid] = rule.kind
-                trace.append(node.id)
-                append(node, rest)
+                open_point(cls)
                 continue
 
         # 5. continuation. A line that opens like a marker but was not accepted

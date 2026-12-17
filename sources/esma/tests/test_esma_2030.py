@@ -7,6 +7,7 @@ come from text positions.
 """
 
 import copy
+import re
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def paragraphs(data):
 
 def annex(data):
     art = next(a for a in data["articles"] if a["title"] == ANNEX_TITLE)
-    return [p for p in art["paragraphs"] if ".r" in p["id"]]
+    return [p for p in art["paragraphs"] if re.search(r"\.r\d+$", p["id"])]
 
 
 def test_paragraphs_chapters_and_the_dotless_chapter_six(built):
@@ -77,9 +78,12 @@ def test_bullets_in_both_glyphs_are_points(built):
     assert "●" not in str(data["articles"]) and "•" not in str(data["articles"])
 
 
-def test_the_annex_is_fifteen_examples_one_unit_each(built):
+def test_the_annex_keeps_fifteen_examples_and_their_nested_blocks(built):
     data, body = built
     rows = annex(data)
+    nested = [p for p in paragraphs(data).values() if re.search(r"\.r\d+\.u\d+$", p["id"])]
+    assert [p["id"].split(".r")[-1] for p in nested] == ["1.u2", "1.u3", "12.u2"]
+    assert [pt["key"] for p in nested for pt in p["points"]] == ["i", "ii", "iii", "iv"]
     assert len(rows) == 15 and body.exclusions["table_header_rows"] == 1
     assert [r["text"].split(" | ")[0] for r in rows] == (
         ["Guideline 1"] * 7 + ["Guideline 2"] * 3 + ["Guideline 3"] * 2 + ["Guideline 4"] * 3)
@@ -177,7 +181,7 @@ def test_column_edges_belong_to_their_own_table(built):
 def test_a_merged_annex_example_and_a_dropped_one_fail(fresh):
     data, body = fresh
     art = next(a for a in data["articles"] if a["title"] == ANNEX_TITLE)
-    rows = [p for p in art["paragraphs"] if ".r" in p["id"]]
+    rows = [p for p in art["paragraphs"] if re.search(r"\.r\d+$", p["id"])]
     rows[0]["text"] += " | " + rows[1]["text"]
     art["paragraphs"].remove(rows[1])
     fires(problems(data, body), f"table row {rows[0]['id']}: served text is not its cells joined by ' | '",

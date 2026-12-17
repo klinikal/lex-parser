@@ -128,6 +128,16 @@ BASE_URL = "https://www.legislation.gov.uk/uksi/2017/752"
 
 
 @pytest.mark.parametrize("tail", [
+    "/regulation",
+    "/regulation//5",
+    "/regulation/5//",
+    "/section/data.xml",
+    "/section/1/section/2",
+    "/article/2020-01-01",
+    "/schedule/paragraph/1",
+    "/schedule/1/paragraph",
+    "/contents/1",
+    "/introduction/regulation/5",
     "/regulation/5/2020-1-1",
     "/regulation/5/20200101",
     "/regulation/5/prospective",
@@ -152,6 +162,7 @@ def test_anything_after_the_id_that_is_not_a_known_shape_is_refused(tail):
     "", "/", "/data.xml", "/contents", "/introduction", "/regulation/2",
     "/regulation/2/1", "/regulation/2A", "/schedule/1", "/schedule/1/paragraph/2",
     "?view=plain", "/?view=plain", "#/uksi/2011/99/2020-01-01",
+    "/part/3/chapter/1/", "/regulation/2/1/a", "/contents/data.xml",
     "/regulation/2#anchor", "/regulation/2/data.xml",
 ])
 def test_undated_shapes_resolve_to_the_current_instrument(tail):

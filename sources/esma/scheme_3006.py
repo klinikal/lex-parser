@@ -16,7 +16,7 @@ from common.narrative_pdf import PdfLayout
 # furniture lines ("ESMA PUBLIC USE"). Lists are "a." points (paragraph 1) and bullets; "(i) ... (ii)" in
 # paragraph 8 is run-in text and stays text.
 #
-# The block detector finds nothing (the same 115 units with it on), so the layout does not opt in. Declared
+# Paragraph 60 returns to its original indent after two bullets, still in bold. Declared
 # settings: one spaced dash that ends a line ("those that do not -" / "also take": keep_spaced_dashes,
 # counted across the line break by the gate), one bagged heading ("V. Guidelines on ..." is read out of
 # order by poppler) and moved_number_window=170 (paragraph numbers 14, 23, 26 and 81 sit 107-167 words from
@@ -26,6 +26,8 @@ LAYOUT = PdfLayout(
     # poppler prints paragraph numbers 14, 23, 26 and 81 up to 167 words from where they sit (beside bullet lists)
     moved_number_window=170,
     poppler_bagged_headings=("V. Guidelines on certain aspects of the MiFID II appropriateness and execution-only requirements",),
+    block_starts=True,
+    bold_list_closings=True,
     first_page=3,
     last_page=24,
     header_patterns=(),
@@ -41,6 +43,7 @@ LAYOUT = PdfLayout(
 
 SCHEME = NumberingScheme(
     noun="paragraph",
+    closing_blocks=True,
     headings=(
         HeadingRule(1, r"(?P<number>[IV]+)\.\s+(?P<title>[A-Z].*)"),
         HeadingRule(4, r"(?P<title>Guideline (?P<number>\d+))"),

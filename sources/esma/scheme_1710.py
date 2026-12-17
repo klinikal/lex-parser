@@ -1,7 +1,6 @@
 """How ESMA75-113276571-1710 (Public Statement: ESMA calls on unauthorised crypto-asset service providers to wind down orderly, while also safeguarding clients’ interests, as MiCA transitional period ends, 2026-06-23) prints its structure.
 
-A statement of 2 pages with no numbered paragraphs: the printed title is the one heading, the text under it
-is read as one unit per section (placement inside a section is best effort; every word is present, in order).
+A two-page statement with no numbered paragraphs. Vertical gaps separate unnumbered paragraphs.
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
@@ -10,14 +9,15 @@ from common.narrative_pdf import PdfLayout
 # Notes on this document (a public statement). No numbered paragraphs; one sub-heading ("Warning for
 # consumers"). doc_type "statement", legal_weight "non_binding", numbered_paragraphs=0, dates inferred from
 # the cover. The printed title (or its first line) is a literal heading and the scheme's heading rule never
-# matches. Paragraph boundaries inside a section are not recovered (every word, in order, is the bar). The
-# poppler comparison ignores a token that is only hyphens (the bullet glyph). Landing page found and returns
-# 200.
+# matches. The three bullets belong to the paragraph beginning "ESMA expects". The wind-down arrangements
+# below the bullets start a separate paragraph.
 LAYOUT = PdfLayout(
     first_page=1,
     last_page=2,
     header_patterns=(),
     positional_footnotes=True,
+    block_starts=True,
+    blank_line_blocks=True,
     footnote_first=1,
     footnote_count=3,
     furniture_lines=3,
@@ -26,6 +26,7 @@ LAYOUT = PdfLayout(
 )
 
 SCHEME = NumberingScheme(
+    closing_blocks=True,
     noun="paragraph",
     headings=(HeadingRule(1, r"(?P<number>ZZZ)\s+(?P<title>Never)"),),
     literal_headings={

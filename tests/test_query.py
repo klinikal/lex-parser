@@ -1,5 +1,4 @@
-"""Query tool tests — against the real output/*.json files, since that's
-what common.query actually loads (not synthetic data)."""
+"""Query tool tests against cached output and an isolated citation fixture."""
 
 from conftest import require_output_json
 from common import query
@@ -55,3 +54,38 @@ def test_search_respects_regulation_filter():
     require_output_json("gdpr")
     results = query.search(["personal data"], regulation="gdpr", limit=50)
     assert all(r["regulation"] == "gdpr" for r in results)
+
+
+def test_search_follows_gateway_owners_even_when_generated_ids_collide(monkeypatch):
+    data = {
+        "recitals": [{"id": "r", "number": 1, "text": "Preamble"}],
+        "articles": [{
+            "id": "005", "number": "5", "title": "Heading", "trailing_text": "Conclusion",
+            "paragraphs": [{
+                "id": "005-closing", "text": "Lead", "trailing_text": "Exception",
+                "terms_used": [{"term": "Exception"}],
+                "points": [{"id": "p", "text": "Condition"}],
+            }],
+        }],
+        "annexes": [{
+            "id": "ann", "title": "Thresholds", "data_table": [["Capital"]],
+            "parts": [{"title": "Rates", "trailing_text": "Qualification", "items": []}],
+        }],
+    }
+    monkeypatch.setattr(query, "_load_all_regulations", lambda: {"example": data})
+    for word, citation in [
+        ("Heading", "005-title"), ("Conclusion", "005-closing-2"),
+        ("Lead", "005-closing"), ("Exception", "005-closing-closing"),
+        ("Condition", "p"), ("Thresholds", "ann-title"), ("Capital", "ann-table"),
+        ("Rates", "ann-part-1-title"), ("Qualification", "ann-text-1"),
+    ]:
+        (hit,) = query.search([word])
+        assert hit["citation_id"] == citation
+        assert (hit["article_number"], hit["article_title"]) == (
+            (None, "Thresholds") if citation.startswith("ann") else ("5", "Heading")
+        )
+    (recital,) = query.search(["Preamble"])
+    assert (recital["citation_id"], recital["article_title"]) == ("r", "Recital")
+    # Tags on a paragraph cover its lead and closing text together.
+    (usage,) = query.usages("Exception")
+    assert usage["citation_id"] == "005-closing"

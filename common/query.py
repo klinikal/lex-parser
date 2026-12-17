@@ -8,7 +8,7 @@ and shouldn't be blended:
                              used, backed directly by the already-verified
                              terms_used field. Also exact, not fuzzy.
   search <query> [...]   -- full-text search (SQLite FTS5) across every
-                             recital/paragraph/point/annex-item's text, for
+                             EU gateway unit in top-level output files, for
                              anything that isn't a known defined term (e.g.
                              "safeguarding"). Takes MULTIPLE query strings on
                              purpose: query expansion is the caller's job
@@ -30,6 +30,7 @@ import sqlite3
 import sys
 
 from common.paths import OUTPUT_DIR
+from gateway.adapters import eu
 
 
 def _load_all_regulations():
@@ -40,36 +41,36 @@ def _load_all_regulations():
     return regs
 
 
-def _iter_points(reg, article_number, article_title, points):
-    for pt in points:
-        full_text = " ".join(t for t in (pt["text"], pt.get("trailing_text", "")) if t)
-        yield reg, pt["id"], article_number, article_title, full_text, pt.get("terms_used", [])
-        yield from _iter_points(reg, article_number, article_title, pt.get("sub_points", []))
+def _groups(data):
+    for recital in data.get("recitals", []):
+        yield "recitals", recital, None, "Recital"
+    for article in data.get("articles", []):
+        yield "articles", article, article["number"], article["title"]
+    for annex in data.get("annexes", []):
+        yield "annexes", annex, None, annex["title"]
+
+
+def _tagged_nodes(node):
+    # A tag covers both the lead and the closing text of its original node.
+    if node.get("terms_used"):
+        yield node
+    for key in ("paragraphs", "points", "sub_points", "parts", "items"):
+        for child in node.get(key, []):
+            yield from _tagged_nodes(child)
 
 
 def _iter_citable_units(regs):
-    """Yield (regulation, citation_id, article_number, article_title, text,
-    terms_used) for every recital/paragraph/point/annex-item across every
-    loaded regulation.
-    """
+    """Join gateway units to the containing article or annex by exact field owner."""
     for reg, data in regs.items():
-        for r in data["recitals"]:
-            yield reg, r["id"], None, "Recital", r["text"], r.get("terms_used", [])
-        for art in data["articles"]:
-            for para in art["paragraphs"]:
-                full_text = " ".join(t for t in (para["text"], para.get("trailing_text", "")) if t)
-                yield (
-                    reg,
-                    para["id"],
-                    art["number"],
-                    art["title"],
-                    full_text,
-                    para.get("terms_used", []),
-                )
-                yield from _iter_points(reg, art["number"], art["title"], para["points"])
-        for anx in data.get("annexes", []):
-            for part in anx["parts"]:
-                yield from _iter_points(reg, None, anx["title"], part["items"])
+        units, owners = eu._build(data, reg, None)
+        metadata = {}
+        for key, group, number, title in _groups(data):
+            for where, _ in eu._fields({key: [group]}):
+                if where in owners:
+                    metadata[owners[where]] = number, title
+        for unit in units:
+            number, title = metadata[unit["id"]]
+            yield reg, unit["id"], number, title, unit["text"]
 
 
 def _build_fts_index(regs):
@@ -88,7 +89,7 @@ def _build_fts_index(regs):
     con.executemany(
         "INSERT INTO units (regulation, citation_id, article_number, article_title, text) "
         "VALUES (?, ?, ?, ?, ?)",
-        [(reg, cid, num, title, text) for reg, cid, num, title, text, _ in _iter_citable_units(regs)],
+        _iter_citable_units(regs),
     )
     return con
 
@@ -114,18 +115,18 @@ def usages(term, regulation=None):
     regs = _load_all_regulations()
     term_l = term.lower()
     results = []
-    for reg, citation_id, article_number, article_title, _, terms_used in _iter_citable_units(regs):
+    for reg, data in regs.items():
         if regulation and reg != regulation:
             continue
-        if any(tu["term"].lower() == term_l for tu in terms_used):
-            results.append(
-                {
-                    "regulation": reg,
-                    "citation_id": citation_id,
-                    "article_number": article_number,
-                    "article_title": article_title,
-                }
-            )
+        for _, group, number, title in _groups(data):
+            for node in _tagged_nodes(group):
+                if any(tu["term"].lower() == term_l for tu in node["terms_used"]):
+                    results.append({
+                        "regulation": reg,
+                        "citation_id": node["id"],
+                        "article_number": number,
+                        "article_title": title,
+                    })
     return results
 
 

@@ -2,8 +2,8 @@
 
 Body region: pages 3-18 (page 1 is the cover, page 2 the contents); printed page numbers are the PDF's.
 Chapters 1-5 are printed without a dot, sections "2.1" ... "4.2", then "Guideline N. Title" (9) under chapter 5.
-Paragraphs 1-48 run straight through; lists are "a)" points with "i." sub-points. Tables are tagged by
-column: rows from text positions (`tables="geometry"`), counts declared.
+Paragraphs 1-48 run straight through; lists are "a)" points with "i." sub-points. Abbreviations in
+section 2.2 are read as a two-column table from text positions.
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
@@ -14,9 +14,9 @@ from common.narrative_pdf import PdfLayout
 # revises ESMA50-164-4285 and narrows the addressees to the depositaries of AIFs and UCITS that are not
 # financial entities under DORA.
 #
-# The three tables are read as plain lines, so no table mode is declared: the PDF's table tags cut a row
-# that runs over a page (DORA, "cloud computing") into a second table, and the geometry reading cannot take
-# the fragment as a row. Poppler reads those columns in another order, so the committed ordered test
+# Only the abbreviations have one line per row. The references and definitions remain plain lines:
+# the PDF's tags cut a row that runs over a page (DORA, "cloud computing") into a second table,
+# and the geometry reading cannot take the fragment as a row. Poppler reads those columns in another order, so the committed ordered test
 # compares the two table blocks as bags of the same words (the script reports four reading-order differences
 # in them and no other). "a) depositaries ..." and "b) depositaries ..." in the "firms" definition are
 # declared prose lines (the list restarts after "c)"). The 2.3 heading is set in the regular face at 14pt
@@ -27,6 +27,8 @@ LAYOUT = PdfLayout(
     last_page=18,
     header_patterns=(),
     positional_footnotes=True,
+    untagged_tables=("2.2 Abbreviations",),
+    table_row_counts=(3,),
     footnote_first=1,
     footnote_count=13,
     furniture_lines=0,
@@ -36,6 +38,7 @@ LAYOUT = PdfLayout(
 
 SCHEME = NumberingScheme(
     noun="paragraph",
+    tables={"2.2": "abbreviation"},
     headings=(
         HeadingRule(1, r"(?P<number>[1-5])\s+(?P<title>[A-Z].*)"),
         HeadingRule(2, r"(?P<number>\d\.\d)\s+(?P<title>[A-Z].*)"),

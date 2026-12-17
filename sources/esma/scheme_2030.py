@@ -35,6 +35,7 @@ LAYOUT = PdfLayout(
     table_header_row_count=1,
     # a second paragraph of an example's description sits in the second column alone
     empty_first_column_continues=True,
+    table_continuation_blocks=7,  # Annex row 1: two paragraphs and i)-iv). Row 12: one further paragraph.
     # Each a kerning split of one word, read against poppler's plain reading of the same pages.
     word_repairs=frozenset({
         "th ird-country", "s ervices", "s olicitation", "sh ould", "Gi ven", "ge neric", "indi cation",
@@ -62,6 +63,7 @@ SCHEME = NumberingScheme(
     title_unit_levels=(1, 2),
     title_unit_h_levels=(1, 2),  # the levels whose title units are new: their ids are "h-<n>", so no body unit's id moves
     paragraph=r"(?P<number>(?P<n>\d+))\.",
-    points=(PointRule("bullet", r"(?P<key>[●•])", "bullet"),),
+    points=(PointRule("bullet", r"(?P<key>[●•])", "bullet"),
+            PointRule("roman_paren", r"(?P<key>[ivx]+)\)", "roman", line_start_only=True)),
     tables={"2.1": "reference", "2.2": "abbreviation", "2.3": "definition", ANNEX_TITLE: "annex_examples"},
 )

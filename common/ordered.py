@@ -57,15 +57,13 @@ def norm(tok: str) -> str:
 
 def _drawn_key_ids(data: dict) -> set[str]:
     """Ids of the points whose letter the extractor restored (their marker is drawn, so the second engine
-    has no token for it): the first n points of each declared drawn list's paragraph."""
-    lists = (data.get("extraction", {}).get("drawn_markers") or {}).get("lists") or []
+    has no token for it). Never infer them from the output's point positions: a printed item
+    moved into a drawn item's place still has to match the reference."""
+    drawn = data.get("extraction", {}).get("drawn_markers") or {}
     ids: set[str] = set()
-    for anchor, n in lists:
-        number = anchor.rstrip(".")
-        for art in data["articles"]:
-            for p in art["paragraphs"]:
-                if p.get("number") == number:
-                    ids.update(q["id"] for q in (p.get("points") or [])[:n])
+    for anchor, n in drawn.get("lists", ()):
+        paths = drawn.get("paths", {}).get(anchor) or [chr(ord("a") + i) for i in range(n)]
+        ids.update(f"p{anchor}{path}" for path in paths)
     return ids
 
 

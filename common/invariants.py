@@ -1207,7 +1207,7 @@ def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
 
     `row_ids` are the ids of the table-row paragraphs the BODY yields (not the
     output's claim): a served paragraph with one of those ids is the k-th row
-    of its article, everything else unnumbered is the next "uN".
+    of its article. Further paragraphs in a row are numbered within it.
     """
     unnumbered = 0
 
@@ -1238,6 +1238,8 @@ def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
         alabel = src.label if src else ""
         yield a, aid, alabel
         rows = 0
+        row_paragraph = 0
+        continuations = {p.id for p in src.paragraphs if re.search(r"\.r\d+\.u\d+$", p.id)} if src else set()
         unnumbered_here = 0
         last_numbered = ""
         restart = narrative.article_restart.get(aid)
@@ -1251,7 +1253,11 @@ def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
                 last_numbered = pnum
             elif p.get("id") in row_ids:
                 rows += 1
+                row_paragraph = 1
                 pid, plabel = f"{aid}.r{rows}", f"{alabel}, row {rows}"
+            elif p.get("id") in continuations:
+                row_paragraph += 1
+                pid, plabel = f"{aid}.r{rows}.u{row_paragraph}", f"{alabel}, row {rows}, paragraph {row_paragraph}"
             else:
                 unnumbered += 1
                 unnumbered_here += 1
@@ -1897,6 +1903,12 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
         problems.append("recorded word repairs differ from the extractor's")
     if layout is not None and (getattr(layout, "drawn_marker_lines", None) is not None or getattr(layout, "drawn_lists", ())):
         want = {"lines": layout.drawn_marker_lines, "lists": [list(x) for x in layout.drawn_lists]}
+        if layout.drawn_paths:
+            want["paths"] = {a: list(paths) for a, paths in layout.drawn_paths.items()}
+            for anchor, paths in layout.drawn_paths.items():
+                for path in paths:
+                    if f"p{anchor}{path}" not in ids:
+                        problems.append(f"declared drawn marker p{anchor}{path} not served")
         got = getattr(body, "drawn", None) or {}
         if layout.drawn_marker_lines is None:
             want["lines"] = got.get("lines")
