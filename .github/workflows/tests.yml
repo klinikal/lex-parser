@@ -39,6 +39,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           docs_only=false
+          # Same force-push fallback as the publish check: the previous tip
+          # may no longer exist, so diff against the merge base instead.
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+             && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git merge-base origin/main HEAD)
+          fi
           if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
             changed="$(git diff --name-only "$BASE" HEAD)"
             if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '\.md$|^LICENSE'; then
