@@ -123,12 +123,17 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         units = units[offset:] if limit == 0 else units[offset : offset + limit]
 
     tree = adapter.document(document_id) if granularity == "document" else None
+    result = {"total": total, "returned": len(units)}
+    # An adapter may say what a reader must know before treating the text as current.
+    notices = getattr(adapter, "warnings", None)
+    if notices is not None and (found := notices(document_id)):
+        result["warnings"] = found
     return response(
         "ok",
         source=adapter.NAME,
         provisions=units,
         document=tree,
-        result={"total": total, "returned": len(units)},
+        result=result,
     )
 
 
