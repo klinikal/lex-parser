@@ -3,8 +3,8 @@
 from gateway import registry
 
 
-def test_five_sources_registered():
-    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance"}
+def test_registered_sources():
+    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "au"}
 
 
 def test_adapter_for_unknown_source_returns_none():
