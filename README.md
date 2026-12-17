@@ -64,10 +64,12 @@ How you get the text depends on the source:
 - **UK legislation:** run `ingest` with a legislation.gov.uk reference
   or URL, such as `uksi/2017/752`. It fetches the XML from
   [legislation.gov.uk](https://www.legislation.gov.uk/).
-- **FCA Handbook:** get a free API key from the FCA
-  ([handbook.fca.org.uk/handbook-api](https://handbook.fca.org.uk/handbook-api)),
-  put it in `.env`, then run the fetch command for the chapters you
-  need (see [`sources/fca/README.md`](sources/fca/README.md)).
+- **FCA Handbook:** you need your own free API key; none is included.
+  Register and sign in at
+  [handbook.fca.org.uk/handbook-api](https://handbook.fca.org.uk/handbook-api),
+  create a token under "Manage Token", and put it in `.env` as
+  `FCA_HANDBOOK_API_TOKEN`. Then run the fetch command for the chapters
+  you need (see [`sources/fca/README.md`](sources/fca/README.md)).
 - **EBA, ESMA and FCA guidance:** run the guidance ingest command with
   the document's reference, such as `EBA/GL/2022/15`. It fetches the
   PDF from the publisher. Only the documents listed in each source's
@@ -400,16 +402,11 @@ complying with the terms of whatever you fetch.
 
 ## Contributing
 
-Found a regulation, article, or FCA citation this doesn't handle
-correctly? A PR is the most useful thing you can send, ideally with
-the specific source HTML/citation that broke it, or a failing test.
-
-CI runs on every push and pull request. It runs the test suite and the
-skip-budget check, and also checks that `AGENTS.md` is up to date with
-`CLAUDE.md` (`python3 scripts/gen-agents.py --check`) and that
-`.agents/skills/` mirrors `.claude/skills/`
-(`python3 scripts/mirror-skills.py --check`). If you change either
-source file, regenerate the copy and commit both.
+New law is the most useful contribution: more EU or UK documents, more
+regulator guidance, or a new jurisdiction. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for how to add each, and the rules
+on what may be committed. Bug reports are welcome too; include the
+citation, URL or document that broke.
 
 ## More detail
 
