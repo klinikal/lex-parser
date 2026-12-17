@@ -2,17 +2,15 @@
 
 Body region: pages 5-19 (cover, address page and contents before it; printed page numbers are the PDF's). Chapters 1-8
 (no dot), sections "3.1" ... "8.2" (titles may wrap), one unnumbered sub-heading under 7. The text is dash bullets and
-prose with no numbered paragraphs, so each section is one unit (placement inside a section is best effort; every word is
-present, in order). `doc_type` is a supervisory briefing: guidance for NCAs, not binding.
+prose with no numbered paragraphs. Gaps separate the Executive Summary paragraphs. Each dash or circle bullet starts
+a separate block with its glyph preserved. `doc_type` is a supervisory briefing: guidance for NCAs, not binding.
 """
 
 from common.narrative import HeadingRule, NumberingScheme
 from common.narrative_pdf import PdfLayout
 
 # Notes on this document (the shortened public version of the briefing national authorities use; doc_type
-# "supervisory_briefing", legal_weight "non_binding"). Chapters 1-8 (no dot), sections 3.1 to 8.2, dash
-# bullets and prose, no numbered paragraphs, so each section is one unit (same bar as the statements: every
-# word, in order, correct sections; paragraph boundaries inside a section are not recovered).
+# "supervisory_briefing", legal_weight "non_binding").
 #
 # unprinted_footnotes=(12,): the body cites footnote 12 ("holdings12") and the PDF prints no text for it.
 # The marker is removed and footnote 12 is served empty; any other missing footnote still fails, and the
@@ -29,6 +27,9 @@ LAYOUT = PdfLayout(
     last_page=19,
     header_patterns=(),
     positional_footnotes=True,
+    block_starts=True,
+    blank_line_blocks=True,
+    block_markers=("-", "o"),
     footnote_first=1,
     footnote_count=13,
     glyph_bullets=("o",),  # sub-bullets are set as the letter o
@@ -39,6 +40,7 @@ LAYOUT = PdfLayout(
 )
 
 SCHEME = NumberingScheme(
+    closing_blocks=True,
     noun="section",
     headings=(
         HeadingRule(1, r"(?P<number>[1-8])\s+(?P<title>[A-Z].*)"),

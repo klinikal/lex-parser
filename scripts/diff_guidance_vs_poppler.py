@@ -29,6 +29,7 @@ line structure is what common/landing.py reads; `--relayout` re-lays an existing
 
 import argparse
 from collections import Counter
+from collections.abc import Iterable
 import difflib
 import json
 from html import unescape as html_unescape
@@ -39,6 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from common.landing import poppler_lines
 from common.moved_numbers import WINDOW, unpaired
 from common.narrative import split
 from common.narrative_pdf import extract_body
@@ -293,23 +295,7 @@ def take_unboxed_markers(words: list[str], numbers, lone_numbers=()) -> tuple[li
     return words, taken
 
 
-def poppler_lines(raw: str) -> list[tuple[list[str], bool]]:
-    """poppler's text as (words, gap_before) per non-blank line: gap_before is True when a blank line precedes it
-    on the same page (a visual block break; the first line of a page never has one)."""
-    out = []
-    for page in raw.split("\f"):
-        gap, first = False, True
-        for line in page.split("\n"):
-            words = line.split()
-            if not words:
-                gap = True
-                continue
-            out.append((words, gap and not first))
-            gap, first = False, False
-    return out
-
-
-def line_structured(seq: list[str], raw_lines: list[tuple[list[str], bool]], gaps: bool = False) -> list[str]:
+def line_structured(seq: list[str], raw_lines: Iterable[tuple[list[str], bool]], gaps: bool = False, markers=()) -> list[str]:
     """The cleaned sequence set out one POPPLER LINE per file line, so common/landing.py can tell where a
     printed line begins. Each cleaned token is aligned to poppler's own tokens (difflib, on letters and digits
     only); a cleaned token that begins a poppler line begins a line here. Tokens merged or split by the cleaning
@@ -323,15 +309,22 @@ def line_structured(seq: list[str], raw_lines: list[tuple[list[str], bool]], gap
         return re.sub(r"[\W_]+", "", t.lower()) or t
 
     raw = [(key(t), j == 0, j == 0 and gap) for line, gap in raw_lines for j, t in enumerate(line)]
-    a = [key(t) for t in seq]
+    # Detached list glyphs can precede an entire page of list items in the cleaned
+    # sequence. Align the text alone and preserve every glyph in its original order.
+    positions = [i for i, t in enumerate(seq) if t not in markers]
+    a = [key(seq[i]) for i in positions]
     starts = [(False, False)] * len(seq)
     sm = difflib.SequenceMatcher(None, a, [k for k, _, _ in raw], autojunk=False)
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
             for d in range(i2 - i1):
-                starts[i1 + d] = raw[j1 + d][1:]
+                starts[positions[i1 + d]] = raw[j1 + d][1:]
         elif op == "replace" and j2 > j1:
-            starts[i1] = raw[j1][1:]
+            # A removed footnote can precede a split word ("3 Web- based").
+            # Keep the first word's real line position, not the footnote's.
+            start = next((j for j in range(j1, j2 - 1)
+                          if raw[j][0] + raw[j + 1][0] == a[i1]), j1)
+            starts[positions[i1]] = raw[start][1:]
     out: list[list[str]] = []
     for tok, (first, gap) in zip(seq, starts):
         if first or not out:
@@ -602,7 +595,7 @@ def main() -> int:
         lay = doc.layout
         raw = subprocess.run(["pdftotext", *POPPLER_MODE, "-f", str(lay.first_page), "-l", str(lay.last_page), str(pdf), "-"],
                              capture_output=True, text=True, check=True).stdout
-        lines = line_structured(tokens, poppler_lines(raw), gaps=bool(POPPLER_MODE))
+        lines = line_structured(tokens, poppler_lines(raw, lay.block_markers), gaps=bool(POPPLER_MODE), markers=lay.block_markers)
         assert " ".join(lines).split() == tokens
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"{path.name}: {len(tokens)} tokens on {len(lines)} lines")
@@ -626,7 +619,7 @@ def main() -> int:
         seq = attach_punctuation(pop_wo)
         raw = subprocess.run(["pdftotext", *POPPLER_MODE, "-f", str(lay.first_page), "-l", str(lay.last_page), str(pdf), "-"],
                              capture_output=True, text=True, check=True).stdout
-        lines = line_structured(seq, poppler_lines(raw), gaps=bool(POPPLER_MODE))
+        lines = line_structured(seq, poppler_lines(raw, doc.layout.block_markers), gaps=bool(POPPLER_MODE), markers=doc.layout.block_markers)
         Path(args.write_sequence).write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"wrote {len(seq)} tokens to {args.write_sequence}; {problems} extraction problems; "
               f"footnotes that sit on headings (not in the sequence): {sorted(heading_markers)}")

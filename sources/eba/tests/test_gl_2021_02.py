@@ -243,7 +243,9 @@ def test_lettered_markers_the_pdf_draws_as_shapes_are_restored_where_they_ended_
     assert keys == list("abcdef")
     e, f = p["points"][4], p["points"][5]
     assert e["text"].startswith("Document the responsibilities of each institution")
-    assert "iv. the information that should be supplied by the respondent" in e["text"]  # the roman items stay in e)
+    assert e["text"].endswith("including at least the following:")
+    assert e["sub_points"][-1]["id"] == "p8.17.e.iv"
+    assert e["sub_points"][-1]["text"].startswith("the information that should be supplied by the respondent")
     assert "With respect to payable-through" not in e["text"]
     assert f["text"].startswith("With respect to payable-through accounts and nested accounts, be satisfied")
     assert f["label"] == "paragraph 8.17(f)"
@@ -255,7 +257,9 @@ def test_lettered_markers_the_pdf_draws_as_shapes_are_restored_where_they_ended_
     assert [q["key"] for q in p176["points"]] == list("abcd")
     assert p176["points"][1]["text"] == "The investor or the project owner transfer virtual currency."
     assert p176["points"][3]["text"] == "The investor or the project owner are under sanctions."
-    assert "xi." in p176["points"][0]["text"] and "transfer virtual currency" not in p176["points"][0]["text"]
+    assert _node(data, "p17.6.a.xi")["text"] == "Investor is refusing to provide the required CDD."
+    assert _node(data, "p17.4.a.ii")["text"].startswith("money is collected but may be returned")
+    assert _node(data, "p12.8.b.viii")["text"].startswith("Performing greater levels of scrutiny")
     p128 = _paragraph(data, "12.8")
     assert [q["key"] for q in p128["points"]] == list("abc") and p128["points"][2]["text"] == "Establishing the destination of funds."
 
@@ -263,8 +267,33 @@ def test_lettered_markers_the_pdf_draws_as_shapes_are_restored_where_they_ended_
 def test_the_drawn_markers_are_declared_counted_and_recorded(built):
     data, body = built
     assert DOC.layout.drawn_marker_lines == 778
-    assert body.drawn == {"lines": 778, "lists": [["8.17.", 6], ["12.8.", 3], ["17.4.", 11], ["17.6.", 4]]}
+    assert body.drawn["lines"] == 778
+    assert body.drawn["lists"] == [["4.64.", 14], ["8.17.", 6], ["10.8.", 2], ["12.8.", 3], ["17.4.", 11], ["17.6.", 4]]
     assert data["extraction"]["drawn_markers"] == body.drawn
+
+
+def test_drawn_and_printed_lists_have_their_printed_parents(built):
+    data, _ = built
+    assert _node(data, "p4.64.a.i.c")["text"] == "adverse media searches."
+    assert _node(data, "p4.64.a.ii.c")["text"] == "the destination of funds;"
+    assert _node(data, "p4.64.a.ii.d")["text"].endswith("the likely nature of the business relationship.")
+    assert _node(data, "p4.64.b")["text"].startswith("Increasing the quality of information")
+    assert _node(data, "p4.64.c.iv")["text"].startswith("conducting more frequent")
+    assert _node(data, "p10.8.b.iii")["text"].startswith("segmentation of services")
+    assert _node(data, "p4.74.a.ii")["text"].endswith("already increased;")
+
+
+def test_only_the_drawn_keys_are_absent_from_the_poppler_comparison(built):
+    from common.ordered import _drawn_key_ids
+
+    data, body = built
+    drawn = _drawn_key_ids(data)
+    assert "p4.64.a.i.c" in drawn and "p4.64.a.ii.c" not in drawn
+    assert "p10.8.b" in drawn and "p10.8.b.iii" not in drawn
+    mutated = copy.deepcopy(data)
+    mutated["extraction"]["drawn_markers"]["paths"]["4.64."].append("a.ii.c")
+    assert any("recorded drawn markers differ" in x for x in check_guidance_document(
+        body, mutated, DOC.scheme, DOC.layout, DOC.numbered_paragraphs))
 
 
 def test_a_declared_drawn_marker_that_is_not_served_fails_the_gate(built):
@@ -292,12 +321,19 @@ def test_the_counts_and_the_declarations_are_gated(built):
         assert any("glyph-less marker" in x for x in problems), change
 
 
-@pytest.mark.parametrize("dropped", _one_list_then_slow(4, keep=0))
+@pytest.mark.parametrize("dropped", _one_list_then_slow(len(DOC.layout.drawn_lists), keep=1))
 def test_a_list_left_out_of_the_declaration_fails(dropped):
     # a list left out of the declaration: the drawn line that ends a roman list would land in the wrong unit
     lists = tuple(x for i, x in enumerate(DOC.layout.drawn_lists) if i != dropped)
-    with pytest.raises(ValueError, match="marker drawn without text follows a roman list|declared drawn lists"):
-        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=lists))
+    layout = replace(DOC.layout, drawn_lists=lists)
+    if DOC.layout.drawn_lists[dropped][0] == "10.8.":
+        # The roman list ends the paragraph. No following drawn letter signals the missing parent.
+        data, body = build(FIXTURE, replace(DOC, layout=layout))
+        assert any("opens like a marker" in x and "i. relies" in x
+                   for x in check_guidance_document(body, data, DOC.scheme, layout))
+    else:
+        with pytest.raises(ValueError, match="marker drawn without text follows a roman list|declared drawn lists"):
+            extract_body(FIXTURE, layout)
 
 
 def test_a_declared_list_that_is_not_there_or_has_the_wrong_length_fails():
@@ -305,17 +341,17 @@ def test_a_declared_list_that_is_not_there_or_has_the_wrong_length_fails():
     with pytest.raises(ValueError, match="declared drawn lists not found"):
         extract_body(FIXTURE, replace(DOC.layout, drawn_lists=DOC.layout.drawn_lists + (("99.99.", 2),)))
     with pytest.raises(ValueError):
-        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=(("8.17.", 7),) + DOC.layout.drawn_lists[1:]))
+        extract_body(FIXTURE, replace(DOC.layout, drawn_lists=DOC.layout.drawn_lists[:1] + (("8.17.", 7),) + DOC.layout.drawn_lists[2:]))
 
 
-@pytest.mark.parametrize("i", _one_list_then_slow(4, keep=2))  # 17.4, the list the bug was found on
+@pytest.mark.parametrize("i", _one_list_then_slow(len(DOC.layout.drawn_lists), keep=4))  # 17.4, the list the bug was found on
 def test_a_list_declared_one_item_short_fails_instead_of_merging_its_last_item(i):
     """17.4 declared as 10 or 17.6 as 3 used to ingest 'ok' with the last item folded into the one
     before it, because the recorded count was built from the declaration. The page's drawn lines are counted
     against it, so every list fails when short, not only one a roman list follows."""
     anchor, n = DOC.layout.drawn_lists[i]
     short = DOC.layout.drawn_lists[:i] + ((anchor, n - 1),) + DOC.layout.drawn_lists[i + 1:]
-    with pytest.raises(ValueError, match="more items than layout.drawn_lists says|roman list"):
+    with pytest.raises(ValueError, match="more items than layout.drawn_lists says|roman list|drawn paths"):
         extract_body(FIXTURE, replace(DOC.layout, drawn_lists=short))
     long = DOC.layout.drawn_lists[:i] + ((anchor, n + 1),) + DOC.layout.drawn_lists[i + 1:]
     with pytest.raises(ValueError):

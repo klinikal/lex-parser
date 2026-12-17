@@ -1,9 +1,7 @@
 """ESMA public statements on MiCA (6099, 1710, 1631, 1396), committed fixtures.
 
-Statements have no numbered paragraphs and (bar 1710's "Warning for consumers") no sub-headings: the printed title is
-the one heading and each section is one unit with its bullets, which is the merge bar for guidance (every word of the
-body, in order; top-level sections; metadata; green suite). Placement inside a section is best effort, so nothing here
-pins paragraph boundaries.
+These statements have no printed paragraph numbers. The spacing separates their paragraphs, including
+the closing text that follows lists. 1710 also has a "Warning for consumers" sub-heading.
 """
 
 from pathlib import Path
@@ -47,7 +45,32 @@ def texts(data):
 def test_1710_has_a_warning_for_consumers_section():
     data, _ = built("esma75-113276571-1710", "ESMA75-113276571-1710")
     assert [a["title"] for a in data["articles"]][1] == "Warning for consumers"
-    assert any(t.startswith("ESMA reminds clients of unauthorised CASPs") for t in texts(data))
+    statement, warning = (a["paragraphs"] for a in data["articles"])
+    assert len(statement) == 6 and len(warning) == 3
+    assert statement[2]["text"].startswith("ESMA expects unauthorised CASPs")
+    assert len(statement[2]["points"]) == 3
+    assert statement[2]["points"][-1]["text"].endswith("client protection requirements.")
+    assert statement[3]["text"].startswith("Wind-down arrangements")
+    assert warning[0]["text"].startswith("ESMA reminds clients of unauthorised CASPs")
+
+
+def test_6099_the_close_of_the_list_applies_to_all_three_services():
+    data, _ = built("esma75-223375936-6099", "ESMA75-223375936-6099")
+    paragraphs = data["articles"][0]["paragraphs"]
+    assert len(paragraphs) == 11
+    assert len(paragraphs[6]["points"]) == 3
+    assert paragraphs[6]["points"][-1]["text"].endswith("or other crypto-assets,")
+    assert paragraphs[7]["text"].startswith("are also expected to cease")
+    assert paragraphs[8]["text"].startswith("To allow clients")
+
+
+def test_1396_the_example_and_the_authorisation_guidance_are_separate_paragraphs():
+    data, _ = built("esma75-453128700-1396", "ESMA75-453128700-1396")
+    paragraphs = data["articles"][0]["paragraphs"]
+    assert len(paragraphs) == 5
+    assert paragraphs[2]["text"].endswith("applicable AML/CFT requirements.")
+    assert paragraphs[3]["text"].startswith("The possible challenges")
+    assert paragraphs[4]["text"].startswith("When processing authorisations")
 
 
 def test_1631_cites_footnote_3_twice_and_the_layout_declares_it():
@@ -64,6 +87,10 @@ DOC_1631 = DOCUMENTS["esma75-113276571-1631"]
 
 def test_1631_dash_and_circle_bullets_stay_in_the_text_in_order():
     data, _ = built("esma75-113276571-1631", "ESMA75-113276571-1631")
+    paragraphs = data["articles"][0]["paragraphs"]
+    assert [q["key"] for q in paragraphs[4]["points"]] == ["i", "ii"]
+    assert paragraphs[5]["text"].startswith("Considering the fact")
+    assert [p["text"].split()[0] for p in paragraphs[6:]] == ["-", "o", "o", "-", "o", "o", "Finally,", "-", "-"]
     t = " ".join(texts(data))
     assert "wishes to: - Set out its expectation that CASPs not yet authorised under MiCA: o Have implemented" in t
     assert "under MiCA, and - it is important to check" in t

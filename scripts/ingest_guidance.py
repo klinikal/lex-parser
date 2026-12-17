@@ -180,8 +180,9 @@ def _landing(issuer, doc, pdf, data):
         pass
     raw = subprocess.run(["pdftotext", *mode, "-f", str(lay.first_page), "-l", str(lay.last_page), str(pdf), "-"],
                          capture_output=True, text=True, check=True).stdout
-    ref = read_reference(raw)
-    served, units = served_stream(data, bullet_digit_keys=issuer == "esma", drop=("|",) if issuer == "esma" else ())
+    markers = lay.block_markers if issuer == "esma" else ()
+    ref = read_reference(raw, markers)
+    served, units = served_stream(data, bullet_digit_keys=issuer == "esma", drop=("|", *markers) if issuer == "esma" else ())
     result = check_landing(served, units, ref, block_gaps=issuer == "esma", at=align(served, ref))
     n = len(result.problems)
     return Check("landing", WARN if n else PASS,

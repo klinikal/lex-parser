@@ -33,7 +33,9 @@ MEV Maximal extractable value
 
 PPAET Persons professionally arranging or executing transactions
 Social media Online social networking service as defined in Article 2, point (7) of
-Regulation (EU) 2022/1925 of the European Parliament and the Council Web-based platforms Online platforms which collect and disseminate information and data on
+Regulation (EU) 2022/1925 of the European Parliament and the Council
+
+Web-based platforms Online platforms which collect and disseminate information and data on
 crypto-assets to promote informed investment decisions, accessible on a
 non-discriminatory basis and free of charge, as defined in Article 1 of the
 Commission Implementing Regulation (EU) 2024/2861

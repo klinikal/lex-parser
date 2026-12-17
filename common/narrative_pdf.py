@@ -107,6 +107,9 @@ class PdfLayout:
     # cell, or the row running over a page into the next tree table). Without it only a row at
     # the top of a table's page continues; anywhere else it is reported as not a row.
     empty_first_column_continues: bool = False
+    # Keep same-page gaps in a two-column table's description as separate blocks.
+    # A page break alone is not evidence of a paragraph break. Pin the number of extra blocks.
+    table_continuation_blocks: int | None = None
     # A gap of more than this many lines of the table's type starts a new row ("geometry" tables).
     # A layout field so a test can loosen it and show the declared row counts fail.
     row_gap_lines: float = 1.5
@@ -135,10 +138,16 @@ class PdfLayout:
     # (a closing paragraph after a list of points, an introduction that refers back to an earlier
     # point). The splitter's `closing_blocks` reads the record; positions are read from the page.
     block_starts: bool = False
+    # A whole list and the closing prose at its original indent are set in bold.
+    bold_list_closings: bool = False
     # With `block_starts`: ALSO record a line set apart from the one above by more than a line of space
     # (a blank line) that is not a list item, a paragraph number or a heading, wherever it sits. For
     # documents whose unnumbered passages hold several paragraphs (chapters 1-3 of a guideline).
+    # A document without numbered paragraphs uses the gaps alone (no paragraph indent to measure).
     blank_line_blocks: bool = False
+    # With `block_starts`: line-initial glyphs followed by a space that start their own unnumbered
+    # block, even without extra leading. Keep the glyph in the text, unlike a numbered point.
+    block_markers: tuple[str, ...] = ()
     # With `block_starts`: how far in (points) a list item's text hangs from its marker. 24 reads the lists of the
     # documents so far; a document whose "(a)" items hang less (18) declares it. Lower reads more lines as list
     # items, including a cross-reference wrapped to a line start ("(c) of Article 2(7)"), so it is declared, not default.
@@ -226,6 +235,9 @@ class PdfLayout:
     # declared list fails the extraction (it would land in the wrong unit).
     drawn_marker_lines: int | None = None
     drawn_lists: tuple[tuple[str, int], ...] = ()
+    # A list with several drawn levels needs the exact path of each drawn marker in print order.
+    # A printed child amongst them has no entry: it is still checked against poppler.
+    drawn_paths: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -545,6 +557,7 @@ class TableRow:
     cells: list[str]
     kinds: list[str]  # "TH" | "TD", parallel to cells
     pages: list[int]  # 1-based pages the row's text is on
+    continuations: int = 0  # following body lines that are further blocks of the description
 
 
 @dataclass
@@ -555,6 +568,7 @@ class _RowAcc:
     fragments: dict[int, list[str]] = field(default_factory=dict)  # cell index -> text per page
     pages: list[int] = field(default_factory=list)
     last_page: int = 0  # the last page a "geometry" row has text on
+    continuations: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -815,8 +829,13 @@ def _positional_page(page, pno, layout, typography, shows, cell_of, accs, geo, r
         cursor_y = min(cursor_y, bottom)
         acc = acc_of[key]
         for ci in sorted(ci for ci, _ in rows[key]):
-            texts = [_join_wrapped(_lines(render(page, {s.ordinal for s in in_cell[(key[0], key[1], ci)]})))]
-            acc.fragments.setdefault(ci, []).extend(texts)
+            text = _join_wrapped(_lines(render(page, {s.ordinal for s in in_cell[(key[0], key[1], ci)]})))
+            if layout.table_continuation_blocks is not None and pno in acc.pages:
+                if len(acc.kinds) != 2 or ci != 1:
+                    raise ValueError(f"page {pno}: a table continuation must be in the description column alone")
+                acc.continuations.append(text)
+            else:
+                acc.fragments.setdefault(ci, []).append(text)
         if pno not in acc.pages:
             acc.pages.append(pno)
         if len(acc.pages) == 1 and acc not in placed_here:
@@ -874,7 +893,7 @@ def _block_starts(page, pno, layout, typography, geo, shows, items, eps, problem
     # a page that sets its own numbered paragraphs reads its own indent (an indented section such as "Who?"
     # sits further in than the rest of the document); any other page reads the document's
     indent = geo.get("page_indent", {}).get(pno, geo.get("indent"))
-    if indent is None:
+    if indent is None and not layout.blank_line_blocks:
         problems.append(f"page {pno}: block starts asked for but the document has no numbered paragraph to read the indent from")
         return []
     pitch = typography[2] or 0.0
@@ -893,7 +912,7 @@ def _block_starts(page, pno, layout, typography, geo, shows, items, eps, problem
         group.sort(key=lambda s: s.x)
         first = group[0]
         marker = _is_marker_group(group, layout.marker_hang)
-        at_indent = abs(first.x - indent) <= 2.0
+        at_indent = indent is not None and abs(first.x - indent) <= 2.0
         opens_item = bool(re.match(r"^(\d+\.|[a-z]\.|[a-z]\)|[ivx]+[.)]|[•●◦▪])\s", " ".join(sh.text for sh in group).strip() + " ") or (len(group) > 1 and len(group[0].text.strip()) <= 3 and ("\x00" in group[0].text or "\x01" in group[0].text)))
         plain = not marker and not opens_item and not first.emphasised and first.size <= typography[0] * 1.05
         blank_above = prev is not None and prev[1] is not None and prev[1] - first.y > 1.3 * pitch
@@ -905,13 +924,13 @@ def _block_starts(page, pno, layout, typography, geo, shows, items, eps, problem
             else:
                 found.append(at)
                 cursor = at + 1
-            if first.x < indent - 5:
+            if indent is not None and first.x < indent - 5:
                 after_list = False
-        elif first.x < indent - 5:
+        elif indent is not None and first.x < indent - 5:
             after_list = False  # a numbered paragraph or a heading
         elif marker and at_indent:
             after_list = True
-        elif not marker and at_indent and after_list and not first.emphasised:
+        elif not marker and at_indent and after_list and (not first.emphasised or layout.bold_list_closings):
             follows_list_line = prev is not None and (prev[2] or prev[0] > indent + 4.0)
             gap = prev is not None and prev[1] is not None and prev[1] - first.y > 1.3 * pitch
             if follows_list_line or gap:
@@ -925,6 +944,9 @@ def _block_starts(page, pno, layout, typography, geo, shows, items, eps, problem
         prev = (first.x, first.y, marker)
     geo["prev_group"] = (prev[0], None, prev[2]) if prev else None  # a new page: no vertical gap to measure
     geo["after_list"] = after_list
+    if layout.block_markers:
+        prefixes = tuple(g + " " for g in layout.block_markers)
+        return sorted(set(found).union(i for i, line in enumerate(items) if isinstance(line, str) and line.startswith(prefixes)))
     return found
 
 
@@ -1296,6 +1318,7 @@ def _extract_positional(reader, pdf_path, layout: PdfLayout) -> NarrativeBody:
             cells = [" ".join(" ".join(item.fragments.get(ci, [])).split()) for ci in range(len(item.kinds))]
             placed.append((len(lines), item))
             lines.append(" | ".join(cells))
+            lines.extend(item.continuations)
         elif item.strip():
             lines.append(item)
     unplaced = [k for k in accs if accs[k] not in [a for _, a in placed]]
@@ -1316,7 +1339,11 @@ def _extract_positional(reader, pdf_path, layout: PdfLayout) -> NarrativeBody:
         cells = lines[index].split(" | ")
         if len(cells) != len(acc.kinds):
             raise ValueError(f"table {acc.table} row {acc.row}: a cell contains the cell separator or a repair split it: {lines[index][:200]!r}")
-        rows.append(TableRow(index, acc.table, acc.row, cells, list(acc.kinds), sorted(acc.pages)))
+        rows.append(TableRow(index, acc.table, acc.row, cells, list(acc.kinds), sorted(acc.pages), len(acc.continuations)))
+    if layout.table_continuation_blocks is not None:
+        count = sum(row.continuations for row in rows)
+        if count != layout.table_continuation_blocks:
+            problems.append(f"{count} table continuation blocks found, the layout declares {layout.table_continuation_blocks}")
     # the emphasis lines are cross-checked against the (repaired) headings, so
     # they get the same reviewed repairs
     emphasis, _, _ = repair_split_words(emphasis, layout.short_words, layout.word_repairs, layout.not_splits)
@@ -1361,8 +1388,10 @@ def _restore_drawn(layout, pno, cleaned, headers, page_no, st):
         if lead:
             st["lines"] += 1
             if active:
-                key = chr(ord("a") + active[2])
-                text = f"{key}) {text}"
+                paths = layout.drawn_paths.get(active[0])
+                path = paths[active[2]] if paths else chr(ord("a") + active[2])
+                marker = path.rsplit(".", 1)[-1] + ("." if "." in path else ")")
+                text = f"{marker} {text}"
                 active[1] -= 1
                 active[2] += 1
                 if active[1] == 0:
@@ -1412,6 +1441,9 @@ def extract_body(pdf_path, layout: PdfLayout) -> NarrativeBody:
     expected = layout.footnote_first
     body: list[str] = []
     drawn_on = layout.drawn_marker_lines is not None or bool(layout.drawn_lists)
+    for anchor, paths in layout.drawn_paths.items():
+        if len(set(paths)) != len(paths) or len(paths) != dict(layout.drawn_lists).get(anchor):
+            raise ValueError(f"drawn paths for {anchor} must be unique and match the declared drawn lists")
     drawn_state = {"lines": 0, "last": None, "active": None, "done": []}
 
     for pno in range(layout.first_page, layout.last_page + 1):
@@ -1510,6 +1542,8 @@ def extract_body(pdf_path, layout: PdfLayout) -> NarrativeBody:
         if missing:
             raise ValueError(f"declared drawn lists not found in the body: {missing}")
         drawn = {"lines": drawn_state["lines"], "lists": [list(d) for d in drawn_state["done"]]}
+        if layout.drawn_paths:
+            drawn["paths"] = {a: list(paths) for a, paths in layout.drawn_paths.items()}
     if layout.line_splits:
         if marks:
             raise ValueError("line_splits cannot be combined with amendment regions: their marks are line indexes")

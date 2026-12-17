@@ -1,7 +1,7 @@
 """ESMA75-453128700-1263 (Supervisory Briefing: Authorisation of CASPs under MiCA, 31 January 2025), committed fixture.
 
-Chapters 1-8, sections 3.1-8.2, dash bullets and prose with no numbered paragraphs: one unit per section (every word of the
-body present, in order; placement inside a section is best effort). Footnote 12 is cited in the body ("holdings12") and
+Chapters 1-8, sections 3.1-8.2, dash and circle bullets and prose with no numbered paragraphs.
+Footnote 12 is cited in the body ("holdings12") and
 its text is not printed anywhere in the PDF: the layout declares it (`unprinted_footnotes`).
 """
 
@@ -29,6 +29,19 @@ WORDS = FIX / "ESMA75-453128700-1263.poppler-words.txt"
 @pytest.fixture(scope="module")
 def built():
     return build(PDF, DOC)
+
+
+def test_summary_and_list_items_are_separate_blocks_even_at_a_page_break(built):
+    data, _ = built
+    by_section = {a["number"]: a["paragraphs"] for a in data["articles"]}
+    assert [p["text"].split()[0] for p in by_section["1"]] == ["Contents", "ESMA", "The", "The"]
+    autonomy = by_section["4.2"]
+    assert len(autonomy) == 22
+    assert autonomy[0]["text"].endswith("the proportionality principle.")
+    assert autonomy[1]["text"].startswith("- The CASP should have")
+    assert autonomy[-3]["text"].endswith("lies outside the EU.")
+    assert autonomy[-2]["text"].startswith("o The EU-entity representatives")
+    assert autonomy[-1]["text"].startswith("o The EU-entity executive management board")
 
 
 def test_footnote_12_is_declared_as_never_printed(built):

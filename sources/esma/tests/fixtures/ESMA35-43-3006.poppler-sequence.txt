@@ -111,7 +111,6 @@ confusion between the two. In case of an ongoing relationship with the client, f
 abovementioned information before the provision of each non-advised service. In such
 a case, this information could be provided before the provision of the initial non-advised
 service and, with respect to the information under the first two bullet points of paragraph
-
 13, whenever the client is requested to update the information on his/her level of
 knowledge and experience.
 
@@ -150,7 +149,6 @@ the specific product types offered or demanded.
 regarding that person’s knowledge and experience in the investment field relevant to the
 specific type of investment service or product offered or demanded and including, as
 appropriate, the elements listed in Article 55(1) of the Delegated Regulation.
-
 20. To that end, firms’ policies and procedures should ensure that they do not abstain from
 asking information or discourage clients or potential clients in any way from providing
 information on their knowledge and experience.
@@ -194,7 +192,6 @@ time, work with different sets of questionnaires when a client requests to retak
 questionnaire and/or use a cooling-off period. Where such measures are imposed, a
 client could still be allowed to proceed with the transaction, provided that a warning is
 issued in case of transactions in relation to which the client does not have sufficient
-
 knowledge and experience. Firms could also implement other controls to ensure that a
 client cannot repeat the questionnaire several times to “test” what kind of answers are
 needed to get the desired outcome.
@@ -233,7 +230,6 @@ with a yes/no type of answer and or a very broad tick-the-box approach. Instead 
 a client whether s/he feels sufficiently experienced to invest in certain products, the firm
 should for instance ask the client what specific types of investment products the client is
 familiar with and how recent and frequent his/her trading experience with them is.
-
 27. In case of online services, firms should design their questionnaires taking into account
 factors such as:
 
@@ -316,7 +312,6 @@ general).
 firm should also, before such service is provided, conduct an appropriateness
 assessment relating to such specific features. This would for instance be relevant where
 a bundle of services or products is envisaged, for which, as required per Article 25(3) of
-
 MiFID II, the firm shall consider whether the overall bundled package is appropriate. For
 example, if a firm intends to provide both execution services and the ancillary service of
 granting loans allowing the client to carry out the transaction, this bundle of services will
@@ -360,7 +355,6 @@ appropriateness process (such as online questionnaires or software assessing whe
 an investment product is appropriate or if a warning should instead be issued, i.e.,
 “profiling software”), they should ensure that they have appropriate systems and controls
 to ensure that the tools are fit for purpose and produce satisfactory results. Firms should
-
 include consistency controls on the replies provided by clients in questionnaires in order
 to highlight contradictions between different pieces of information collected.
 
@@ -404,7 +398,6 @@ their questions regarding changes or updates of the information provided initial
 47. Information could be updated, for example, by sending a questionnaire to clients or
 providing clients with the client information available to the firm and requesting
 confirmation that it remains accurate, complete, and up to date. If in such a
-
 questionnaire, firms use pre-filled answers based on the client’s transactions history with
 that firm, firms should ensure that only fully objective, pertinent, and reliable information
 is used to pre-fill those answers and that the client has the possibility to review and, if
@@ -445,7 +438,6 @@ situations where a representative is foreseen under applicable national law, as 
 the case for example for legal persons, and situations where no representative is
 foreseen, and it should focus on this latter situation. Where the policy allows clients to
 agree to designate a representative, they should be made aware clearly and in written
-
 form about the effects that such agreements may have regarding the protection of their
 respective interests. Steps taken by the firm in accordance with its policy should be
 appropriately documented to enable ex-post controls.
@@ -488,7 +480,6 @@ allow them to appropriately and in a proportionate manner consider the different
 characteristics and relevant risk factors (such as credit risk, market risk, liquidity risk) of
 the investment products offered or demanded. This should include taking into
 consideration the firm’s analysis conducted for the purposes of product governance
-
 obligations. In this context, firms should carefully assess how certain investment
 products could behave under different circumstances (e.g., convertible bonds which
 may, for example, change their nature into shares).
@@ -562,7 +553,6 @@ investment products offered or demanded, a firm should consider the information 
 has collected about the client’s knowledge and experience altogether for the overall
 appraisal of his/her understanding of the investment products and of the risks involved
 in the envisaged transactions.
-
 66. Relevant staff should have sufficient and unambiguous guidelines as to how to perform
 the appropriateness assessment, to ensure they do not have undue discretion when
 performing this assessment and to be in a capacity to justify their decision ex-post. Firms
@@ -652,7 +642,6 @@ before s/he can proceed with the transaction.
 educational tools, webinars, or ‘demo’ trading platforms with the aim of improving his/her
 knowledge, the firm should, subsequently, determine that the client has the necessary
 knowledge regarding the envisaged investment service or product by conducting another
-
 appropriateness assessment focused on his/her level of knowledge. Such educational
 tools should not be structured in such a way that they specifically aim to improve the
 client’s ability to provide correct answers to a predefined set of questions as this may
@@ -691,7 +680,6 @@ regard to the appropriateness assessment.
 
 78. Firms should also ensure that other staff that do not directly face clients but are involved
 in the appropriateness assessment in any other way should still possess the necessary
-
 skills, knowledge and expertise required depending on their particular role in the
 appropriateness process. This may regard, for example, setting up the questionnaires,
 defining algorithms governing the assessment or other aspects necessary to conduct the
@@ -736,7 +724,6 @@ straightforward link between the client information gathered and assessed and th
 outcome of the assessment;
 
 82.
-
 • any warning issued by the firm where the investment service or product was
 assessed as potentially inappropriate for the client, or where the client did not
 provide sufficient information to enable the firm to undertake an appropriateness

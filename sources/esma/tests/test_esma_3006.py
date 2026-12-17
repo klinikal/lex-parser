@@ -82,16 +82,15 @@ def test_the_authors_dash_at_a_line_end_and_the_bold_lines_are_declared_and_gate
     assert check_guidance_document(body, data, undeclared, DOC.layout, DOC.numbered_paragraphs)  # read as a heading
 
 
-def test_no_block_detector_finding_so_no_opt_in(built):
-    """The block detector (blank-line blocks, closing paragraphs) finds nothing in this document: the same
-    115 units with it on as off, so the layout does not opt in."""
-    data, _ = built
-    on = dataclasses.replace(DOC.layout, block_starts=True, blank_line_blocks=True)
-    scheme = dataclasses.replace(DOC.scheme, closing_blocks=True)
-    other, body = build(PDF, dataclasses.replace(DOC, layout=on, scheme=scheme))
-    assert body.exclusions["closing_blocks"] == 0
-    assert [p["id"] for a in other["articles"] for p in a["paragraphs"]] == [p["id"] for a in data["articles"] for p in a["paragraphs"]]
-    assert not DOC.layout.block_starts
+def test_bold_closing_after_the_second_bullet_is_separate(built):
+    data, body = built
+    by = paragraphs(data)
+    assert body.exclusions["closing_blocks"] == 1
+    assert len(by["p60"]["points"]) == 2
+    assert by["p60"]["points"][-1]["text"].endswith("the appropriateness assessment.")
+    closing = by[list(by)[list(by).index("p60") + 1]]
+    assert closing["text"].startswith("Firms should establish policies and procedures")
+    assert not problems(data, body)
 
 
 # --- the independent comparisons, no poppler needed --------------------------------------------

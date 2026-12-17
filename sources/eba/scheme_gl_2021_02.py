@@ -25,9 +25,8 @@ from common.narrative_pdf import PdfLayout
 # page 4 fails).
 #
 # Drawn markers: the PDF draws many list markers as shapes with no text, so the item's line opens with a
-# space. 778 such lines are pinned by drawn_marker_lines. Four lettered lists whose drawn marker ends a
-# roman sub-list (8.17, 12.8, 17.4, 17.6) are declared in drawn_lists: they get their letters and are served
-# as "a)" points, and an undeclared drawn line after a roman list fails the extraction, because it would
+# space. 778 such lines are pinned by drawn_marker_lines. The lists containing printed sub-lists are
+# declared in drawn_lists. An undeclared drawn line after a roman list fails the extraction, because it would
 # land in the wrong unit. Every other glyph-less line is only counted, so the rest of the document's
 # lettered and bulleted lists stay running text of their paragraph (item boundaries are not in the text
 # layer).
@@ -86,13 +85,12 @@ LAYOUT = PdfLayout(
     }),
     header_every_page=False,
     header_lines=2,  # "FINAL" on pages 2 and 3 only: asserted exactly
-    # Lettered list markers the PDF draws as shapes (no text): reviewed against the rendered pages 53, 79-80,
-    # 106-107 and 108-109. Each list below has a drawn a), b), c)... and, in three of them, roman items that
-    # ARE text under one of the letters; without the letters the last items landed in the wrong unit
-    # (8.17 f) after e) iv.; 17.4 b); 17.6 b)-d)). Every other glyph-less line of the region (the whole of
-    # Guideline 2, and the lists elsewhere that stay in their paragraph's text) is only COUNTED.
+    # Reviewed against pages 39-41, 53, 66-67, 79-80, 106-107 and 108-109. In 4.64 only a. to d.
+    # under a) ii. are text. In the other lists the outer letters are drawn and the roman items are text.
     drawn_marker_lines=778,
-    drawn_lists=(("8.17.", 6), ("12.8.", 3), ("17.4.", 11), ("17.6.", 4)),
+    drawn_lists=(("4.64.", 14), ("8.17.", 6), ("10.8.", 2), ("12.8.", 3), ("17.4.", 11), ("17.6.", 4)),
+    drawn_paths={"4.64.": ("a", "a.i", "a.i.a", "a.i.b", "a.i.c", "a.ii",
+                           "b", "b.i", "b.ii", "c", "c.i", "c.ii", "c.iii", "c.iv")},
     footnote_hints=((1, "1093/20101."),),
     not_splits=frozenset({"other TF", "Annex II", "perform ex", "through ex", "ex post", "individual e", "which e", "redeem e", "with TF", "particular t", "under G", "accounts h"}),
 )
@@ -194,5 +192,7 @@ SCHEME = NumberingScheme(
     qualify_unnumbered=True,
     points=(
         PointRule("alpha_paren", r"(?P<key>[a-z])\)", "alpha"),
+        PointRule("roman_dot", r"(?P<key>[ivx]+)\.", "roman", nested_in="alpha_paren"),
+        PointRule("alpha_dot", r"(?P<key>[a-z])\.", "alpha"),
     ),
 )
