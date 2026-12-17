@@ -59,19 +59,18 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      # The budget step below runs the suite again inside check_skip_budget.py.
-      # Deselecting that script's own integration test here keeps CI to two
-      # passes instead of three - it shells out to the script, which forks a
-      # third. It still runs locally.
+      # One run, spread over the runner's cores (same ids and outcomes as a
+      # serial run). Its output is saved so the skip budget reads the summary
+      # line from it instead of running the whole suite a second time.
       - name: Run test suite
         if: steps.changes.outputs.docs_only != 'true'
-        run: >-
-          python -m pytest tests/ sources/ common/ -v
-          --deselect tests/test_skip_budget.py::test_script_runs_clean_on_this_tree
+        run: |
+          set -o pipefail
+          python -m pytest tests/ sources/ common/ -n auto -q -rfE 2>&1 | tee pytest-output.txt
 
       - name: Check skip budget
         if: steps.changes.outputs.docs_only != 'true'
-        run: python scripts/check_skip_budget.py
+        run: python scripts/check_skip_budget.py --from pytest-output.txt
 
       - name: Check AGENTS.md is generated from CLAUDE.md
         run: python3 scripts/gen-agents.py --check

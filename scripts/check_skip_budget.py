@@ -13,6 +13,9 @@ with network tests deselected via pytest.ini's `addopts`. Re-measure with:
 
     .venv/bin/python -m pytest tests/ sources/ common/ -q
 
+In CI the suite runs once and its output is passed in with
+`--from FILE`, so the suite is not run a second time.
+
 Exit codes: 0 = skip count is at or under budget, 1 = over budget or the
 suite itself reported failures/errors, 2 = could not parse a pytest
 summary line at all (usage/collection error).
@@ -97,6 +100,25 @@ def check_budget(counts: dict[str, int], budget: int) -> tuple[bool, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    # `--from FILE` reads the summary from a pytest run already saved to FILE
+    # (CI runs the suite once and pipes it here) instead of re-running it.
+    if len(argv) == 2 and argv[0] == "--from":
+        output = Path(argv[1]).read_text(encoding="utf-8")
+    else:
+        output = _run_suite()
+
+    counts = parse_summary(output)
+    if counts is None:
+        print("check_skip_budget: could not parse a pytest summary line", file=sys.stderr)
+        return 2
+
+    ok, message = check_budget(counts, SKIP_BUDGET)
+    print(f"check_skip_budget: {message}")
+    return 0 if ok else 1
+
+
+def _run_suite() -> str:
     # --ignore excludes this script's own test file: it shells out to this
     # same script (see tests/test_skip_budget.py), so including it here
     # would recursively refork the whole suite.
@@ -114,15 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     output = result.stdout + result.stderr
     print(output)
-
-    counts = parse_summary(output)
-    if counts is None:
-        print("check_skip_budget: could not parse a pytest summary line", file=sys.stderr)
-        return 2
-
-    ok, message = check_budget(counts, SKIP_BUDGET)
-    print(f"check_skip_budget: {message}")
-    return 0 if ok else 1
+    return output
 
 
 if __name__ == "__main__":
