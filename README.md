@@ -1,56 +1,121 @@
 # lex-parser
 
-Five source families behind one gateway: EU legislation (EUR-Lex), UK
-legislation (legislation.gov.uk), the FCA Handbook (FCA's own API),
-Swedish law (a mirrored third-party corpus), and regulator guidance
-(EBA, ESMA, FCA and JMLSG, read from PDFs you fetch yourself) — plus an
-MCP server so an agent can query all of them without shelling out to
-the CLI.
+lex-parser is Python code that turns legislation and regulatory
+guidance into structured JSON, broken down to the level you would cite
+(article, paragraph, point; UK regulation or section; guidance
+paragraph). It covers EU legislation, UK legislation, the FCA Handbook,
+Swedish law, and guidance from the EBA, ESMA, the FCA and JMLSG. All of
+them land in one shared JSON shape, and one command-line interface (the
+gateway) and one MCP server query across all of them.
 
-- **EU and UK legislation → structured JSON.** Point it at an EU
-  regulation (from [EUR-Lex](https://eur-lex.europa.eu/)) or a UK
-  statutory instrument or Act (from
-  [legislation.gov.uk](https://www.legislation.gov.uk/)), and get back
-  clean, citation-accurate JSON — broken down to
-  article/paragraph/lettered-sub-point (or UK regulation/section)
-  level, not one big text blob. Both jurisdictions land in the same
-  shared shape.
-- **The FCA Handbook, via the FCA's own API.** A client for the
-  Handbook API: look up a rule by citation (e.g. "COBS 4.12A.1"),
-  search the chapters you have cached, or verify a citation or quote
-  before treating it as fact. Get an API key, put it in `.env`, and you
-  can look up and cache any part of the Handbook (see
-  [`sources/fca/README.md`](sources/fca/README.md)). FCA guidance PDFs
-  (FG/PS/CP) are a separate source, listed below.
-- **Swedish law, via a mirrored third-party corpus.** Sweden publishes
-  no machine-readable structure, so `sources/se/` mirrors and
-  cross-checks a corpus built by [lagen.nu](https://lagen.nu/) — see
-  the Sweden section below before relying on it.
-- **Regulator guidance, from PDFs.** EBA and ESMA guidelines and
-  opinions, FCA non-Handbook guidance (FG/PS/CP) and JMLSG guidance
-  are parsed into the same shape, with each unit checked against the
-  PDF's own text. The FCA and JMLSG PDFs are not included, because
-  their publishers' terms do not allow redistribution: you fetch them
-  yourself. See [`sources/eba/README.md`](sources/eba/README.md),
-  [`sources/esma/README.md`](sources/esma/README.md),
-  [`sources/fca_guidance/README.md`](sources/fca_guidance/README.md)
-  and [`sources/jmlsg/README.md`](sources/jmlsg/README.md).
+You run it from the command line on your own machine. It has no app or
+web interface, and it contains no law apart from small samples used for
+testing.
 
-Full corpora aren't committed; small test fixtures are
-(`output/` and `source_documents/` are gitignored, deliberately — see
-"Sources and acknowledgements" below). You fetch or mirror the legal
-text yourself.
+## Why
 
-Why this exists: legislation and regulator rules are published as
-messy HTML/XML/PDF that no two sources structure the same way. This
-project does the (surprisingly hard) work of turning that into
-something an agent, a script, or a lawyer's tooling can actually
-query, with each parse checked against the real published text.
+Legislation and guidance are published as long narrative documents in
+HTML, XML or PDF, and no two publishers structure them the same way. An
+AI agent reading them directly has to hold whole documents in its
+context and find the right provision itself, which is slow, uses a lot
+of tokens and is easy to get wrong: a missed sub-paragraph, a misread
+cross-reference, a citation from memory that doesn't exist.
+
+lex-parser does that work once, ahead of time, and checks it:
+
+- **Structured, citation-level data.** Every provision is its own JSON
+  record with a stable id and the label you would cite (`Article
+  5(1)(a)`, `regulation 5(1)(a)`, `section 21(2)`). An agent asks for
+  the provision it needs instead of reading the whole document.
+- **One shape for every source.** EU, UK, FCA, Swedish law and
+  guidance all come back the same way, so one set of code or one agent
+  prompt works across all of them.
+- **Search across everything.** Full-text `search` across every
+  source you have ingested at once, `define` for exact glossary
+  lookups, with defined terms tagged where they are used.
+- **Citation and quote checking.** `validate` confirms a citation exists
+  and a quote really appears in it before an agent states it as fact,
+  which catches invented or misremembered provisions.
+- **Checked against the published text.** Each parse is checked for
+  invented and dropped content, and for counts against the source's own
+  totals where it declares them (see "How it's checked").
+- **Provenance.** UK output records its source URL and dates.
+  Guidance output records where and when the PDF was fetched, its
+  checksum and its publisher's licence. Swedish output carries an
+  authority block stating it is a non-official source.
+- **Local and agent-ready.** It all runs on your machine against your
+  own copies, from the command line or as an MCP server any agent can
+  call.
+
+## How it works
+
+You get the legal text you need, run it through the parser to turn it
+into structured JSON, and then query that JSON from the command line or
+from an AI agent over MCP. Each parse is checked against the published
+text before it is written.
+
+How you get the text depends on the source:
+
+- **EU legislation:** run `ingest` with a reference, such as
+  `"Regulation (EU) 2023/1114"`, a CELEX number or a EUR-Lex URL. It
+  fetches the text from [EUR-Lex](https://eur-lex.europa.eu/) using a
+  real browser (Playwright), because EUR-Lex blocks plain scripted
+  requests.
+- **UK legislation:** run `ingest` with a legislation.gov.uk reference
+  or URL, such as `uksi/2017/752`. It fetches the XML from
+  [legislation.gov.uk](https://www.legislation.gov.uk/).
+- **FCA Handbook:** get a free API key from the FCA
+  ([handbook.fca.org.uk/handbook-api](https://handbook.fca.org.uk/handbook-api)),
+  put it in `.env`, then run the fetch command for the chapters you
+  need (see [`sources/fca/README.md`](sources/fca/README.md)).
+- **EBA, ESMA and FCA guidance:** run the guidance ingest command with
+  the document's reference, such as `EBA/GL/2022/15`. It fetches the
+  PDF from the publisher. Only the documents listed in each source's
+  README work, because each one has its own hand-built parsing scheme;
+  adding a new document means writing one.
+- **JMLSG guidance:** download the PDFs yourself in a browser (the
+  JMLSG site blocks scripted downloads) and place them as described in
+  [`sources/jmlsg/README.md`](sources/jmlsg/README.md).
+- **Swedish law:** run the two download commands in
+  [`sources/se/README.md`](sources/se/README.md) to mirror the
+  [lagen.nu](https://lagen.nu/) corpus, then convert it.
+
+Whatever you download stays under its publisher's terms. FCA and JMLSG
+guidance in particular may not be redistributed (see "Licence of the
+data" below).
+
+[`ONBOARDING.md`](ONBOARDING.md) sets out every step in order, starting
+with the dependencies and how to install them. If you use an AI coding
+agent such as Claude Code or Codex, you can point it at that file and
+ask it to do the steps for you, for example "follow ONBOARDING.md, then
+get and parse MiCA and the UK Money Laundering Regulations".
+
+**Languages.** EU legislation and EBA and ESMA guidance are fetched in
+English only. UK, FCA and JMLSG material is published only in English.
+Swedish law is in Swedish and is not translated.
+
+## Install
+
+Full prerequisites, including Homebrew on macOS: [`ONBOARDING.md`](ONBOARDING.md).
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/playwright install chromium    # needed to fetch EU legislation
+```
+
+Poppler (`pdftotext`, `pdftohtml`) is needed to read guidance PDFs:
+`sudo apt-get install poppler-utils` on Debian or Ubuntu, `brew install
+poppler` on macOS. The FCA guidance tests need poppler 26 or later
+(older releases read some FCA pages differently); Ubuntu's package may
+be too old, in which case install it from conda-forge.
+
+For the FCA Handbook, copy `.env.example` to `.env` and set
+`FCA_HANDBOOK_API_TOKEN`.
 
 ## Gateway: one interface over everything
 
-One reference in, one citation out, one place to look — no matter
-which of the five source families actually answers.
+The gateway takes a reference, works out which source it belongs to,
+and answers from whatever you have already ingested.
 
 ```bash
 .venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"      # source auto-detected
@@ -99,40 +164,18 @@ Or run the server directly:
 Full setup (Claude Code `.mcp.json`, Codex `config.toml`, env vars to
 expose `ingest`): [`gateway/README.md`](gateway/README.md#mcp).
 
-## Quick start
+## Per-source commands
+
+The gateway's `ingest` calls these; they also work on their own.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python scripts/ingest_cli.py "Regulation (EU) 2023/1114"                  # EU
+.venv/bin/python scripts/ingest_uk_cli.py https://www.legislation.gov.uk/uksi/2017/752  # UK
+.venv/bin/python sources/fca/scripts/lookup.py "COBS 4.12A.1"                       # FCA Handbook
+.venv/bin/python scripts/ingest_guidance.py "EBA/GL/2022/15"                         # guidance, with a check report
 ```
 
-Poppler (`pdftotext`, `pdftohtml`) is needed to read the FCA and JMLSG
-guidance PDFs: `sudo apt-get install poppler-utils` on Debian or Ubuntu,
-`brew install poppler` on macOS. The FCA guidance tests need poppler 26 or
-later (older releases read some FCA pages differently); Ubuntu's package
-may be too old, in which case install it from conda-forge.
-
-**EU legislation** (needs a real browser, driven by Playwright, to clear EUR-Lex's bot check):
-
-```bash
-.venv/bin/playwright install chromium
-.venv/bin/python scripts/ingest_cli.py "Regulation (EU) 2023/1114"   # MiCA — or any CELEX number / EUR-Lex URL
-```
-
-**UK legislation** (no browser needed):
-
-```bash
-.venv/bin/python scripts/ingest_uk_cli.py https://www.legislation.gov.uk/uksi/2017/752
-```
-
-Both write structured JSON to `output/` and print the path.
-
-**FCA Handbook** (needs `FCA_HANDBOOK_API_TOKEN` in `.env` — copy
-`.env.example`, get a token from
-[handbook.fca.org.uk/handbook-api](https://handbook.fca.org.uk/handbook-api)):
-
-```bash
-.venv/bin/python sources/fca/scripts/lookup.py "COBS 4.12A.1"
-```
+Each writes structured JSON to `output/` and prints the path.
 
 ## What you get
 
@@ -233,9 +276,9 @@ claude mcp add --transport http lagen-nu https://lagen.nu/mcp
 Read-only, no key, no registration. The same third-party caveats apply — it is
 a research aid, not an authority.
 
-## Older per-source entry points
+## Older query entry points
 
-The gateway above is the recommended path in; these still work.
+The gateway is the recommended way to query; these still work.
 
 ```bash
 .venv/bin/python -m common.query define crypto-asset                 # exact glossary lookup
