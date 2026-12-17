@@ -9,6 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the publish check reads every commit in the push or PR
+
+      # Public repo: block licensed PDFs, downloaded law, parsed output, .env
+      # files and secrets in any commit being added, not just the final tree.
+      - name: Check nothing unpublishable is committed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            python3 scripts/check_publishable.py HEAD
+          else
+            python3 scripts/check_publishable.py "$BASE..HEAD"
+          fi
 
       - uses: actions/setup-python@v5
         with:

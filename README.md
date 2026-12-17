@@ -233,9 +233,11 @@ text. That is evidence the approach generalises, not proof it handles
 every document; see [`docs/architecture.md`](docs/architecture.md) for
 known limitations and what is out of scope.
 
-The default FCA Handbook crawl scope is COBS 4 and all of CASS. Widen
-it in `sources/fca/scope.py`, or crawl any other chapter or sourcebook;
-see [`sources/fca/README.md`](sources/fca/README.md).
+With an API key you can fetch any chapter or sourcebook of the FCA
+Handbook (`sources/fca/scripts/ingest.py <chapter>`, such as `cobs4`).
+Running `sources/fca/scripts/sync.py` with no arguments fetches a small
+starter set, COBS 4 and CASS, which you can change in
+`sources/fca/scope.py`. See [`sources/fca/README.md`](sources/fca/README.md).
 
 ## Sweden (third-party corpus)
 

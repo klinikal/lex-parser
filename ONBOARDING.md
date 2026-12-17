@@ -99,8 +99,8 @@ and have the user put the key in `FCA_HANDBOOK_API_TOKEN` themselves. An
 agent should not ask for the key to be pasted into the chat. Then:
 
 ```bash
-.venv/bin/python sources/fca/scripts/ingest.py cobs4    # one chapter
-.venv/bin/python sources/fca/scripts/sync.py            # default scope: COBS 4 and all of CASS
+.venv/bin/python sources/fca/scripts/ingest.py cobs4    # any one chapter: cobs4, prin2, sysc6 ...
+.venv/bin/python sources/fca/scripts/sync.py            # a starter set (COBS 4 and CASS), set in sources/fca/scope.py
 ```
 
 **EBA, ESMA and FCA guidance** (fetched from the publisher):
