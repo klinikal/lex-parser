@@ -427,3 +427,15 @@ citation, URL or document that broke.
   why it is mirrored rather than parsed, the third-party/authority
   caveats in full, the PDF cross-check and what a clean run does and
   does not prove.
+
+## Disclaimer
+
+lex-parser is software, not legal advice. Nothing it produces is legal
+advice or should be relied on as such. Its output is machine-derived
+from published texts and may be incomplete, out of date or wrong, and
+the checks described above do not guarantee otherwise. You use it
+entirely at your own risk. Always confirm anything that matters against
+the authentic text from its publisher, and take professional advice
+where you need it. The code is provided "as is", without warranty of
+any kind, and the authors accept no liability for any loss arising from
+its use; see [LICENSE.md](LICENSE.md).
