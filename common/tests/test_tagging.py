@@ -71,16 +71,20 @@ def test_plural_usage_matches_singular_definition():
     assert [(u.term, u.citation_id) for u in uses] == [("payment service", "001.point_1")]
 
 
-def test_stem_collision_keeps_both_definitions():
-    idx = _build_stem_index([_d("service", "A.1"), _d("services", "B.2")])
-    uses = _find_usages("a service", idx, None)
-    assert [(u.term, u.citation_id) for u in uses] == [("service", "A.1"), ("services", "B.2")]
+def test_same_stem_variants_yield_one_tag_citing_last_definition():
+    # company/Company/companies share a stem tuple: one tag, last definition (as main).
+    idx = _build_stem_index(
+        [_d("company", "A.1"), _d("Company", "B.2"), _d("companies", "C.3")]
+    )
+    uses = _find_usages("the company and its companies", idx, None)
+    assert [(u.term, u.citation_id) for u in uses] == [("companies", "C.3")]
 
 
-def test_collision_self_exclusion_only_drops_own_definition():
-    idx = _build_stem_index([_d("service", "A.1"), _d("services", "B.2")])
-    uses = _find_usages("a service", idx, "A.1")
-    assert [u.citation_id for u in uses] == ["B.2"]
+def test_same_term_at_two_sites_yields_one_tag_citing_last_site():
+    idx = _build_stem_index([_d("relevant person", "P1.s2"), _d("relevant person", "P3.s9")])
+    uses = _find_usages("a relevant person", idx, None)
+    assert [(u.term, u.citation_id) for u in uses] == [("relevant person", "P3.s9")]
+    assert _find_usages("relevant person", idx, "P3.s9") == []
 
 
 def test_alias_repeating_term_is_not_duplicated():
@@ -88,24 +92,31 @@ def test_alias_repeating_term_is_not_duplicated():
     assert len(_find_usages("a licence", idx, None)) == 1
 
 
-def test_same_term_at_two_sites_yields_one_tag_citing_last_site():
-    # Acts redefine a term per Part; origin/main's overwrite kept the last site.
-    idx = _build_stem_index([_d("relevant person", "P1.s2"), _d("relevant person", "P3.s9")])
-    uses = _find_usages("a relevant person", idx, None)
-    assert [(u.term, u.citation_id) for u in uses] == [("relevant person", "P3.s9")]
-
-
-def test_same_term_self_exclusion_applies_to_chosen_citation_only():
-    idx = _build_stem_index([_d("relevant person", "P1.s2"), _d("relevant person", "P3.s9")])
-    # inside the first (superseded) site: main still tagged, citing the last site
-    assert [u.citation_id for u in _find_usages("relevant person", idx, "P1.s2")] == ["P3.s9"]
-    # inside the chosen site: skipped, as on main
-    assert _find_usages("relevant person", idx, "P3.s9") == []
-
-
-def test_distinct_same_stem_terms_each_keep_their_last_site():
+def test_numbered_terms_each_tag_only_their_own_expression():
     idx = _build_stem_index(
-        [_d("service", "A.1"), _d("services", "B.2"), _d("service", "C.3")]
+        [
+            _d("scope 1 DLT GHG emissions", "S1"),
+            _d("scope 2 DLT GHG emissions", "S2"),
+            _d("scope 3 DLT GHG emissions", "S3"),
+        ]
     )
-    uses = _find_usages("a service", idx, None)
-    assert [(u.term, u.citation_id) for u in uses] == [("service", "C.3"), ("services", "B.2")]
+    text = "scope 1 DLT GHG emissions, scope 2 DLT GHG emissions and scope 3 DLT GHG emissions"
+    uses = _find_usages(text, idx, None)
+    assert [(u.term, u.citation_id) for u in uses] == [
+        ("scope 1 DLT GHG emissions", "S1"),
+        ("scope 2 DLT GHG emissions", "S2"),
+        ("scope 3 DLT GHG emissions", "S3"),
+    ]
+    only2 = _find_usages("report scope 2 DLT GHG emissions", idx, None)
+    assert [u.citation_id for u in only2] == ["S2"]
+
+
+def test_a1_definition_does_not_tag_the_article_a():
+    idx = _build_stem_index([_d("A1", "X.1")])
+    assert _find_usages("a person under a duty of care", idx, None) == []
+    assert [u.citation_id for u in _find_usages("amount A1 applies", idx, None)] == ["X.1"]
+
+
+def test_digit_tokens_are_not_suffix_stripped():
+    assert _stem("1990s") == "1990s"
+    assert _stem("A1") == "a1"

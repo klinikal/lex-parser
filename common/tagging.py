@@ -16,7 +16,10 @@ from dataclasses import replace
 
 from common.schema import TermUse
 
-_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z\-]*")
+# Digits are part of a token ("1", "A1", "2023", "1990s"): "scope 1 emissions"
+# and "scope 2 emissions" must not collapse to the same words, nor "A1" to "a".
+# A token starts with a letter or digit and may continue with either or a hyphen.
+_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*")
 
 
 def _stem(word):
@@ -34,6 +37,10 @@ def _stem(word):
     agrees with its singular without touching the singular's final "e".
     """
     w = word.lower()
+    if any(c.isdigit() for c in w):
+        # digit-bearing tokens ("A1", "1990s", "2nd") are identifiers, not
+        # inflected words: compared as written (lower-cased), never suffix-stripped.
+        return w
     if w.endswith("ies") and len(w) > 4:
         return w[:-3] + "y"
     if w.endswith("ing") and len(w) > 5:
@@ -52,20 +59,17 @@ def _tokenize(text):
 
 
 def _build_stem_index(definitions):
-    """(stemmed word tuple) -> list of (canonical_term, citation_id, word_count)
+    """(stemmed word tuple) -> (canonical_term, citation_id, word_count)
 
-    Several definitions can share a stem tuple. Two cases, treated differently:
-
-    * Different terms (a term and its plural defined separately, e.g.
-      "service" and "services"): all are kept, in definition order, and a
-      usage is tagged with each.
-    * The same term text defined at several sites (UK Acts redefine a term
-      per Part): ONE entry per distinct term text, citing the LAST definition
-      in iteration order (what a plain overwrite gives, and what origin/main
-      did). Tagging every site would multiply tags without adding meaning;
-      glossary/define still preserve every site.
-
-    An alias repeating its own term is not a collision.
+    ONE entry per stem tuple; when several definitions share it the LAST one
+    in iteration order wins (a plain overwrite, as on origin/main). This is
+    deliberate. Tokens keep their digits, so "scope 1 X" and "scope 2 X" are
+    different stem tuples and never collide. What still shares a stem tuple
+    is the same expression written as a case or plural variant
+    (company/Company/companies, defined at several sites or Parts), and one
+    tag per usage is the correct answer for those: tagging every variant only
+    multiplies tags without adding meaning. The glossary (define) still keeps
+    every definition site; only usage tagging picks one.
     """
     index = {}
     for d in definitions:
@@ -74,17 +78,13 @@ def _build_stem_index(definitions):
             if not words:
                 continue
             stemmed = tuple(_stem(w) for w in words)
-            # keyed by canonical term text (case as stored); re-assignment
-            # keeps the first insertion position but takes the last citation.
-            index.setdefault(stemmed, {})[d.term] = (d.term, d.citation_id, len(words))
-    return {k: list(v.values()) for k, v in index.items()}
+            index[stemmed] = (d.term, d.citation_id, len(words))
+    return index
 
 
 def _find_usages(text, stem_index, exclude_citation):
     """Deduplicated list of TermUse for every defined term found in `text`,
-    excluding a term's own defining point (no self-reference: an index entry
-    whose chosen citation is `exclude_citation` is skipped, others at the same
-    stem still tag). Longest match
+    excluding a term's own defining point (no self-reference). Longest match
     wins at each token position, so a longer term isn't also reported via one
     of its own sub-phrases matching a shorter term.
     """
@@ -92,7 +92,7 @@ def _find_usages(text, stem_index, exclude_citation):
         return []
     tokens = _tokenize(text)
     stems = [_stem(t) for t in tokens]
-    max_len = max(e[2] for v in stem_index.values() for e in v)
+    max_len = max(v[2] for v in stem_index.values())
     seen = {}
     i = 0
     while i < len(stems):
@@ -100,9 +100,9 @@ def _find_usages(text, stem_index, exclude_citation):
         for length in range(min(max_len, len(stems) - i), 0, -1):
             window = tuple(stems[i : i + length])
             if window in stem_index:
-                for term, citation_id, _ in stem_index[window]:
-                    if citation_id != exclude_citation:
-                        seen[(term, citation_id)] = True
+                term, citation_id, _ = stem_index[window]
+                if citation_id != exclude_citation:
+                    seen[(term, citation_id)] = True
                 matched_len = length
                 break
         i += matched_len if matched_len else 1
