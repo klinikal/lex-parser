@@ -24,7 +24,7 @@ date-like URL segment is refused for the same reason.
 
 import re
 from datetime import date as _date
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 BASE = "https://www.legislation.gov.uk"
 _ALLOWED_HOSTS = {"legislation.gov.uk", "www.legislation.gov.uk"}
@@ -83,18 +83,15 @@ _FRAGMENT_WORDS = {
 _ARG_RE = re.compile(r"\d{1,4}[A-Za-z]{0,2}|[A-Za-z]")
 
 
-def _path_date(reference: str, tail: str) -> str | None:
+def _path_date(reference: str, path: str) -> str | None:
     """Validate what follows the type/year/number id; return its date, if any.
 
     Fails closed: only `[fragment] [YYYY-MM-DD] [data.xml]` is accepted, where
     a fragment is a known word with arguments (regulation/5/1, schedule/1).
     Anything else — a version word (enacted, made, prospective), a malformed
-    or second date, or a query string — would otherwise be discarded and the
-    current text recorded as if it were what the caller asked for.
+    or second date — would otherwise be discarded and the current text
+    recorded as if it were what the caller asked for.
     """
-    path, _, rest = tail.partition("#")[0].partition("?")
-    if rest:
-        raise UnresolvableReference(f"{reference!r}: query strings are not supported ({rest!r})")
     segments = [s for s in path.split("/") if s]
     found = None
     after_fragment = False
@@ -131,13 +128,7 @@ def resolve(reference: str, date: str | None = None) -> tuple[str, str]:
         raise UnresolvableReference("empty reference")
 
     ref = reference.strip()
-    if "eur-lex.europa.eu" in ref.lower():
-        raise UnresolvableReference(
-            f"{reference!r} is a EUR-Lex reference — use sources.eu.resolve instead"
-        )
-
     bare_match = _BARE_ID_RE.match(ref)
-    ref_date = None
     if bare_match:
         match = bare_match
         ref_date = match.group("date")
@@ -150,32 +141,44 @@ def resolve(reference: str, date: str | None = None) -> tuple[str, str]:
         # document.
         if ref.startswith("//"):
             candidate = f"https:{ref}"
-        elif "://" in ref:
+        elif re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", ref):
             candidate = ref
         else:
             candidate = f"https://{ref}"
 
-        parsed = urlparse(candidate)
-        host = (parsed.hostname or "").lower()
+        try:
+            parsed = urlsplit(candidate)
+            host = parsed.hostname
+            _ = parsed.port  # Invalid ports raise only when accessed.
+        except ValueError:
+            raise UnresolvableReference(f"{reference!r} is a malformed URL") from None
+        if host == "eur-lex.europa.eu":
+            raise UnresolvableReference(
+                f"{reference!r} is a EUR-Lex reference — use sources.eu.resolve instead"
+            )
         if parsed.scheme.lower() not in ("http", "https") or host not in _ALLOWED_HOSTS:
             raise UnresolvableReference(
                 f"{reference!r} is not a legislation.gov.uk URL"
             )
 
-        match = _REF_RE.search(candidate)
+        # Other parameters could request a different version of the text.
+        if parsed.query not in ("", "view=plain"):
+            raise UnresolvableReference(f"{reference!r} has an unsupported query string")
+
+        match = _REF_RE.search(parsed.path)
         if not match:
             raise UnresolvableReference(
                 f"{reference!r} is not a recognised UK legislation reference "
                 "(expected e.g. 'uksi/2017/752' or a legislation.gov.uk URL)"
             )
 
+        ref_date = _path_date(reference, parsed.path[match.end():])
+
     doc_type = match.group("type").lower()
     year = match.group("year")
     number = match.group("number")
 
     slug = f"{doc_type}-{year}-{number}"
-    if not bare_match:
-        ref_date = _path_date(reference, candidate[match.end():])
     if ref_date and date and ref_date != date:
         raise UnresolvableReference(
             f"{reference!r} names {ref_date} but date={date!r} was also given"

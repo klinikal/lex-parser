@@ -240,9 +240,13 @@ def test_get_and_validate_still_find_the_closing_words(tree):
     from gateway import verbs
 
     got = verbs.get(DOC, provision="regulation 4(3)", source="uk")
-    assert [u["id"] for u in got["provisions"]] == ["regulation-4-3", "regulation-4-3-closing"]
+    assert [u["id"] for u in got["provisions"]] == [
+        "regulation-4-3", "regulation-4-3-a", "regulation-4-3-b", "regulation-4-3-closing",
+    ]
+    assert verbs.get(DOC, provision="regulation-4-3", source="uk") == got
     checked = verbs.validate(DOC, quote="the person must give notice.", provision="regulation 4(3)", source="uk")
     assert checked["result"]["exists"] and checked["result"]["quote_found"]
+    assert checked["provisions"][0]["id"] == "regulation-4-3-closing"
 
 
 def test_empty_lead_in_keeps_an_empty_parent_unit_then_points_then_closing(tree):
@@ -284,6 +288,8 @@ def test_a_real_id_equal_to_a_closing_id_is_never_duplicated(monkeypatch):
     words = Counter(w for u in units for w in u["text"].split())
     assert words == Counter("Lead— x; end words. a real paragraph another real paragraph".split())
 
+    parent = verbs.get(DOC, provision="regulation-1", source="uk")
+    assert [u["id"] for u in parent["provisions"]] == ["regulation-1", "regulation-1-a", "regulation-1-closing-3"]
     got = verbs.get(DOC, provision="regulation-1-closing-3", source="uk")
     assert [u["text"] for u in got["provisions"]] == ["end words."]
     found = verbs.search(["end words"], source="uk")

@@ -11,7 +11,7 @@ import json
 import re
 
 from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
-from gateway.schema import provision
+from gateway.schema import mark_descendants, provision
 from sources.eu.resolve import UnresolvableReference
 from sources.eu.resolve import resolve as eu_resolve
 
@@ -125,11 +125,13 @@ def _add_node(node, children, document_id, url, out, taken, owners):
     out.append(provision(NAME, document_id, nid, label, text, url))
     owners[nid + ".text"] = nid
     owners[nid + ".trailing_text"] = nid
+    start = len(out)
     _add_points(children, document_id, url, out, taken, owners)
     if children and node.get("trailing_text"):
         closing = _closing_id(nid, taken)
         out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
         owners[nid + ".trailing_text"] = closing
+    mark_descendants(out, start, node)
 
 
 def _add_points(points, document_id, url, out, taken, owners):
@@ -151,6 +153,7 @@ def _build(data, document_id, url):
         out.append(provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url))
         owners[recital["id"] + ".text"] = owners[recital["id"] + ".trailing_text"] = recital["id"]
     for article in data.get("articles", []):
+        start = len(out)
         aid = article.get("id", "?")
         label = article.get("label") or aid
         # The heading ("Subject matter") is statute text with no paragraph to
@@ -164,6 +167,7 @@ def _build(data, document_id, url):
         if article.get("trailing_text"):
             unit_id = owners[aid + ".trailing_text"] = _closing_id(aid, taken)
             out.append(provision(NAME, document_id, unit_id, label, article["trailing_text"], url))
+        mark_descendants(out, start, article)
     for annex in data.get("annexes", []):
         xid = annex["id"]
         annex_label = annex.get("label") or xid

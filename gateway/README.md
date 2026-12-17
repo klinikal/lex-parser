@@ -198,8 +198,13 @@ exact bug this verb exists to prevent:
   them into the same signal would hide real failures (`sources/fca/lookup.py`
   follows the same rule).
 
-**Name the provision, or you are checking the whole document.** Only
-FCA references carry a provision on their own — `"COBS 4.12A.1"`
+A successful quote check returns the first matching unit in reading order.
+An omitted quote checks existence only. An empty or whitespace-only quote
+returns an error. A failed match can still return the first unit of the
+requested scope. Always check `quote_found` before using it as evidence.
+
+**Name the provision, or you are checking the whole document.** FCA and
+supported guidance references can carry a provision on their own — `"COBS 4.12A.1"`
 resolves to a document *plus* that exact provision. EU and UK
 references (`"mica"`, `"uksi/2017/752"`) name a document only, so add
 `--provision`, which accepts either the citation id or the printed
@@ -395,9 +400,10 @@ deletes the title units and asserts the check reports them.
 **Not checked:** order of units (tests cover it on hand-built data); text served
 twice; a field whose words sit inside a longer unit of the right id.
 
-Consequences: `get` by label for a paragraph with closing words returns two
-units (the lead-in and the `-closing` unit; the points have their own
-labels). A `validate` quote that runs from the lead-in into the closing words
+EU and UK article, paragraph and point lookups by ID or label include their
+descendants in reading order. The optional `ancestor_refs` field records the
+IDs and printed labels of enclosing nodes. Specify the generated closing ID
+to select just the closing words. A `validate` quote that runs from the lead-in into the closing words
 does not match as one unit, because the statute text between them is the
 points. If a real id ever equals a generated `-closing` id, the generated id is
 extended (`-closing-2`, `-closing-3`, …) until it is free, so a generated id

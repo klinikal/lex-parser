@@ -38,6 +38,18 @@ def provision(source, document_id, id, label, text, url=None, **extra):
     return unit
 
 
+def mark_descendants(units, start, parent):
+    """Record actual tree membership, including generated titles and closing units.
+
+    A label can be shared by several units and real IDs can look like generated
+    IDs. Neither string prefixes nor suffixes reliably identify descendants.
+    """
+    refs = [ref for ref in (parent.get("id"), parent.get("label")) if ref]
+    if refs:
+        for unit in units[start:]:
+            unit.setdefault("ancestor_refs", []).extend(refs)
+
+
 def response(status, source=None, provisions=None, document=None, result=None, error=None, hint=None):
     """The single envelope every verb returns. Never raises, always has
     all seven keys, and `provisions` is always a list so a consumer can

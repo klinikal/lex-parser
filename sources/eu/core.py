@@ -7,7 +7,7 @@ Lettered sub-points have no native id and are handled separately in points.py.
 
 import re
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 
 from sources.eu.points import is_data_table, parse_point_table, parse_points, table_row_text
 from common.schema import QUOTE_CHARS, Article, Paragraph, Recital, clean_text
@@ -208,6 +208,35 @@ def _label_article(article):
         _label_points(paragraph.points, paragraph.label)
 
 
+def _article_tail(div, number, numbered):
+    """Only prose after the last numbered paragraph can be stored in order."""
+    remaining = iter(numbered)
+    next_para = next(remaining)
+    tail = []
+    for child in div.children:
+        if child is next_para:
+            next_para = next(remaining, None)
+            continue
+        if isinstance(child, Comment):
+            continue
+        classes = child.get("class", []) if child.name else []
+        if child.name == "p" and {"oj-ti-art", "oj-sti-art", "oj-note"}.intersection(classes):
+            continue
+        if child.name == "div" and "eli-title" in classes:
+            continue
+        text = clean_text(child) if child.name else child.strip()
+        if not text:
+            continue
+        if next_para is None and child.name == "p" and "oj-normal" in classes:
+            tail.append(text)
+            continue
+        raise ValueError(
+            f"article {number}: unsupported {child.name or 'text'} "
+            f"before {next_para['id'] if next_para else 'article end'}"
+        )
+    return " ".join(tail)
+
+
 def parse_articles(soup):
     articles = []
     for div in soup.find_all("div", class_="eli-subdivision", id=re.compile(r"^art_\d+$")):
@@ -227,14 +256,16 @@ def parse_articles(soup):
         # no real numbering of its own, rather than being wrongly adopted
         # as one of article 110's own paragraphs under a foreign citation id.
         own_prefix = f"{number:03d}."
-        paragraphs = []
-        for para_div in div.find_all("div", id=_PARAGRAPH_ID_RE, recursive=False):
-            if not para_div["id"].startswith(own_prefix):
-                continue
-            paragraphs.append(_parse_paragraph(para_div))
-
-        if not paragraphs:
+        numbered = [
+            child for child in div.find_all("div", id=_PARAGRAPH_ID_RE, recursive=False)
+            if child["id"].startswith(own_prefix)
+        ]
+        if numbered:
+            paragraphs = [_parse_paragraph(child) for child in numbered]
+            trailing_text = _article_tail(div, number, numbered)
+        else:
             paragraphs = _parse_unnumbered_article_body(div, number)
+            trailing_text = ""
 
         article = Article(
             type="article",
@@ -243,6 +274,7 @@ def parse_articles(soup):
             id=div["id"],
             title=title,
             paragraphs=paragraphs,
+            trailing_text=trailing_text,
         )
         _label_article(article)
         articles.append(article)

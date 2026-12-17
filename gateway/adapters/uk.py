@@ -18,7 +18,7 @@ import json
 import re
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import provision
+from gateway.schema import mark_descendants, provision
 from sources.uk.resolve import UnresolvableReference
 from sources.uk.resolve import resolve as uk_resolve
 
@@ -113,9 +113,11 @@ def _add_node(node, children, document_id, url, out, taken):
         out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url))
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url))
+    start = len(out)
     _add_points(children, document_id, url, out, taken)
     if node.get("trailing_text"):
         out.append(provision(NAME, document_id, _closing_id(node["id"], taken), label, node["trailing_text"], url))
+    mark_descendants(out, start, node)
 
 
 def _add_points(points, document_id, url, out, taken):
@@ -137,12 +139,14 @@ def provisions(document_id):
             provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url)
         )
     for article in data.get("articles", []):
+        start = len(out)
         for paragraph in article.get("paragraphs", []):
             _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken)
         # Prose after the article's last paragraph with no provision of its own.
         if _is_text(article.get("trailing_text")):
             label = article.get("label") or article["id"]
             out.append(provision(NAME, document_id, _closing_id(article["id"], taken), label, article["trailing_text"], url))
+        mark_descendants(out, start, article)
     for annex in data.get("annexes", []):
         for n, part in enumerate(annex.get("parts", []), 1):
             _add_points(part.get("items", []), document_id, url, out, taken)

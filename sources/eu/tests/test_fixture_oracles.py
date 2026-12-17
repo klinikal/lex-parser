@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from sources.eu.core import load, parse_articles
 from sources.eu.export import to_json
 
 
@@ -44,3 +45,18 @@ def test_fixture_oracle(name):
     expected = json.loads(expected_path.read_text(encoding="utf-8"))
 
     assert to_json(FIXTURES / f"{name}.html") == expected
+
+
+def test_closing_prose_outside_numbered_paragraph_belongs_to_article():
+    soup = load(FIXTURES / "trailing_text.html")
+    article = soup.find(id="art_32")
+    paragraph = soup.find(id="032.004")
+    original, = parse_articles(soup)
+    # Move the real closing sentence one level out, keeping the words in order.
+    article.append(paragraph.find_all("p", recursive=False)[-1].extract())
+
+    parsed, = parse_articles(soup)
+    assert parsed.trailing_text == original.paragraphs[0].trailing_text != ""
+    assert parsed.paragraphs[0].trailing_text == ""
+    assert parsed.paragraphs[0].text == original.paragraphs[0].text
+    assert parsed.paragraphs[0].points == original.paragraphs[0].points

@@ -93,10 +93,9 @@ def test_a_table_row_merged_in_the_structure_tree_is_reported_by_the_text_positi
         del rows[1]
 
     pdf = corrupted(tmp_path, edit_tree=merge_first_two_rows)
-    body = extract_body(pdf, DOC.layout)
+    data, body = build(pdf, DOC)
     assert body.table_problems and "text positions give" in body.table_problems[0]
-    data, gate_body = build(pdf, DOC)
-    out = check_guidance_document(gate_body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
+    out = check_guidance_document(body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
     assert any(p.startswith("table:") for p in out)
 
 
@@ -125,10 +124,9 @@ def test_two_cells_swapped_in_the_structure_tree_are_reported(tmp_path):
         cells[0], cells[1] = cells[1], cells[0]
 
     pdf = corrupted(tmp_path, edit_tree=swap_cells)
-    body = extract_body(pdf, DOC.layout)
+    data, body = build(pdf, DOC)
     assert any("cells swapped" in p for p in body.table_problems), body.table_problems
-    data, gate_body = build(pdf, DOC)
-    out = check_guidance_document(gate_body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
+    out = check_guidance_document(body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
     assert any(p.startswith("table:") and "cells swapped" in p for p in out)
 
 
@@ -138,10 +136,9 @@ def test_two_rows_swapped_in_the_structure_tree_are_reported(tmp_path):
         rows[1], rows[2] = rows[2], rows[1]
 
     pdf = corrupted(tmp_path, edit_tree=swap_rows)
-    body = extract_body(pdf, DOC.layout)
+    data, body = build(pdf, DOC)
     assert any("rows swapped" in p for p in body.table_problems), body.table_problems
-    data, gate_body = build(pdf, DOC)
-    out = check_guidance_document(gate_body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
+    out = check_guidance_document(body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
     assert any(p.startswith("table:") and "rows swapped" in p for p in out)
 
 
@@ -168,9 +165,8 @@ def test_the_last_row_of_one_page_swapped_with_the_first_of_the_next_is_reported
         rows[4], rows[5] = rows[5], rows[4]  # EEA (row 5) and ESFS (row 6)
 
     pdf = corrupted(tmp_path, edit_tree=swap_across_the_break)
-    body = extract_body(pdf, DOC.layout)
+    data, body = build(pdf, DOC)
     assert any("swapped across a page break" in p for p in body.table_problems), body.table_problems
-    data, gate_body = build(pdf, DOC)
-    out = check_guidance_document(gate_body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
+    out = check_guidance_document(body, data, DOC.scheme, DOC.layout, DOC.numbered_paragraphs)
     assert any(p.startswith("table:") and "across a page break" in p for p in out)
     assert not any("swapped across" in p for p in extract_body(FIXTURE, DOC.layout).table_problems)

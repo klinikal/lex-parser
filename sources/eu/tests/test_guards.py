@@ -14,7 +14,7 @@ documents, not here.
 import pytest
 from bs4 import BeautifulSoup
 
-from sources.eu.core import _parse_unnumbered_article_body, parse_recitals
+from sources.eu.core import _parse_unnumbered_article_body, parse_articles, parse_recitals
 from sources.eu.points import parse_point_table
 
 
@@ -82,3 +82,24 @@ def test_point_key_with_u201b_quote_mark():
     point = parse_point_table(table, "999.001")
     assert point.key == "15"
     assert point.text == "a quoted replacement item"
+
+
+@pytest.mark.parametrize("position, body", [
+    ("before", '<p class="oj-normal">Introduction</p>'),
+    ("between", '<p class="oj-normal">Interleaved prose</p>'),
+    ("after", "<table><tr><td>Data</td></tr></table>"),
+    ("after", "<div>Unrecognised block</div>"),
+    ("after", "Bare prose"),
+])
+def test_unmapped_body_in_numbered_article_raises(position, body):
+    soup = _soup(f"""
+        <div class="eli-subdivision" id="art_7">
+          {body if position == "before" else ""}
+          <div id="007.001"><p>1. First</p></div>
+          {body if position == "between" else ""}
+          <div id="007.002"><p>2. Second</p></div>
+          {body if position == "after" else ""}
+        </div>
+    """)
+    with pytest.raises(ValueError, match="article 7: unsupported"):
+        parse_articles(soup)
