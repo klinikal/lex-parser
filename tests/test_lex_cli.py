@@ -1,4 +1,4 @@
-"""The lex CLI — JSON on stdout, exit 0 only on status ok."""
+"""The lex CLI — JSON on stdout, exit 0 on ok, 2 on partial, 1 otherwise."""
 
 import json
 
@@ -64,3 +64,39 @@ def test_unsupported_verb_for_a_source_exits_non_zero(capsys):
     code, payload = _run(capsys, ["define", "client", "--source", "fca"])
     assert payload["status"] == "unsupported"
     assert code != 0
+
+
+def _install_partial_adapters(monkeypatch):
+    """One readable and one unreadable document: search hits + skipped."""
+    from gateway import verbs
+    from gateway.schema import provision
+
+    class Partial:
+        NAME = "partial"
+        CAPABILITIES = {"search", "define"}
+
+        @staticmethod
+        def documents():
+            return ["bad", "good"]
+
+        @staticmethod
+        def provisions(document_id):
+            if document_id == "bad":
+                raise OSError("broken document")
+            return [provision("partial", "good", "1", "Article 1", "matching text")]
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"partial": Partial})
+
+
+def test_partial_search_exits_two_warns_on_stderr_and_keeps_full_json(capsys, monkeypatch):
+    _install_partial_adapters(monkeypatch)
+    code = cli.main(["search", "matching"])
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert code == 2
+    assert payload["status"] == "partial"
+    assert set(payload) == ENVELOPE_KEYS
+    assert [hit["document_id"] for hit in payload["provisions"]] == ["good"]
+    assert payload["result"]["skipped"][0]["document_id"] == "bad"
+    assert payload["error"]
+    assert captured.err.strip() == "partial: 1 document(s) not read, see result.skipped"

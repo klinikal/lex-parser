@@ -92,3 +92,31 @@ def test_ingest_returns_the_gateway_envelope_byte_for_byte(monkeypatch):
     ]
     for name, payload, expected in _payloads(create_server(), calls):
         assert payload == expected, name
+
+
+def test_partial_envelope_passes_through_unchanged_and_is_not_an_mcp_error(monkeypatch):
+    from gateway.schema import provision
+
+    class Partial:
+        NAME = "partial"
+        CAPABILITIES = {"search", "define"}
+
+        @staticmethod
+        def documents():
+            return ["bad", "good"]
+
+        @staticmethod
+        def provisions(document_id):
+            if document_id == "bad":
+                raise OSError("broken document")
+            return [provision("partial", "good", "1", "Article 1", "matching text")]
+
+    monkeypatch.delenv("LEX_MCP_ALLOW_INGEST", raising=False)
+    monkeypatch.setattr(gateway.registry, "ADAPTERS", {"partial": Partial})
+    expected = gateway.search(["matching"])
+    assert expected["status"] == "partial"
+    # _payloads asserts isError is False for every call.
+    [(_, payload, _)] = _payloads(create_server(), [("search", {"queries": ["matching"]}, expected)])
+    assert payload == expected
+    assert [hit["document_id"] for hit in payload["provisions"]] == ["good"]
+    assert payload["result"]["skipped"]

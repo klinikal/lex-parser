@@ -77,7 +77,7 @@ misread as failures when they aren't:
   the exact `ingest` call to run.
 
 Only `status: "error"` (and, for `ingest`, `blocked`) represents an
-actual failure. Exit code is `0` only when `status` is `"ok"` (so `partial` exits non-zero).
+actual failure. Exit code is `0` for `ok`, `2` for `partial` (a degraded success: use the hits, not as exhaustive; see `result.skipped`) and `1` for everything else.
 
 ## Scope and limits
 
