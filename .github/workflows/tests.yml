@@ -24,30 +24,53 @@ jobs:
             python3 scripts/check_publishable.py "$BASE..HEAD"
           fi
 
+      # A change that touches only Markdown files (README, docs, skills) cannot
+      # break the tests (none read .md files), so it skips the ~12-minute
+      # install and test run. The checks above and the generated-copy checks
+      # below still run, and the required "test" check still reports.
+      - name: Detect a docs-only change
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          docs_only=false
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+            changed="$(git diff --name-only "$BASE" HEAD)"
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '\.md$|^LICENSE'; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs-only change: $docs_only"
+
       - uses: actions/setup-python@v5
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.14"
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs_only != 'true'
         run: pip install -r requirements.txt
 
       # sources/fca_guidance reads FCA PDFs with pdftotext and pdftohtml:
       # pypdf cannot read their inter-word spaces. ubuntu-latest ships
       # poppler-utils; installing it makes that a declared dependency, not luck.
       - name: Install poppler-utils
+        if: steps.changes.outputs.docs_only != 'true'
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      # The budget step below runs the suite again inside check_skip_budget.py.
-      # Deselecting that script's own integration test here keeps CI to two
-      # passes instead of three - it shells out to the script, which forks a
-      # third. It still runs locally.
+      # One run, spread over the runner's cores (same ids and outcomes as a
+      # serial run). Its output is saved so the skip budget reads the summary
+      # line from it instead of running the whole suite a second time.
       - name: Run test suite
-        run: >-
-          python -m pytest tests/ sources/ common/ -v
-          --deselect tests/test_skip_budget.py::test_script_runs_clean_on_this_tree
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          set -o pipefail
+          python -m pytest tests/ sources/ common/ -n auto -q -rfE 2>&1 | tee pytest-output.txt
 
       - name: Check skip budget
-        run: python scripts/check_skip_budget.py
+        if: steps.changes.outputs.docs_only != 'true'
+        run: python scripts/check_skip_budget.py --from pytest-output.txt
 
       - name: Check AGENTS.md is generated from CLAUDE.md
         run: python3 scripts/gen-agents.py --check
