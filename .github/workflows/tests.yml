@@ -53,19 +53,8 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: pip install -r requirements.txt
 
-      # sources/fca_guidance reads FCA PDFs with pdftotext and pdftohtml:
-      # pypdf cannot read their inter-word spaces. ubuntu-latest ships
-      # poppler-utils; this step makes that a declared dependency, not luck. The
-      # apt index refresh alone took ~25s, so it runs only when the image lacks
-      # the binaries.
-      - name: Install poppler-utils
-        if: steps.changes.outputs.docs_only != 'true'
-        run: |
-          if command -v pdftotext >/dev/null && command -v pdftohtml >/dev/null; then
-            pdftotext -v 2>&1 | head -1
-          else
-            sudo apt-get update && sudo apt-get install -y poppler-utils
-          fi
+      # No poppler: every test that needs it (the independent poppler word-order
+      # check, guidance ingest) is in the document tier, run locally with -m documents.
 
       # One run, spread over the runner's cores (same ids and outcomes as a
       # serial run; --dist loadfile keeps a module on one worker so its module-scoped

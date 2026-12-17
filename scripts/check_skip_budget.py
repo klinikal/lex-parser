@@ -64,7 +64,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # Lowered to 596 (-295): the whole-document checks of every non-representative document, and the per-document test
 # modules, moved to the `documents` tier and an exhaustive repeat or two to `slow` (pytest.ini; both deselected by default).
 # Deselected tests are not skips, so every licensed FCA/JMLSG document they parametrised over no longer adds one here.
-SKIP_BUDGET = 596
+# 593 (-3): the poppler-dependent guidance tests moved to the documents tier (CI no longer installs poppler); the 3 that skipped for an absent licensed PDF are now deselected instead.
+SKIP_BUDGET = 593
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
 

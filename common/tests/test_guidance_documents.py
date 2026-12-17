@@ -39,6 +39,8 @@ def test_the_gate_is_clean_and_the_registry_count_is_served(case):
     assert doc.numbered_paragraphs is None or len(numbered) == doc.numbered_paragraphs or case[0] == "jmlsg"
 
 
+# Needs poppler, which CI does not install: runs in the document tier (-m documents).
+@pytest.mark.documents
 @ids
 def test_every_served_word_is_poppler_s_in_order(case):
     check = _check("poppler", case)
@@ -362,6 +364,8 @@ def test_a_widened_moved_number_window_is_needed_not_generous(case):
         gs._BUILT[case] = saved
 
 
+# Needs poppler, which CI does not install: runs in the document tier (-m documents).
+@pytest.mark.documents
 @pytest.mark.parametrize("case", tiered(ESMA_CASES))
 def test_only_the_declared_headings_are_taken_out_of_poppler_as_a_bag_of_words(case):
     """The bag fallback ignores the order of a heading's words, so it is a declared exception
