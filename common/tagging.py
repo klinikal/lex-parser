@@ -54,11 +54,18 @@ def _tokenize(text):
 def _build_stem_index(definitions):
     """(stemmed word tuple) -> list of (canonical_term, citation_id, word_count)
 
-    Several definitions can share a stem tuple (a term and its plural defined
-    separately, or an instrument redefining a term per Part). A later one
-    must not silently replace an earlier one, so every distinct
-    (term, citation_id) is kept, in definition order, and a usage is tagged
-    with all of them. An alias repeating its own term is not a collision.
+    Several definitions can share a stem tuple. Two cases, treated differently:
+
+    * Different terms (a term and its plural defined separately, e.g.
+      "service" and "services"): all are kept, in definition order, and a
+      usage is tagged with each.
+    * The same term text defined at several sites (UK Acts redefine a term
+      per Part): ONE entry per distinct term text, citing the LAST definition
+      in iteration order (what a plain overwrite gives, and what origin/main
+      did). Tagging every site would multiply tags without adding meaning;
+      glossary/define still preserve every site.
+
+    An alias repeating its own term is not a collision.
     """
     index = {}
     for d in definitions:
@@ -67,16 +74,17 @@ def _build_stem_index(definitions):
             if not words:
                 continue
             stemmed = tuple(_stem(w) for w in words)
-            entry = (d.term, d.citation_id, len(words))
-            entries = index.setdefault(stemmed, [])
-            if entry not in entries:
-                entries.append(entry)
-    return index
+            # keyed by canonical term text (case as stored); re-assignment
+            # keeps the first insertion position but takes the last citation.
+            index.setdefault(stemmed, {})[d.term] = (d.term, d.citation_id, len(words))
+    return {k: list(v.values()) for k, v in index.items()}
 
 
 def _find_usages(text, stem_index, exclude_citation):
     """Deduplicated list of TermUse for every defined term found in `text`,
-    excluding a term's own defining point (no self-reference). Longest match
+    excluding a term's own defining point (no self-reference: an index entry
+    whose chosen citation is `exclude_citation` is skipped, others at the same
+    stem still tag). Longest match
     wins at each token position, so a longer term isn't also reported via one
     of its own sub-phrases matching a shorter term.
     """
