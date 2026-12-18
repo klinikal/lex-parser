@@ -65,12 +65,14 @@ artikel's own attributes (`bron="Stb.2026-219"`, `effect`, `inwerking`). `meta-d
 |---|---|---|
 | artikel `3:17a` (number is a string) | `Article` | `artikel 3:17a` |
 | lid | `Paragraph(number=lidnr)` | `artikel 3:17a, tweede lid` (ordinal words to twentieth, then `lid 21`; `lid 1a`) |
-| li, nested | `Point(key="b")`, `sub_points` | `…, onderdeel b` then `…, onder 1°`; dashes `gedachtestreepje n` |
-| article with no lid | one unnumbered `Paragraph` per `al`, a `lijst` attaches to the preceding one | `artikel 1:1` |
+| li, nested | `NlPoint(key="b")`, `sub_points` | letters `…, onderdeel b`; numbers `…, onder 1°` (also at the top level); deeper levels `onder`; dashes `gedachtestreepje n` (counted per list) |
+| article with no lid | one unnumbered `Paragraph` per `al`, a `lijst` attaches to the preceding one | `artikel 1:1` (the only `al`), `artikel 1, tweede alinea` (several), `artikel 1:1, onder "aanbieden"` (a definition) |
 | hoofdstuk, afdeling, § | `structure` outline (ids of articles) and served heading units | `Hoofdstuk 3.2` (selects everything beneath it) |
-| bijlage / divisie | `Annex` / `AnnexPart`; every block an ordered `Point` | `bijlage A, divisie 2.1` |
-| vervallen / nogniet | `Article.type` `vervallen` / `nog_niet_in_werking` (+ `in_force_from`); units carry `status` | |
-| noot | `[noot N]` marker in the text, text in `footnotes` and served as a unit | |
+| bijlage / divisie | `NlAnnex` / `AnnexPart`; every block an ordered `Point` | `bijlage A, divisie 2.1`, `bijlage 2, divisie, divisie 1, tweede alinea`; a single unnumbered bijlage is `bijlage` (number `""`) |
+| vervallen / nogniet | `Article.type` `vervallen` / `nog_niet_in_werking`; `ceases` = the date the repeal took effect (BWB `inwerking`), `in_force_from` = when a not-yet-in-force one starts; units carry `status` and the date | |
+| kop titel / subtitel | `title` and `subtitle` kept apart (`NlArticle`, `NlAnnex`, structure nodes); served as one unit, `title\nsubtitle` | |
+| table | `NlPoint(type="table")` | `artikel 7, tabel 1` (the caption's own number when it prints `Tabel 1.`, else counted) |
+| noot | `[noot N]` marker in the text, text in `footnotes` and served as a unit | `noot 1`; inside a bijlage `noot 1, bijlage A` (numbers restart per bijlage) |
 | plaatje | counted in `graphics_omitted`, not served | |
 
 Ids use `/` (`artikel-3:17a/lid-2/b`). Text before/between/after lists of one lid keeps source order
@@ -80,6 +82,25 @@ flattened to `" | "` cells and one row per line, as UK.
 **Always check `status` on a unit before quoting it as current law**: a `nog_niet_in_werking` article is
 in the toestand but not yet in force, a `vervallen` one is a stub ("Vervallen") kept so the number
 stays addressable.
+
+## Labels: unique, and honest about what is counted
+
+`check_nl_document` fails any label borne by two nodes (a node served in pieces, `…/closing`, and an article's
+own heading unit share their node's label by design). How that is achieved without inventing numbers:
+
+* **Definitions** (an `al` that opens with `<nadruk>term:</nadruk>`, or a keyless list item that does) are cited by the
+  term: `artikel 1:1, onder "aanbieden"`, its list `…, onderdeel a`. Dutch drafting cites a definition as
+  "onder het begrip X" / `onder "X"`; the term is read from the markup for the label only, no glossary is built.
+* **Unnumbered paragraphs** are cited by place, `tweede alinea` (ordinals to twentieth, then `alinea 21`) only
+  where an article has more than one; the number is counted, the source prints none. A list that follows an
+  `al` which follows another list is cited through that `al` (`…, onderdeel l, tweede alinea, onder 1°`).
+* **Keyless non-definition list items** are `…, ongemarkeerd onderdeel (positie n)`; **tables** `tabel n`; **dashes**
+  `gedachtestreepje n`: positions, counted within their list/scope, never printed numbers.
+* **Source collisions** (Wft 4:8 prints a lid 7 twice, Wft 1:1 an onderdeel s twice) are kept and labelled
+  `… (herhaald nummer, 2e)`.
+* **Same article number twice** (Wft 3:267d/e: repealed, then re-inserted): the one in force keeps `artikel-3:267d` /
+  `artikel 3:267d`; the other is `artikel-3:267d@2019-01-01` / `artikel 3:267d (vervallen per 2019-01-01)`, keyed by BWB's own date.
+* **Divisie numbers** come from the kop, else from BWB's path (`/Divisie_1`); a bijlage likewise (`/Bijlage_2`), none for a lone `/Bijlage`.
 
 ## Definitions: omitted
 

@@ -93,7 +93,14 @@ def _status(node):
         extra["status"] = kind
     if node.get("in_force_from"):
         extra["in_force_from"] = node["in_force_from"]
+    if node.get("ceases"):
+        extra["ceases"] = node["ceases"]
     return extra
+
+
+def _heading(node):
+    """Title, then the subtitle on its own line (the two are separate fields in the output)."""
+    return "\n".join(t for t in (node.get("title"), node.get("subtitle")) if t)
 
 
 def _build(data, document_id):
@@ -107,8 +114,8 @@ def _build(data, document_id):
     def article(art):
         extra = _status(art)
         start = len(b.out)
-        if art.get("title"):
-            b.unit("body", art["id"], art["label"], art["title"], **extra)
+        if art.get("title") or art.get("subtitle"):
+            b.unit("body", art["id"], art["label"], _heading(art), **extra)
         for paragraph in art.get("paragraphs", []):
             b.node("body", paragraph, paragraph.get("points", []), extra)
         mark_descendants(b.out, start, art)
@@ -119,8 +126,8 @@ def _build(data, document_id):
                 article(articles[item["article"]])
                 continue
             start = len(b.out)
-            if item.get("title"):
-                b.unit("body", item["id"], item["label"], item["title"], **_status(item))
+            if item.get("title") or item.get("subtitle"):
+                b.unit("body", item["id"], item["label"], _heading(item), **_status(item))
             walk(item["children"])
             mark_descendants(b.out, start, item)
 
@@ -128,8 +135,8 @@ def _build(data, document_id):
     for annex in data.get("annexes", []):
         extra = _status(annex)
         start = len(b.out)
-        if annex.get("title"):
-            b.unit("annex", annex["id"], annex["label"], annex["title"], **extra)
+        if annex.get("title") or annex.get("subtitle"):
+            b.unit("annex", annex["id"], annex["label"], _heading(annex), **extra)
         for n, part in enumerate(annex.get("parts", []), 1):
             if part.get("title"):
                 b.unit("annex", f"{annex['id']}/part{n}", part.get("label") or annex["label"], part["title"], **extra)
@@ -137,7 +144,7 @@ def _build(data, document_id):
                 b.node("annex", item, item.get("sub_points", []), extra)
         mark_descendants(b.out, start, annex)
     for note in data.get("footnotes", []):
-        b.unit("footnote", note["id"], f"noot {note['number']}", note["text"])
+        b.unit("footnote", note["id"], note.get("label") or f"noot {note['number']}", note["text"])
     if data.get("closing"):
         b.unit("closing", "closing", "Slotformulering", data["closing"])
     return b.out

@@ -50,7 +50,10 @@ def test_the_slice_maps_to_dutch_citations_and_statuses(slice_data, slice_units)
     # leden are cited with ordinal words, list items as onderdeel / onder
     assert "artikel 3:17, tweede lid, onderdeel b" in by_label
     assert any(label.startswith("artikel 1:21, ") and ", onder " in label for label in by_label)
+    # a definition is cited by its term, its list items beneath it; a numbered item is "onder 1°"
+    assert not any(", onderdeel 1°" in label for label in by_label)
     arts = {a["number"]: a for a in slice_data["articles"]}
+    assert arts["1:31"]["ceases"] and not arts["1:31"]["in_force_from"]
     # repealed and not-yet-in-force provisions are kept, with a status, never dropped
     assert arts["1:31"]["type"] == "vervallen" and arts["1:31"]["paragraphs"][0]["text"] == "Vervallen"
     assert arts["2:62a"]["type"] == "nog_niet_in_werking" and arts["2:62a"]["in_force_from"] == "2027-01-11"
@@ -62,6 +65,30 @@ def test_the_slice_maps_to_dutch_citations_and_statuses(slice_data, slice_units)
     assert any(" | " in u["text"] for u in slice_units if u["id"].startswith("artikel-1:81"))
     # numbers stay strings
     assert all(isinstance(a["number"], str) for a in slice_data["articles"])
+
+
+DEFINITIONS = """<toestand bwb-id="BWBR1"><wetgeving><wet-besluit><wettekst>
+<artikel><kop><nr>1</nr></kop>
+<al>In deze wet wordt verstaan onder:</al>
+<al><nadruk type="cur">aanbieden:</nadruk> handelen in:</al>
+<lijst><li><li.nr>a.</li.nr><al>x;</al></li><li><li.nr>b.</li.nr><al>y.</al></li></lijst>
+<al><nadruk type="cur">tweede:</nadruk> iets.</al>
+<lijst type="ongemarkeerd"><li><al>kaal;</al></li><li><al>kaler.</al></li></lijst>
+<table><title>Tabel 1. Kolommen</title><tgroup><tbody><row><entry><al>a</al></entry></row></tbody></tgroup></table>
+</artikel></wettekst></wet-besluit></wetgeving></toestand>"""
+
+
+def test_definitions_unnumbered_items_and_tables_have_distinct_honest_labels():
+    walker = bwb.Walker(ET.fromstring(DEFINITIONS))
+    article = walker.article(walker.root.find(".//artikel"))
+    found = [article.label] + [p.label for p in article.paragraphs] + [x.label for p in article.paragraphs for x in p.points]
+    assert found == [
+        "artikel 1", "artikel 1", 'artikel 1, onder "aanbieden"', 'artikel 1, onder "tweede"',
+        'artikel 1, onder "aanbieden", onderdeel a', 'artikel 1, onder "aanbieden", onderdeel b',
+        "artikel 1, onder \"tweede\", ongemarkeerd onderdeel (positie 1)",
+        "artikel 1, onder \"tweede\", ongemarkeerd onderdeel (positie 2)", 'artikel 1, onder "tweede", tabel 1',
+    ]
+    assert article.paragraphs[1].points[-1].type == "" and article.paragraphs[3 - 1].points[-1].type == "table"
 
 
 def _mutations(root):
@@ -81,6 +108,10 @@ def test_invariant_is_clean_on_the_slice_and_catches_each_failure(slice_xml, sli
         assert check_nl_document(mutated, slice_data, slice_units), name
     duplicated = slice_units + [dict(slice_units[0])]
     assert any("duplicate unit id" in p for p in check_nl_document(slice_xml, slice_data, duplicated))
+    # two nodes under one citation
+    clash = [dict(u) for u in slice_units]
+    clash[-1]["label"] = next(u["label"] for u in clash if "/lid-" in u["id"] and not u["id"].endswith("/closing") and u["id"] != clash[-1]["id"])
+    assert any("is shared by" in p for p in check_nl_document(slice_xml, slice_data, clash))
     # and a unit dropped from what is served
     assert check_nl_document(slice_xml, slice_data, [u for u in slice_units if "lid-2" not in u["id"]])
 

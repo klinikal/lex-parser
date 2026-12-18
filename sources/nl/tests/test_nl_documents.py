@@ -39,7 +39,7 @@ SPOT = {
     ),
     "BWBR0020421": ([("artikel 1", "In dit besluit en de daarop berustende bepalingen wordt verstaan onder:")], 480),
     "BWBR0020420": ([("artikel 3", "Vervallen")], 270),
-    "BWBR0020537": ([("artikel 1", "In deze regeling wordt verstaan onder:")], 35),
+    "BWBR0020537": ([("artikel 1, eerste alinea", "In deze regeling wordt verstaan onder:")], 35),
 }
 
 
@@ -86,3 +86,40 @@ def test_footnote_and_graphics_of_the_uitvoeringsregeling():
     assert len(data["graphics_omitted"]) == 1
     units = nl_adapter._build(data, "BWBR0020537")
     assert any("[noot 1]" in u["text"] for u in units) and any(u["region"] == "footnote" for u in units)
+
+
+def test_no_two_nodes_share_a_citation_in_any_document():
+    for bwbr in SPOT:
+        data = export.to_json(_cached(bwbr))
+        units = nl_adapter._build(data, bwbr)
+        assert check_nl_document(bwb.load(_cached(bwbr)), data, units) == []  # includes "label is shared by"
+
+
+def test_fixed_citations_of_the_wft():
+    data = export.to_json(_cached("BWBR0020368"))
+    units = {u["id"]: u for u in nl_adapter._build(data, "BWBR0020368")}
+    labels = {u["label"] for u in units.values()}
+    assert 'artikel 1:1, onder "aanbieden", onderdeel a' in labels  # definition + its list
+    assert "artikel 1:6, derde lid, onder 1°" in labels  # numbered top-level item: onder, not onderdeel
+    assert "artikel 1:5a, tweede lid, onderdeel l, tweede alinea, onder 1°" in labels  # list after an intervening al
+    assert 'artikel 1:111, eerste lid, onder "variabele beloning"' in labels  # keyless definition items
+    # the repealed and the re-inserted 3:267d: told apart by date, in ids and labels
+    arts = {a["id"]: a for a in data["articles"]}
+    assert arts["artikel-3:267d@2019-01-01"]["type"] == "vervallen" and arts["artikel-3:267d@2019-01-01"]["ceases"] == "2019-01-01"
+    assert arts["artikel-3:267d"]["label"] == "artikel 3:267d" and "artikel 3:267d (vervallen per 2019-01-01)" in labels
+    assert not any("-dup" in i for i in arts)
+    assert "bijlage 2, divisie, divisie 1" in labels
+
+
+def test_fixed_citations_of_the_besluiten_and_regeling():
+    bgfo = {u["label"] for u in nl_adapter._build(export.to_json(_cached("BWBR0020421")), "BWBR0020421")}
+    assert "artikel 7, tabel 1" in bgfo and "artikel 1, onder \"afsluitprovisie\", onder 1°" in bgfo
+    assert not any(", alinea 1" in label and "tabel" in label for label in bgfo)
+    wwft = export.to_json(_cached("BWBR0024282"))
+    assert wwft["annexes"][0]["number"] == "" and wwft["annexes"][0]["label"] == "bijlage"
+    ur = export.to_json(_cached("BWBR0020537"))
+    dashes = [u["label"] for u in nl_adapter._build(ur, "BWBR0020537") if "gedachtestreepje" in u["label"]]
+    assert any(label.endswith("gedachtestreepje 1") for label in dashes) and not any(label.endswith("gedachtestreepje 12") for label in dashes)
+    labels = [n["label"] for n in ur["footnotes"]]
+    assert labels[:3] == ["noot 1, bijlage A", "noot 2, bijlage A", "noot 1, bijlage B"]
+    assert export.to_json(_cached("BWBR0020537"))["closing"].endswith("De Minister van Financiën, G. Zalm")

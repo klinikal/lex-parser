@@ -39,7 +39,8 @@ reconcile.
 
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import asdict
+from collections import Counter
+from dataclasses import asdict, dataclass
 
 from common.schema import Amendment, Annex, AnnexPart, Article, Paragraph, Point
 from sources.nl import labels
@@ -52,6 +53,25 @@ HEADING_LABEL = {"titeldeel": "Titeldeel", "hoofdstuk": "Hoofdstuk", "afdeling":
 EFFECT_TYPES = {"nieuw": "addition", "wijziging": "substitution", "vervallen": "repeal"}
 STATUS_TYPES = {"vervallen": "vervallen", "nogniet": "nog_niet_in_werking"}
 _WS = re.compile(r"\s+")
+_CAPTION = re.compile(r"Tabel\s+(\d+[a-z]?)\b", re.I)
+_VARIABLE_NUMBER = re.compile(r"(?:Bijlage|Divisie)_?([^/]*)$")
+
+
+# Dutch-only fields live in subclasses so the shared schema (and every other
+# jurisdiction's output) is unchanged.
+@dataclass
+class NlPoint(Point):
+    type: str = ""  # "table" for a table, "alinea" for an unnumbered text block between lists, else ""
+
+
+@dataclass
+class NlArticle(Article):
+    subtitle: str = ""
+
+
+@dataclass
+class NlAnnex(Annex):
+    subtitle: str = ""
 
 
 def norm(text):
@@ -77,6 +97,8 @@ class Walker:
         self.graphics = []
         self.footnotes = []
         self._taken = set()
+        self._twins = None
+        self.annex_label = ""  # set while inside a bijlage: footnote numbers restart in each
 
     # -- helpers ---------------------------------------------------------
     def where(self, el):
@@ -116,7 +138,8 @@ class Walker:
             elif child.tag == "noot":
                 nr = norm(child.findtext("noot.nr"))
                 body = norm(" ".join(self.text(a) for a in child.findall("noot.al")))
-                self.footnotes.append({"id": f"noot-{len(self.footnotes) + 1}", "number": nr, "text": body})
+                self.footnotes.append({"id": f"noot-{len(self.footnotes) + 1}", "number": nr, "text": body,
+                                       "label": f"noot {nr}" + (f", {self.annex_label}" if self.annex_label else "")})
                 parts.append(f" [noot {nr}]")
             elif child.tag in INLINE:
                 parts.append(self._raw(child))
@@ -126,10 +149,15 @@ class Walker:
         return "".join(parts)
 
     def heading(self, kop):
-        """Title text of a kop: titel then subtitel."""
+        """Title text of a kop (`titel`); the `subtitel` is `subheading`, kept apart."""
         if kop is None:
             return ""
-        return " ".join(t for t in (self.text(c) for c in kop if c.tag in ("titel", "subtitel")) if t)
+        return " ".join(t for t in (self.text(c) for c in kop if c.tag == "titel") if t)
+
+    def subheading(self, kop):
+        if kop is None:
+            return ""
+        return " ".join(t for t in (self.text(c) for c in kop if c.tag == "subtitel") if t)
 
     # -- tables / graphics -------------------------------------------------
     def table_text(self, table):
@@ -168,14 +196,37 @@ class Walker:
             self.graphics.append({"name": ill.get("naam", ""), "near": self.where(owner)})
 
     # -- flows: al / lijst / table ------------------------------------------
-    def flow(self, el, id_base, label, depth, skip):
-        """(text, points, trailing_text) of a lid / li."""
+    @staticmethod
+    def term_of(al):
+        """The term a definition paragraph leads with: `<al><nadruk>aanbieden:</nadruk> degene ...`
+        (colon inside or just after the emphasis). Used for the citation label only; no glossary is built."""
+        if not len(al) or al[0].tag != "nadruk" or (al.text or "").strip():
+            return ""
+        term = norm("".join(al[0].itertext()))
+        if term.endswith(":"):
+            return term[:-1].rstrip()
+        return term if norm(al[0].tail).startswith(":") else ""
+
+    @staticmethod
+    def caption_number(table):
+        title = table.find("title")
+        found = _CAPTION.match(norm("".join(title.itertext()))) if title is not None else None
+        return found.group(1) if found else ""
+
+    def block(self, kind, text="", term="", caption="", **kw):
+        fields = dict(id="", key="", text=text, label="", type={"table": "table", "al": "alinea"}.get(kind, ""))
+        point = NlPoint(**{**fields, **kw})
+        point._kind, point._term, point._caption, point._lead = kind, term, caption, 0  # type: ignore[attr-defined]
+        return point
+
+    def flow(self, el, skip, finish=None):
+        """(text, points, trailing_text, lead terms) of a lid / li. `finish` = (id_base, label,
+        depth) to number the points now; a li leaves that to its parent, which knows the path."""
         lead, pending, points = [], [], []
         opened = False
 
         def flush():
-            for al in pending:
-                points.append(Point(id="", key="", text=al, label=""))
+            points.extend(self.block("al", text, term) for text, term in pending)
             pending.clear()
 
         for child in el:
@@ -183,24 +234,25 @@ class Walker:
             if tag in SKIP or tag in skip:
                 continue
             if tag in ("al", "tussenkop"):
-                (pending if opened else lead).append(self.text(child))
+                (pending if opened else lead).append((self.text(child), self.term_of(child) if tag == "al" else ""))
             elif tag == "lijst":
                 flush()
                 opened = True
-                points.extend(self.list_points(child, id_base, label, depth, len(points)))
+                points.extend(self.list_points(child))
             elif tag == "table":
                 flush()
                 opened = True
-                points.append(Point(id="", key="", text=self.table_text(child), label=""))
+                points.append(self.block("table", self.table_text(child), caption=self.caption_number(child)))
             elif tag == "plaatje":
                 self.graphic(child, el)
             else:
                 self.refuse(child, el)
-        trailing = " ".join(pending)
-        self.finish_points(points, id_base, label, depth)
-        return " ".join(lead), points, trailing
+        trailing = " ".join(text for text, _term in pending)
+        if finish:
+            self.finish_points(points, *finish, lead_count=len(lead))
+        return " ".join(text for text, _term in lead), points, trailing, [term for _t, term in lead]
 
-    def list_points(self, lijst, id_base, label, depth, offset):
+    def list_points(self, lijst):
         out = []
         for li in lijst:
             if li.tag in SKIP:
@@ -209,30 +261,85 @@ class Walker:
                 self.refuse(li, lijst)
             nr = li.find("li.nr")
             key = point_key(nr.text if nr is not None else "")
-            text, subs, trailing = self.flow(li, "", "", depth + 1, {"li.nr"})
-            out.append(Point(id="", key=key, text=text, sub_points=subs, trailing_text=trailing, label=""))
+            text, subs, trailing, lead_terms = self.flow(li, {"li.nr"})
+            # a keyless definition item is cited by its term
+            point = self.block("li", text, term=next((t for t in lead_terms if t), ""), key=key, sub_points=subs, trailing_text=trailing)
+            point._lead = len(lead_terms)
+            out.append(point)
         return out
 
-    def finish_points(self, points, id_base, label, depth):
+    def label_points(self, points, label, depth, lead_count=0, counters=None):
+        """Labels for sibling points. The path is the parent's label, except after an
+        unnumbered text block (`al`) that follows a list: what comes after it is cited
+        through that block, so two lists of one lid never share labels. Counts that
+        have no printed number (dashes, unmarked items, tables, blocks) are positions
+        counted within the scope."""
+        counters = {} if counters is None else counters
+        scope, blocks = label, lead_count
+        for position, point in enumerate(points, 1):
+            kind = point._kind
+
+            def count(name):
+                counters[scope, name] = counters.get((scope, name), 0) + 1
+                return counters[scope, name]
+
+            if kind == "al":
+                blocks += 1
+                point.label = labels.definition_label(label, point._term) if point._term else labels.alinea_label(label, blocks)
+                scope = point.label
+            elif kind == "table":
+                n = count("table")
+                point.label = labels.table_label(scope, point._caption or n)
+            elif point.key in labels.DASHES:
+                point.label = labels.point_label(scope, point.key, depth, count("dash"))
+            elif not point.key:
+                point.label = labels.definition_label(scope, point._term) if point._term else labels.unmarked_label(scope, count("unmarked"))
+            else:
+                point.label = labels.point_label(scope, point.key, depth, position)
+                repeats = counters.get((scope, "key", point.key), 0) + 1
+                counters[scope, "key", point.key] = repeats
+                if repeats > 1:  # the source prints this marker twice in one list
+                    point.label = labels.repeated_label(point.label, repeats)
+
+    def finish_points(self, points, id_base, label, depth, lead_count=0, counters=None):
         """Assign ids and labels top-down once siblings are known."""
         keys = [p.key for p in points]
         for position, point in enumerate(points, 1):
             unique = point.key and keys.count(point.key) == 1
             point.id = f"{id_base}/{point.key}" if unique else f"{id_base}/{point.key or 'i'}{position}"
-            point.label = labels.point_label(label, point.key, depth, position)
+        self.label_points(points, label, depth, lead_count, counters)
+        for point in points:
             self._relabel(point, depth)
 
     def _relabel(self, point, depth):
         if point.sub_points:
-            self.finish_points(point.sub_points, point.id, point.label, depth + 1)
+            self.finish_points(point.sub_points, point.id, point.label, depth + 1, point._lead)
 
     # -- articles -------------------------------------------------------------
+    def twin_owner(self, number):
+        """(occurs more than once?, the copy that keeps the plain id and label): when a number
+        occurs twice (a repealed article and its re-inserted successor) the one in force does."""
+        if self._twins is None:
+            self._twins = {}
+            for a in self.root.iter("artikel"):
+                self._twins.setdefault(norm(a.findtext("kop/nr")), []).append(a)
+        copies = self._twins.get(number, [])
+        return len(copies) > 1, next((a for a in copies if a.get("status") == "goed"), None)
+
     def article(self, el):
         number = norm(el.findtext("kop/nr"))
         if not number:
             raise NotImplementedError(f"<artikel> without a number near {self.where(el)}")
-        art_id = self.unique(f"artikel-{number}")
+        status = STATUS_TYPES.get(el.get("status", ""), "artikel")
+        date = el.get("inwerking", "")
+        twinned, owner = self.twin_owner(number)
         label = labels.article_label(number)
+        if twinned and el is not owner:
+            # same number twice: keyed by the toestand's own effective date, not a counter
+            art_id = self.unique(f"artikel-{number}@{date or status}")
+            label = labels.twin_label(label, status, date)
+        else:
+            art_id = self.unique(f"artikel-{number}")
         paragraphs = []
         current = None
         for child in el:
@@ -245,13 +352,17 @@ class Walker:
                     raise NotImplementedError(f"<lid> without lidnr near {self.where(child)}")
                 lid_id = self.unique(f"{art_id}/lid-{lidnr}")
                 lid_label = labels.lid_label(label, lidnr)
-                text, points, trailing = self.flow(child, lid_id, lid_label, 0, {"lidnr"})
+                seen = sum(1 for p in paragraphs if p.number == lidnr)
+                if seen:  # the source prints this lid number twice
+                    lid_label = labels.repeated_label(lid_label, seen + 1)
+                text, points, trailing, _terms = self.flow(child, {"lidnr"}, finish=(lid_id, lid_label, 0))
                 paragraphs.append(Paragraph(id=lid_id, number=lidnr, text=text, points=points,
                                             trailing_text=trailing, label=lid_label, ordinal=len(paragraphs) + 1))
                 current = None
             elif tag in ("al", "tussenkop"):
                 current = self._loose(paragraphs, art_id, label)
                 current.text = self.text(child)
+                current._term = self.term_of(child) if tag == "al" else ""  # type: ignore[attr-defined]
             elif tag in ("lijst", "table", "plaatje"):
                 if tag == "plaatje":
                     self.graphic(child, el)
@@ -259,26 +370,35 @@ class Walker:
                 if current is None:
                     current = self._loose(paragraphs, art_id, label)
                 if tag == "lijst":
-                    current.points.extend(self.list_points(child, "", "", 0, 0))
+                    current.points.extend(self.list_points(child))
                 else:
-                    current.points.append(Point(id="", key="", text=self.table_text(child), label=""))
+                    current.points.append(self.block("table", self.table_text(child), caption=self.caption_number(child)))
             else:
                 self.refuse(child, el)
-        for p in paragraphs:
-            if not p.number:
-                self.finish_points(p.points, p.id, p.label, 0)
-        status = STATUS_TYPES.get(el.get("status", ""), "artikel")
+        # An article with no leden is a run of unnumbered paragraphs. A definition is cited by its
+        # term; the others by their place ("tweede alinea") only when there is more than one.
+        loose = [p for p in paragraphs if not p.number]
+        plain = [p for p in loose if not p._term]  # type: ignore[attr-defined]
+        for place, p in enumerate(loose, 1):
+            if p._term:  # type: ignore[attr-defined]
+                p.label = labels.definition_label(label, p._term)  # type: ignore[attr-defined]
+            elif len(plain) > 1:
+                p.label = labels.alinea_label(label, place)
+            self.finish_points(p.points, p.id, p.label, 0, lead_count=1)
         amendments = []
         if el.get("effect") in EFFECT_TYPES and el.get("bron"):
             amendments.append(Amendment(type=EFFECT_TYPES[el.get("effect")], ref=el.get("bron"),
                                         note=f"BWB effect '{el.get('effect')}', in werking {el.get('inwerking', '')}".strip()))
-        return Article(type=status, number=number, id=art_id, title=self.heading(el.find("kop")),
-                       paragraphs=paragraphs, label=label, amendments=amendments, in_force_from=(
-                           el.get("inwerking", "") if status == "nog_niet_in_werking" else ""))
+        kop = el.find("kop")
+        return NlArticle(type=status, number=number, id=art_id, title=self.heading(kop), subtitle=self.subheading(kop),
+                         paragraphs=paragraphs, label=label, amendments=amendments,
+                         in_force_from=date if status == "nog_niet_in_werking" else "",
+                         ceases=date if status == "vervallen" else "")
 
     def _loose(self, paragraphs, art_id, label):
         ordinal = len(paragraphs) + 1
         p = Paragraph(id=self.unique(f"{art_id}/p{ordinal}"), number="", text="", label=label, ordinal=ordinal)
+        p._term = ""  # type: ignore[attr-defined]
         paragraphs.append(p)
         return p
 
@@ -298,9 +418,10 @@ class Walker:
                 nr = norm(kop.findtext("nr")) if kop is not None else ""
                 label = " ".join(x for x in (HEADING_LABEL[tag], nr) if x)
                 node = {"id": self.unique(f"{tag}-{nr or len(self._taken)}"), "type": tag, "number": nr,
-                        "label": label, "title": self.heading(kop),
+                        "label": label, "title": self.heading(kop), "subtitle": self.subheading(kop),
                         "status": STATUS_TYPES.get(child.get("status", ""), "goed"),
                         "in_force_from": child.get("inwerking", "") if child.get("status") == "nogniet" else "",
+                        "ceases": child.get("inwerking", "") if child.get("status") == "vervallen" else "",
                         "children": []}
                 self.structure(child, articles, node["children"])
                 nodes.append(node)
@@ -308,12 +429,20 @@ class Walker:
                 self.refuse(child, container)
 
     # -- annexes -------------------------------------------------------------------
+    @staticmethod
+    def derived_number(el):
+        """The number BWB's own path gives an element whose kop prints none:
+        /Bijlage_2 -> "2", /Divisie_1 -> "1"; a bare /Bijlage or /Divisie -> ""."""
+        found = _VARIABLE_NUMBER.search(el.get("bwb-ng-variabel-deel", ""))
+        return found.group(1) if found else ""
+
     def annex(self, el, index):
         kop = el.find("kop")
         nr = norm(kop.findtext("nr")) if kop is not None else ""
-        number = nr or str(index)
+        number = nr or self.derived_number(el)  # "" for a single unnumbered bijlage (Wwft): label "bijlage"
         ann_id = self.unique(f"bijlage-{index}")
-        label = f"bijlage {number}"
+        label = f"bijlage {number}" if number else "bijlage"
+        self.annex_label = label
         parts = []
         state = {"n": 0}
 
@@ -323,34 +452,54 @@ class Walker:
             parts.append(part)
             return part
 
-        def block(part, text):
+        def add(part, point):
             state["n"] += 1
-            part.items.append(Point(id=f"{part._id}/b{state['n']}", key="", text=text, label=part.label))  # type: ignore[attr-defined]
+            point.id = f"{part._id}/b{state['n']}"  # type: ignore[attr-defined]
+            part.items.append(point)
+            return point
 
         def walk(container, part, part_label):
+            # one set of counters per container: prose after a nested divisie continues its numbering
+            cs = {"scope": part_label, "blocks": 0, "tables": 0, "opened": False, "counts": {}}
+            bare = sum(1 for c in container if c.tag == "divisie" and not norm(c.findtext("kop/nr")) and not self.derived_number(c))
+            seen_bare = 0
             for child in container:
                 tag = child.tag
                 if tag in SKIP or tag == "kop":
                     continue
                 if tag in ("al", "tussenkop"):
-                    block(part, self.text(child))
+                    cs["blocks"] += 1
+                    term = self.term_of(child) if tag == "al" else ""
+                    point = self.block("al", self.text(child), term)
+                    point.label = labels.definition_label(part_label, term) if term else labels.alinea_label(part_label, cs["blocks"])
+                    if cs["opened"]:
+                        cs["scope"] = point.label
+                    add(part, point)
                 elif tag == "table":
-                    block(part, self.table_text(child))
+                    cs["opened"] = True
+                    cs["tables"] += 1
+                    point = self.block("table", self.table_text(child), caption=self.caption_number(child))
+                    point.label = labels.table_label(cs["scope"], point._caption or cs["tables"])
+                    add(part, point)
                 elif tag == "plaatje":
                     self.graphic(child, container)
                 elif tag == "lijst":
-                    for point in self.list_points(child, "", "", 0, 0):
-                        state["n"] += 1
-                        point.id = f"{part._id}/b{state['n']}"  # type: ignore[attr-defined]
-                        point.label = labels.point_label(part_label, point.key, 0, state["n"])
+                    cs["opened"] = True
+                    points = self.list_points(child)
+                    for point in points:
+                        add(part, point)
+                    self.label_points(points, cs["scope"], 0, 0, cs["counts"])
+                    for point in points:
                         self._relabel(point, 0)
-                        part.items.append(point)
                 elif tag == "divisie":
                     dkop = child.find("kop")
-                    dnr = norm(dkop.findtext("nr")) if dkop is not None else ""
-                    dtitle = self.heading(dkop)
-                    dlabel = f"{label}, divisie {dnr}" if dnr else f"{label}, divisie"
-                    sub = new_part(dtitle, dlabel)
+                    dnr = (norm(dkop.findtext("nr")) if dkop is not None else "") or self.derived_number(child)
+                    if not dnr:
+                        seen_bare += 1
+                    dlabel = f"{part_label}, divisie {dnr}" if dnr else (
+                        f"{part_label}, divisie" if bare == 1 else f"{part_label}, divisie (positie {seen_bare})")
+                    subtitle = self.subheading(dkop)
+                    sub = new_part(self.heading(dkop) + (f"\n{subtitle}" if subtitle else ""), dlabel)
                     walk(child, sub, dlabel)
                     part = new_part(None, part_label)  # prose after a nested divisie continues the parent
                 else:
@@ -358,15 +507,22 @@ class Walker:
 
         walk(el, new_part(None, label), label)
         parts = [p for p in parts if p.items or p.title]
-        return Annex(type="bijlage", roman=None, number=number, id=ann_id, title=self.heading(kop),
-                     parts=parts, label=label), {"status": STATUS_TYPES.get(el.get("status", ""), "goed"), "printed_number": nr}
+        title, subtitle = self.heading(kop), self.subheading(kop)
+        self.annex_label = ""
+        return NlAnnex(type="bijlage", roman=None, number=number, id=ann_id, title=title,
+                       subtitle=subtitle, parts=parts, label=label), {
+            "status": STATUS_TYPES.get(el.get("status", ""), "goed"), "printed_number": nr}
 
     def plain(self, el):
         """All text of `el` in order, meta-data skipped, no element policing (preamble, signatures)."""
         parts = [el.text or ""]
         for child in el:
             if child.tag not in SKIP:
-                parts.append(self.plain(child) if child.tag in INLINE else f" {self.plain(child)} ")
+                if child.tag in INLINE:
+                    parts.append(self.plain(child))
+                else:  # a block starts and ends a word, except before the punctuation that follows it
+                    after = "" if (child.tail or "").lstrip()[:1] in (",", ".", ";", ":") else " "
+                    parts.append(f" {self.plain(child)}{after}")
             parts.append(child.tail or "")
         return norm("".join(parts))
 
