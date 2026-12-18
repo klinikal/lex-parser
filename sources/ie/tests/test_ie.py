@@ -13,7 +13,7 @@ import pytest
 
 from sources.ie import fetch as fetch_module
 from sources.ie.levels import Item, build
-from sources.ie.resolve import ALIASES, UnresolvableReference, resolve
+from sources.ie.resolve import ALIASES, AMBIGUOUS_TITLES, UnresolvableReference, resolve
 from sources.ie.tests.conftest import ACT_ENACTED, ACT_REVISED, SI, gate
 
 # ---------------------------------------------------------------------------- resolve
@@ -32,7 +32,7 @@ from sources.ie.tests.conftest import ACT_ENACTED, ACT_REVISED, SI, gate
         ("https://www.irishstatutebook.ie/eli/2010/act/6/section/25/enacted/en/html", "act-2010-6@enacted"),
         ("http://www.irishstatutebook.ie/2010/en/act/pub/0006/index.html", "act-2010-6"),
         ("https://www.irishstatutebook.ie/eli/2025/si/80/made/en/pdf", "si-2025-80"),
-        ("Data Protection Act 2018", "act-2018-7"),
+        ("Data Protection Act 2018 (Ireland)", "act-2018-7"),
     ],
 )
 def test_resolve(reference, slug):
@@ -50,6 +50,7 @@ def test_resolve(reference, slug):
         "https://www.irishstatutebook.ie/eli/2010/act/6/2020-01-01/en/xml",  # no point-in-time
         "https://www.irishstatutebook.ie/eli/2010/act/6/enacted/ga/xml",
         "Payment Services Regulations",
+        "Data Protection Act 2018",  # also a UK Act: needs "(Ireland)"
         "",
     ],
 )
@@ -59,7 +60,7 @@ def test_resolve_refuses_what_it_cannot_serve(reference):
 
 
 def test_aliases_resolve_to_their_numbers():
-    assert {resolve(name).id for name in ALIASES} == {
+    assert {resolve(name + (" (Ireland)" if name in AMBIGUOUS_TITLES else "")).id for name in ALIASES} == {
         "act/2010/6", "act/2018/7", "act/2013/26", "act/2021/3", "si/2018/6", "si/2011/183",
     }
 
