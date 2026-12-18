@@ -37,9 +37,10 @@ ALIASES = {
     "european communities (electronic money) regulations 2011": ("si", "2011", "183"),
 }
 
-# Short titles that also name another jurisdiction's law (the UK has its own Data Protection Act
-# 2018). A bare title must not route here silently: it needs an "(Ireland)" qualifier.
-AMBIGUOUS_TITLES = {"data protection act 2018"}
+# Short titles that also name another jurisdiction's law. A bare title still resolves here (the
+# caller's model picks the source it means), but the gateway warns on every answer from these
+# documents and stamps the jurisdiction on every provision. An "(Ireland)" qualifier is accepted.
+AMBIGUOUS_TITLES = {"data protection act 2018": "the UK Data Protection Act 2018 (ukpga/2018/12)"}
 _QUALIFIER_RE = re.compile(r"\s*\((?:ireland|ie)\)$")
 
 
@@ -122,13 +123,8 @@ def resolve(reference: str) -> Ref:
     ref = reference.strip()
 
     title = re.sub(r"\s+", " ", ref.lower()).rstrip(".")
-    qualified = bool(_QUALIFIER_RE.search(title))
     title = _QUALIFIER_RE.sub("", title)
     alias = ALIASES.get(title)
-    if alias and title in AMBIGUOUS_TITLES and not qualified:
-        raise UnresolvableReference(
-            f"{reference!r} also names a UK Act: write '{ref} (Ireland)' or 'Act {alias[2]} of {alias[1]}'"
-        )
     if alias:
         return Ref(alias[0], alias[1], alias[2], None)
 

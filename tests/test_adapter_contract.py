@@ -67,3 +67,13 @@ def test_every_provision_has_a_label_and_ids_are_unique(name, doc_id):
     ids = [u["id"] for u in units]
     assert len(ids) == len(set(ids)), f"duplicate ids in {name}:{doc_id}"
 
+
+
+def test_every_source_declares_its_jurisdiction():
+    from gateway.schema import GUIDANCE_JURISDICTIONS, JURISDICTIONS, response
+    from gateway.adapters.guidance import PUBLISHERS
+
+    assert set(ADAPTERS) - {"guidance"} <= set(JURISDICTIONS)
+    assert set(PUBLISHERS) <= set(GUIDANCE_JURISDICTIONS)
+    units = response("ok", provisions=[{"source": "ie"}, {"source": "guidance", "issuer": "eba"}])["provisions"]
+    assert [u["jurisdiction"] for u in units] == ["Ireland", "European Union"]

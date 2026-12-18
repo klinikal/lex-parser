@@ -18,7 +18,7 @@ import re
 from common.paths import OUTPUT_DIR
 from gateway.schema import mark_descendants
 from gateway.schema import provision as _provision
-from sources.ie.resolve import UnresolvableReference
+from sources.ie.resolve import ALIASES, AMBIGUOUS_TITLES, UnresolvableReference
 from sources.ie.resolve import resolve as ie_resolve
 
 NAME = "ie"
@@ -55,6 +55,22 @@ def document(document_id):
 
 
 _VERSION = {}
+
+
+def warnings(document_id):
+    """Messages a reader must see before relying on this text."""
+    data = document(document_id)
+    if data is None:
+        return []
+    doc, out = data.get("document") or {}, []
+    for title, (kind, year, number) in ALIASES.items():
+        if f"{kind}/{year}/{number}" == document_id.split("@")[0] and title in AMBIGUOUS_TITLES:
+            out.append(f"This is the IRISH {doc.get('title') or title}, not {AMBIGUOUS_TITLES[title]}.")
+    if doc.get("version") == "as_made":
+        out.append("As made: Ireland publishes no consolidation of statutory instruments, so later amendments are not reflected.")
+    if doc.get("authoritative") is False:
+        out.append(f"Law Reform Commission administrative consolidation (updated to {doc.get('updated_to')}): not authoritative.")
+    return out
 
 
 def provision(source, document_id, id, label, text, url=None):

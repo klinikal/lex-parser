@@ -10,6 +10,7 @@ See docs/specs/prd-v2-gateway.md.
 import sqlite3
 
 from gateway import registry
+from gateway import schema
 from gateway.schema import response
 
 # Above this many matched provisions, get() refuses rather than returning a
@@ -153,6 +154,7 @@ def list_sources():
             continue
         sources[name] = {
             "verbs": sorted(adapter.CAPABILITIES),
+            "jurisdiction": schema.JURISDICTIONS.get(name, "per publisher (EU or UK)"),
             "documents": document_count,
         }
     return response("ok", result={"sources": sources})
