@@ -4,7 +4,7 @@ from gateway import registry
 
 
 def test_sources_registered():
-    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca", "nl"}
+    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca", "au", "ie", "nl"}
 
 
 def test_adapter_for_unknown_source_returns_none():

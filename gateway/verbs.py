@@ -10,6 +10,7 @@ See docs/specs/prd-v2-gateway.md.
 import sqlite3
 
 from gateway import registry
+from gateway import schema
 from gateway.schema import response
 
 # Above this many matched provisions, get() refuses rather than returning a
@@ -123,12 +124,17 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         units = units[offset:] if limit == 0 else units[offset : offset + limit]
 
     tree = adapter.document(document_id) if granularity == "document" else None
+    result = {"total": total, "returned": len(units)}
+    # An adapter may say what a reader must know before treating the text as current.
+    notices = getattr(adapter, "warnings", None)
+    if notices is not None and (found := notices(document_id)):
+        result["warnings"] = found
     return response(
         "ok",
         source=adapter.NAME,
         provisions=units,
         document=tree,
-        result={"total": total, "returned": len(units)},
+        result=result,
     )
 
 
@@ -148,6 +154,7 @@ def list_sources():
             continue
         sources[name] = {
             "verbs": sorted(adapter.CAPABILITIES),
+            "jurisdiction": schema.JURISDICTIONS.get(name, "per publisher (EU or UK)"),
             "documents": document_count,
         }
     return response("ok", result={"sources": sources})

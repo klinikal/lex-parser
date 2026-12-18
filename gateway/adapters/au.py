@@ -1,0 +1,157 @@
+"""Australia adapter: cached Federal Register output -> flat provisions.
+
+Reads only. document_id is the slug ("C2006A00169"; a point-in-time version is
+its own document, "C2006A00169@2024-06-01"). `resolve` is offline: it accepts a
+title id, a URL, a compilation register id or a title name, the last two only
+when a cached document matches. `documents()` lists current text only.
+
+Every provision carries `kind`: operative | simplified_outline | note | example |
+penalty | table | form | heading | title, so a caller can refuse to cite an
+explanatory unit as the law. `warnings(document_id)` returns what a caller must
+know before treating the text as current (see below).
+"""
+
+import json
+
+from common.paths import OUTPUT_DIR
+from gateway.schema import mark_descendants, provision
+from sources.au.resolve import UnresolvableReference, parse_reference, slug_for
+
+NAME = "au"
+CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
+
+AU_OUTPUT_DIR = OUTPUT_DIR / "au"
+
+
+def _path_for(document_id):
+    return AU_OUTPUT_DIR / f"{document_id}.json"
+
+
+def documents():
+    if not AU_OUTPUT_DIR.exists():
+        return []
+    return sorted(p.stem for p in AU_OUTPUT_DIR.glob("*.json") if "@" not in p.stem)
+
+
+def _cached():
+    if not AU_OUTPUT_DIR.exists():
+        return
+    for path in sorted(AU_OUTPUT_DIR.glob("*.json")):
+        try:
+            yield path.stem, json.loads(path.read_text(encoding="utf-8"))["document"]
+        except (ValueError, KeyError):
+            continue
+
+
+def resolve(ref):
+    try:
+        parsed = parse_reference(ref)
+    except UnresolvableReference:
+        return None
+    if parsed.kind == "title_id":
+        return slug_for(parsed.value, parsed.date), None
+    for slug, doc in _cached():
+        if "@" in slug:
+            continue
+        if parsed.kind == "register_id" and doc.get("register_id") == parsed.value:
+            return slug, None
+        if parsed.kind == "name" and doc.get("title", "").lower() == parsed.value.lower():
+            return slug, None
+    return None
+
+
+def document(document_id):
+    path = _path_for(document_id)
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def warnings(document_id):
+    """Messages a reader must see before relying on this text as the law in force."""
+    data = document(document_id)
+    if data is None:
+        return []
+    doc, out = data["document"], []
+    if doc.get("has_commenced_unincorporated_amendments"):
+        out.append(
+            "An amendment has commenced but is not yet in any compilation: compilation "
+            f"{doc['compilation_number']} ({doc['start']}) is NOT the law in force today."
+        )
+    if doc.get("requested_date"):
+        out.append(f"Point-in-time version: the compilation in force on {doc['requested_date']}, not the current text.")
+    if not doc.get("authoritative"):
+        out.append(
+            "Parsed from the Word rendering; the Register authorises the PDF of the same register id "
+            f"({doc['register_id']}), which is {'authorised' if doc.get('pdf_is_authorised') else 'NOT authorised'}."
+        )
+    return out
+
+
+def _unit(document_id, node_id, label, text, url, kind, extra):
+    return provision(NAME, document_id, node_id, label, text, url, kind=kind, **extra)
+
+
+def _notes(notes, owner_label, document_id, url, out, extra):
+    for note in notes or []:
+        label = f"{owner_label}, {note.get('label') or note['type']}"
+        out.append(_unit(document_id, note["id"], label, note["text"], url, note["type"], extra))
+
+
+def _node(node, document_id, url, out, extra, closing):
+    kind = node.get("kind", "operative")
+    label = node.get("label") or node["id"]
+    children = node.get("sub_points") or node.get("points") or []
+    text = " ".join(t for t in (node.get("heading", ""), node.get("text", "")) if t)
+    if not children:
+        text = " ".join(t for t in (text, node.get("trailing_text", "")) if t)
+    out.append(_unit(document_id, node["id"], label, text, url, kind, extra))
+    start = len(out)
+    for child in children:
+        _node(child, document_id, url, out, extra, closing)
+    if children and node.get("trailing_text"):
+        out.append(_unit(document_id, node["id"] + "-closing", label, node["trailing_text"], url, kind, extra))
+    _notes(node.get("notes"), label, document_id, url, out, extra)
+    mark_descendants(out, start, node)
+
+
+def provisions(document_id):
+    data = document(document_id)
+    if data is None:
+        return None
+    doc = data["document"]
+    url = doc.get("source_url")
+    extra = {"register_id": doc["register_id"], "start": doc["start"]}
+    out = []
+    for article in data["articles"]:
+        start = len(out)
+        out.append(_unit(document_id, article["id"], article["label"], article["title"], url,
+                         "title", {**extra, "repealed": article.get("repealed", False)}))
+        for paragraph in article["paragraphs"]:
+            _node(paragraph, document_id, url, out, extra, None)
+        _notes(article.get("notes"), article["label"], document_id, url, out, extra)
+        mark_descendants(out, start + 1, article)
+    for annex in data["annexes"]:
+        out.append(_unit(document_id, annex["id"], annex["label"], annex["title"], url, "title", extra))
+        _notes(annex.get("notes"), annex["label"], document_id, url, out, extra)
+        for row_no, row in enumerate(annex.get("data_table") or [], 1):
+            out.append(_unit(document_id, f"{annex['id']}-row-{row_no}", annex["label"], " | ".join(row), url, "table", extra))
+        for part in annex["parts"]:
+            if part.get("heading"):
+                out.append(_unit(document_id, part["id"], part["label"], part["heading"], url, "title", extra))
+            for item in part["items"]:
+                _node(item, document_id, url, out, extra, None)
+            _notes(part.get("notes"), part["label"], document_id, url, out, extra)
+    return out
+
+
+def definitions(document_id=None):
+    data = document(document_id) if document_id else None
+    return list(data.get("definitions", [])) if data else []
+
+
+def ingest(ref, force=False):
+    """Network. Imported lazily so reading the cache never pulls in the fetch stack."""
+    from sources.au.ingest import ingest as au_ingest
+
+    return au_ingest(ref, force=force)

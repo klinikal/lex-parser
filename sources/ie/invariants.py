@@ -1,0 +1,377 @@
+"""Mechanical completeness checks for Irish documents: the gate `ingest` runs after every parse.
+
+There is no NumberOfProvisions to reconcile against (UK) and no outline to match (guidance), so
+completeness is established from the source itself:
+
+Acts (XML)
+  * every <sect> of the source is exactly one Article, in order, and every section the
+    contents table (<acttoc>) lists is among them, once;
+  * for every section, the ordered words of the output (number, subsections, paragraphs,
+    quoted text, trailing text) equal the ordered words of the source subtree, read here by
+    an extractor that shares no code with the walker, with annotations, footnotes and change
+    markers excluded. Equality of the ordered word list is containment both ways, and it also
+    catches a provision moved within its section;
+  * titles, part/chapter headings, schedules and footnotes the same way;
+  * every <?change?> marker of the source is an Amendment somewhere, with a resolved note;
+  * section numbers, and subsection numbers within a section, rise without unexplained gaps;
+  * ids are unique and the level builder reported nothing it could not place.
+
+S.I.s (HTML, no ids, no provision elements): see check_si below. Text is read against the
+eISB PDF as an independent second source, plus numbering continuity and the HTML's own contents
+list where it has one.
+
+What a clean run does NOT prove: that the words are the law. The LRC's revised text is its
+own consolidation, and S.I.s are never consolidated: read `document.version` and
+`document.authoritative`. Equality is of alphanumeric words, so a changed punctuation mark,
+quote style or a dropped "(" is invisible.
+"""
+
+import re
+from pathlib import Path
+
+from sources.ie import xmlact
+from sources.ie.text import squash, tokens
+
+# The source extractor: deliberately its own table, not xmlact.CHARS.
+_CHAR = {
+    "emdash": "\u2014", "odq": "\u201c", "cdq": "\u201d", "osq": "\u2018", "csq": "\u2019", "euro": "\u20ac",
+    "bull": "\u2022", "afada": "\u00e1", "efada": "\u00e9", "ifada": "\u00ed", "ofada": "\u00f3",
+    "ufada": "\u00fa", "Afada": "\u00c1", "Efada": "\u00c9", "Ifada": "\u00cd", "Ofada": "\u00d3",
+    "Ufada": "\u00da",
+}
+
+
+def _iter(element):
+    """Every node under `element`, annotations excluded (they quote other instruments' text)."""
+    for child in element:
+        if isinstance(child.tag, str) and child.tag == "div" and "annotations" in (child.get("class") or ""):
+            continue
+        yield child
+        if isinstance(child.tag, str):
+            yield from _iter(child)
+
+
+def _words(element, skip_fn=True) -> list[str]:
+    """Words of an element's printed text: no annotations, footnotes or processing instructions."""
+    return tokens(_raw(element, skip_fn))
+
+
+def _raw(element, skip_fn=True) -> str:
+    out = []
+
+    def walk(node):
+        if node.text:
+            out.append(node.text)
+        for child in node:
+            tag = child.tag
+            if not isinstance(tag, str):
+                pass  # <?change?> / <?source?>
+            elif tag in _CHAR:
+                out.append(_CHAR[tag])
+            elif tag == "fn" and skip_fn:
+                pass
+            elif tag == "div" and "annotations" in (child.get("class") or ""):
+                pass
+            else:
+                walk(child)
+                if tag == "p":
+                    out.append(" ")
+            if child.tail:
+                out.append(child.tail)
+
+    walk(element)
+    return "".join(out)
+
+
+def _node_words(node, with_key=True) -> list[str]:
+    """Words of an output Paragraph/Point in reading order."""
+    words = []
+    key = node.get("number") if "number" in node else node.get("key")
+    if key and with_key:
+        words += tokens(key)
+    words += tokens(node.get("text", ""))
+    for child in node.get("points", []) + node.get("sub_points", []):
+        words += _node_words(child)
+    words += tokens(node.get("trailing_text", ""))
+    return words
+
+
+def _article_words(article) -> list[str]:
+    words = tokens(article["number"])
+    for paragraph in article["paragraphs"]:
+        words += _node_words(paragraph)
+    words += tokens(article.get("trailing_text", ""))
+    return words
+
+
+def _sect_words(sect) -> list[str]:
+    words = []
+    for child in sect:
+        if child.tag == "p":
+            words += _words(child)
+        elif child.tag == "table":
+            for cell in child.iter("td"):
+                words += _words(cell)
+    return words
+
+
+def _diff(label, expected, actual) -> str | None:
+    if expected == actual:
+        return None
+    n = 0
+    while n < min(len(expected), len(actual)) and expected[n] == actual[n]:
+        n += 1
+    return (
+        f"{label}: words differ at word {n}: source {' '.join(expected[max(0, n - 3):n + 6])!r} "
+        f"vs output {' '.join(actual[max(0, n - 3):n + 6])!r} "
+        f"({len(expected)} source words, {len(actual)} output words)"
+    )
+
+
+def _order_key(number: str):
+    m = re.fullmatch(r"(\d+)([A-Z]*)", number)
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def _check_sequence(label, numbers, repealed_ok=False) -> list[str]:
+    """Numbers must rise; an integer step of more than one must be explained."""
+    problems = []
+    prev = None
+    for number in numbers:
+        key = _order_key(number)
+        if key is None:
+            problems.append(f"{label}: {number!r} is not a printed number")
+            continue
+        if prev is not None:
+            if key <= prev:
+                problems.append(f"{label}: {number} follows {prev[0]}{prev[1]} out of order")
+            elif key[0] - prev[0] > 1 and not repealed_ok:
+                problems.append(f"{label}: gap from {prev[0]}{prev[1]} to {number}")
+        prev = key
+    return problems
+
+
+def _walk_nodes(node):
+    yield node
+    for child in node.get("points", []) + node.get("sub_points", []):
+        yield from _walk_nodes(child)
+
+
+def _ids(data):
+    ids = []
+    for article in data["articles"]:
+        ids.append(article["id"])
+        for paragraph in article["paragraphs"]:
+            if paragraph["id"] != article["id"]:
+                ids.append(paragraph["id"])
+            ids += [n["id"] for p in paragraph.get("points", []) for n in _walk_nodes(p)]
+    for annex in data["annexes"]:
+        ids.append(annex["id"])
+        for part in annex["parts"]:
+            ids += [n["id"] for item in part["items"] for n in _walk_nodes(item)]
+    return ids
+
+
+def _all_amendments(data):
+    def walk(node):
+        if isinstance(node, dict):
+            for a in node.get("amendments", []) or []:
+                yield a
+            for v in node.values():
+                yield from walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from walk(v)
+
+    return list(walk([data["articles"], data["annexes"]]))
+
+
+def _toc_refs(root) -> list[str]:
+    toc = root.find(".//acttoc")
+    if toc is None:
+        return []
+    refs = [x.get("href")[1:] for x in toc.iter("xref") if (x.get("href") or "").startswith("#SEC")]
+    if refs:
+        return refs
+    refs = []
+    for p in toc.iter("p"):
+        m = re.match(r"\s*(\d+[A-Z]*)\.\s", "".join(p.itertext()))
+        if m:
+            refs.append(f"SEC{m.group(1)}")
+    return refs
+
+
+def check_act(root, data) -> list[str]:
+    problems = []
+    sects = list(root.iter("sect"))
+    articles = data["articles"]
+    source_ids = [s.get("id") for s in sects]
+    out_ids = [a["id"] for a in articles]
+
+    if out_ids != source_ids:
+        missing = [i for i in source_ids if i not in out_ids]
+        extra = [i for i in out_ids if i not in source_ids]
+        problems.append(
+            f"sections: output {len(out_ids)} vs source {len(source_ids)}; "
+            f"missing {missing[:8]}, unexpected {extra[:8]}"
+            + ("" if missing or extra else ", same sections in a different order")
+        )
+    toc = _toc_refs(root)
+    if toc:
+        for ref in toc:
+            if out_ids.count(ref) != 1:
+                problems.append(f"contents lists {ref}, which appears {out_ids.count(ref)} times in the output")
+    else:
+        problems.append("the source has no contents table to check sections against")
+
+    by_id = {a["id"]: a for a in articles}
+    for sect in sects:
+        article = by_id.get(sect.get("id"))
+        if article is None:
+            continue
+        label = article["label"]
+        problem = _diff(label, _sect_words(sect), _article_words(article))
+        if problem:
+            problems.append(problem)
+        title = sect.find("title")
+        if title is not None:
+            problem = _diff(f"{label} title", _words(title), tokens(article["title"]))
+            if problem:
+                problems.append(problem)
+
+    problems += _check_structure(root, data)
+    problems += _check_schedules(root, data)
+    problems += _check_footnotes(root, data)
+    problems += _check_changes(root, data)
+
+    problems += _check_sequence("section numbers", [a["number"] for a in articles])
+    for article in articles:
+        nums = [p["number"] for p in article["paragraphs"] if p["number"]]
+        has_repeal = any(a["type"] == "repeal" for a in article["amendments"] + [
+            am for p in article["paragraphs"] for n in _walk_nodes(p) for am in n.get("amendments", [])
+        ])
+        problems += _check_sequence(article["label"] + " subsections", nums, repealed_ok=has_repeal)
+
+    ids = _ids(data)
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        problems.append(f"duplicate ids: {dupes[:8]}")
+    notes = data.get("parse_notes", {})
+    for warning in notes.get("warnings", []):
+        problems.append(f"level builder: {warning}")
+    return problems
+
+
+def _check_structure(root, data) -> list[str]:
+    problems = []
+    source = []
+    for kind in ("part", "chapter"):
+        for el in root.find("body").iter(kind):
+            title = el.find("title")
+            paras = title.findall("p") if title is not None else []
+            source.append((el.get("id"), [w for p in paras for w in _words(p)] or (_words(title) if title is not None else [])))
+    out = {e["id"]: e for e in data["structure"] if e["id"]}
+    for ident, words in source:
+        entry = out.get(ident)
+        if entry is None:
+            problems.append(f"structure: {ident} missing from the output")
+            continue
+        got = tokens(f"{entry['type']} {entry['number']} {entry['title']}")
+        if got != words:
+            problems.append(f"structure: {ident} heading differs: source {' '.join(words)!r} vs output {' '.join(got)!r}")
+    placed = [s for e in data["structure"] for s in e["sections"]]
+    if sorted(placed) != sorted(a["id"] for a in data["articles"]):
+        problems.append("structure: the sections placed in parts and chapters are not the output's sections")
+    return problems
+
+
+def _schedule_words(schedule):
+    words = []
+    for child in schedule:
+        if child.tag in ("p", "sectionreference"):
+            words += _words(child)
+        elif child.tag == "table":
+            for cell in child.iter("td"):
+                words += _words(cell)
+        elif child.tag == "part":
+            title = child.find("title")
+            words += [w for p in (title.findall("p") if title is not None else []) for w in _words(p)]
+            words += _schedule_words(child)
+    return words
+
+
+def _check_schedules(root, data) -> list[str]:
+    problems = []
+    schedules = list(root.iter("schedule"))
+    if len(schedules) != len(data["annexes"]):
+        return [f"schedules: output {len(data['annexes'])} vs source {len(schedules)}"]
+    for schedule, annex in zip(schedules, data["annexes"]):
+        if schedule.get("id") != annex["id"]:
+            problems.append(f"schedules: {annex['id']} where the source has {schedule.get('id')}")
+            continue
+        title = schedule.find("title")
+        heading = [w for p in (title.findall("p") if title is not None else []) for w in _words(p)]
+        got = tokens(f"{annex['label']} {annex['title']}")
+        if heading and got != heading:
+            problems.append(f"{annex['label']} heading differs: source {' '.join(heading)!r} vs output {' '.join(got)!r}")
+        out = []
+        for part in annex["parts"]:
+            out += tokens(part["title"] or "")
+            for item in part["items"]:
+                out += _node_words(item, with_key=False)  # a schedule item's text keeps its own marker
+            out += tokens(part.get("trailing_text", ""))
+        problem = _diff(annex["label"], _schedule_words(schedule), out)
+        if problem:
+            problems.append(problem)
+    return problems
+
+
+def _check_footnotes(root, data) -> list[str]:
+    source = []
+    for scope in (root.find("body"), root.find("backmatter")):
+        if scope is None:
+            continue
+        for fn in _iter(scope):
+            if fn.tag != "fn":
+                continue
+            marker = "".join(fn.find("marker").itertext()).strip() if fn.find("marker") is not None else ""
+            text = " ".join(_raw(p) for p in fn.findall("p")).strip()
+            if marker and text.startswith(marker):
+                text = text[len(marker):]
+            source.append(tokens(text))
+    out = [tokens(f["text"]) for f in data["footnotes"]]
+    if source != out:
+        return [f"footnotes: source has {len(source)}, output {len(out)}, or their words differ"]
+    return []
+
+
+def _check_changes(root, data) -> list[str]:
+    source = set()
+    for scope in list(root.iter("sect")) + list(root.iter("schedule")):
+        for el in _iter(scope):
+            if not isinstance(el.tag, str) and (el.text or "").startswith("change"):
+                m = re.search(r'id="(\d+)"', el.text)
+                if m:
+                    source.add(m.group(1))
+    amendments = _all_amendments(data)
+    found = {a["ref"] for a in amendments}
+    problems = []
+    if source - found:
+        problems.append(f"amendments: change ids in the source with no Amendment in the output: {sorted(source - found)[:8]}")
+    unresolved = sorted({a["ref"] for a in amendments if not a["note"]})
+    if unresolved:
+        problems.append(f"amendments: no f-note text for change ids {unresolved[:8]}")
+    return problems
+
+
+def check_ie_document(source_path, data, pdf_text=None, notes=None) -> list[str]:
+    """Problems found in a parsed Irish document; empty means the gate passed.
+
+    `notes`, if given, collects differences that are tolerated but worth keeping (an S.I.'s HTML
+    and PDF disagreeing by a few characters)."""
+    path = Path(source_path)
+    if path.suffix == ".xml":
+        return check_act(xmlact.load(path), data)
+    from sources.ie.sicheck import check_si
+
+    return check_si(path, data, pdf_text, notes)
