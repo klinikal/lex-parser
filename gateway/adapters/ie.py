@@ -67,7 +67,10 @@ def warnings(document_id):
         if f"{kind}/{year}/{number}" == document_id.split("@")[0] and title in AMBIGUOUS_TITLES:
             out.append(f"This is the IRISH {doc.get('title') or title}, not {AMBIGUOUS_TITLES[title]}.")
     if doc.get("version") == "as_made":
-        out.append("As made: Ireland publishes no consolidation of statutory instruments, so later amendments are not reflected.")
+        if document_id.startswith("act/"):
+            out.append("As enacted: no Law Reform Commission revision of this Act exists yet, so later amendments are not reflected.")
+        else:
+            out.append("As made: Ireland publishes no consolidation of statutory instruments, so later amendments are not reflected.")
     if doc.get("authoritative") is False:
         out.append(f"Law Reform Commission administrative consolidation (updated to {doc.get('updated_to')}): not authoritative.")
     return out
