@@ -53,14 +53,47 @@ def mark_descendants(units, start, parent):
             unit.setdefault("ancestor_refs", []).extend(refs)
 
 
+# Whose law each source serves. Stamped on every provision a verb returns, so a
+# caller never has to infer jurisdiction from a source code or a short title
+# ("Data Protection Act 2018" is both a UK and an Irish Act).
+JURISDICTIONS = {
+    "eu": "European Union",
+    "uk": "United Kingdom",
+    "fca": "United Kingdom",
+    "se": "Sweden",
+    "nl": "Netherlands",
+    "ie": "Ireland",
+    "ca": "Canada (federal)",
+    "au": "Australia (Commonwealth)",
+}
+GUIDANCE_JURISDICTIONS = {
+    "eba": "European Union",
+    "esma": "European Union",
+    "fca": "United Kingdom",
+    "jmlsg": "United Kingdom",
+}
+
+
+def jurisdiction_for(unit):
+    """The jurisdiction of one provision, or None if its source is unknown."""
+    source = unit.get("source")
+    if source == "guidance":
+        return GUIDANCE_JURISDICTIONS.get(unit.get("issuer"))
+    return JURISDICTIONS.get(source)
+
+
 def response(status, source=None, provisions=None, document=None, result=None, error=None, hint=None):
     """The single envelope every verb returns. Never raises, always has
     all seven keys, and `provisions` is always a list so a consumer can
     iterate it unconditionally."""
+    provisions = [] if provisions is None else provisions
+    for unit in provisions:
+        if isinstance(unit, dict) and "source" in unit:
+            unit.setdefault("jurisdiction", jurisdiction_for(unit))
     return {
         "status": status,
         "source": source,
-        "provisions": [] if provisions is None else provisions,
+        "provisions": provisions,
         "document": document,
         "result": result,
         "error": error,

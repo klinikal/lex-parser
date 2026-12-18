@@ -1,0 +1,1042 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE act SYSTEM "legislation.dtd"[
+	<!ENTITY updatedtodate "10 August 2026">
+	<!ENTITY lastact "<i>Development (Strategic Gas Reserve) Act 2026</i> (36/2026), enacted 23 July 2026">
+	<!ENTITY lastsi "<i>Criminal Law, Civil Law and Defence (Miscellaneous Provisions) Act 2026 (Commencement) Order 2026</i> (S.I. No. 383 of 2026), made 29 July 2026">
+]>
+<act>
+   <metadata>
+      <title>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010</title>
+      <number>6</number>
+      <year>2010</year>
+      <dateofenactment>20100505</dateofenactment>
+   </metadata>
+   <frontmatter>
+      <coverpage>
+         <pc>
+            <graphic href="harp.jpg" quality="GOOD"/>
+         </pc>
+         <p just="center" fli="0" li="0" ri="0" before="2" after="1"><hr1/></p>
+         <p just="center" fli="0" li="0" ri="0" before="1" after="1"><i>Number</i> 6<i> of</i> 2010</p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><hr1/></p>
+         <p just="center" fli="0" li="0" ri="0" before="1" after="1"><b>CRIMINAL JUSTICE (MONEY LAUNDERING AND TERRORIST FINANCING) ACT 2010</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>REVISED</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>Updated to &updatedtodate;</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="2"><hr1/></p>
+         <p just="left" fli="0" li="0" ri="0" before="2" after="1">This Revised Act is an administrative consolidation of the <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010</i>. It is prepared by the Law Reform Commission in accordance with its function under the <i>Law Reform Commission Act 1975</i> (3/1975) to keep the law under review and to undertake revision and consolidation of statute law.</p>
+         <p after="20" just="left">All Acts up to and including the &lastact;, and all statutory instruments up to and
+            including the &lastsi;, were considered in the preparation of this Revised
+            Act.</p>
+         <p just="left" fli="0" li="0" ri="0" before="15" after="0">Disclaimer: While every care has
+            been taken in the preparation of this Revised Act, the Law Reform Commission can assume
+            no responsibility for and give no guarantees, undertakings or warranties concerning the
+            accuracy, completeness or up to date nature of the information provided and does not
+            accept any liability whatsoever arising from any errors or omissions. Please notify any
+            errors, omissions and comments by email to revisedacts@lawreform.ie.</p>
+      </coverpage>
+      <narrative visibility="always">
+         <pc>
+            <graphic href="harp.jpg" quality="GOOD"/>
+         </pc>
+         <p just="center" fli="0" li="0" ri="0" before="2" after="1"><hr1/></p>
+         <p just="center" fli="0" li="0" ri="0" before="1" after="1"><i>Number</i> 6<i> of</i> 2010</p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><hr1/></p>
+         <p just="center" fli="0" li="0" ri="0" before="1" after="1"><b>CRIMINAL JUSTICE (MONEY LAUNDERING AND TERRORIST FINANCING) ACT 2010</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>REVISED</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>Updated to &updatedtodate;</b></p>
+         <p just="center" fli="0" li="0" ri="0" before="0" after="2"><hr1/></p>
+         <p just="left" fli="0" li="0" ri="0" before="1" after="1"><b>Introduction</b></p>
+         <p after="1" before="0" just="left">This Revised Act presents the text of the Act as it has been amended since enactment, and preserves the format in which it was passed.</p>
+         <p after="1" before="1" fli="0" li="0" just="left"><b>Related legislation</b></p>
+         <p after="1" before="0" just="left"><b><i>Criminal Justice (Money Laundering and Terrorist
+                  Financing) Acts 2010 to 2021</i></b>: this Act is one of a group of Acts included
+            in this collective citation (<i>Criminal Justice (Money Laundering and Terrorist
+               Financing) (Amendment) Act 2021</i>). The Acts in this group are:</p>
+         <p fli="-3" li="3" just="left"><bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010</i> (6/2010)</p>
+         <p after="0" fli="-3" li="3" just="left"><bull/>
+            <i>Criminal Justice Act 2013</i> (19/2013), Part 2 (ss. 2-18)</p>
+         <p after="0" fli="-3" li="3" just="left"><bull/>
+            <i>Criminal Justice (Money Laundering and Terrorist Financing) (Amendment) Act 2018</i>
+            (26/2018)</p>
+         <p after="1" fli="-3" li="3" just="left"><bull/>
+            <i>Criminal Justice (Money Laundering and Terrorist Financing) (Amendment) Act 2021</i>
+            (3/2021)</p>
+      </narrative>
+      <narrative visibility="only_when_annotations_off">
+         <p after="1" before="1" just="left"><b>Annotations</b></p>
+         <p after="1" just="left">This Revised Act is not annotated and only shows textual amendments. An annotated version of this revision is also available which shows textual and non-textual amendments and their sources. It also shows editorial notes including statutory instruments made pursuant to the Act and previous affecting provisions.</p>
+         <p after="1" before="1" just="left"><b>Material not updated in this revision</b></p>
+         <p after="0" just="left">Where other legislation is amended by this Act, those amendments may have been superseded by other amendments in other legislation, or the amended legislation may have been repealed or revoked. This information is not represented in this revision but will be reflected in a revision of the amended legislation if one is available. A list of legislative changes to any Act, and to statutory instruments from 1972, may be found linked from the page of the Act or statutory instrument at </p>
+         <p after="1" just="left">www.irishstatutebook.ie.</p>
+      </narrative>
+      <narrative visibility="only_when_annotations_on">
+         <p just="left" fli="0" li="0" ri="0" before="1" after="1"><b>Annotations</b></p>
+         <p after="1" just="left">This Revised Act is annotated and includes textual and non-textual amendments, statutory instruments made pursuant to the Act and previous affecting provisions. </p>
+         <p after="0" just="left">An explanation of how to read annotations is available at </p>
+         <p after="1" just="left">https://revisedacts.lawreform.ie/revacts/annotations.</p>
+         <p after="1" before="1" just="left"><b>Material not updated in this revision</b></p>
+         <p after="1" just="left">Where other legislation is amended by this Act, those amendments may have been superseded by other amendments in other legislation, or the amended legislation may have been repealed or revoked. This information is not represented in this revision but will be reflected in a revision of the amended legislation if one is available. </p>
+         <p after="1" just="left">Where legislation or a fragment of legislation is referred to in annotations, changes to this legislation or fragment may not be reflected in this revision but will be reflected in a revision of the legislation referred to if one is available. </p>
+         <p after="0" just="left">A list of legislative changes to any Act, and to statutory instruments from 1972, may be found linked from the page of the Act or statutory instrument at </p>
+         <p after="1" just="left">www.irishstatutebook.ie.</p>
+         <p just="left" fli="0" li="0" ri="0" before="1" after="1"><b>Acts which affect or previously affected this revision</b></p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Criminal Law, Civil Law and Defence (Miscellaneous Provisions) Act 2026</i>
+            (34/2026)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Gambling Regulation Act 2024</i> (35/2024)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Finance (State Guarantees, International Financial Institution Funds and
+               Miscellaneous Provisions) Act 2024</i> (3/2024)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Policing, Security and Community Safety Act 2024</i> (1/2024)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Garda Síochána (Functions and Operational Areas) Act 2022</i> (7/2022)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Criminal Justice (Money Laundering and Terrorist Financing) (Amendment) Act 2021</i>
+            (3/2021)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) (Amendment) Act 2018</i> (26/2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Corruption Offences) Act 2018</i> (9/2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Data Protection Act 2018</i> (7/2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Legal Services Regulation Act 2015</i> (65/2015)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Merchant Shipping (Registration of Ships) Act 2014</i> (43/2014)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice Act 2013</i> (19/2013)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Road Safety Authority (Commercial Vehicle Roadworthiness)Act 2012</i> (16/2012)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Road Transport Act 2011</i> (31/2011)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice Act 2011</i> (22/2011)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="1"> <bull/> <i>Central Bank Reform Act 2010</i> (23/2010)</p>
+         <p after="1" before="0" just="left">All Acts up to and including &lastact;, were considered in the preparation of
+            this revision.</p>
+         <p just="left" fli="0" li="0" ri="0" before="1" after="1"><b>Statutory instruments which affect or previously affected this revision</b></p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Money Laundering and Terrorist Financing) (Administrative Sanctions)
+               Regulations 2026</i> (S.I. No. 307 of 2026)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Information Accompanying Transfers of Funds) Regulations 2025</i>
+            (S.I. No. 310 of 2025)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Sections 25 and
+               60) (Prescribed Class and Competent Authority) Regulations 2024</i> (S.I. No. 724 of
+            2024)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Capital Requirements) (No. 2) (Amendment) Regulations 2024</i> (S.I.
+            No. 682 of 2024)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Money Laundering and Terrorist Financing) (Use of Financial and Other
+               Information) Regulations 2023</i> (S.I. No. 22 of 2023)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Section 109B)
+               (Certificate of Fitness) Regulations 2022</i> (S.I. No. 272 of 2022)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Anti-Money Laundering: Central Mechanism for Information on
+               Safe-Deposit Boxes and Bank and Payment Accounts) Regulations 2022</i> (S.I. No. 46
+            of 2022)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"><bull/>
+            <i>European Union (Investment Firms) Regulations 2021</i> (S.I. No. 355 of 2021)</p>
+<p just="left" fli="-3" li="3" ri="0" before="0" after="0"><bull/>
+<i>European Union (Anti-Money Laundering: Beneficial Ownership of Trusts) Regulations 2021</i> (S.I. No. 194 of 2021)</p>
+<p just="left" fli="-3" li="3" ri="0" before="0" after="0"><bull/>
+<i>European Union (European Arrest Warrant Act 2003) (Amendment) Regulations 2021</i> (S.I. No. 150 of 2021)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Capital Requirements) (No. 2) (Amendment) Regulations 2020</i> (S.I.
+            No. 711 of 2020)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Union (Anti-Money Laundering: Cheque Cashing Offices) Regulations 2019</i>
+            (S.I. No. 600 of 2019)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>European Union (Money Laundering and Terrorist Financing) Regulations 2019</i> (S.I. No. 578 of 2019)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Section 25) (Prescribed Class of Designated Person) Regulations 2018</i> (S.I. No. 487 of 2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Trust or Company Service Provider Authorisation (Appeal Tribunal) (Establishment) (No. 2) Order 2018</i> (S.I. No. 475 of 2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Trust or Company Service Provider Authorisation (Appeal Tribunal) (Establishment) Order 2018</i> (S.I. No. 474 of 2018)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Competent Authority and State Competent Authority) Regulations 2016</i> (S.I. No. 453 of 2016)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Competent Authority) Regulations 2014</i> (S.I. No. 79 of 2014)</p>
+<p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+<bull/>
+<i>Trust or Company Service Provider Authorisation (Appeal Tribunal) (Establishment) Order 2013</i> (S.I. No. 167 of 2013)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Public Expenditure and Reform (Transfer of Departmental Administration and Ministerial Functions) Order 2011</i> (S.I. No. 647 of 2011)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Finance (Transfer of Departmental Administration and Ministerial Functions) Order 2011</i> (S.I. No. 418 of 2011)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Trust or Company Service Provider (Authorisation) (Fees) Regulations 2010</i> (S.I. No. 348 of 2010)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0">
+            <bull/>
+            <i>European Communities (Trust or Company Service Providers) (Temporary Authorisation)
+               Regulations 2010</i> (S.I. No. 347 of 2010)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="0"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Section 31) Order 2010</i> (S. I. No. 343 of 2010)</p>
+         <p just="left" fli="-3" li="3" ri="0" before="0" after="1"> <bull/> <i>Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (Commencement) Order 2010</i> (S. I. No. 342 of 2010)</p>
+         <p after="1" before="0" fli="0" just="left" li="0" ri="0">All statutory instruments up to
+            and including &lastsi;, were considered in the preparation of this revision.</p>
+      </narrative>
+      <p fli="0" li="0" ri="0" just="center" before="1" after="0"><graphic href="harp.jpg" quality="GOOD"/> </p>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <actnumber>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"><i>Number </i>6 <i>of </i>2010 </p>
+      </actnumber>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <p just="center" fli="0" li="0" ri="0" before="1" after="1"><b>CRIMINAL JUSTICE (MONEY LAUNDERING AND TERRORIST FINANCING) ACT 2010</b></p>
+      <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>REVISED</b></p>
+      <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>Updated to &updatedtodate;</b></p>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <acttoc>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"> ARRANGEMENT OF SECTIONS </p>
+         <p fli="0" li="0" ri="0" just="center" before="2" after="0"> <xref show="replace" href="#PART1" value1="Part 1" xml:link="simple">PART 1 </xref> </p>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"> <font size="normal" smallcaps="yes">Preliminary</font></p>
+         <p fli="0" li="0" ri="0" just="left" before="1" after="0"> Section </p>
+         <p fli="2" li="0" ri="0" just="justify" before="1" after="0"> <xref show="replace" href="#SEC1" value1="1.\u2014" xml:link="simple">1. Short title and commencement.</xref> </p>
+         <p fli="2" li="0" ri="0" just="justify" before="1" after="0"> <xref show="replace" href="#SEC2" value1="2.\u2014" xml:link="simple">2. Interpretation.</xref> </p>
+         <p fli="2" li="0" ri="0" just="justify" before="1" after="0"> <xref show="replace" href="#SEC3" value1="3.\u2014" xml:link="simple">3. Regulations.</xref> </p>
+         <p fli="2" li="0" ri="0" just="justify" before="1" after="0"> <xref show="replace" href="#SEC4" value1="4.\u2014" xml:link="simple">4. Repeals and revocations.</xref> </p>
+         <p fli="2" li="0" ri="0" just="justify" before="1" after="0"> <xref show="replace" href="#SEC5" value1="5.\u2014" xml:link="simple">5. Expenses.</xref> </p>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"> <xref show="replace" href="#SCHED2" value1="Schedule 2" xml:link="simple">SCHEDULE 2 </xref></p>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"> <font size="normal" smallcaps="yes">Annex I to Directive 2013/36/EU of the European Parliament and of the Council of 26 June 201313 on Access to the Activity of Credit Institutions and the Prudential Supervision of Credit Institutions and Investment Firms, Amending Directive 2002/87/EC and repealing Directives 2006/48/EC and 2006/49/EC</font></p>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"><font size="normal" smallcaps="yes"> List of Activities Subject to Mutual Recognition</font></p></acttoc>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <actsreferredto>
+         <title>
+            <p fli="0" li="0" ri="0" just="center" before="1" after="0"> Acts Referred to </p>
+         </title>
+         <table class="0 0 0 center 0 0" width="100%">
+            <colgroup>
+               <col width="75%"/>
+               <col width="25%"/>
+            </colgroup>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0016" xml:link="simple" show="replace" value1="">Bail Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 16 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1942.0022" xml:link="simple" show="replace" value1="">Central Bank Act 1942</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1942, No. 22 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0008" xml:link="simple" show="replace" value1="">Central Bank Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 8 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2003.0012" xml:link="simple" show="replace" value1="">Central Bank and Financial Services Authority of Ireland Act 2003</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2003, No. 12 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2004.0021" xml:link="simple" show="replace" value1="">Central Bank and Financial Services Authority of Ireland Act 2004</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2004, No. 21 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1956.0046" xml:link="simple" show="replace" value1="">Civil Service Regulation Act 1956</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1956, No. 46 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> Companies Acts </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2003.0044" xml:link="simple" show="replace" value1="">Companies (Auditing and Accounting) Act 2003</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2003, No. 44 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1961.0039" xml:link="simple" show="replace" value1="">Courts (Supplemental Provisions) Act 1961</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1961, No. 39 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0015" xml:link="simple" show="replace" value1="">Credit Union Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 15 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1994.0015" xml:link="simple" show="replace" value1="">Criminal Justice Act 1994</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1994, No. 15 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2006.0026" xml:link="simple" show="replace" value1="">Criminal Justice Act 2006</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2006, No. 26 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2008.0007" xml:link="simple" show="replace" value1="">Criminal Justice (Mutual Assistance) Act 2008</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2008, No. 7 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2009.0028" xml:link="simple" show="replace" value1="">Criminal Justice (Miscellaneous Provisions) Act 2009</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2009, No. 28 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2009.0019" xml:link="simple" show="replace" value1="">Criminal Justice (Surveillance) Act 2009</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2009, No. 19 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2005.0002" xml:link="simple" show="replace" value1="">Criminal Justice (Terrorist Offences) Act 2005</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2005, No. 2 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2001.0050" xml:link="simple" show="replace" value1="">Criminal Justice (Theft and Fraud Offences) Act 2001</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2001, No. 50 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0014" xml:link="simple" show="replace" value1="">Criminal Law Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 14 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> Data Protection Acts 1988 and 2003 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2003.0045" xml:link="simple" show="replace" value1="">European Arrest Warrant Act 2003</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2003, No. 45 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1965.0017" xml:link="simple" show="replace" value1="">Extradition Act 1965</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1965, No. 17 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2004.0008" xml:link="simple" show="replace" value1="">Finance Act 2004</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2004, No. 8 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2006.0006" xml:link="simple" show="replace" value1="">Finance Act 2006</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2006, No. 6 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0013" xml:link="simple" show="replace" value1="">Freedom of Information Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 13 </p>
+               </td>
+            </tr>
+           <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2024.0035" xml:link="simple" show="replace" value1="">Gambling Regulation Act 2024</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2024, No. 35 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1995.0011" xml:link="simple" show="replace" value1="">Investment Intermediaries Act 1995</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1995, No. 11 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1998.0037" xml:link="simple" show="replace" value1="">Investor Compensation Act 1998</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1998, No. 37 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1955.0029" xml:link="simple" show="replace" value1="">Mercantile Marine Act 1955</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1955, No. 29 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> Partnership Act 1890 </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 53 &amp; 54 Vic., c. 39 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1994.0027" xml:link="simple" show="replace" value1="">Solicitors (Amendment) Act 1994</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1994, No. 27 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.1997.0039" xml:link="simple" show="replace" value1="">Taxes Consolidation Act 1997</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 1997, No. 39 </p>
+               </td>
+            </tr>
+            <tr>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="0"> <xref href="EN.ACT.2003.0025" xml:link="simple" show="replace" value1="">Taxi Regulation Act 2003</xref> </p>
+               </td>
+               <td valign="top" rowspan="1" colspan="1">
+                  <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> 2003, No. 25 </p>
+               </td>
+            </tr>
+         </table>
+      </actsreferredto>
+      <p fli="0" li="0" ri="0" just="center" before="1" after="0"><graphic href="harp.jpg" quality="GOOD"/> </p>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <actnumber>
+         <p fli="0" li="0" ri="0" just="center" before="1" after="0"><i>Number </i>6 <i>of </i>2010 </p>
+      </actnumber>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <p just="center" fli="0" li="0" ri="0" before="1" after="1"><b>CRIMINAL JUSTICE (MONEY LAUNDERING AND TERRORIST FINANCING) ACT 2010</b></p>
+      <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>REVISED</b></p>
+      <p just="center" fli="0" li="0" ri="0" before="0" after="1"><b>Updated to &updatedtodate;</b></p>
+      <p fli="0" li="6" ri="4" just="center" before="1" after="0"><hr1/> </p>
+      <p fli="-4" li="8" ri="0" just="justify" before="1" after="0">AN ACT TO PROVIDE FOR OFFENCES
+         OF, AND RELATED TO, MONEY LAUNDERING IN AND OUTSIDE THE STATE; TO GIVE EFFECT TO DIRECTIVE
+         2005/60/EC OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL OF 26 OCTOBER 2005 ON THE
+         PREVENTION OF THE USE OF THE FINANCIAL SYSTEM FOR THE PURPOSE OF MONEY LAUNDERING AND
+         TERRORIST FINANCING; TO PROVIDE FOR THE REGISTRATION OF PERSONS DIRECTING PRIVATE
+         MEMBERS<csq/> CLUBS; TO PROVIDE FOR THE AMENDMENT OF THE CENTRAL BANK ACT 1942 AND THE
+         COURTS (SUPPLEMENTAL PROVISIONS) ACT 1961; TO PROVIDE FOR THE CONSEQUENTIAL REPEAL OF
+         CERTAIN PROVISIONS OF THE CRIMINAL JUSTICE ACT 1994; THE CONSEQUENTIAL AMENDMENT OF CERTAIN
+         ENACTMENTS AND THE REVOCATION OF CERTAIN STATUTORY INSTRUMENTS; AND TO PROVIDE FOR RELATED
+         MATTERS.</p>
+      <p fli="0" li="0" ri="0" just="right" before="1" after="0">[5<i>th May</i>, 2010]</p>
+      <p fli="2" li="0" ri="0" just="justify" before="1" after="1">BE IT ENACTED BY THE OIREACHTAS
+         AS FOLLOWS: </p>
+      <div class="annotations">
+         <p just="left" fli="0" li="0" ri="0" before="0" after="2"><b>Annotations</b></p>
+         <div class="c-notes">
+            <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Modifications (not altering text):</b></p>
+            <div class="c-note">
+               <p just="left" fli="0" li="0" ri="0" before="0" after="1"> Sanctions for breaches
+                  under Act prescribed (31.03.2014) by <i>European Union (Capital Requirements)
+                     Regulations 2014</i> (S.I. No. 158 of 2014), reg. 55(1), 3(o).</p>
+               <p just="left" fli="0" li="0" before="0" after="1"><i>Other provisions on
+                     administrative penalties</i></p>
+               <p just="left" fli="2" li="0" before="0" after="1">55. (1) Notwithstanding Part IIIC
+                  of the Act of 1942 and the sanctions set out in section 33AQ of the Act of 1942,
+                  sanctions may be imposed by the Bank following an inquiry under section 33AO of
+                  the Act of 1942 for the contraventions listed in paragraph (3) and may include any
+                  or all of the following: </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>a</i>) a public statement
+                  that identifies the natural person, institution, financial holding company or
+                  mixed-financial holding company responsible, and the nature of the breach
+                  concerned; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>b</i>) an order requiring the
+                  natural or legal person responsible to cease, and desist from, the conduct
+                  concerned; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>c</i>) in the case of an
+                  institution, withdrawal of the licence or authorisation of the institution in
+                  accordance with the enactment under which the licence or authorisation was
+                  granted; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>d</i>) subject to Regulation
+                  150, a temporary ban against a member of the institutions management body or any
+                  other natural person, who is held responsible, from exercising functions in
+                  institutions; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>e</i>) subject to paragraph
+                  (2), in the case of a legal person, administrative pecuniary penalties of up to 10
+                  per cent of the total annual net turnover including the gross income consisting
+                  of— </p>
+               <p just="left" fli="-3" li="12" before="0" after="1">(i) interest receivable and
+                  similar income, </p>
+               <p just="left" fli="-3" li="12" before="0" after="1">(ii) income from shares and
+                  other variable or fixed-yield securities, and </p>
+               <p just="left" fli="-3" li="12" before="0" after="1">(iii) commissions or fees
+                  receivable, in accordance with Article 316 of the Capital Requirements Regulation,
+                  of the undertaking in the preceding business year; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>f</i>) in the case of a
+                  natural person, administrative pecuniary penalties of up to €5,000,000; </p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(<i>g</i>) administrative
+                  pecuniary penalties of up to twice the amount of the profits gained or losses
+                  avoided because of the breach where those can be determined.</p>
+               <p just="left" fli="2" li="0" before="0" after="1">...</p>
+               <p just="left" fli="2" li="0" before="0" after="1">(3) The contraventions referred to
+                  in paragraph (1) are the following: ...</p>
+               <p just="left" fli="-5" li="9" before="0" after="1">(o) an institution is found
+                  liable for a serious breach of the Criminal Justice (Money Laundering and
+                  Terrorist Financing) Act 2010 (No. 6 of 2010);</p>
+               <p just="left" fli="2" li="0" before="0" after="1">...</p>
+            </div>
+            <div class="c-note">
+               <p after="1"> Functions transferred and references to <odq/>Department of Public
+                  Expenditure and Reform<cdq/> and <odq/>Minister for Public Expenditure and
+                  Reform<cdq/> construed (14.12.2011) by the <i>Public Expenditure and Reform
+                     (Transfer of Departmental Administration and Ministerial Functions) Order
+                     2011</i> (S.I. No. 647 of 2011), in operation as per art. 1(2).</p>
+               <p fli="2" li="0" just="left" before="0" after="1">2. (1) The administration and
+                  business in connection with the exercise, performance or execution of any
+                  functions transferred by this Order are transferred to the Department of
+                  Finance.</p>
+               <p class="2" just="left" fli="2" li="0" before="0" after="1"> (2) References to the
+                  Department of Public Expenditure and Reform contained in any Act or instrument
+                  made under an act and relating to the administration and business transferred by
+                  paragraph (1) shall, from the commencement of this Order, be construed as
+                  references to the Department of Finance. </p>
+               <p fli="2" just="left" li="0" before="0" after="1">3. The functions conferred on the
+                  Minister for Public Expenditure and Reform by or under sections 3 and 107(1) of
+                  the Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 (No. 6 of
+                  2010) are transferred to the Minister for Finance. </p>
+               <p fli="2" after="1" just="left">4. References to the Minister for Public Expenditure and Reform contained in any Act or instrument made under an Act and relating to any functions transferred by this Order shall, from the commencement of this Order, be construed as references to the Minister for Finance. </p>
+            </div>
+            <div class="c-note">
+               <p after="1"> Functions transferred and references to <odq/>Department of
+                  Finance<cdq/> and <odq/>Minister for Finance<cdq/> construed (29.07.2011) by
+                     <i>Finance (Transfer of Departmental Administration and Ministerial Functions)
+                     Order 2011</i> (S.I. No. 418 of 2011), arts. 2, 3, 5 and sch. 1 part 2, in
+                  operation as per art. 1(2).</p>
+               <p fli="2" just="left" li="0" before="0" after="1">2. (1) The administration and
+                  business in connection with the performance of any functions transferred by this
+                  Order are transferred to the Department of Public Expenditure and Reform.</p>
+               <p fli="2" just="left" li="0" before="0" after="1"> (2) References to the Department
+                  of Finance contained in any Act or instrument made thereunder and relating to the
+                  administration and business transferred by paragraph (1) shall, on and after the
+                  commencement of this Order, be construed as references to the Department of Public
+                  Expenditure and Reform. </p>
+               <p fli="2" just="left" li="0" before="0" after="1">3. The functions conferred on the
+                  Minister for Finance by or under the provisions of <emdash/></p>
+               <p fli="-5" li="9" just="left" before="0" after="1">(a) the enactments specified in
+                  Schedule 1, and </p>
+               <p fli="-5" li="9" just="left" before="0" after="1">(b) the statutory instruments
+                  specified in Schedule 2, </p>
+               <p fli="2" li="0" just="left" before="0" after="1">are transferred to the Minister
+                  for Public Expenditure and Reform.</p>
+               <p fli="2" just="left" li="0" before="0" after="1"> ... </p>
+               <p fli="2" just="left" li="0" before="0" after="1">5. References to the Minister for
+                  Finance contained in any Act or instrument under an Act and relating to any
+                  functions transferred by this Order shall, from the commencement of this Order, be
+                  construed as references to the Minister for Public Expenditure and Reform.</p>
+               <p fli="2" just="left" li="0" before="0" after="1">...</p>
+               <p just="center" after="1">Schedule 1</p>
+               <p just="center" after="1">Enactments</p>
+               <p just="center" after="1">...</p>
+               <p just="center" after="1">Part 2</p>
+               <p just="center" after="1">1922 to 2011 Enactments</p>
+               <table class="0 0 0 center 0 0" width="100%">
+                  <colgroup>
+                     <col width="12%"/>
+                     <col width="26%"/>
+                     <col width="33%"/>
+                     <col width="29%"/>
+                     <col width="26%"/>
+                     <col width="29%"/>
+                  </colgroup>
+                  <tr>
+                     <td class="t" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">Number and Year</p>
+                     </td>
+                     <td class="lt" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">Short Title</p>
+                     </td>
+                     <td class="lt" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">Provision</p>
+                     </td>
+                  </tr>
+                  <tr>
+                     <td class="b" valign="bottom" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">(1)</p>
+                     </td>
+                     <td class="lb" valign="bottom" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">(2)</p>
+                     </td>
+                     <td class="lb" valign="bottom" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">(3)</p>
+                     </td>
+                  </tr>
+                  <tr>
+                     <td class="b" valign="middle" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">...</p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">...</p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">...</p>
+                     </td>
+                  </tr>
+                  <tr>
+                     <td class="b" valign="middle" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="0">No. 6 of 2010</p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="0" after="1">Criminal Justice (Money Laundering and Terrorist Financing) Act 2010 </p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p after="3.75" just="left">Sections 3, 101(4) and 107(1) </p>
+                     </td>
+                  </tr>
+                  <tr>
+                     <td class="b" valign="middle" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="1">...</p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="1">...</p>
+                     </td>
+                     <td class="lb" valign="top" rowspan="1" colspan="1">
+                        <p fli="0" li="0" ri="0" just="left" before="1" after="1">...</p>
+                     </td>
+                  </tr>
+               </table>
+               <p just="left" fli="0" li="0" ri="0" before="0" after="1"/>
+            </div>
+         </div>
+         <div class="e-notes">
+            <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Editorial Notes:</b></p>
+            <div class="e-note">
+               <p after="1"> Offences under ss. 7, 8, 9, 10, 35, 37, 38, 42 and 49 prescribed as <odq/>relevant offences<cdq/> for purposes of <i>Criminal Justice Act 2011</i> (22/2011) (9.08.2011) by <i>Criminal Justice Act 2011</i> (22/2011), s. 3(1) and sch. 1 par. 21, S.I. No. 411 of 2011.</p>
+            </div>
+         </div>
+      </div>
+   </frontmatter>
+   <body>
+      <part id="PART1">
+         <title>PART 1 Preliminary <p fli="0" li="0" ri="0" just="center" before="0" after="1"><font
+                  size="large" smallcaps="no">PART 1</font>
+            </p>
+            <p fli="0" li="0" ri="0" just="center" before="0" after="1">
+               <font size="normal" smallcaps="yes">Preliminary</font>
+            </p>
+         </title>
+         <sect id="SEC1">
+            <number>1</number>
+            <title>
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1">
+                  <font size="small" smallcaps="no">Short title and commencement.</font>
+               </p>
+            </title>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><b>1</b>.<emdash/> (1) This
+               Act may be cited as the Criminal Justice (Money Laundering and Terrorist Financing)
+               Act 2010. </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1">(2) This Act shall come
+               into operation on such day or days as may be appointed by order or orders made by the
+               Minister, either generally or with reference to a particular purpose or provision,
+               and different days may be so appointed for different purposes and different
+               provisions. </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1">(3) An order under
+                  <i>subsection (2)</i> may, in respect of the repeal of the provisions of the <xref
+                  href="EN.ACT.1994.0015" xml:link="simple" show="replace" value1="">Criminal
+                  Justice Act 1994</xref> specified in <i><xref show="replace" href="#SEC4"
+                     value1="4.\u2014" xml:link="simple">section 4</xref></i>, and the revocation of
+               the statutory instruments specified in <i><xref show="replace" href="#SCHED1"
+                     value1="Schedule 1" xml:link="simple">Schedule 1</xref></i> effected by
+                     <i><xref show="replace" href="#SEC4" value1="4.\u2014" xml:link="simple"
+                     >section 4</xref>(2)</i>, appoint different days for the repeal of different
+               provisions of the <xref href="EN.ACT.1994.0015" xml:link="simple" show="replace"
+                  value1="">Criminal Justice Act 1994</xref> and the revocation of different
+               statutory instruments or different provisions of them. </p>
+            <div class="annotations">
+               <p just="left" fli="0" li="0" ri="0" before="0" after="2"><b>Annotations</b></p>
+               <div class="e-notes">
+                  <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Editorial
+                     Notes:</b></p>
+                  <div class="e-note">
+                     <p after="1"> Power pursuant to section exercised (15.07.2010) by <i>Criminal
+                           Justice (Money Laundering and Terrorist Financing) (Commencement) Order
+                           2010 </i>(S.I. No. 342 of 2010).</p>
+                     <p fli="2" li="0" after="1" before="0" just="left">2. The 15th day of July 2010
+                        is appointed as the day on which the Criminal Justice (Money Laundering and
+                        Terrorist Financing) Act 2010 (No. 6 of 2010) shall come into operation.
+                     </p>
+                  </div>
+               </div>
+            </div>
+         </sect>
+         <sect id="SEC2">
+            <number>2</number>
+            <title>
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1">
+                  <font size="small" smallcaps="no">Interpretation.</font>
+               </p>
+            </title>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><b>2</b>.<emdash/> (1) In
+               this Act<emdash/>
+            </p>
+            <?change id="101764" type="addition" mark="start"?>
+            <p just="left" fli="2" li="0" ri="0" before="0" after="1">"Data Protection Regulation"
+               means Regulation (EU) 2016/679 of the European Parliament and of the Council of 27
+               April 2016<fn>
+                  <marker><su>38</su></marker>
+                  <p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small"
+                        smallcaps="no"><su>38</su> OJ No. L 119, 4.5.2016, p.1</font></p>
+               </fn> on the protection of natural persons with regard to the processing of personal
+               data and on the free movement of such data, and repealing Directive 95/46/EC (General
+               Data Protection Regulation);</p>
+            <?change id="101764" type="addition" mark="end"?>
+            <?change id="105644" type="addition" mark="start"?>
+            <p just="left" fli="2" li="0" ri="0" before="0" after="1">"Fourth Money Laundering
+               Directive" means Directive (EU) 2015/849 of the European Parliament and of the
+               Council of 20 May 2015<fn>
+                  <marker><su>2</su></marker>
+                  <p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small"
+                        smallcaps="no"><su>2</su> OJ No. L 141, 5.6.2015, p. 73</font></p>
+               </fn> on the prevention of the use of the financial system for the purposes of money
+               laundering or terrorist financing, amending Regulation (EU) No 648/2012 of the
+               European Parliament and of the Council, and repealing Directive 2005/60/EC of the
+               European Parliament and of the Council and Commission Directive 2006/70/EC;</p>
+            <?change id="105644" type="addition" mark="end"?>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"
+               ><?change id="105642" type="repeal" style="block"?></p>
+            <?change id="111119" type="addition" mark="start" ?>
+            <p just="left" fli="2" after="1" li="0" ri="0" before="0">"Fifth Money Laundering
+               Directive" means Directive (EU) 2018/843 of the European Parliament and of the
+               Council of 30 May 2018<fn>
+                  <marker><su>1</su></marker>
+                  <p just="left" fli="0" after="0" li="0" ri="0" before="0">
+                     <font size="small" smallcaps="no">
+                        <su>1</su> OJ No. L 156, 19.6.2018, p. 43</font>
+                  </p>
+               </fn> amending Directive (EU) 2015/849 on the prevention of the use of the financial
+               system for the purposes of money laundering or terrorist financing, and amending
+               Directives 2009/138/EC and 2013/36/EU;</p>
+            <?change id="111119" type="addition" mark="end" ?>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>Minister<cdq/> means
+               the Minister for Justice, Equality and Law Reform; </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>money
+               laundering<cdq/> means an offence under <i>
+                  <xref show="replace" href="#PART2" value1="Part 2" xml:link="simple">Part 2
+                  </xref></i>; </p>
+            <?change id="101764" type="addition" mark="start"?>
+            <p just="left" fli="2" li="0" ri="0" before="0" after="1">"personal data" means personal
+               data within the meaning of<emdash/></p>
+            <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(i) the <xref
+                  href="EN.ACT.1988.0025" xml:link="simple" show="replace" value1="">Data Protection
+                  Act 1988</xref>,</p>
+            <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(ii) the Data Protection
+               Regulation, or</p>
+            <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(iii) Part 5 of the Data
+               Protection Act 2018;</p>
+            <?change id="101764" type="addition" mark="end"?>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>prescribed<cdq/>
+               means prescribed by the Minister by regulations made under this Act; </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>property<cdq/> means
+               all real or personal property, whether or not heritable or moveable, and includes
+               money and choses in action and any other intangible or incorporeal property; </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>terrorist
+               financing<cdq/> means an offence under <xref href="EN.ACT.2005.0002#SEC13"
+                  xml:link="simple" show="replace" value1="">section 13</xref> of the <xref
+                  href="EN.ACT.2005.0002" xml:link="simple" show="replace" value1="">Criminal
+                  Justice (Terrorist Offences) Act 2005</xref>; </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><odq/>Third Money
+               Laundering Directive<cdq/> means Directive 2005/60/EC of the European Parliament and
+               of the Council of 26 October 2005 on the prevention of the use of the financial
+               system for the purpose of money laundering and terrorist financing<fn>
+                  <marker><su>2</su></marker>
+                  <p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small"
+                        smallcaps="no"><su>2</su> OJ L 309, 25.11.2005, p.15</font>
+                  </p>
+               </fn>, as amended by the following: </p>
+            <p fli="-5" li="9" ri="0" just="justify" before="0" after="1">(<i>a</i>) Directive
+               2007/64/EC of the European Parliament and of the Council of 13 November 2007 on
+               payment services in the internal market amending Directives 97/7/EC, 2002/65/EC,
+               2005/60/EC and 2006/48/EC and repealing Directive 97/5/EC<fn>
+                  <marker><su>3</su></marker>
+                  <p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small"
+                        smallcaps="no"><su>3</su> OJ L 319, 5.12.2007, p.1</font>
+                  </p>
+               </fn>; </p>
+            <p fli="-5" li="9" ri="0" just="justify" before="0" after="1">(<i>b</i>) Directive
+               2009/110/EC of the European Parliament and of the Council of 16 September 2009 on the
+               taking up, pursuit and prudential supervision of the business of electronic money
+               institutions amending Directives 2005/60/EC and 2006/48/EC and repealing Directive 2000/46/EC<fn>
+                  <marker><su>4</su></marker>
+                  <p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small"
+                        smallcaps="no"><su>4</su> OJ L 267, 10.10.2009, p.7</font>
+                  </p>
+               </fn>. </p>
+            <?change id="105646" type="subs" mark="start"?>
+            <p just="left" fli="2" li="0" ri="0" before="0" after="1">(2) A word or expression used
+               in this Act and also used in the Fourth Money Laundering Directive has, unless the
+               contrary intention appears, the same meaning in this Act as in that Directive.</p>
+            <?change id="105646" type="subs" mark="end"?>
+            <p just="left" fli="2" li="0" before="0" after="1"
+               ><?change id="111120" type="addition" mark="start" ?>(3) In this Act a reference to
+               an Appeal Tribunal shall be construed as a reference to the Appeal Tribunal
+               established under <i>section 101A</i> (inserted by <xref href="#SEC24"
+                  xml:link="simple" value1="" show="replace">section 24</xref> of the Criminal
+               Justice (Money Laundering and Terrorist Financing) (Amendment) Act
+               2021).<?change id="111120" type="addition" mark="end" ?></p>
+            <div class="annotations">
+               <p fli="0" li="0" ri="0" just="left" before="0" after="2"><b>Annotations</b></p>
+               <div class="f-notes">
+                  <p fli="0" li="0" ri="0" just="left" before="0" after="1"><b>Amendments:</b></p>
+                  <div class="f-note 101764">
+                     <p after="1">Inserted (25.05.2018) by <i>Data Protection Act 2018</i> (7/2018),
+                        s. 213(a), S.I. No. 174 of 2018.</p>
+                  </div>
+                  <div class="f-note 105644">
+                     <p after="1">Inserted (26.11.2018) by <i>Criminal Justice (Money Laundering and
+                           Terrorist Financing) (Amendment) Act 2018</i> (26/2018), s. 3(a)(ii),
+                        S.I. No. 486 of 2018.</p>
+                  </div>
+                  <div class="f-note 105642">
+                     <p after="1">Deleted (26.11.2018) by <i>Criminal Justice (Money Laundering and
+                           Terrorist Financing) (Amendment) Act 2018</i> (26/2018), s. 3(a)(i), S.I.
+                        No. 486 of 2018.</p>
+                  </div>
+                  <div class="f-note 111119 111120">
+                     <p just="left" fli="0" li="0" ri="0" before="0" after="1">Inserted (23.04.2021)
+                        by <i>Criminal Justice (Money Laundering and Terrorist Financing)
+                           (Amendment) Act 2021</i> (3/2021), s. 2(a), (b), S.I. No. 188 of
+                        2021.</p>
+                  </div>
+                  <div class="f-note 105646">
+                     <p after="1">Substituted (26.11.2018) by <i>Criminal Justice (Money Laundering
+                           and Terrorist Financing) (Amendment) Act 2018</i> (26/2018), s. 3(b),
+                        S.I. No. 486 of 2018.</p>
+                  </div>
+               </div>
+               <div class="c-notes">
+                  <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Modifications (not
+                        altering text):</b></p>
+                  <div class="c-note">
+                     <p just="left" fli="0" li="0" ri="0" before="0" after="1"> References construed
+                        (31.03.2014) by <i>European Union (Capital Requirements) Regulations
+                           2014</i> (S.I. No. 158 of 2014), reg. 160.</p>
+                     <p just="left" fli="0" li="0" before="0" after="1"><i>References to repealed
+                           Directives</i></p>
+                     <p just="left" fli="2" li="0" before="0" after="1">160. A reference in any
+                        enactment to a Directive repealed by the Capital Requirements Directive
+                        shall be construed in accordance with Article 163 of the second-mentioned
+                        Directive.</p>
+                  </div>
+               </div>
+            </div>
+         </sect>
+         <sect id="SEC3">
+            <number>3</number>
+            <title>
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1">
+                  <font size="small" smallcaps="no">Regulations.</font>
+               </p>
+            </title>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><b>3</b>.<emdash/> (1) The
+               Minister may, after consulting with the Minister for Finance, by regulations provide
+               for any matter referred to in this Act
+               <?change id="111121" type="addition" mark="start" ?>(other than <i>section 106ZC</i>
+               (inserted by the Criminal Justice (Money Laundering and Terrorist Financing)
+               (Amendment) Act 2021))<?change id="111121" type="addition" mark="end" ?> as
+               prescribed or to be prescribed. </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1">(2) Regulations under this
+               Act may contain such incidental, supplementary and consequential provisions as appear
+               to the Minister <?change id="111122" type="addition" mark="start" ?>(or, in the case
+               of regulations under <i>section 106ZC</i>, the Minister for
+               Finance)<?change id="111122" type="addition" mark="end" ?> to be necessary or
+               expedient for the purposes of the regulations. </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1">(3) Every regulation made
+               under this Act shall be laid before each House of the Oireachtas as soon as may be
+               after it is made and, if a resolution annulling the regulation is passed by either
+               such House within the next 21 days on which that House has sat after the regulation
+               is laid before it, the regulation shall be annulled accordingly, but without
+               prejudice to the validity of anything previously done under the regulation. </p>
+            <div class="annotations">
+               <p just="left" fli="0" li="0" ri="0" before="0" after="2"><b>Annotations</b></p>
+               <div class="f-notes">
+                  <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Amendments:</b></p>
+                  <div class="f-note 111121 111122">
+                     <p just="left" fli="0" li="0" ri="0" before="0" after="1">Inserted (23.04.2021)
+                        by <i>Criminal Justice (Money Laundering and Terrorist Financing)
+                           (Amendment) Act 2021</i> (3/2021), s. 3(a), (b), S.I. No. 188 of
+                        2021.</p>
+                  </div>
+               </div>
+               <div class="e-notes">
+                  <p just="left" fli="0" li="0" ri="0" before="0" after="1"><b>Editorial
+                     Notes:</b></p>
+                  <div class="e-note">
+                     <p just="left" fli="0" li="0" ri="0" before="0" after="1">Power pursuant to
+                        subs. (1) exercised (30.12.2024) by <i>Criminal Justice (Money Laundering
+                           and Terrorist Financing) Act 2010 (Sections 25 and 60) (Prescribed Class
+                           and Competent Authority) Regulations 2024</i> (S.I. No. 724 of 2024), in
+                        operation as per reg. 1(2).</p>
+                  </div>
+                  <div class="e-note">
+                     <p just="left" fli="0" li="0" ri="0" before="0" after="1"> Power pursuant to
+                        subs. (1) exercised (1.06.2022) by <i>Criminal Justice (Money Laundering and
+                           Terrorist Financing) Act 2010 (Section 109B) (Certificate of Fitness)
+                           Regulations 2022</i> (S.I. No. 272 of 2022).</p>
+                  </div>
+                  <div class="e-note">
+                     <p after="1"> Power pursuant to subs. (1) exercised (26.11.2018) by <i>Criminal
+                           Justice (Money Laundering and Terrorist Financing) Act 2010 (Section 25)
+                           (Prescribed Class of Designated Person) Regulations 2018</i> (S.I. No.
+                        487 of 2018), in operation as per reg. 1(2).</p>
+                  </div>
+                  <div class="e-note">
+                     <p after="1"> Power pursuant to subs. (1) exercised (1.09.2016) by <i>Criminal
+                           Justice (Money Laundering and Terrorist Financing) Act 2010 (Competent
+                           Authority and State Competent Authority) Regulations 2016</i> (S.I. No.
+                        453 of 2016), in operation as per reg. 2.</p>
+                  </div>
+                  <div class="e-note">
+                     <p after="1"> Power pursuant to subs. (1) exercised (3.03.2014) by <i>Criminal
+                           Justice (Money Laundering and Terrorist Financing) Act 2010 (Competent
+                           Authority) Regulations 2014</i> (S.I. No. 79 of 2014), in operation as
+                        per reg. 2.</p>
+                  </div>
+                  <div class="e-note">
+                     <p after="1"> Power pursuant to subs. (1) exercised (15.07.2010) by <i>Trust or
+                           Company Service Provider (Authorisation) (Fees) Regulations 2010</i>
+                        (S.I. No. 348 of 2010), in operation as per reg. 1(2).</p>
+                  </div>
+               </div>
+            </div>
+         </sect>
+         <sect id="SEC4">
+            <number>4</number>
+            <title>
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1">
+                  <font size="small" smallcaps="no">Repeals and revocations.</font>
+               </p>
+            </title>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><b>4</b>.<emdash/> (1)
+               Sections 31, 32, 32A, 57(1) to (6) and (7)(<i>a</i>), 57A and 58(2) of the <xref
+                  href="EN.ACT.1994.0015" xml:link="simple" show="replace" value1="">Criminal
+                  Justice Act 1994</xref> are repealed. </p>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1">(2) The statutory
+               instruments specified in <i>column (1)</i> of <i><xref show="replace" href="#SCHED1"
+                     value1="Schedule 1" xml:link="simple">Schedule 1</xref></i> are revoked to the
+               extent specified in <i>column (3)</i> of that Schedule. </p>
+         </sect>
+         <sect id="SEC5">
+            <number>5</number>
+            <title>
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1">
+                  <font size="small" smallcaps="no">Expenses.</font>
+               </p>
+            </title>
+            <p fli="2" li="0" ri="0" just="justify" before="0" after="1"><b>5</b>.<emdash/> The
+               expenses incurred by the Minister in the administration of this Act shall, to such
+               extent as may be sanctioned by the Minister for Finance, be paid out of moneys
+               provided by the Oireachtas and the expenses incurred by the Minister for Finance in
+               the administration of this Act shall be paid out of moneys provided by the
+               Oireachtas. </p>
+         </sect>
+      </part>
+   </body>
+   <backmatter>
+      <schedule id="SCHED2">
+         <title><?change id="105905" type="subs" mark="start"?>
+            <p fli="0" li="0" ri="0" just="center" before="2" after="0"><font size="large" smallcaps="no">SCHEDULE 2</font> </p>
+            <p just="center" fli="0" li="0" ri="0" before="0" after="1"><font size="normal" smallcaps="yes">Annex I to Directive 2013/36/EU of the European Parliament and of the Council of 26 June 2013<fn><marker><su>13</su></marker><p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small" smallcaps="no"><su>13</su> OJ No. L 176, 27.6.2013, p. 338</font></p></fn> on Access to the Activity of Credit Institutions and the Prudential Supervision of Credit Institutions and Investment Firms, Amending Directive 2002/87/EC and repealing Directives 2006/48/EC and 2006/49/EC</font></p>
+         </title>
+         <sectionreference>
+            <p fli="0" li="0" ri="0" just="justify" before="1" after="0"> <font size="small" smallcaps="no"><i><xref show="replace" href="#SEC24" value1="24.\u2014" xml:link="simple">Section 24</xref></i>.</font> </p>
+         </sectionreference>
+         <p just="left" fli="0" li="0" ri="0" before="0" after="1">LIST OF ACTIVITIES SUBJECT TO MUTUAL RECOGNITION</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">1. Taking deposits and other repayable funds.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">2. Lending including <i>inter alia</i>: consumer credit, credit agreements relating to immovable property, factoring, with or without recourse, financing of commercial transactions (including forfeiting).</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">3. Financial leasing.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">4. Payment services as defined in Article 4(3) of Directive 2007/64/EC of the European Parliament and of the Council of 13 November 2007<fn><marker><su>14</su></marker><p just="left" fli="0" li="0" ri="0" before="0" after="0"><font size="small" smallcaps="no"><su>14</su> OJ No. L 319, 5.12.2007, p. 1</font></p></fn> on payment services in the internal market amending Directives 97/7/EC, 2002/65/EC, 2005/60/EC and 2006/48/EC and repealing Directive 97/5/EC.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">5. Issuing and administering other means of payment (e.g. travellers<csq/> cheques and bankers<csq/> drafts) insofar as such activity is not covered by point 4.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">6. Guarantees and commitments.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">7. Trading for own account or for account of customers in any of the following:</p>
+         <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(<i>a</i>) money market instruments (cheques, bills, certificates of deposit, etc.);</p>
+         <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(<i>b</i>) foreign exchange;</p>
+         <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(<i>c</i>) financial futures and options;</p>
+         <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(<i>d</i>) exchange and interest-rate instruments;</p>
+         <p just="left" fli="-5" li="9" ri="0" before="0" after="1">(<i>e</i>) transferable securities.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">8. Participation in securities issues and the provision of services relating to such issues.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">9. Advice to undertakings on capital structure, industrial strategy and related questions and advice as well as services relating to mergers and the purchase of undertakings.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">10. Money broking.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">11. Portfolio management and advice.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">12. Safekeeping and administration of securities.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">13. Credit reference services.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">14. Safe custody services.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">15. Issuing electronic money.</p>
+         <p just="left" fli="2" li="0" ri="0" before="0" after="1">The services and activities provided for in Sections A and B of Annex I to Directive 2004/39/EC of the European Parliament and of the Council of 21 April 2004<fn><marker><su>15</su></marker><p just="left" fli="0" li="0" ri="0" before="0" after="0"><font size="small" smallcaps="no"><su>15</su> OJ No. L 145, 30.4.2004, p. 1</font></p></fn> on markets in financial instruments, when referring to the financial instruments provided for in Section C of Annex I of that Directive, are subject to mutual recognition in accordance with Directive 2013/36/EU of the European Parliament and of the Council of 26 June 2013<fn><marker><su>16</su></marker><p just="left" fli="-0" li="0" ri="0" before="0" after="0"><font size="small" smallcaps="no"><su>16</su> OJ No. L 176, 27.6.2013, p. 338</font></p></fn>.</p>
+         <?change id="105905" type="subs" mark="end"?>
+         <div class="annotations">
+            <p fli="0" li="0" ri="0" just="left" before="0" after="2"><b>Annotations</b></p>
+            <div class="f-notes">
+               <p fli="0" li="0" ri="0" just="left" before="0" after="1"><b>Amendments:</b></p>
+               <div class="f-note 105905">
+                  <p after="1">Substituted (26.11.2018) by <i>Criminal Justice (Money Laundering and Terrorist Financing) (Amendment) Act 2018</i> (26/2018), s. 37, S.I. No. 486 of 2018.</p>
+               </div>
+            </div>
+         </div>
+      </schedule>
+   </backmatter>
+</act>

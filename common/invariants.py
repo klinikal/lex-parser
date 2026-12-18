@@ -2437,3 +2437,195 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
         if layout.footnote_first is not None and body.exclusions.get("footnote_markers") - cited_twice != len(body.footnotes):
             problems.append("footnote markers removed do not equal footnotes found")
     return problems
+
+
+# --- Netherlands (BWB toestand XML) -------------------------------------------
+
+_NL_NUMBERING = {"nr", "lidnr", "li.nr", "label"}
+_NL_REGIONS = ("intitule", "aanhef", "body", "annex", "footnote", "closing")
+
+
+_NL_INLINE = frozenset({"nadruk", "intref", "extref", "redactie", "sup", "inf"})
+
+
+def _nl_words(el, out, where):
+    """Append the source text of `el` to `out` (a list of (fragment, where)),
+    written independently of sources/nl/bwb.py. meta-data, numbering tags and
+    graphics are dropped, a footnote leaves a marker, and every element that is
+    not inline text starts and ends a word (so "G."+"Zalm" are two words but
+    "artikel 3:9"+"," stay one)."""
+    if el.tag in ("artikel", "bijlage"):
+        where = f"{el.tag} {(el.findtext('kop/nr') or '').strip()}"
+    block = el.tag not in _NL_INLINE
+    if block:
+        out.append((" ", where))
+    out.append((el.text or "", where))
+    for child in el:
+        if child.tag == "noot":
+            out.append((f" [noot {(child.findtext('noot.nr') or '').strip()}]", where))
+        elif child.tag not in _NL_NUMBERING and child.tag not in ("meta-data", "plaatje", "noot.al"):
+            _nl_words(child, out, where)
+        out.append((child.tail or "", where))
+    if block:
+        out.append((" ", where))
+
+
+def _nl_tokens(pieces):
+    """[(word, where)] from fragments: split the joined text, mapping each word back to its fragment."""
+    text, bounds = "", []
+    for fragment, where in pieces:
+        text += fragment
+        bounds.append((len(text), where))
+    from bisect import bisect_left
+
+    ends = [e for e, _ in bounds]
+    return [(m.group(), bounds[min(bisect_left(ends, m.start() + 1), len(bounds) - 1)][1]) for m in re.finditer(r"\S+", text)]
+
+
+def _nl_numbers(el, out):
+    """Printed numbers in document order: structure, article, lid, list marker, bijlage."""
+    from sources.nl.bwb import point_key
+
+    for child in el:
+        if child.tag == "meta-data":
+            continue
+        nr = None
+        if child.tag in ("titeldeel", "hoofdstuk", "afdeling", "paragraaf", "sub-paragraaf", "artikel", "bijlage"):
+            nr = (child.findtext("kop/nr") or "").strip()
+        elif child.tag == "lid":
+            nr = (child.findtext("lidnr") or "").strip()
+        elif child.tag == "li":
+            nr = point_key(child.findtext("li.nr") or "")
+        if nr:
+            out.append(nr)
+        _nl_numbers(child, out)
+
+
+def _nl_served_numbers(data):
+    out = []
+
+    def points(items):
+        for p in items:
+            if p.get("key"):
+                out.append(p["key"])
+            points(p.get("sub_points", []))
+
+    def paragraph(p):
+        if p.get("number"):
+            out.append(p["number"])
+        points(p.get("points", []))
+
+    arts = {a["id"]: a for a in data.get("articles", [])}
+
+    def walk(nodes):
+        for item in nodes:
+            if "article" in item:
+                a = arts[item["article"]]
+                out.append(a["number"])
+                for p in a.get("paragraphs", []):
+                    paragraph(p)
+            else:
+                if item.get("number"):
+                    out.append(item["number"])
+                walk(item["children"])
+
+    walk(data.get("structure", []))
+    for annex in data.get("annexes", []):
+        if annex.get("printed_number"):
+            out.append(annex["printed_number"])
+        for part in annex.get("parts", []):
+            points(part.get("items", []))
+    return out
+
+
+def check_nl_document(root, data, units) -> list[str]:
+    """Every word of a BWB toestand must be served, in order, and nothing else.
+
+    `root` is the parsed toestand XML, `data` the output JSON, `units` what
+    `gateway.adapters.nl.provisions()` serves for it. Per region (intitule,
+    aanhef, body, annex, footnotes, closing) the ordered word sequence of the
+    source is compared with the ordered words of the served units: stronger than
+    containment, it also sees dropped, invented, duplicated and reordered words.
+    The numbers (articles, leden, list markers, headings, bijlagen) are compared
+    as a second ordered sequence, and the counts of articles, leden, headings,
+    repealed / not-yet-in-force articles and graphics are reconciled. Ids must be
+    unique and every unit labelled.
+
+    Does NOT prove: that the structure (which lid a list belongs to) is the
+    source's rather than a plausible one with the same words in the same order;
+    that divisie numbers (carried only in labels) are right; that BWB's own
+    consolidation is correct. Whitespace and non-breaking spaces are ignored.
+    """
+    problems = []
+    ids = [u["id"] for u in units]
+    if not units:
+        problems.append("document serves NO units at all")
+    problems += [f"duplicate unit id {i!r}" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    problems += [f"unit {u['id']!r} has no label" for u in units if not u.get("label")]
+    problems += [f"unit without id: {u.get('label')!r}" for u in units if not u.get("id")]
+
+    wetgeving = root.find("wetgeving")
+    body = next((c for c in wetgeving if c.tag in ("wet-besluit", "regeling")), None)
+    if body is None:
+        return problems + ["source has no wet-besluit/regeling"]
+
+    def region_of(tag):
+        return {"aanhef": "aanhef", "wettekst": "body", "regeling-tekst": "body", "bijlage": "annex",
+                "wetsluiting": "closing", "regeling-sluiting": "closing"}.get(tag)
+
+    pieces = {r: [] for r in _NL_REGIONS}
+    _nl_words(wetgeving.find("intitule"), pieces["intitule"], "intitule")
+    for child in body:
+        region = region_of(child.tag)
+        if region:
+            _nl_words(child, pieces[region], child.tag)
+    for note in root.iter("noot"):
+        for al in note.findall("noot.al"):
+            _nl_words(al, pieces["footnote"], f"noot {(note.findtext('noot.nr') or '').strip()}")
+    source = {r: _nl_tokens(p) for r, p in pieces.items()}
+
+    for region in _NL_REGIONS:
+        served = [w for u in units if u.get("region") == region for w in " ".join(str(u.get("text") or "").split("|")).split()]
+        wanted = source[region]
+        if [w for w, _ in wanted] == served:
+            continue
+        n = next((i for i, (w, _) in enumerate(wanted) if i >= len(served) or served[i] != w), len(wanted))
+        near = wanted[n][1] if n < len(wanted) else (wanted[-1][1] if wanted else "start")
+        problems.append(
+            f"{region}: served words differ from the source at word {n} (near {near}): "
+            f"source {[w for w, _ in wanted[max(n - 3, 0):n + 5]]} vs served {served[max(n - 3, 0):n + 5]} "
+            f"({len(wanted)} source words, {len(served)} served)"
+        )
+
+    wanted_numbers, served_numbers = [], _nl_served_numbers(data)
+    _nl_numbers(body, wanted_numbers)
+    if wanted_numbers != served_numbers:
+        n = next((i for i, w in enumerate(wanted_numbers) if i >= len(served_numbers) or served_numbers[i] != w), len(wanted_numbers))
+        problems.append(
+            f"numbering differs at item {n}: source {wanted_numbers[max(n - 2, 0):n + 3]} "
+            f"vs served {served_numbers[max(n - 2, 0):n + 3]}"
+        )
+
+    structure_tags = ("titeldeel", "hoofdstuk", "afdeling", "paragraaf", "sub-paragraaf")
+
+    def count_nodes(nodes):
+        return sum(1 + count_nodes(n["children"]) for n in nodes if "article" not in n)
+
+    articles = data.get("articles", [])
+    checks = {
+        "artikel": (sum(1 for _ in body.iter("artikel")), len(articles)),
+        "lid": (sum(1 for _ in body.iter("lid")), sum(1 for a in articles for p in a["paragraphs"] if p["number"])),
+        "structure headings": (sum(1 for t in structure_tags for _ in body.iter(t)), count_nodes(data.get("structure", []))),
+        "bijlage": (sum(1 for _ in body.iter("bijlage")), len(data.get("annexes", []))),
+        "vervallen artikel": (
+            sum(1 for a in body.iter("artikel") if a.get("status") == "vervallen"),
+            sum(1 for a in articles if a["type"] == "vervallen"),
+        ),
+        "nog niet in werking artikel": (
+            sum(1 for a in body.iter("artikel") if a.get("status") == "nogniet"),
+            sum(1 for a in articles if a["type"] == "nog_niet_in_werking"),
+        ),
+        "graphics": (sum(1 for _ in root.iter("plaatje")), len(data.get("graphics_omitted", []))),
+    }
+    problems += [f"{what}: source has {a}, output has {b}" for what, (a, b) in checks.items() if a != b]
+    return problems

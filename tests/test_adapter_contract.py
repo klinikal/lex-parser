@@ -16,7 +16,11 @@ OWNED_REFS = {
     "uksi/2017/752": "uk",
     "COBS 4.12A.1": "fca",
     "FFFS 2017:2": "se",
+    "C2006A00169": "au",
+    "S.I. No. 6 of 2018": "ie",
     "Lag (2017:630) om åtgärder mot penningtvätt": "se",
+    "Wft 3:17a": "nl",
+    "BWBR0020368": "nl",
     "SOR/2002-184": "ca",
 }
 FOREIGN_CASES = [
@@ -39,7 +43,7 @@ def test_name_and_capabilities(name):
 
 # Which sources answer `define`, declared here: the check above is symmetric, so a source that lost both `define` and
 # `definitions()` would pass it. FCA has no Glossary endpoint built, Sweden's statutes mark up no terms, guidance has none.
-DEFINES = {"eu", "uk", "ca"}
+DEFINES = {"eu", "uk", "ca", "au", "ie"}
 
 
 @pytest.mark.parametrize("name", ADAPTERS)
@@ -66,3 +70,13 @@ def test_every_provision_has_a_label_and_ids_are_unique(name, doc_id):
     ids = [u["id"] for u in units]
     assert len(ids) == len(set(ids)), f"duplicate ids in {name}:{doc_id}"
 
+
+
+def test_every_source_declares_its_jurisdiction():
+    from gateway.schema import GUIDANCE_JURISDICTIONS, JURISDICTIONS, response
+    from gateway.adapters.guidance import PUBLISHERS
+
+    assert set(ADAPTERS) - {"guidance"} <= set(JURISDICTIONS)
+    assert set(PUBLISHERS) <= set(GUIDANCE_JURISDICTIONS)
+    units = response("ok", provisions=[{"source": "ie"}, {"source": "guidance", "issuer": "eba"}])["provisions"]
+    assert [u["jurisdiction"] for u in units] == ["Ireland", "European Union"]

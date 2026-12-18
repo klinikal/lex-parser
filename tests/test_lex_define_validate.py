@@ -119,7 +119,8 @@ def test_define_survives_one_adapters_documents_failure(monkeypatch):
 
     monkeypatch.setattr(eu, "documents", boom)
     result = verbs.define("crypto-asset")
-    assert result["status"] == "error"
+    # "partial" when another source (the Irish AML Act) also defines the term.
+    assert result["status"] in ("error", "partial")
     assert any(item["source"] == "eu" and "cache unreadable" in item["error"]
                for item in result["result"]["skipped"])
 

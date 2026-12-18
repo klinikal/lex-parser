@@ -4,7 +4,7 @@ from gateway import registry
 
 
 def test_sources_registered():
-    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca"}
+    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca", "au", "ie", "nl"}
 
 
 def test_adapter_for_unknown_source_returns_none():
@@ -51,6 +51,13 @@ def test_detect_routes_a_swedish_pinpoint_with_its_provision_label():
     assert provision_label == "1 kap. 1 §"
 
 
+def test_detect_routes_a_dutch_citation_to_nl_with_its_provision_label():
+    adapter, document_id, provision_label = registry.detect("artikel 3:17, tweede lid, onderdeel b Wft")
+    assert adapter.NAME == "nl"
+    assert document_id == "BWBR0020368"
+    assert provision_label == "artikel 3:17, tweede lid, onderdeel b"
+
+
 def test_the_four_reference_shapes_do_not_overlap():
     """detect() takes the FIRST adapter that claims a reference, so an
     over-claiming resolver silently hijacks another source. Sweden's
@@ -64,6 +71,8 @@ def test_the_four_reference_shapes_do_not_overlap():
         "COBS 4.12A.1": "fca",
         "2017:630": "se",
         "FFFS 2017:2": "se",
+        "Wft 3:17a": "nl",
+        "BWBR0020368": "nl",
         "B-1.01": "ca",
         "SOR/2002-184": "ca",
     }
@@ -190,6 +199,7 @@ def test_capabilities_reports_which_sources_cannot_define():
     # defined terms, so neither can answer `define`.
     assert "define" not in caps["fca"]
     assert "define" not in caps["se"]
+    assert "define" not in caps["nl"]
 
 
 def test_capabilities_values_are_sorted_lists_not_sets():
