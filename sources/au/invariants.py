@@ -49,7 +49,7 @@ What a clean run does NOT prove
 import re
 from collections import Counter
 
-from sources.au.docx import Docx, Para, Table, norm
+from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
 
 _NOTE_STYLES = {
     "notetext", "notemargin", "notepara", "Penalty", "FreeForm",
@@ -87,7 +87,12 @@ def source_counts(doc: Docx) -> dict:
     """The exclusion counts of the .docx, recomputed from the file."""
     first, end = _regions(doc)
     out = {"toc_paragraphs": 0, "header_paragraphs": 0, "empty_paragraphs": 0, "endnote_paragraphs": 0,
-           "divider_paragraphs": 0, "footnotes_not_served": doc.footnote_count}
+           "divider_paragraphs": 0, "footnotes_not_served": doc.footnote_count,
+           "formulas_served": 0, "graphics_omitted": total_drawings(doc)}
+    if first is not None:
+        # every drawing is either served (alt text -> a formula note) or counted, never silently dropped
+        out["formulas_served"] = len(body_formulas(doc.blocks[first:end]))
+        out["graphics_omitted"] -= out["formulas_served"]
     if first is None:  # numbered-paragraph standard: no TOC/Header styles, endnotes at ENotesHeading1
         items = list(_flat(doc.blocks))
         end = next((i for i, b in enumerate(items) if isinstance(b, Para) and b.style == "ENotesHeading1"), len(items))
@@ -110,7 +115,7 @@ def source_counts(doc: Docx) -> dict:
                 out["header_paragraphs"] += 1
             elif p.style is None and i >= first and norm(p.text) in _DIVIDERS:
                 out["divider_paragraphs"] += 1
-            elif not norm(p.text):
+            elif not norm(p.text) and not p.drawings:
                 out["empty_paragraphs"] += 1
     return out
 
@@ -155,8 +160,13 @@ def source_groups_opc(doc: Docx):
         if isinstance(block, Table):
             for p in _paras(block):
                 cur.notes.update(tokens(p.text))
+                for alt in p.drawings:
+                    cur.notes.update(tokens(alt))
             continue
         style, text = block.style, norm(block.text)
+        if style != "Header" and not (style or "").startswith("TOC"):
+            for alt in block.drawings:
+                cur.notes.update(tokens(alt))  # a displayed formula is a note on the unit it follows
         if style == "Header" or (style or "").startswith("TOC") or not text:
             continue
         if style is None and text in _DIVIDERS:
@@ -379,6 +389,18 @@ def _all_ids(tree):
     return []
 
 
+def _strings(node, path="document"):
+    if isinstance(node, str):
+        yield path, node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if k != "document":
+                yield from _strings(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _strings(v, f"{path}[{i}]")
+
+
 def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> list[str]:
     """`doc` is the (merged) document; `volumes` the individual volume Docx objects, if there are several."""
     problems: list[str] = []
@@ -410,6 +432,12 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
     outline_annexes = [e["id"] for e in data["outline"] if e["kind"] == "annex"]
     if outline_annexes != [a["id"] for a in data["annexes"]]:
         problems.append("outline: annexes are not in the order they are served")
+
+    # no private-use glyph (a Symbol/Webdings code point) may reach served text
+    for where, value in _strings(data):
+        if any("\ue000" <= ch <= "\uf8ff" for ch in value):
+            problems.append(f"text: a private-use character in {where}: {value[:40]!r}")
+            break
 
     # exclusions
     expected = source_counts(doc)

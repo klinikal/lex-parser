@@ -44,6 +44,8 @@ class Para:
     outline: int | None = None  # effective outline level (0 = top heading), if any
     runs: list = field(default_factory=list)  # [(text, emphasised)]
     in_table: bool = False
+    # one entry per w:drawing / w:object / w:pict in the paragraph, in order: its alt text ("" if it has none)
+    drawings: list = field(default_factory=list)
 
     @property
     def lead_emphasis(self) -> str:
@@ -60,6 +62,9 @@ class Para:
 @dataclass
 class Table:
     rows: list  # rows -> cells -> [Para]
+    # rows -> cells -> (first grid column, columns spanned); None when every cell is one column wide
+    grid: list | None = None
+    width: int = 0
 
 
 @dataclass
@@ -75,6 +80,27 @@ class Docx:
                 for row in block.rows:
                     for cell in row:
                         yield from cell
+
+
+def total_drawings(doc: Docx) -> int:
+    return sum(len(p.drawings) for p in doc.paragraphs())
+
+
+def body_formulas(blocks) -> list:
+    """Alt text of every drawing in these body blocks that the walker serves as a formula note.
+
+    A drawing with alt text is a displayed formula (Word keeps the formula as an image and its words as the
+    alt text); Header and contents paragraphs are never served, so their drawings are not formulas. Every
+    other drawing is counted in `graphics_omitted`, never dropped silently.
+    """
+    out = []
+    for b in blocks:
+        paras = [b] if isinstance(b, Para) else [p for row in b.rows for cell in row for p in cell]
+        for p in paras:
+            if isinstance(b, Para) and (p.style == "Header" or (p.style or "").startswith("TOC")):
+                continue
+            out.extend(alt for alt in p.drawings if alt)
+    return out
 
 
 # ---- numbering -----------------------------------------------------------
@@ -250,7 +276,38 @@ def _is_on(element) -> bool:
     return element is not None and element.get(W + "val") not in ("0", "false", "off")
 
 
-def _paragraph_parts(p):
+# Private-use glyphs of the Symbol/Webdings fonts, by (font, code), mapped to what the font draws.
+# The source has them as w:sym or as U+F0xx in a w:t; leaving them would put a private-use character in
+# served text (and, for U+F0BE, glue two words together), so an unknown one fails loudly.
+_SYMBOL_FONTS = {
+    ("symbol", 0xB7): "\u2022",  # bullet
+    ("symbol", 0xAE): "\u2192",  # right arrow
+    ("symbol", 0xBE): " ",  # a spacer between words
+    ("webdings", 0x63): "\u2610",  # check box
+}
+
+
+def _symbol(font, code, where):
+    try:
+        return _SYMBOL_FONTS[((font or "symbol").lower(), code & 0xFF)]
+    except KeyError:
+        raise NotImplementedError(f"symbol glyph {font!r} U+{code:04X} in {where!r} has no declared meaning") from None
+
+
+def _with_symbols(text, font):
+    if not any("\ue000" <= ch <= "\uf8ff" for ch in text):
+        return text
+    return "".join(_symbol(font, ord(ch), text) if "\ue000" <= ch <= "\uf8ff" else ch for ch in text)
+
+
+def _alt_text(item):
+    for el in item.iter():
+        if el.tag.endswith("}docPr") and el.get("descr"):
+            return norm(el.get("descr"))
+    return ""
+
+
+def _paragraph_parts(p, drawings=None):
     """(text, runs) of one w:p in document order; runs are (text, emphasised)."""
     pairs = []
 
@@ -262,19 +319,25 @@ def _paragraph_parts(p):
             if tag == W + "r":
                 rpr = child.find(W + "rPr")
                 emph = rpr is not None and (_is_on(rpr.find(W + "b")) or _is_on(rpr.find(W + "i")))
+                fonts = rpr.find(W + "rFonts") if rpr is not None else None
+                font = fonts.get(W + "ascii") if fonts is not None else None
                 chunk = []
                 for item in child:
                     if item.tag == W + "t":
-                        chunk.append(item.text or "")
+                        chunk.append(_with_symbols(item.text or "", font))
+                    elif item.tag == W + "sym":
+                        chunk.append(_symbol(item.get(W + "font"), int(item.get(W + "char"), 16), "w:sym"))
                     elif item.tag == W + "tab":
                         chunk.append("\t")
                     elif item.tag == W + "br":
                         chunk.append(" ")
                     elif item.tag == W + "noBreakHyphen":
                         chunk.append("-")
-                    elif item.tag in (W + "drawing", W + "pict"):
+                    elif item.tag in (W + "drawing", W + "pict", W + "object"):
                         if any(True for _ in item.iter(W + "t")):
                             raise NotImplementedError("a drawing/text box carrying text is not handled")
+                        if drawings is not None:
+                            drawings.append(_alt_text(item))
                 if chunk:
                     pairs.append(("".join(chunk), emph))
             elif tag in (W + "hyperlink", W + "ins", W + "smartTag", W + "fldSimple", W + "sdt", W + "sdtContent"):
@@ -305,7 +368,8 @@ def read(path) -> Docx:
     def make_para(p, in_table):
         ppr = p.find(W + "pPr")
         style = _val(ppr.find(W + "pStyle")) if ppr is not None else None
-        text, runs = _paragraph_parts(p)
+        drawings = []
+        text, runs = _paragraph_parts(p, drawings)
         numbered = numbering_engine.number_for(style, ppr)
         number, ilvl = numbered if numbered else (None, None)
         outline = None
@@ -313,18 +377,30 @@ def read(path) -> Docx:
             outline = int(_val(ppr.find(W + "outlineLvl")))
         elif number is None:
             outline = numbering_engine.outline_for_style(style)
-        para = Para(counter[0], style, text, number, ilvl, outline, runs, in_table)
+        para = Para(counter[0], style, text, number, ilvl, outline, runs, in_table, drawings)
         counter[0] += 1
         return para
 
     def table(tbl):
-        rows = []
+        rows, grid, spanned, width = [], [], False, 0
         for tr in tbl.findall(W + "tr"):
-            cells = []
+            cells, places, col = [], [], 0
+            trpr = tr.find(W + "trPr")
+            before = trpr.find(W + "gridBefore") if trpr is not None else None
+            if before is not None:
+                col = int(_val(before) or 0)
+                spanned = spanned or col > 0
             for tc in tr.findall(W + "tc"):
+                tcpr = tc.find(W + "tcPr")
+                span = int(_val(tcpr.find(W + "gridSpan")) or 1) if tcpr is not None and tcpr.find(W + "gridSpan") is not None else 1
                 cells.append([make_para(p, True) for p in tc.findall(W + "p")])
+                places.append((col, span))
+                spanned = spanned or span > 1
+                col += span
+            width = max(width, col)
             rows.append(cells)
-        return Table(rows)
+            grid.append(places)
+        return Table(rows, grid if spanned else None, width)
 
     def blocks(node):
         for child in node:

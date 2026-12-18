@@ -60,6 +60,29 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
   (`type` note|example|penalty|table|form|heading), never glued into the text. They attach to the
   enclosing subsection or definition; `after` records the innermost unit they followed. Closing words
   (`subsection2`) become `trailing_text`, of the point above them when more points follow.
+* **Continuation text** (`subsection2`, or an unlabelled `paragraph`/`paragraphsub` such as "including any
+  circumstances ...", "if:", "(as the case requires); and") belongs to the item whose lead-in introduced the list it
+  follows (the deepest open item at or above its own style level), never to the last item printed. The owner
+  keeps it where it was printed: after its last sub-point -> `trailing_text`; before its first -> the end of `text`;
+  BETWEEN two sub-points ("if:" between (ii) and (iii)) -> `interstitial: [{"after": <id of the sub-point above>, "text"}]`,
+  and the later items stay the owner's sub-points ((iii)-(v) are s 189(b)(iii)-(v)). The gateway serves an interstitial
+  as its own unit `<owner id>-cont-<n>` right after the sub-point it follows, and the gate walks it in that position.
+  A note that follows such text is anchored (`after`) on the owner. A paragraph whose text starts with a list marker
+  ("(c) <tab>", marker plus spaces before the tab) is always a labelled point, whatever its style; "; and (e)<tab>..."
+  typed into one paragraph closes the item above and opens (e). Known gap: numbered form lists ("1.<tab>About ...") are
+  not markers and stay as running text.
+* **Formulas and other drawings.** A displayed formula is a Word drawing whose alt text carries its words; each is
+  served as a `formula` note (text = the alt text) on the unit it follows. Every other drawing (no alt text, cover art,
+  anything outside the body) is counted in `document.exclusions.graphics_omitted`; the gate recomputes both counts and
+  compares the formula words as notes. Symbol/Webdings glyphs (`w:sym` or U+F0xx) are mapped deliberately (bullet,
+  arrow, spacer, check box); an unmapped one raises, and the gate rejects any private-use character in served text.
+* **Merged table cells** (`w:gridSpan`) are placed in the grid column they start in, so a data cell sits under its header.
+* **Not operative.** `kind` is `simplified_outline` (label "section 1100E (simplified outline)"), `guide` (a "Small
+  business guide" Part summarising the Act: label "Part 1.5 guide, section 3", its own ids, never colliding with the
+  Act's section 3) or `quoted` (an amending provision's new wording printed inside a provision, e.g. s 1317DATB's
+  quoted "(6)": unnumbered, label "section 1317DATB (quoted)", its marker kept as text).
+* **Body headings** (Chapter/Part/Division/Subdivision) are served by the gateway as title units (ids `part-2`, ...) and
+  the gate reads their words from what is served, not from `outline`.
 * **Simplified outlines** are `kind: "simplified_outline"` on every unit, so they cannot be cited as the law.
 * **"(Repealed)" stubs** are kept (`repealed: true`) so numbering continuity holds.
 * **Definitions** come from `Definition` paragraphs, one per site, no deduplication.

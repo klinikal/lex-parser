@@ -24,7 +24,7 @@ to its paragraph's `trailing_text`.
 
 import re
 
-from sources.au.docx import Docx, Para, Table, norm
+from sources.au.docx import Docx, Para, Table, norm, total_drawings
 from sources.au.model import AuAnnex, AuAnnexPart, AuArticle, Note
 from sources.au.opc import (
     Group,
@@ -78,6 +78,7 @@ def parse(doc: Docx, collection: str | None = None) -> Parsed:
     stats = {
         "toc_paragraphs": 0, "header_paragraphs": 0, "empty_paragraphs": 0, "endnote_paragraphs": 0,
         "divider_paragraphs": 0, "footnotes_not_served": doc.footnote_count,
+        "formulas_served": 0, "graphics_omitted": total_drawings(doc),
     }
     preliminary = []
     for b in items[:start]:

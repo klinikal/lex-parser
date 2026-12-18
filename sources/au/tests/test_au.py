@@ -16,7 +16,8 @@ from sources.au.export import to_json
 from sources.au.invariants import check_au_document
 from sources.au.resolve import UnresolvableReference, group_versions, parse_reference, select_version
 
-_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
 _BODY = [
     ("ShortT", "Test Act 2001"),
     (None, "Contents"),
@@ -38,6 +39,9 @@ _BODY = [
 
 def _para(style, text):
     ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ""
+    if text.startswith("@@drawing:"):  # a drawing-only paragraph; the rest is its alt text (may be empty)
+        alt = f' descr="{escape(text[10:])}"' if text[10:] else ""
+        return f'<w:p>{ppr}<w:r><w:drawing><wp:inline><wp:docPr id="1" name="d"{alt}/></wp:inline></w:drawing></w:r></w:p>'
     runs = ""
     if text.startswith("**"):
         term, _, rest = text[2:].partition("**")
@@ -254,3 +258,28 @@ def test_a_missing_volume_is_a_loud_failure():
     for word, pdf in (([row(1, "Word"), row(3, "Word")], []), ([row(1, "Word"), row(2, "Word")], [row(1, "Pdf"), row(2, "Pdf"), row(3, "Pdf")])):
         with pytest.raises(MissingVolume):
             check_volumes_listed(Version("C1", 0, "2026-01-01", "1", word, pdf))
+
+
+def test_a_formula_drawing_is_served_by_its_alt_text_and_dropping_it_fails_the_gate(tmp_path):
+    body = [
+        ("ShortT", "Test Act 2001"), ("TOC5", "1\tRatio\t1"), ("ActHead5", "1  Ratio"),
+        ("subsection", "\t(1)\tThe ratio is worked out using the formula:"),
+        ("Normal", "@@drawing:start formula start fraction Total liabilities over Total equity end fraction end formula"),
+        ("Normal", "@@drawing:"),
+        ("subsection", "\t(2)\tThat is all."),
+        ("ENotesHeading1", "Endnotes"),
+    ]
+    path = _write(tmp_path / "f.docx", body)
+    data = to_json(path, _meta())
+    assert check_au_document(au_docx.read(path), data) == []
+    s1 = data["articles"][0]["paragraphs"][0]
+    assert [(n["type"], n["text"], n["after"]) for n in s1["notes"]] == [
+        ("formula", "start formula start fraction Total liabilities over Total equity end fraction end formula", "1")]
+    assert data["document"]["exclusions"]["formulas_served"] == 1
+    assert data["document"]["exclusions"]["graphics_omitted"] == 1  # the drawing with no alt text is counted
+    bad = copy.deepcopy(data)
+    bad["articles"][0]["paragraphs"][0]["notes"] = []
+    assert any(p.startswith("notes:") for p in check_au_document(au_docx.read(path), bad))
+    bad = copy.deepcopy(data)
+    bad["document"]["exclusions"]["graphics_omitted"] = 0
+    assert any(p.startswith("exclusions:") for p in check_au_document(au_docx.read(path), bad))

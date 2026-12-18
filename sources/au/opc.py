@@ -32,7 +32,7 @@ style and the nearest heading; it never drops it.
 import re
 from dataclasses import dataclass, field
 
-from sources.au.docx import Docx, Para, Table, norm
+from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
 from sources.au.model import AuAnnex, AuAnnexPart, AuArticle, AuParagraph, AuPoint, Note
 
 _LEVEL = {"subsection": 0, "paragraph": 1, "paragraphsub": 2, "paragraphsubsub": 3, "paragraphsubsubsub": 4,
@@ -50,6 +50,7 @@ _SO_STYLES = {"SOText", "SOText2", "SOHeadItalic", "SOBullet", "SOPara", "BoxTex
 _SO_SUB = {"SOPara", "BoxPara"}
 _FORM_STYLES = {"FreeForm"}
 _MARK = re.compile(r"^[ \t“‘\"]*\(([0-9A-Za-z]+)\)[ \t\xa0]*\t")
+_RUN_ON = re.compile(r"^[ \t]*(;\s*(?:and|or)|,\s*(?:and|or))\s*\(([0-9A-Za-z]+)\)[ \t\xa0]*\t(.*)$", re.S)
 _HEAD = re.compile(
     r"^(?P<type>Chapter|Part|Division|Subdivision|Form|Schedule|Appendix|Attachment|Annex)\s+"
     r"(?P<number>[0-9A-Za-z.\-]+)(?:\s*[—–]\s*(?P<title>.*))?$"
@@ -61,6 +62,11 @@ _NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "x"
+
+
+def _bulleted(para, text):
+    """The paragraph text with its bullet kept (typed "•" or automatic list numbering)."""
+    return text if text.startswith("•") or para.number != "•" else f"• {text}"
 
 
 def split_marker(text: str) -> tuple[str | None, str]:
@@ -125,6 +131,7 @@ class _Walker:
         self.annexes = []
         self.outline = []
         self.ancestry = {}  # rank -> label
+        self.ancestry_titles = {}  # rank -> title
         self.used_ids = set()
         self.cur = None  # AuArticle | AuAnnexPart being filled
         self.cur_group = None
@@ -132,6 +139,7 @@ class _Walker:
         self.cur_struct = None  # outline entry notemargin attaches to
         self.heads = []
         self.counts = {"empty": 0}
+        self.formulas = 0
 
     # -- ids -----------------------------------------------------------
     def unique(self, base):
@@ -242,7 +250,9 @@ class _Walker:
         ancestry = [self.ancestry[r] for r in sorted(self.ancestry) if r < rank]
         for r in [r for r in self.ancestry if r >= rank]:
             del self.ancestry[r]
+            self.ancestry_titles.pop(r, None)
         self.ancestry[rank] = label
+        self.ancestry_titles[rank] = title
         entry = {
             "kind": "structure", "id": self.unique(prefix + f"{kind.lower()}-{slug(number)}"),
             "type": kind, "number": number, "label": label, "title": title, "ancestry": ancestry,
@@ -273,8 +283,15 @@ class _Walker:
             self.new_part((number, title))
             return
         label = f"{self.noun} {number}"
+        base, kind = f"{self.noun}-{slug(number)}", "operative"
+        guide = next((self.ancestry[r] for r in sorted(self.ancestry)
+                      if re.fullmatch(r"(?:\w+ ){0,2}guide", self.ancestry_titles.get(r, ""))), None)  # "Small business guide"
+        if guide is not None and self.cur_annex is None:
+            # a "Small business guide" Part summarises the Act in sections numbered 1..N: they are not the
+            # Act's own sections of those numbers, so they cannot share their labels or ids
+            label, base, kind = f"{guide} guide, {label}", f"{slug(guide)}-guide-{base}", "guide"
         art = AuArticle(
-            type=self.noun, number=number, id=self.unique(f"{self.noun}-{slug(number)}"), title=title, label=label,
+            type=self.noun, number=number, id=self.unique(base), title=title, label=label, kind=kind,
             repealed=title.strip("() .").lower() == "repealed", ancestry=self.ancestry_list(),
         )
         self.articles.append(art)
@@ -321,7 +338,24 @@ class _Walker:
         g.stack.append(node)
         return node
 
+    def attach_formula(self, alt):
+        self.formulas += 1
+        self.attach_note(self.new_note("formula", "", alt))
+
     def paragraph(self, para):
+        if para.drawings and not norm(para.text):
+            self.flush_open(self.cur_group)
+        else:
+            self._paragraph(para)
+        for alt in para.drawings:
+            if alt:
+                self.attach_formula(alt)
+
+    def flush_open(self, g):
+        if g is not None:
+            self.flush_buffers(g)
+
+    def _paragraph(self, para):
         g = self.cur_group
         if g is None and self.cur_struct is not None and self.cur_annex is None:
             # a Part or Division that carries text of its own and no sections (the Corporations
@@ -351,11 +385,26 @@ class _Walker:
             return
         if style in _LEVEL:
             level = _LEVEL[style]
+            m = _RUN_ON.match(para.text)
+            if m and level >= 1 and g.stack:
+                # the source typed the previous item's ending and this item's marker into one paragraph
+                # ("; and (e)<tab>take ..."): the ending stays with the item above, the marker opens this one
+                above = next((n for n in reversed(g.stack) if n.level == level), g.stack[-1])
+                above.text = (above.text + m.group(1)).strip()  # noqa
+                para_text = f"\t({m.group(2)})\t{m.group(3)}"
+                para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings)
+                text_norm = norm(para_text)
             if level >= 1 and not _MARK.match(para.text):
                 self.continue_text(g, level, text_norm)
                 return
             key, text = split_marker(para.text)
-            node = Node(level, key or "", text, heading=g.pending_heading if level == 0 else "")
+            quoted = style == "subsection" and bool(re.match(r"^[ \t\xa0]*[“‘]", para.text)) and bool(_MARK.match(para.text))
+            if quoted:
+                # text printed inside the provision that is QUOTED from another provision (an amendment's new
+                # wording): not a subsection of this one, so it keeps its marker as plain text, unnumbered
+                key, text = "", text_norm
+            node = Node(level, key or "", text, heading=g.pending_heading if level == 0 else "",
+                        kind="quoted" if quoted else "operative")
             if level == 0:
                 g.pending_heading = ""
             self.place(node)
@@ -402,9 +451,9 @@ class _Walker:
             notes = container.notes if container is not None else g.notes
             if not notes:
                 raise NotImplementedError("notepara with no note before it")
-            notes[-1].text = (notes[-1].text + " " + text_norm).strip()
+            notes[-1].text = (notes[-1].text + " " + _bulleted(para, text_norm)).strip()
         elif style in _TEXT_STYLES:
-            self.place(Node(0, "", text_norm.lstrip("•").strip(), kind="text", heading=g.pending_heading))
+            self.place(Node(0, "", _bulleted(para, text_norm), kind="text", heading=g.pending_heading))
             g.pending_heading = ""
         elif style in _SO_STYLES:
             if style in _SO_SUB:
@@ -412,7 +461,7 @@ class _Walker:
                 node = Node(1, key or "", text, kind="simplified_outline")
                 self.place(node)
             else:
-                body = text_norm.lstrip("•").strip()
+                body = _bulleted(para, text_norm)
                 self.place(Node(0, "", body, kind="simplified_outline"))
         else:
             raise NotImplementedError(
@@ -425,13 +474,26 @@ class _Walker:
             if self.cur_struct is None:
                 raise NotImplementedError("a table before any heading")
         rows = [["\n".join(norm(p.text) for p in cell if norm(p.text)) for cell in row] for row in tbl.rows]
+        if tbl.grid is not None:
+            # merged cells: put each cell in the grid column it starts in, so a data cell sits under its header
+            aligned = []
+            for row, places in zip(rows, tbl.grid):
+                out = [""] * tbl.width
+                for cell, (start, _span) in zip(row, places):
+                    out[start] = cell
+                aligned.append(out)
+            rows = aligned
         text = "\n".join(" | ".join(cell for cell in row) for row in rows)
-        if not any(c for r in rows for c in r):
-            return
-        if g is not None:
-            if g.table_buffer or g.form_buffer:
+        if any(c for r in rows for c in r):
+            if g is not None and (g.table_buffer or g.form_buffer):
                 self.flush_buffers(g)
-        self.attach_note(self.new_note("table", "Table", text, rows=rows))
+            self.attach_note(self.new_note("table", "Table", text, rows=rows))
+        for row in tbl.rows:
+            for cell in row:
+                for p in cell:
+                    for alt in p.drawings:
+                        if alt:
+                            self.attach_formula(alt)
 
 
 def _to_point(node: Node, parent_id: str, parent_label: str, used: set, def_scope: str = "") -> AuPoint:
@@ -441,7 +503,7 @@ def _to_point(node: Node, parent_id: str, parent_label: str, used: set, def_scop
     else:
         base = f"{parent_id}-{slug(node.key)}" if node.key else f"{parent_id}-p"
         pid = _unique(used, base)
-        label = (f"{parent_label}{' ' if parent_label.endswith(chr(34)) else ''}({node.key})"
+        label = (f"{parent_label}{' ' if parent_label.endswith((chr(34), '(quoted)')) else ''}({node.key})"
                  if node.key else parent_label)
     point = AuPoint(
         id=pid, key=node.key, text=node.text, label=label, trailing_text=node.trailing,
@@ -490,7 +552,7 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
     else:
         n_unnumbered[0] += 1
         pid = _unique(used, f"{art.id}-p{n_unnumbered[0]}")
-        label = art.label
+        label = f"{art.label} (quoted)" if node.kind == "quoted" else art.label
     para = AuParagraph(
         id=pid, number=node.key, text=node.text, label=label, trailing_text=node.trailing,
         heading=node.heading, kind=node.kind, ordinal=0,
@@ -498,26 +560,39 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
     para.notes = _notes(node.notes, pid)
     para.points = [_to_point(c, pid, label, used) for c in node.children]
     _settle(para, node, para.points)
+    if node.kind == "quoted":
+        _set_kind(para, "quoted")
     return para
 
 
+def _set_kind(unit, kind):
+    unit.kind = kind
+    for child in getattr(unit, "points", None) or getattr(unit, "sub_points", None) or []:
+        _set_kind(child, kind)
+
+
+def _is_outline(art: AuArticle, group: Group) -> bool:
+    kinds = [n.kind for n in group.top]
+    return bool(kinds) and (
+        all(k == "simplified_outline" for k in kinds)
+        or (any(k == "simplified_outline" for k in kinds) and re.search(r"simplified outline|^guide to", art.title, re.I))
+    )
+
+
 def _finish_article(art: AuArticle, group: Group, used: set):
+    if art.kind == "operative" and _is_outline(art, group):
+        # the lead-in of a "Simplified outline" section is part of the outline, not the law: it is labelled as
+        # what it is so a citation of it cannot read as the operative section of the same number
+        art.kind = "simplified_outline"
+        art.label = f"{art.label} (simplified outline)"
     n_unnumbered = [0]
     art.paragraphs = [_to_paragraph(n, art, used, n_unnumbered) for n in group.top]
     for i, p in enumerate(art.paragraphs, 1):
         p.ordinal = i
     art.notes = _notes(art.notes + group.notes, art.id)
-    outline_style = any(p.kind == "simplified_outline" for p in art.paragraphs)
-    if art.paragraphs and (
-        all(p.kind == "simplified_outline" for p in art.paragraphs)
-        or (outline_style and re.search(r"simplified outline|^guide to", art.title, re.I))
-    ):
-        # the lead-in of a "Simplified outline" section is part of the outline, not the law
-        art.kind = "simplified_outline"
+    if art.kind != "operative":
         for p in art.paragraphs:
-            p.kind = "simplified_outline"
-            for pt in p.points:
-                pt.kind = "simplified_outline"
+            _set_kind(p, art.kind)
 
 
 def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
@@ -573,7 +648,7 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
                 stats["header_paragraphs"] += 1
             elif norm(p.text):
                 preliminary.append(norm(p.text))
-            elif top_level:
+            elif top_level and not p.drawings:
                 stats["empty_paragraphs"] += 1
 
     texts = [norm(p.text) for b in blocks[first_head:end] if isinstance(b, Para) for p in [b]]
@@ -597,7 +672,7 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
             stats["divider_paragraphs"] += 1  # the label between the sections and the schedules
         elif _is_toc(style):
             stats["toc_paragraphs"] += 1
-        elif not norm(block.text) and not (style or "").startswith("ActHead"):
+        elif not norm(block.text) and not block.drawings and not (style or "").startswith("ActHead"):
             stats["empty_paragraphs"] += 1
         elif style == "ActHead5":
             finish_current()
@@ -612,6 +687,11 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
         else:
             walker.paragraph(block)
     finish_current()
+    served = body_formulas(blocks[first_head:end])
+    if walker.formulas != len(served):
+        raise NotImplementedError(f"{len(served)} formulas in the body but {walker.formulas} served")
+    stats["formulas_served"] = walker.formulas
+    stats["graphics_omitted"] = total_drawings(doc) - walker.formulas
     stats["endnote_paragraphs"] = sum(
         1 for b in blocks[end:] for p in ([b] if isinstance(b, Para) else [q for row in b.rows for c in row for q in c])
     )
@@ -622,7 +702,10 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
             _finish_article(cur, group, used)
         else:
             _finish_part(cur, annex, group, used)
+    labels = {a.id: a.label for a in walker.articles}
     for entry in walker.outline:
+        if entry["kind"] == "article":
+            entry["label"] = labels[entry["id"]]
         if "notes" in entry:
             _notes(entry["notes"], entry["id"])
             entry["notes"] = [n.__dict__ for n in entry["notes"]]
