@@ -1,0 +1,702 @@
+<?xml version='1.0' encoding='utf-8'?>
+<toestand bwb-ng-vast-deel="http://wetten.overheid.nl/id/BWBR0020368/2026-09-29/0" bwb-id="BWBR0020368" inwerkingtreding="2026-09-29">
+  <wetgeving dtdversie="2.0" soort="wet">
+    <intitule bwb-ng-variabel-deel="/Intitule" stam-id="8674293" versie-id="13697232" id="C18879261" label-id="8654334" inwerking="2007-01-01" bron="Stb.2006-475" effect="nieuwe-regeling" ondertekening_bron="2006-09-28" publicatie_bron="2006-10-31" publicatie_iwt="2006-12-20" status="goed">Wet van 28 september 2006, houdende regels met betrekking tot de financiële markten en het toezicht daarop (Wet op het financieel toezicht)<meta-data>
+        <brondata>
+          <oorspronkelijk>
+            <publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2006-475">
+              <publicatiejaar>2006</publicatiejaar>
+              <publicatienr>475</publicatienr>
+              <uitgiftedatum isodatum="2006-10-31">31-10-2006</uitgiftedatum>
+              <ondertekeningsdatum isodatum="2006-09-28">28-09-2006</ondertekeningsdatum>
+              <dossierref dossier="29708">29708</dossierref>
+            </publicatie>
+          </oorspronkelijk>
+          <inwerkingtreding>
+            <publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2006-664">
+              <publicatiejaar>2006</publicatiejaar>
+              <publicatienr>664</publicatienr>
+              <uitgiftedatum isodatum="2006-12-20">20-12-2006</uitgiftedatum>
+              <ondertekeningsdatum isodatum="2006-12-11">11-12-2006</ondertekeningsdatum>
+            </publicatie>
+            <inwerkingtreding.datum isodatum="2007-01-01">01-01-2007</inwerkingtreding.datum>
+          </inwerkingtreding>
+        </brondata>
+      </meta-data>
+    </intitule>
+    <citeertitel bwb-ng-variabel-deel="/Citeertitel" status="officieel" stam-id="8674303" versie-id="13697242" id="C18879271" label-id="8654344" inwerking="2007-01-01" bron="Stb.2006-475" effect="nieuwe-regeling" ondertekening_bron="2006-09-28" publicatie_bron="2006-10-31" publicatie_iwt="2006-12-20">Wet op het financieel toezicht</citeertitel>
+    <wet-besluit>
+      <aanhef bwb-ng-variabel-deel="/Aanhef" stam-id="8674313" versie-id="13697252" id="C18879281" label-id="8654354" inwerking="2007-01-01" bron="Stb.2006-475" effect="nieuwe-regeling" ondertekening_bron="2006-09-28" publicatie_bron="2006-10-31" publicatie_iwt="2006-12-20" status="goed">
+        <wij>Wij Beatrix, bij de gratie Gods, Koningin der Nederlanden, Prinses van Oranje-Nassau, enz. enz. enz.</wij>
+        <considerans>
+          <considerans.al>Allen, die deze zullen zien of horen lezen, saluut! doen te weten:</considerans.al>
+          <considerans.al>Alzo Wij in overweging genomen hebben, dat de hervorming van het toezicht op de financiële markten naar een functioneel ingericht toezicht, herziening van de wetgeving met betrekking tot dat toezicht noodzakelijk maakt;</considerans.al>
+        </considerans>
+        <afkondiging>
+          <al>Zo is het, dat Wij, de Raad van State gehoord, en met gemeen overleg der Staten-Generaal, hebben goedgevonden en verstaan, gelijk Wij goedvinden en verstaan bij deze:</al>
+        </afkondiging>
+      </aanhef>
+      <wettekst>
+        <titeldeel inwerking="2015-02-07" status="goed">
+          <kop>
+            <nr status="officieel">1</nr>
+            <titel status="officieel">Algemeen deel </titel>
+          </kop>
+          <hoofdstuk inwerking="2007-01-01" status="goed">
+            <kop>
+              <label>Hoofdstuk</label>
+              <nr status="officieel">1.1</nr>
+              <titel status="officieel">Inleidende bepalingen</titel>
+            </kop>
+            <afdeling inwerking="2025-05-28" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">1.1.2</nr>
+                <titel status="officieel">Reikwijdte met betrekking tot financiële ondernemingen</titel>
+              </kop>
+              <paragraaf inwerking="2014-01-01" status="goed">
+                <kop>
+                  <label>§</label>
+                  <nr status="officieel">1.1.2.2</nr>
+                  <titel status="officieel">Afwikkelondernemingen, betaaldienstverleners, clearinginstellingen, elektronischgeldinstellingen en banken</titel>
+                </kop>
+                <artikel bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.2/Artikel1:5" stam-id="8674383" versie-id="19152102" id="C34588241" label-id="8654424" inwerking="2012-01-01" label="Artikel 1:5" bron="Stb.2011-670" effect="wijziging" ondertekening_bron="2011-12-22" publicatie_bron="2011-12-29" publicatie_iwt="2011-12-29" status="goed">
+                  <kop>
+                    <label>Artikel</label>
+                    <nr status="officieel">1:5</nr>
+                  </kop>
+                  <al>Deze wet is niet van toepassing op:</al>
+                  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.2/Artikel1:5/Onderdeela">
+                      <li.nr>a.</li.nr>
+                      <al>de uitgifte van betaalinstrumenten als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.2a&amp;artikel=1:5a&amp;z=2026-09-29&amp;g=2026-09-29" label-id="10228614" verwijzing-id="2476594" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.2a/Artikel1:5a">artikel 1:5a, tweede lid, onderdeel k</intref>;</al>
+                      <meta-data>
+                        <jcis>
+                          <jci versie="1.3" verwijzing="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.2&amp;artikel=1:5&amp;o=a&amp;z=2026-09-29&amp;g=2026-09-29" onderdeel="o=a" />
+                        </jcis>
+                      </meta-data>
+                    </li>
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.2/Artikel1:5/Onderdeelb">
+                      <li.nr>b.</li.nr>
+                      <al>de uitgifte van geldswaarden die worden gebruikt om betalingstransacties te verrichten als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.2a&amp;artikel=1:5a&amp;z=2026-09-29&amp;g=2026-09-29" label-id="10228614" verwijzing-id="2476595" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.2a/Artikel1:5a">artikel 1:5a, tweede lid, onderdeel l</intref>.</al>
+                      <meta-data>
+                        <jcis>
+                          <jci versie="1.3" verwijzing="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.2&amp;artikel=1:5&amp;o=b&amp;z=2026-09-29&amp;g=2026-09-29" onderdeel="o=b" />
+                        </jcis>
+                      </meta-data>
+                    </li>
+                  </lijst>
+                  <meta-data>
+                    <brondata>
+                      <oorspronkelijk>
+                        <publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2011-670">
+                          <publicatiejaar>2011</publicatiejaar>
+                          <publicatienr>670</publicatienr>
+                          <uitgiftedatum isodatum="2011-12-29">29-12-2011</uitgiftedatum>
+                          <ondertekeningsdatum isodatum="2011-12-22">22-12-2011</ondertekeningsdatum>
+                          <dossierref dossier="32826">32826</dossierref>
+                        </publicatie>
+                      </oorspronkelijk>
+                      <inwerkingtreding>
+                        <publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2011-671">
+                          <publicatiejaar>2011</publicatiejaar>
+                          <publicatienr>671</publicatienr>
+                          <uitgiftedatum isodatum="2011-12-29">29-12-2011</uitgiftedatum>
+                          <ondertekeningsdatum isodatum="2011-12-22">22-12-2011</ondertekeningsdatum>
+                        </publicatie>
+                        <inwerkingtreding.datum isodatum="2012-01-01">01-01-2012</inwerkingtreding.datum>
+                        <terugwerkend.datum datum-scope="tot-en-met" isodatum="2011-04-30">30-04-2011</terugwerkend.datum>
+                      </inwerkingtreding>
+                    </brondata>
+                    <jcis>
+                      <jci versie="1.0" verwijzing="1.0:c:BWBR0020368&amp;artikel=1%3A5&amp;g=2026-09-29" onderdeel="artikel=1%3A5" korte-verwijzing="1.0:c:BWBR0020368&amp;artikel=1%3A5" />
+                      <jci versie="1.3" verwijzing="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.2&amp;artikel=1:5&amp;z=2026-09-29&amp;g=2026-09-29" onderdeel="artikel=1:5" korte-verwijzing="jci1.3:c:BWBR0020368&amp;artikel=1:5" />
+                    </jcis>
+                  </meta-data>
+                </artikel>
+              </paragraaf>
+            </afdeling>
+            <afdeling inwerking="2007-01-01" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">1.1.3</nr>
+                <titel status="officieel">Reikwijdte met betrekking tot financiële diensten</titel>
+              </kop>
+              <paragraaf inwerking="2007-01-01" status="goed">
+                <kop>
+                  <label>§ </label>
+                  <nr status="officieel">1.1.3.5</nr>
+                  <titel status="officieel">Financiële diensten met betrekking tot verzekeringen</titel>
+                </kop>
+                <artikel bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21" stam-id="8674623" versie-id="24959552" id="C35876831" label-id="8654664" inwerking="2018-10-01" label="Artikel 1:21" bron="Stb.2018-89" effect="wijziging" ondertekening_bron="2018-03-09" publicatie_bron="2018-03-29" publicatie_iwt="2018-06-19" status="goed">
+                  <kop>
+                    <label>Artikel</label>
+                    <nr status="officieel">1:21</nr>
+                  </kop>
+                  <al>Deze wet is niet van toepassing op:</al>
+                  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21/Onderdeela">
+                      <li.nr>a.</li.nr>
+                      <al>bemiddelen in verzekeringen, voorzover:</al>
+                      <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                        <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21/Onderdeela/Onderdeel1">
+                          <li.nr>1°.</li.nr>
+                          <al>incidenteel advies wordt verstrekt aan een cliënt in de context van een andere hoofdberoepswerkzaamheid dan bemiddelen in verzekeringen;</al>
+                        </li>
+                        <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21/Onderdeela/Onderdeel2">
+                          <li.nr>2°.</li.nr>
+                          <al>beroepshalve schadegevallen worden afgehandeld voor een verzekeraar; of </al>
+                        </li>
+                        <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21/Onderdeela/Onderdeel3">
+                          <li.nr>3°.</li.nr>
+                          <al>het schaderegeling en schade-expertise betreft.</al>
+                        </li>
+                      </lijst>
+                    </li>
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.3/Paragraaf1.1.3.5/Artikel1:21/Onderdeelb">
+                      <li.nr>b.</li.nr>
+                      <al>financiële diensten met betrekking tot verzekeringen ter dekking van risico’s of met betrekking tot verplichtingen die zijn gelegen in een staat die geen lidstaat is.</al>
+                    </li>
+                  </lijst>
+                </artikel>
+              </paragraaf>
+            </afdeling>
+          </hoofdstuk>
+          <hoofdstuk inwerking="2007-01-01" status="goed">
+            <kop>
+              <label>Hoofdstuk</label>
+              <nr status="officieel">1.2</nr>
+              <titel status="officieel">Toezichthouders</titel>
+            </kop>
+            <afdeling inwerking="2013-01-01" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">1.2.2</nr>
+                <titel status="officieel">Informatievoorziening, sturing en toezicht</titel>
+              </kop>
+              <artikel bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.2/Afdeling1.2.2/Artikel1:31" code="b1-1.31" stam-id="8674803" versie-id="19434282" id="C27248461" label-id="8654844" inwerking="2013-01-01" label="Artikel 1:31" bron="Stb.2012-250" effect="vervallen" ondertekening_bron="2012-05-24" publicatie_bron="2012-06-14" publicatie_iwt="2012-06-19" status="vervallen">
+                <kop>
+                  <label>Artikel</label>
+                  <nr status="officieel">1:31</nr>
+                </kop>
+                <al>
+                  <redactie type="vervanging">Vervallen</redactie>
+                </al>
+              </artikel>
+            </afdeling>
+          </hoofdstuk>
+          <hoofdstuk inwerking="2007-01-01" status="goed">
+            <kop>
+              <label>Hoofdstuk</label>
+              <nr status="officieel">1.4</nr>
+              <titel status="officieel">Toezicht en handhaving</titel>
+            </kop>
+            <afdeling inwerking="2026-07-08" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">1.4.2</nr>
+                <titel status="officieel">Handhaving</titel>
+              </kop>
+              <artikel bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81" stam-id="8675423" versie-id="23535592" id="C34589011" label-id="8655464" inwerking="2016-08-11" label="Artikel 1:81" bron="Stb.2016-297" effect="wijziging" ondertekening_bron="2016-07-15" publicatie_bron="2016-08-10" publicatie_iwt="2016-08-10" status="goed">
+                <kop>
+                  <label>Artikel</label>
+                  <nr status="officieel">1:81</nr>
+                </kop>
+                <lid bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid1" label-id="8655464L1">
+                  <lidnr status="officieel">1</lidnr>
+                  <al>Het bedrag van de bestuurlijke boete wordt bepaald bij algemene maatregel van bestuur, met dien verstande dat de bestuurlijke boete voor een afzonderlijke overtreding ten hoogste € 20 000 000, of, in gevallen bedoeld in het vierde lid, ten hoogste € 40 000 000 bedraagt.</al>
+                </lid>
+                <lid bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid2" label-id="8655464L2">
+                  <lidnr status="officieel">2</lidnr>
+                  <al>De algemene maatregel van bestuur, bedoeld in het eerste lid, bepaalt bij elke daarin omschreven overtreding het maximale bedrag van de deswege op te leggen bestuurlijke boete. De overtredingen worden gerangschikt in categorieën naar zwaarte van de overtreding met de daarbij behorende basisbedragen, minimumbedragen en maximumbedragen. Daarbij wordt de volgende indeling gebruikt.</al>
+                  <table colsep="0" frame="topbot" pgwide="1" rowsep="0" tabstyle="xml2">
+                    <tgroup align="left" char="" charoff="50" cols="4" tgroupstyle="xml2">
+                      <colspec colname="col1" colnum="1" colwidth="1*" />
+                      <colspec colname="col2" colnum="2" colwidth="1*" />
+                      <colspec colname="col3" colnum="3" colwidth="1*" />
+                      <colspec colname="col4" colnum="4" colwidth="1*" />
+                      <thead valign="bottom">
+                        <row rowsep="1" valign="top">
+                          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>
+                              <nadruk type="halfvet">Categorie</nadruk>
+                            </al>
+                          </entry>
+                          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>
+                              <nadruk type="halfvet">Basisbedrag</nadruk>
+                            </al>
+                          </entry>
+                          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>
+                              <nadruk type="halfvet">Minimumbedrag</nadruk>
+                            </al>
+                          </entry>
+                          <entry align="left" colname="col4" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>
+                              <nadruk type="halfvet">Maximumbedrag</nadruk>
+                            </al>
+                          </entry>
+                        </row>
+                      </thead>
+                      <tbody valign="top">
+                        <row rowsep="0">
+                          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>1</al>
+                          </entry>
+                          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 10 000,–</al>
+                          </entry>
+                          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 0,–</al>
+                          </entry>
+                          <entry align="left" colname="col4" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 10 000,–</al>
+                          </entry>
+                        </row>
+                        <row rowsep="0">
+                          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>2</al>
+                          </entry>
+                          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 500 000,–</al>
+                          </entry>
+                          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 0,–</al>
+                          </entry>
+                          <entry align="left" colname="col4" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 1 000 000,–</al>
+                          </entry>
+                        </row>
+                        <row rowsep="0">
+                          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>3</al>
+                          </entry>
+                          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>€ 2 500 000,–</al>
+                          </entry>
+                          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="top">
+                            <al>€ 0,–</al>
+                          </entry>
+                          <entry align="left" colname="col4" colsep="0" morerows="0" rotate="0" valign="middle">
+                            <al>€ 5 000 000,–.</al>
+                          </entry>
+                        </row>
+                      </tbody>
+                    </tgroup>
+                  </table>
+                </lid>
+                <lid bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid3" label-id="8655464L3">
+                  <lidnr status="officieel">3</lidnr>
+                  <al>Ter uitvoering van bindende EU-rechtshandelingen kunnen bij algemene maatregel van bestuur voor bij die maatregel aan te geven overtredingen de basis- en maximumbedragen van de tweede en derde categorie worden verhoogd, met dien verstande dat:</al>
+                  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid3/Onderdeela">
+                      <li.nr>a.</li.nr>
+                      <al>het maximumbedrag van de boete voor een afzonderlijke overtreding van een voorschrift dat is gerangschikt in de tweede categorie wordt vastgesteld op € 2 500 000;</al>
+                    </li>
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid3/Onderdeelb">
+                      <li.nr>b.</li.nr>
+                      <al>het maximumbedrag van de boete voor een afzonderlijke overtreding van een voorschrift dat is gerangschikt in de derde categorie wordt vastgesteld op € 10 000 000, € 15 000 000 of € 20 000 000;</al>
+                    </li>
+                    <li bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid3/Onderdeelc">
+                      <li.nr>c.</li.nr>
+                      <al>het basisbedrag voor een overtreding wordt vastgesteld op de helft van het maximumbedrag voor die overtreding.</al>
+                    </li>
+                  </lijst>
+                </lid>
+                <lid bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.4/Afdeling1.4.2/Artikel1:81/Lid4" label-id="8655464L4">
+                  <lidnr status="officieel">4</lidnr>
+                  <al>Indien ten tijde van het plegen van de overtreding nog geen vijf jaren zijn verstreken sinds het opleggen van een bestuurlijke boete aan de overtreder ter zake van eenzelfde overtreding, bedraagt de bestuurlijke boete voor een afzonderlijke overtreding ten hoogste tweemaal het ingevolge het tweede of derde lid toepasselijke maximumbedrag.</al>
+                </lid>
+              </artikel>
+            </afdeling>
+          </hoofdstuk>
+        </titeldeel>
+        <titeldeel inwerking="2007-01-01" status="goed">
+          <kop>
+            <nr status="officieel">2</nr>
+            <titel status="officieel">Deel Markttoegang Financiële Ondernemingen</titel>
+          </kop>
+          <hoofdstuk inwerking="2025-05-28" status="goed">
+            <kop>
+              <label>Hoofdstuk</label>
+              <nr status="officieel">2.2</nr>
+              <titel status="officieel">Toegang tot de Nederlandse financiële markten</titel>
+            </kop>
+            <afdeling inwerking="2007-01-01" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">2.2.6</nr>
+                <titel status="officieel">Aanbieden van krediet</titel>
+              </kop>
+              <paragraaf inwerking="2026-06-18" status="goed">
+                <kop>
+                  <label>§ </label>
+                  <nr status="officieel">2.2.6.1</nr>
+                  <titel status="officieel">Vergunningplicht en -eisen</titel>
+                </kop>
+                <artikel bwb-ng-variabel-deel="/Titeldeel2/Hoofdstuk2.2/Afdeling2.2.6/Paragraaf2.2.6.1/Artikel2:62a" stam-id="17949423" versie-id="31756702" id="C45399141" label-id="17844784" inwerking="2027-01-11" label="Artikel 2:62a" bron="Stb.2026-219" effect="nieuw" ondertekening_bron="2026-06-18" publicatie_bron="2026-07-20" publicatie_iwt="2026-09-21" status="nogniet">
+                  <kop>
+                    <label>Artikel</label>
+                    <nr status="officieel">2:62a</nr>
+                  </kop>
+                  <al>
+                    <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=2&amp;hoofdstuk=2.2&amp;afdeling=2.2.6&amp;paragraaf=2.2.6.1&amp;artikel=2:60&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8656644" verwijzing-id="3466883" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel2/Hoofdstuk2.2/Afdeling2.2.6/Paragraaf2.2.6.1/Artikel2:60">Artikel 2:60, eerste lid</intref>, is niet van toepassing op een klasse 1-bijkantoor en klasse 2-bijkantoor, indien de vergunning met betrekking tot dat bijkantoor bepaalt dat het bijkantoor de werkzaamheden, bedoeld in bijlage I, onder 2, van de richtlijn kapitaalvereisten, mag verlenen.</al>
+                </artikel>
+              </paragraaf>
+            </afdeling>
+          </hoofdstuk>
+        </titeldeel>
+        <titeldeel inwerking="2008-11-20" status="goed">
+          <kop>
+            <nr status="officieel">3</nr>
+            <titel status="officieel">Deel Prudentieel Toezicht Financiële Ondernemingen</titel>
+          </kop>
+          <hoofdstuk inwerking="2015-01-01" status="goed">
+            <kop>
+              <label>Hoofdstuk</label>
+              <nr status="officieel">3.3</nr>
+              <titel status="officieel">Regels voor het werkzaam zijn op de financiële markten</titel>
+            </kop>
+            <afdeling inwerking="2013-01-01" status="goed">
+              <kop>
+                <label>Afdeling</label>
+                <nr status="officieel">3.3.3</nr>
+                <titel status="officieel">Structurering en inrichting</titel>
+              </kop>
+              <paragraaf inwerking="2026-06-18" status="goed">
+                <kop>
+                  <label>§ </label>
+                  <nr status="officieel">3.3.3.1</nr>
+                  <titel status="officieel">Financiële ondernemingen met zetel in Nederland</titel>
+                </kop>
+                <artikel bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17" stam-id="8678033" versie-id="31657802" id="C45267371" label-id="8658074" inwerking="2026-09-01" label="Artikel 3:17" bron="Stb.2026-154" effect="wijziging" ondertekening_bron="2026-06-10" publicatie_bron="2026-06-26" publicatie_iwt="2026-07-13" status="goed">
+                  <kop>
+                    <label>Artikel</label>
+                    <nr status="officieel">3:17</nr>
+                  </kop>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid1" label-id="8658074L1">
+                    <lidnr status="officieel">1</lidnr>
+                    <al>Een afwikkelonderneming, betaalinstelling, clearinginstelling, elektronischgeldinstelling, entiteit voor risico-acceptatie, bank, kredietunie, premiepensioeninstelling, verzekeraar of wisselinstelling met zetel in Nederland richt de bedrijfsvoering zodanig in dat deze een beheerste en integere uitoefening van haar onderscheidenlijk zijn bedrijf waarborgt.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2" label-id="8658074L2">
+                    <lidnr status="officieel">2</lidnr>
+                    <al>Bij of krachtens algemene maatregel van bestuur worden regels gesteld met betrekking tot het eerste lid. Deze regels hebben betrekking op:</al>
+                    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeela">
+                        <li.nr>a.</li.nr>
+                        <al>het beheersen van bedrijfsprocessen en bedrijfsrisico’s;</al>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelb">
+                        <li.nr>b.</li.nr>
+                        <al>integriteit, waaronder wordt verstaan het tegengaan van:</al>
+                        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelb/Onderdeel1">
+                            <li.nr>1°.</li.nr>
+                            <al>belangenverstrengeling;</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelb/Onderdeel2">
+                            <li.nr>2°.</li.nr>
+                            <al>het begaan van strafbare feiten of andere wetsovertredingen door de financiële onderneming of haar werknemers, die het vertrouwen in de financiële onderneming of in de financiële markten kunnen schaden;</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelb/Onderdeel3">
+                            <li.nr>3°.</li.nr>
+                            <al>relaties met cliënten die het vertrouwen in de financiële onderneming of in de financiële markten kunnen schaden; en</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelb/Onderdeel4">
+                            <li.nr>4°.</li.nr>
+                            <al>andere handelingen door de financiële onderneming of haar werknemers die op een dusdanige wijze ingaan tegen hetgeen volgens het ongeschreven recht in het maatschappelijk verkeer betaamt, dat hierdoor het vertrouwen in de financiële onderneming of in de financiële markten ernstig kan worden geschaad;</al>
+                          </li>
+                        </lijst>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc">
+                        <li.nr>c.</li.nr>
+                        <al>de soliditeit van de financiële onderneming, waaronder wordt verstaan:</al>
+                        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc/Onderdeel1">
+                            <li.nr>1°.</li.nr>
+                            <al>het beheersen van financiële risico’s;</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc/Onderdeel2">
+                            <li.nr>2°.</li.nr>
+                            <al>het beheersen van andere risico’s die de soliditeit van de financiële onderneming kunnen aantasten;</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc/Onderdeel3">
+                            <li.nr>3°.</li.nr>
+                            <al>het zorgen voor de instandhouding van de vereiste financiële waarborgen;</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc/Onderdeel4">
+                            <li.nr>4°.</li.nr>
+                            <al>met betrekking tot een bank of een beleggingsonderneming als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=3a&amp;hoofdstuk=3a.1&amp;afdeling=3a.1.1&amp;artikel=3a:2&amp;z=2026-09-29&amp;g=2026-09-29" label-id="13276684" verwijzing-id="2918136" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel3a/Hoofdstuk3a.1/Afdeling3a.1.1/Artikel3a:2">artikel 3A:2, onderdeel b</intref>, of een verzekeraar, niet zijnde een verzekeraar met beperkte risico-omvang, het opstellen, bijhouden en uitvoeren van een herstelplan onderscheidenlijk een voorbereidend crisisplan, dat voorziet in maatregelen die de onderneming in staat stellen haar financiële positie na een aanzienlijke verslechtering ervan te herstellen; en</al>
+                          </li>
+                          <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeelc/Onderdeel5">
+                            <li.nr>5°.</li.nr>
+                            <al>andere bij algemene maatregel van bestuur te bepalen onderwerpen;</al>
+                          </li>
+                        </lijst>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeeld">
+                        <li.nr>d.</li.nr>
+                        <al>met betrekking tot banken, beleggingsondernemingen en financiële instellingen die een verklaring van ondertoezichtstelling als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=3&amp;hoofdstuk=3.4&amp;afdeling=3.4.1&amp;paragraaf=3.4.1.1&amp;artikel=3:110&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8659404" verwijzing-id="2438783" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.4/Afdeling3.4.1/Paragraaf3.4.1.1/Artikel3:110">artikel 3:110</intref> hebben, een administratie die zodanig is dat deze geen belemmering vormt of kan vormen bij de uitvoering van het depositogarantiestelsel of het beleggerscompensatiestelsel;</al>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2/Onderdeele">
+                        <li.nr>e.</li.nr>
+                        <al>met betrekking tot afwikkelondernemingen, banken, betaalinstellingen en elektronischgeldinstellingen, het waarborgen van de goede werking van het betalingsverkeer.</al>
+                      </li>
+                    </lijst>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid2a" label-id="8658074L3">
+                    <lidnr status="officieel">2a</lidnr>
+                    <al>Bij of krachtens algemene maatregel van bestuur worden normen gesteld voor afwikkelondernemingen, banken, betaalinstellingen en elektronischgeldinstellingen ter waarborging van de goede werking van het betalingsverkeer. Deze normen zien ten minste op de veilige afwikkeling van betalingstransacties en het functioneren van de daarvoor benodigde infrastructuur bij deze ondernemingen.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid3" label-id="8658074L4">
+                    <lidnr status="officieel">3</lidnr>
+                    <al>Onverminderd <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=4&amp;hoofdstuk=4.2&amp;afdeling=4.2.2&amp;artikel=4:14&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8661914" verwijzing-id="2575628" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel4/Hoofdstuk4.2/Afdeling4.2.2/Artikel4:14">artikel 4:14 is het tweede lid, aanhef en onderdeel c</intref>, van overeenkomstige toepassing op beheerders met zetel in Nederland van een icbe, beleggingsondernemingen met zetel in Nederland waaraan een vergunning als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=2&amp;hoofdstuk=2.2&amp;afdeling=2.2.12&amp;paragraaf=2.2.12.1&amp;artikel=2:96&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8657214" verwijzing-id="3107643" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel2/Hoofdstuk2.2/Afdeling2.2.12/Paragraaf2.2.12.1/Artikel2:96">artikel 2:96</intref> is verleend, bewaarders met zetel in Nederland, Nederlandse beheerders van een beleggingsinstelling en pensioenbewaarders die zijn verbonden aan een pensioenfonds of premiepensioeninstelling met zetel in Nederland.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid4" label-id="8658074L5">
+                    <lidnr status="officieel">4</lidnr>
+                    <al>Het tweede lid, aanhef en onderdeel c, is van overeenkomstige toepassing op entiteiten als bedoeld in <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=3a&amp;hoofdstuk=3a.1&amp;afdeling=3a.1.1&amp;artikel=3a:2&amp;z=2026-09-29&amp;g=2026-09-29" label-id="13276684" verwijzing-id="2727505" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel3a/Hoofdstuk3a.1/Afdeling3a.1.1/Artikel3a:2">artikel 3A:2, onderdelen c tot en met g</intref>.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid5" label-id="8658074L6">
+                    <lidnr status="officieel">5</lidnr>
+                    <al>De Nederlandsche Bank kan op aanvraag geheel of gedeeltelijk, al dan niet voor bepaalde tijd, ontheffing verlenen van het op grond van het tweede lid bepaalde indien de aanvrager aantoont dat daaraan redelijkerwijs niet kan worden voldaan en dat de doeleinden die dit artikel beoogt te bereiken anderszins worden bereikt, tenzij het op grond van het tweede lid bepaalde betrekking heeft op het verlenen van een beleggingsdienst of verrichten van een beleggingsactiviteit of nevendienst.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid6" label-id="8658074L7">
+                    <lidnr status="officieel">6</lidnr>
+                    <al>Een bank voert een administratie die zodanig is dat deze geen belemmering vormt of kan vormen bij de uitvoering van het depositogarantiestelsel. Zij maakt daarbij gebruik van het burgerservicenummer van een depositohouder en, voor zover van toepassing, van diens wettelijk vertegenwoordiger of, in het geval van een rechtspersoon, van diens rechtsgeldig vertegenwoordiger in het belang van de uitbetaling van de vergoeding binnen de ingevolge <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=3&amp;hoofdstuk=3.5&amp;afdeling=3.5.6&amp;paragraaf=3.5.6.1&amp;artikel=3:261&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8661184" verwijzing-id="2953927" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.5/Afdeling3.5.6/Paragraaf3.5.6.1/Artikel3:261">artikel 3:261, tweede lid</intref>, bepaalde termijn, het ingevolge <intref doc="jci1.3:c:BWBR0020368&amp;titeldeel=3&amp;hoofdstuk=3.5&amp;afdeling=3.5.6&amp;paragraaf=3.5.6.1&amp;artikel=3:262&amp;z=2026-09-29&amp;g=2026-09-29" label-id="8661194" verwijzing-id="2953928" bwb-id="BWBR0020368" bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.5/Afdeling3.5.6/Paragraaf3.5.6.1/Artikel3:262">artikel 3:262</intref> vaststellen van de bijdragen, en het toezicht op de naleving van de in de eerste volzin van dit lid opgenomen verplichting.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid7" label-id="8658074L8">
+                    <lidnr status="officieel">7</lidnr>
+                    <al>Bij of krachtens algemene maatregel van bestuur worden regels gesteld met betrekking tot de toegang van betaaldienstverleners tot de persoonsgegevens van betaaldienstgebruikers.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid8" label-id="8658074L9">
+                    <lidnr status="officieel">8</lidnr>
+                    <al>De voordracht voor een krachtens het zevende lid vast te stellen algemene maatregel van bestuur wordt niet eerder gedaan dan vier weken nadat het ontwerp aan beide kamers der Staten-Generaal is overgelegd.</al>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid9" label-id="8658074L10">
+                    <lidnr status="officieel">9</lidnr>
+                    <al>Ter uitvoering van het bepaalde in het eerste lid beschikt een bank of betaalinstelling als bedoeld in dat lid over procedures en maatregelen met betrekking tot het monitoren en analyseren van betalingstransacties van cliënten. Een bank of betaalinstelling kan in dat kader geautomatiseerd besluiten om betalingstransacties die zijn gekoppeld aan een financieel product te blokkeren of op te schorten, indien:</al>
+                    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid9/Onderdeela">
+                        <li.nr>a.</li.nr>
+                        <al>het blokkeren of opschorten plaatsvindt op basis van afwijkende individuele transactiepatronen ten opzichte van het gebruik van het individuele financieel product van cliënten;</al>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid9/Onderdeelb">
+                        <li.nr>b.</li.nr>
+                        <al>de bank of betaalinstelling de betalingstransacties na het blokkeren of opschorten onverwijld door menselijke tussenkomst onderzoekt; en</al>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid9/Onderdeelc">
+                        <li.nr>c.</li.nr>
+                        <al>cliënten hun standpunt omtrent het blokkeren of opschorten van de betalingstransactie kenbaar kunnen maken.</al>
+                      </li>
+                    </lijst>
+                  </lid>
+                  <lid bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid10" label-id="8658074L11">
+                    <lidnr status="officieel">10</lidnr>
+                    <al>Bij algemene maatregel van bestuur worden nadere regels gesteld over passende maatregelen ter bescherming van de rechten en vrijheden en gerechtvaardigde belangen van cliënten in geval van het blokkeren of opschorten van betalingstransacties, bedoeld in het negende lid, die in ieder geval betrekking hebben op:</al>
+                    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid10/Onderdeela">
+                        <li.nr>a.</li.nr>
+                        <al>gegevensanalyse</al>
+                      </li>
+                      <li bwb-ng-variabel-deel="/Titeldeel3/Hoofdstuk3.3/Afdeling3.3.3/Paragraaf3.3.3.1/Artikel3:17/Lid10/Onderdeelb">
+                        <li.nr>b.</li.nr>
+                        <al>beveiliging en integriteit.</al>
+                      </li>
+                    </lijst>
+                  </lid>
+                </artikel>
+              </paragraaf>
+            </afdeling>
+          </hoofdstuk>
+        </titeldeel>
+      </wettekst>
+      <bijlage bwb-ng-variabel-deel="/Bijlage_1" stam-id="8684193" versie-id="15948822" id="C21936291" label-id="8664234" inwerking="2009-01-01" label="Bijlage" bron="Stb.2008-545" effect="wijziging" ondertekening_bron="2008-11-20" publicatie_bron="2008-12-18" publicatie_iwt="2008-12-29" status="goed">
+        <kop>
+          <label>Bijlage</label>
+          <titel status="officieel">branches</titel>
+        </kop>
+        <al>Het bedrijf van levensverzekeraar wordt onderscheiden naar de volgende branches:</al>
+        <lijst bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1" level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel1">
+            <li.nr>1.</li.nr>
+            <al>Levensverzekering algemeen:</al>
+            <al>kapitaal, pensioen en lijfrenteverzekeringen, met uitzondering van de onder de branches 2 en 3 begrepen verzekeringen, verzekeringen in verband met de verzorging van de uitvaart van de mens die uitsluitend strekken tot het verrichten van andere dan geldelijke prestaties alsmede aanvullende verzekeringen als bedoeld in <intref verwijzing-id="2249549" doc="jci1.3:c:BWBR0020368&amp;titeldeel=1&amp;hoofdstuk=1.1&amp;afdeling=1.1.2&amp;paragraaf=1.1.2.3&amp;artikel=1:6&amp;z=2026-09-29&amp;g=2026-09-29" bwb-id="BWBR0020368" label-id="8654444" bwb-ng-variabel-deel="/Titeldeel1/Hoofdstuk1.1/Afdeling1.1.2/Paragraaf1.1.2.3/Artikel1:6">artikel 1:6, tweede lid</intref>, zoals invaliditeitsverzekeringen en verzekeringen bij overlijden ten gevolge van een ongeval.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel2">
+            <li.nr>2.</li.nr>
+            <al>Levensverzekering in verband met huwelijk of geboorte</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel3">
+            <li.nr>3.</li.nr>
+            <al>Levensverzekering verbonden met beleggingsfondsen</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel4">
+            <li.nr>4.</li.nr>
+            <al>Permanent health insurance:</al>
+            <al>niet opzegbare langlopende ziekteverzekeringen gesloten met ingezetenen van Ierland of het Verenigd Koninkrijk.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel5">
+            <li.nr>5.</li.nr>
+            <al>Deelneming in spaarkassen</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel6">
+            <li.nr>6.</li.nr>
+            <al>Kapitalisatieverrichtingen:</al>
+            <al>verrichtingen gebaseerd op een actuariële techniek tot sparen met het oog op kapitaalvorming, bestaande uit verplichtingen die in ruil voor eenmalige of periodieke stortingen voor wat betreft hun duur en hun bedrag bepaald zijn.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_1/Onderdeel7">
+            <li.nr>7.</li.nr>
+            <al>Beheer over collectieve pensioenfondsen:</al>
+            <al>beheer over de beleggingen van pensioenfondsen waaronder de waarden die tegenover de voorziening voor pensioenverplichtingen staan.</al>
+          </li>
+        </lijst>
+        <al>Het bedrijf van schadeverzekeraar wordt onderscheiden naar de volgende branches, waartoe de daarbij vermelde risico’s behoren:</al>
+        <lijst bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2" level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel1">
+            <li.nr>1.</li.nr>
+            <al>Ongevallen:</al>
+            <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+              <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel1/Onderdeela">
+                <li.nr>a.</li.nr>
+                <al>forfaitaire uitkeringen ter zake van ongevallen en beroepsziekten;</al>
+              </li>
+              <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel1/Onderdeelb">
+                <li.nr>b.</li.nr>
+                <al>overige uitkeringen ter zake van ongevallen en beroepsziekten.</al>
+              </li>
+            </lijst>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel2">
+            <li.nr>2.</li.nr>
+            <al>Ziekte:</al>
+            <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+              <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel2/Onderdeela">
+                <li.nr>a.</li.nr>
+                <al>forfaitaire uitkeringen ter zake van andere ziekten dan beroepsziekten;</al>
+              </li>
+              <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel2/Onderdeelb">
+                <li.nr>b.</li.nr>
+                <al>overige uitkeringen ter zake van andere ziekten dan beroepsziekten.</al>
+              </li>
+            </lijst>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel3">
+            <li.nr>3.</li.nr>
+            <al>Voertuigcasco:</al>
+            <al>schaden aan motorrijtuigen en overige voertuigen, met uitzondering van schaden aan rollend spoorwegmaterieel.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel4">
+            <li.nr>4.</li.nr>
+            <al>Casco rollend spoorwegmaterieel:</al>
+            <al>schaden aan rollend spoorwegmaterieel.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel5">
+            <li.nr>5.</li.nr>
+            <al>Luchtvaartuigcasco:</al>
+            <al>schaden aan luchtvaartuigen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel6">
+            <li.nr>6.</li.nr>
+            <al>Casco zee- en binnenschepen:</al>
+            <al>schaden aan zee- en binnenschepen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel7">
+            <li.nr>7.</li.nr>
+            <al>Vervoerde zaken:</al>
+            <al>schaden aan vervoerde zaken of bagage, onafhankelijk van de aard van het transportmiddel.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel8">
+            <li.nr>8.</li.nr>
+            <al>Brand en natuurevenementen:</al>
+            <al>schaden aan zaken (met uitzondering van schaden, begrepen onder de branches Voertuigcasco, Casco rollend spoorwegmaterieel, Luchtvaartuigcasco, Casco zee- en binnenschepen en Vervoerde zaken), wanneer deze zijn veroorzaakt door brand, ontploffing, storm of andere natuurevenementen (met uitzondering van hagel en vorst), kernenergie of aardverzakking.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel9">
+            <li.nr>9.</li.nr>
+            <al>Andere schaden aan zaken:</al>
+            <al>schaden aan zaken (met uitzondering van schaden, begrepen onder de branches Voertuigcasco, Casco rollend spoorwegmaterieel, Luchtvaartuigcasco, Casco zee- en binnenschepen en Vervoerde zaken), wanneer deze zijn veroorzaakt door hagel of vorst, alsmede door alle overige evenementen die niet reeds zijn begrepen onder de branche Brand en natuurevenementen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel10A">
+            <li.nr>10A.</li.nr>
+            <al>Aansprakelijkheid motorrijtuigen:</al>
+            <al>aansprakelijkheden die voortvloeien uit het gebruik van motorrijtuigen (met uitzondering van de aansprakelijkheden, begrepen onder de branche Aansprakelijkheid wegvervoer).</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel10B">
+            <li.nr>10B.</li.nr>
+            <al>Aansprakelijkheid wegvervoer:</al>
+            <al>aansprakelijkheden die voor de vervoerder voortvloeien uit goederenvervoer over de weg (met uitzondering van de aansprakelijkheden, begrepen onder de branche Aansprakelijkheid motorrijtuigen).</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel11">
+            <li.nr>11.</li.nr>
+            <al>Aansprakelijkheid luchtvaartuigen:</al>
+            <al>aansprakelijkheden die voortvloeien uit het gebruik van luchtvaartuigen, aansprakelijkheden van de vervoerder daaronder begrepen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel12">
+            <li.nr>12.</li.nr>
+            <al>Aansprakelijkheid zee- en binnenschepen:</al>
+            <al>aansprakelijkheden die voortvloeien uit het gebruik van zee- en binnenschepen, aansprakelijkheden van de vervoerder daaronder begrepen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel13">
+            <li.nr>13.</li.nr>
+            <al>Algemene aansprakelijkheid:</al>
+            <al>overige vormen van aansprakelijkheid die niet reeds zijn begrepen onder de branches Aansprakelijkheid motorrijtuigen, Aansprakelijkheid wegvervoer, Aansprakelijkheid luchtvaartuigen en Aansprakelijkheid zee- en binnenschepen.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel14">
+            <li.nr>14.</li.nr>
+            <al>Krediet:</al>
+            <al>schaden die het gevolg zijn van algemene insolventie, verleend exportkrediet, hypothecair krediet, landbouwkrediet en verkoop op afbetaling.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel15">
+            <li.nr>15.</li.nr>
+            <al>Borgtocht:</al>
+            <al>schaden die het gevolg zijn van verleende directe borgtocht en indirecte borgtocht.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel16">
+            <li.nr>16.</li.nr>
+            <al>Diverse geldelijke verliezen:</al>
+            <al>geldelijke verliezen die het gevolg zijn van niet onder een der andere branches vallende risico’s.</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel17">
+            <li.nr>17.</li.nr>
+            <al>Rechtsbijstand:</al>
+            <al>verleende diensten en gemaakte kosten in het bijzonder met het oog op verhaal van door een verzekerde geleden schade en diens verdediging of vertegenwoordiging, zowel in als buiten rechte (met uitzondering van de werkzaamheden ter verdediging of vertegenwoordiging van een verzekerde die een verzekeraar krachtens een overeenkomst van aansprakelijkheidsverzekering mede in zijn eigen belang verricht).</al>
+          </li>
+          <li bwb-ng-variabel-deel="/Bijlage_1/Opsomming_2/Onderdeel18">
+            <li.nr>18.</li.nr>
+            <al>Hulpverlening:</al>
+            <al>onmiddellijke hulpverlening aan in moeilijkheden verkerende personen die op reis zijn of zich buiten hun woonplaats bevinden (met uitzondering van onderhoudsdiensten, dienstverlening na verkoop en de loutere aanwijzing omtrent of terbeschikkingstelling van hulp door een tussenpersoon).</al>
+          </li>
+        </lijst>
+      </bijlage>
+      <wetsluiting bwb-ng-variabel-deel="/SlotformulierEnOndertekening" stam-id="8684183" versie-id="13707122" id="C27499851" label-id="8664224" inwerking="2007-01-01" bron="Stb.2006-475" effect="nieuwe-regeling" ondertekening_bron="2006-09-28" publicatie_bron="2006-10-31" publicatie_iwt="2006-12-20" status="goed">
+        <slotformulering>
+          <al>Lasten en bevelen dat deze in het Staatsblad zal worden geplaatst en dat alle ministeries, autoriteiten, colleges en ambtenaren wie zulks aangaat, aan de nauwkeurige uitvoering de hand zullen houden.</al>
+        </slotformulering>
+        <gegeven>
+          <dagtekening>
+            <plaats>Gegeven te ’s-Gravenhage</plaats>
+            <datum isodatum="28 september 2006">28 september 2006</datum>
+          </dagtekening>
+          <koning>Beatrix</koning>
+        </gegeven>
+        <ondertekening>
+          <functie>De Minister van Financiën,</functie>
+          <naam>
+            <voornaam>G.</voornaam>
+            <achternaam>Zalm</achternaam>
+          </naam>
+        </ondertekening>
+        <uitgifte>
+          <datum isodatum="2006-10-31">de <nadruk type="cur">eenendertigste</nadruk> oktober 2006</datum>
+          <ondertekening>
+            <functie>De Minister van Justitie,</functie>
+            <naam>
+              <voornaam>E. M. H.</voornaam>
+              <achternaam>Hirsch Ballin</achternaam>
+            </naam>
+          </ondertekening>
+        </uitgifte>
+      </wetsluiting>
+    </wet-besluit>
+  </wetgeving>
+</toestand>

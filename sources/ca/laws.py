@@ -18,8 +18,8 @@ and never a silent drop.
 import re
 import xml.etree.ElementTree as ET
 
-from common.schema import Amendment, Annex, AnnexPart, Definition
-from sources.ca.schema import CaArticle, CaParagraph, CaPoint
+from common.schema import Amendment, Annex, Definition
+from sources.ca.schema import CaAnnexPart, CaArticle, CaParagraph, CaPoint
 
 LIMS = "{http://justice.gc.ca/lims}"
 
@@ -504,14 +504,14 @@ class Parser:
         aid = self.uid(f"schedule-{slug(ident)}")
         cite = f"Schedule {number}" if number else (_ws(lab.title()) if lab else (title or f"Schedule {ordinal}"))
         annex = Annex(type="schedule", roman=None, number=number, id=aid, title=title, label=cite)
-        parts = [AnnexPart(title=None, label=cite)]
+        parts = [CaAnnexPart(title=None, label=cite)]
         if origin is not None:
             parts[0].trailing_text = self.flat(origin)
         counter = {"row": 0}
         cur = parts[0]
 
         def new_part(heading_title):
-            part = AnnexPart(title=heading_title, label=f"{cite}, {heading_title}" if heading_title else cite)
+            part = CaAnnexPart(title=heading_title, label=f"{cite}, {heading_title}" if heading_title else cite)
             parts.append(part)
             return part
 
@@ -549,7 +549,7 @@ class Parser:
     def related(self, element, parts, cite, aid):
         heading = self.child(element, "Heading")
         title = self.heading_text(heading) if heading is not None else ""
-        part = AnnexPart(title=title, label=f"{cite}, {title}" if title else cite)
+        part = CaAnnexPart(title=title, label=f"{cite}, {title}" if title else cite)
         parts.append(part)
         for child in element:
             if child.tag == "Heading":
@@ -561,39 +561,80 @@ class Parser:
         return part
 
     def table(self, group, part, cite, aid, counter):
+        """One <TableGroup>: the flattened " | " row items (search/validate) and `part.tables`
+        (row/column structure, spans)."""
         for child in group:
             if child.tag == "table":
+                structured = {"id": self.uid(f"{aid}-table-{len(part.tables) + 1}"), "caption": "", "title": "",
+                              "footnotes": [], "header_rows": [], "rows": [], "spans": [],
+                              "header_row_ids": [], "row_ids": []}
                 for sub in child:
                     if sub.tag == "title":
-                        part.trailing_text = _ws(f"{part.trailing_text} {self.flat(sub)}")
+                        structured["title"] = self.flat(sub)
+                        part.trailing_text = _ws(f"{part.trailing_text} {structured['title']}")
                     elif sub.tag == "tgroup":
+                        columns = [c.get("colname") for c in sub if c.tag == "colspec"]
                         for section in sub:
                             if section.tag == "colspec":
                                 continue
                             if section.tag not in ("thead", "tbody"):
                                 self.fail(section, "unhandled element inside <tgroup>")
+                            kind = "header" if section.tag == "thead" else "body"
                             for row in section:
                                 if row.tag != "row":
                                     self.fail(row, f"unhandled element inside <{section.tag}>")
                                 counter["row"] += 1
                                 cells = []
+                                rows = structured["header_rows" if kind == "header" else "rows"]
                                 for entry in row:
                                     if entry.tag != "entry":
                                         self.fail(entry, "unhandled element inside <row>")
+                                    span = self.span(entry, columns, kind, len(rows), len(cells))
+                                    if span:
+                                        structured["spans"].append(span)
                                     cells.append(self.flat(entry))
                                 n = counter["row"]
-                                part.items.append(
-                                    CaPoint(id=self.uid(f"{aid}-row-{n}"), key="", text=" | ".join(cells),
-                                          label=f"{cite}, table row {n}")
-                                )
+                                item = CaPoint(id=self.uid(f"{aid}-row-{n}"), key="", text=" | ".join(cells),
+                                               label=f"{cite}, table row {n}")
+                                part.items.append(item)
+                                rows.append(cells)
+                                structured["header_row_ids" if kind == "header" else "row_ids"].append(item.id)
                     else:
                         self.fail(sub, "unhandled element inside <table>")
+                part.tables.append(structured)
             elif child.tag == "Caption":
-                part.trailing_text = _ws(f"{part.trailing_text} {self.flat(child)}")
+                text = self.flat(child)
+                part.trailing_text = _ws(f"{part.trailing_text} {text}")
+                self.table_note(part, "caption", text)
             elif child.tag == "Footnote":
-                part.trailing_text = _ws(f"{part.trailing_text} {self.footnote(child)}")
+                text = self.footnote(child)
+                part.trailing_text = _ws(f"{part.trailing_text} {text}")
+                self.table_note(part, "footnote", text)
             else:
                 self.fail(child, "unhandled child of <TableGroup>")
+
+    @staticmethod
+    def table_note(part, kind, text):
+        """A Caption or Footnote sits beside its <table> in the <TableGroup>: attach it to the nearest table."""
+        if not part.tables:
+            return  # before any table of the group: stays in trailing_text only
+        if kind == "caption":
+            part.tables[-1]["caption"] = _ws(f"{part.tables[-1]['caption']} {text}")
+        else:
+            part.tables[-1]["footnotes"].append(text)
+
+    def span(self, entry, columns, kind, row, col):
+        """The span record of an <entry> that spans columns (namest/nameend) or rows (morerows), else None."""
+        start, end, more = entry.get("namest"), entry.get("nameend"), entry.get("morerows")
+        if not (start or end or more):
+            return None
+        out = {"section": kind, "row": row, "col": col, "colspan": 1, "rowspan": int(more or 0) + 1}
+        if start and end:
+            if start in columns and end in columns:
+                out["colspan"] = columns.index(end) - columns.index(start) + 1
+            else:
+                out["namest"], out["nameend"] = start, end  # column names the colspecs do not resolve
+        return out
 
     # ---- preliminary text and metadata --------------------------------------
 

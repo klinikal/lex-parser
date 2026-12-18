@@ -19,6 +19,8 @@ OWNED_REFS = {
     "C2006A00169": "au",
     "S.I. No. 6 of 2018": "ie",
     "Lag (2017:630) om åtgärder mot penningtvätt": "se",
+    "Wft 3:17a": "nl",
+    "BWBR0020368": "nl",
     "SOR/2002-184": "ca",
 }
 FOREIGN_CASES = [

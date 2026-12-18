@@ -51,6 +51,11 @@ def test_structure_labels_status_and_glossary(parsed):
     assert any(p["terms_used"] for a in data["articles"] for p in a["paragraphs"])
     table = next(a for a in data["annexes"] if a["label"] == "Schedule IV")
     assert any(" | " in item["text"] for part in table["parts"] for item in part["items"])
+    structured = table["parts"][0]["tables"][0]  # the same rows, cell by cell, in column order
+    by_id = {i["id"]: i["text"] for i in table["parts"][0]["items"]}
+    assert structured["rows"] and structured["header_rows"]
+    for ids, rows in ((structured["row_ids"], structured["rows"]), (structured["header_row_ids"], structured["header_rows"])):
+        assert [by_id[i] for i in ids] == [" | ".join(r) for r in rows]
     nif = next(a for a in data["annexes"] if a["id"].startswith("schedule-nifprovs"))
     assert any("[quoted text]" in i["label"] for p in nif["parts"] for it in p["items"] for i in it["sub_points"])
 
@@ -75,6 +80,44 @@ def _move(data):  # a span moved to the next node: right words, wrong place
     b["text"] += " " + " ".join(tail)
 
 
+def _reorder_subsections(data):  # two whole nodes of one section swap places
+    paras = _words(data)
+    paras[1], paras[2] = paras[2], paras[1]
+
+
+def _swap_words(data):  # same words, one node, two of them exchanged
+    p = _words(data)[1]
+    w = p["text"].split()
+    w[2], w[5] = w[5], w[2]
+    p["text"] = " ".join(w)
+
+
+def _sibling_word(data):  # a word replaced by one that a sibling uses
+    p, q = _words(data)[1], _words(data)[3]
+    w = p["text"].split()
+    w[4] = next(x for x in q["text"].split() if x not in w)
+    p["text"] = " ".join(w)
+
+
+def _schedule_move(data):  # words moved between two items of ONE schedule
+    items = next(a for a in data["annexes"] if a["label"] == "Schedule IV")["parts"][0]["items"]
+    first, second = items[1], items[2]
+    tail = first["text"].split(" | ")[-1].split()[-1:]
+    first["text"] = first["text"].rsplit(" ", 1)[0]
+    second["text"] += " " + " ".join(tail)
+
+
+def _table_cells(data):  # structured table: two cells of one row exchanged
+    table = next(a for a in data["annexes"] if a["label"] == "Schedule IV")["parts"][0]["tables"][0]
+    row = next(r for r in table["rows"] if len(set(r)) > 1)
+    row[0], row[1] = row[1], row[0]
+
+
+def _table_rows(data):  # structured table: two body rows reordered
+    table = next(a for a in data["annexes"] if a["label"] == "Schedule IV")["parts"][0]["tables"][0]
+    table["rows"][0], table["rows"][1] = table["rows"][1], table["rows"][0]
+
+
 def _dup_id(data):
     data["articles"][1]["id"] = data["articles"][0]["id"]
 
@@ -87,7 +130,8 @@ def _drop_status(data):
     next(a for a in data["articles"] if a["number"] == "99")["status"] = ""
 
 
-@pytest.mark.parametrize("mutate", [_drop, _inject, _move, _dup_id, _empty_definition, _drop_status])
+@pytest.mark.parametrize("mutate", [_drop, _inject, _move, _reorder_subsections, _swap_words, _sibling_word, _schedule_move,
+     _table_cells, _table_rows, _dup_id, _empty_definition, _drop_status])
 def test_each_mutation_of_a_real_parse_is_caught(parsed, mutate):
     root, data = parsed
     broken = copy.deepcopy(data)
@@ -132,7 +176,11 @@ def test_gateway_serves_the_slice(parsed, tmp_path, monkeypatch):
     _root, data = parsed
     monkeypatch.setattr(ca, "CA_OUTPUT_DIR", tmp_path)
     (tmp_path / "R-7.36.json").write_text(json.dumps(data), encoding="utf-8")
-    assert ca.unserved_text(data, ca.provisions("R-7.36")) == []
+    units = ca.provisions("R-7.36")
+    assert ca.unserved_text(data, units) == []
+    rows = [u for u in units if "table_row" in u]
+    assert rows and all(u["text"] == " | ".join(u["table_row"]["cells"]) for u in rows)
+    assert {u["table_row"]["section"] for u in rows} == {"header", "body"}
     got = verbs.get("R-7.36 s 99", source="ca")
     assert got["status"] == "ok" and all(u["status"] == "not_in_force" for u in got["provisions"])
     term = data["definitions"][0]["term"]
