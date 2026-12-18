@@ -30,7 +30,8 @@ import re
 from pathlib import Path
 
 from sources.ie import xmlact
-from sources.ie.text import squash, tokens
+from sources.ie.amendments import note_type
+from sources.ie.text import STRAY_GT_RE, squash, tokens, wrong_ordinals
 
 # The source extractor: deliberately its own table, not xmlact.CHARS.
 _CHAR = {
@@ -162,8 +163,7 @@ def _ids(data):
     for article in data["articles"]:
         ids.append(article["id"])
         for paragraph in article["paragraphs"]:
-            if paragraph["id"] != article["id"]:
-                ids.append(paragraph["id"])
+            ids.append(paragraph["id"])  # an unnumbered lead paragraph has its own id, never the article's
             ids += [n["id"] for p in paragraph.get("points", []) for n in _walk_nodes(p)]
     for annex in data["annexes"]:
         ids.append(annex["id"])
@@ -184,6 +184,68 @@ def _all_amendments(data):
                 yield from walk(v)
 
     return list(walk([data["articles"], data["annexes"]]))
+
+
+def _units(data):
+    """Every paragraph and point of the output, with the unit (article or annex) it sits in."""
+    for article in data["articles"]:
+        for paragraph in article["paragraphs"]:
+            for node in _walk_nodes(paragraph):
+                yield article["label"], node
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            for item in part["items"]:
+                for node in _walk_nodes(item):
+                    yield annex["label"], node
+
+
+def _strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key not in ("terms_used", "amendments"):
+                yield from _strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _strings(value)
+
+
+_CONNECTOR_RE = re.compile(r"^(?:and|or)\s*[,;.]?$", re.IGNORECASE)
+
+
+def check_shape(data) -> list[str]:
+    """Checks every Irish document must pass, whatever its source format."""
+    problems = []
+    seen, dupes = set(), set()
+    for ident in _ids(data):
+        (dupes if ident in seen else seen).add(ident)
+    if dupes:
+        problems.append(f"duplicate ids: {sorted(dupes)[:8]}")
+    connectors, empty = [], []
+    for unit, node in _units(data):
+        text = (node.get("text") or "").strip()
+        children = node.get("points", []) + node.get("sub_points", [])
+        if not node.get("key", node.get("number")) and _CONNECTOR_RE.match(text):
+            connectors.append(node["id"])
+        if not text and not children and not (node.get("trailing_text") or "").strip():
+            empty.append(node["id"])
+    strings = list(_strings([data.get("preliminary", ""), data["articles"], data["annexes"]]))
+    stray = [t[:40] for t in strings if STRAY_GT_RE.search(t)]
+    if stray:
+        problems.append(f"stray '>' before a word (a source artefact that must be removed): {stray[:3]}")
+    ordinals = sorted({o for t in strings for o in wrong_ordinals(t)})
+    if ordinals:
+        problems.append(f"ordinals with the wrong suffix (typos the PDF does not share): {ordinals[:5]}")
+    if connectors:
+        problems.append(f"connector words served as units of their own (they belong to the item they follow): {connectors[:8]}")
+    if empty:
+        problems.append(f"nodes with no text and no children: {empty[:8]}")
+    for article in data["articles"]:
+        for paragraph in article["paragraphs"]:
+            if not paragraph["number"] and len(article["paragraphs"]) == 1 and paragraph["id"] == article["id"]:
+                problems.append(f"{article['label']}: the lead paragraph reuses the article's id")
+    return problems
 
 
 def _toc_refs(root) -> list[str]:
@@ -252,10 +314,7 @@ def check_act(root, data) -> list[str]:
         ])
         problems += _check_sequence(article["label"] + " subsections", nums, repealed_ok=has_repeal)
 
-    ids = _ids(data)
-    dupes = sorted({i for i in ids if ids.count(i) > 1})
-    if dupes:
-        problems.append(f"duplicate ids: {dupes[:8]}")
+    problems += check_shape(data)
     notes = data.get("parse_notes", {})
     for warning in notes.get("warnings", []):
         problems.append(f"level builder: {warning}")
@@ -318,7 +377,7 @@ def _check_schedules(root, data) -> list[str]:
         for part in annex["parts"]:
             out += tokens(part["title"] or "")
             for item in part["items"]:
-                out += _node_words(item, with_key=False)  # a schedule item's text keeps its own marker
+                out += _node_words(item)
             out += tokens(part.get("trailing_text", ""))
         problem = _diff(annex["label"], _schedule_words(schedule), out)
         if problem:
@@ -356,6 +415,27 @@ def _check_changes(root, data) -> list[str]:
     amendments = _all_amendments(data)
     found = {a["ref"] for a in amendments}
     problems = []
+    marker_types = {}
+    for scope in list(root.iter("sect")) + list(root.iter("schedule")):
+        for el in _iter(scope):
+            if not isinstance(el.tag, str) and (el.text or "").startswith("change"):
+                m = re.search(r'id="(\d+)"[^?]*type="(\w+)"', el.text) or re.search(r'type="(\w+)"[^?]*id="(\d+)"', el.text)
+                if m:
+                    ident, kind = (m.group(1), m.group(2)) if m.group(1).isdigit() else (m.group(2), m.group(1))
+                    marker_types[ident] = {"subs": "substitution"}.get(kind, kind)
+    disagree = set()
+    for a in amendments:
+        from_note = note_type(a["note"])
+        want = from_note or marker_types.get(a["ref"])
+        if want and a["type"] != want:
+            problems.append(f"amendments: change {a['ref']} is typed {a['type']!r} but its note says {a['note'][:40]!r}")
+        if from_note and marker_types.get(a["ref"]) not in (None, from_note):
+            disagree.add(a["ref"])
+    recorded = (data.get("parse_notes", {}).get("amendment_type_disagreements") or {}).get("count", 0)
+    if recorded != len(disagree):
+        problems.append(
+            f"amendments: {len(disagree)} change types disagree with their notes but parse_notes counts {recorded}"
+        )
     if source - found:
         problems.append(f"amendments: change ids in the source with no Amendment in the output: {sorted(source - found)[:8]}")
     unresolved = sorted({a["ref"] for a in amendments if not a["note"]})

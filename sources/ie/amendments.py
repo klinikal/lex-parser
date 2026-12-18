@@ -22,6 +22,22 @@ from common.schema import Amendment
 _ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
 _TYPE = {"addition": "addition", "subs": "substitution", "repeal": "repeal"}
 
+# The f-note's own words are the better witness of what happened to the text: the LRC's change
+# marker type is sometimes the opposite ("subs" on text the note says was inserted). The first
+# verb of the note decides ("Substituted Deleted (...)" is a substitution, "Substituted and
+# inserted" too); the marker's type is the fallback when the note names no verb.
+_NOTE_VERB_RE = re.compile(r"^\s*(Inserted|Substituted|Deleted|Repealed|Revoked|Omitted)\b", re.IGNORECASE)
+_VERB_TYPE = {
+    "inserted": "addition", "substituted": "substitution",
+    "deleted": "repeal", "repealed": "repeal", "revoked": "repeal", "omitted": "repeal",
+}
+
+
+def note_type(note: str):
+    """The amendment type the note's leading verb names, else None."""
+    match = _NOTE_VERB_RE.match(note or "")
+    return _VERB_TYPE[match.group(1).lower()] if match else None
+
 
 def parse_pi(data: str):
     """(id, type, mark) for a <?change ...?>, else None. Other PIs ("source") are ignored."""
@@ -58,9 +74,15 @@ class ChangeTracker:
     def __init__(self, notes):
         self.notes = notes
         self._open: dict[str, str] = {}
+        self.disagreements: dict[str, tuple[str, str]] = {}  # change id -> (marker type, note type)
 
     def _amendment(self, change_id, kind):
-        return Amendment(type=_TYPE[kind], ref=change_id, note=self.notes.get(change_id, ""))
+        note = self.notes.get(change_id, "")
+        marker_type = _TYPE[kind]
+        kind_from_note = note_type(note)
+        if kind_from_note and kind_from_note != marker_type:
+            self.disagreements[change_id] = (marker_type, kind_from_note)
+        return Amendment(type=kind_from_note or marker_type, ref=change_id, note=note)
 
     def open_amendments(self):
         return [self._amendment(i, k) for i, k in self._open.items()]

@@ -20,8 +20,8 @@ from datetime import datetime
 
 from common.schema import Annex, AnnexPart, Article, Point
 from sources.ie.amendments import ChangeTracker, build_note_index, parse_pi
-from sources.ie.levels import Item, build
-from sources.ie.text import tidy
+from sources.ie.levels import Item, build, nest_schedule_items, schedule_key
+from sources.ie.text import strip_stray_gt, tidy
 
 # Typographic elements the DTD declares as empty elements; they stand for one character.
 CHARS = {
@@ -101,7 +101,7 @@ def render(element) -> Rendered:
     rendered = Rendered()
     out = []
     _render_into(element, out, rendered)
-    rendered.text = tidy("".join(out))
+    rendered.text = strip_stray_gt(tidy("".join(out)))
     return rendered
 
 
@@ -347,6 +347,9 @@ class Walker:
             add_items(node, part)
             parts.append(node)
         parts = [p for i, p in enumerate(parts) if i > 0 or p.items or p.amendments or p.trailing_text]
+        numbering = [0]
+        for part in parts:
+            part.items = nest_schedule_items(part.items, sched_id, part.label, numbering)
         if not parts:
             parts = [AnnexPart(title=None, label=printed)]
         self.annexes.append(Annex(
@@ -357,9 +360,7 @@ class Walker:
         counter[0] += 1
         key = ""
         if not plain:
-            m = re.match(r"^(?:([0-9]+[A-Z]{0,3})\.\s|\(([0-9]+[A-Z]{0,3}|[a-z]{1,4}|[A-Z]{1,4})\))", text)
-            if m:
-                key = m.group(1) or m.group(2)
+            key = schedule_key(text)
         label = f"{part.label}, paragraph {key}" if key else part.label
         return Point(id=f"{sched_id}-i{counter[0]}", key=key, text=text, label=label, amendments=list(amendments))
 

@@ -27,8 +27,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from common.schema import Annex, AnnexPart, Article, Point
-from sources.ie.levels import Item, build, classify_quotes
-from sources.ie.text import squash, tidy, tokens
+from sources.ie.levels import Item, build, classify_quotes, nest_schedule_items, schedule_key
+from sources.ie.text import ORDINAL_RE as _ORDINAL_RE
+from sources.ie.text import ordinal_suffix, squash, tidy, tokens
 
 
 class Block:
@@ -184,6 +185,93 @@ def extract_blocks(html: str) -> list[Block]:
     return parser.blocks
 
 
+# --------------------------------------------------------------------------- source repairs
+#
+# eISB's HTML has typos of its own that its PDF (the typeset original) does not: a wrong ordinal
+# suffix ("25st March" for "25th") and a letter that never made it into the HTML ("vis--vis" for
+# "vis-\u00e0-vis"; the HTML has no entity for it). Both are repaired from the PDF, only where the
+# PDF shows the corrected form, and every repair is recorded in parse_notes.source_repairs, so
+# nothing is changed silently and the gate re-derives the same list.
+
+_LOST_LETTER_RE = re.compile(r"\b([^\W\d_]{2,})--([^\W\d_]{2,})\b")
+_MARKER_GLUE_RE = re.compile(r"(\((?:[a-z]{1,4}|[A-Z]{1,4}|\d+[A-Z]{0,3})\))(?=[A-Za-z]{2})")
+_PUNCT_GLUE_RE = re.compile(r"(\S+?)([,;:])(?=[A-Za-z]{2})")
+_HYPHEN_SPACE_RE = re.compile(r"\b([^\W\d_]{2,})- ([^\W\d_]{2,})\b")
+
+
+def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
+    """Repair the blocks in place from the PDF text; returns what was changed, in block order."""
+    if not pdf_text:
+        return []
+    pdf = re.sub(r"\s+", " ", pdf_text)
+    repairs = []
+    for block in blocks:
+        def ordinal(m, block=block):
+            n, suffix = int(m.group(1)), m.group(2)
+            right = ordinal_suffix(n)
+            if suffix == right or not re.search(rf"\b{n}\s?{right}\b", pdf):
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "ordinal", "was": m.group(0), "now": f"{n}{right}"})
+            return f"{n}{right}"
+
+        def lost(m, block=block):
+            a, b = m.group(1), m.group(2)
+            found = re.search(rf"\b{re.escape(a)}-([^\W\d_a-zA-Z])-{re.escape(b)}\b", pdf)
+            if not found:
+                return m.group(0)
+            now = f"{a}-{found.group(1)}-{b}"
+            repairs.append({"block": block.index, "rule": "lost_letter", "was": m.group(0), "now": now})
+            return now
+
+        def marker_glue(m, block=block):
+            after = re.match(r"[A-Za-z]+", block.text[m.end():])
+            if not after or f"{m.group(1)} {after.group(0)}" not in pdf:
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "marker_space", "was": f"{m.group(1)}{after.group(0)}", "now": f"{m.group(1)} {after.group(0)}"})
+            return f"{m.group(1)} "
+
+        def punct_glue(m, block=block):
+            after = re.match(r"[A-Za-z]+", block.text[m.end():])
+            if (
+                not after or f"{m.group(1)}{m.group(2)} {after.group(0)}" not in pdf
+                or f"{m.group(1)}{m.group(2)}{after.group(0)}" in pdf  # the PDF prints it joined too
+            ):
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "punctuation_space", "was": f"{m.group(1)}{m.group(2)}{after.group(0)}", "now": f"{m.group(1)}{m.group(2)} {after.group(0)}"})
+            return f"{m.group(1)}{m.group(2)} "
+
+        def hyphen_space(m, block=block):
+            if f"{m.group(1)}-{m.group(2)}" not in pdf.replace("\u2010", "-").replace("\u2011", "-"):
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "hyphen_space", "was": m.group(0), "now": f"{m.group(1)}-{m.group(2)}"})
+            return f"{m.group(1)}-{m.group(2)}"
+
+        text = _ORDINAL_RE.sub(ordinal, block.text)
+        text = _LOST_LETTER_RE.sub(lost, text)
+        text = _HYPHEN_SPACE_RE.sub(hyphen_space, text)
+        text = _MARKER_GLUE_RE.sub(marker_glue, text)
+        block.text = _PUNCT_GLUE_RE.sub(punct_glue, text)
+    return repairs
+
+
+def read_blocks(html: str, pdf_text: str | None = None):
+    """(blocks, repairs): the instrument's blocks with the PDF-evidenced repairs applied."""
+    blocks = extract_blocks(html)
+    return blocks, repair_blocks(blocks, pdf_text)
+
+
+def pdf_text_for(path, pdf_text=None):
+    """The eISB PDF's text beside a cached HTML file, unless the caller supplies it."""
+    if pdf_text is not None:
+        return pdf_text
+    pdf = Path(path).with_suffix(".pdf")
+    if pdf.exists():
+        from common.pdf_text import get_pdf_text
+
+        return get_pdf_text(pdf)
+    return None
+
+
 # --------------------------------------------------------------------------- structure
 
 _MAKING_RE = re.compile(r"in exercise of the powers?|hereby makes?|makes? the following|make the following", re.I)
@@ -217,6 +305,7 @@ class Parsed:
         self.explanatory: list[str] = []
         self.footnotes = []
         self.tiling = []
+        self.furniture = []
         self.warnings = []
         self.gaps = []
         self.legal = (0, 0)  # block range [start, end) of the instrument's own text
@@ -361,7 +450,10 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
         nonlocal open_heading
         open_heading = None
 
-    for b in body:
+    def next_text(pos):
+        return next((x for x in body[pos + 1:] if x.text), None)
+
+    for pos, b in enumerate(body):
         t = b.text
         if not t:
             _claim(articles, annexes, state, b)
@@ -397,9 +489,19 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
                 open_heading["blocks"].append(b.index)
                 continue
         if state["mode"] == "schedule":
-            _schedule_block(state, annexes, b, centred)
+            _schedule_block(state, annexes, b, centred, next_text(pos))
             continue
         close_heading()
+        following = next_text(pos)
+        if (
+            b.kind == "p" and not centred and not b.italic and _REF_LINE_RE.match(t)
+            and following is not None and following.align == "center" and following.depth == 1
+            and _SCHEDULE_RE.match(following.text)
+        ):
+            # "Regulations 79 to 81" printed above the SCHEDULE heading: the schedule's running
+            # reference, not text of the regulation above it. Kept apart, named, and counted.
+            out.furniture.append({"block": b.index, "class": "schedule_reference_line", "text": t})
+            continue
         # an italic, un-numbered, un-centred line is the heading of the next regulation
         if b.italic and not centred and not _REG_RE.match(t) and b.kind == "p":
             pending_title.append(b)
@@ -414,7 +516,7 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
                 pending_title = []
                 article = {"number": f"{number}{suffix}", "title": " ".join(x.text for x in title_blocks),
                            "blocks": [x.index for x in title_blocks] + [b.index],
-                           "items": [Item(text=t[m.end():], indent=0.0)],
+                           "items": [Item(text=t[m.end():], indent=b.margin + (0.5 if b.indent else 0.0))],
                            "part": state["part"], "chapter": state["chapter"]}
                 articles.append(article)
                 state["article"] = article
@@ -453,6 +555,8 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
         out.warnings.extend(warnings)
         out.gaps.extend(gaps)
         out.tiling.append({"unit": art_id, "blocks": a["blocks"]})
+    if out.furniture:
+        out.tiling.append({"unit": "furniture", "blocks": [f["block"] for f in out.furniture]})
     for entry in out.structure:
         out.tiling.append({"unit": entry["id"], "blocks": entry["blocks"]})
     for annex in annexes:
@@ -479,7 +583,7 @@ def _claim(articles, annexes, state, block):
         state["part"]["blocks"].append(block.index)
 
 
-def _schedule_block(state, annexes, b, centred):
+def _schedule_block(state, annexes, b, centred, following=None):
     annex = state["annex"]
     t = b.text
     part = _PART_RE.match(t) if centred else None
@@ -493,8 +597,16 @@ def _schedule_block(state, annexes, b, centred):
         state.update(annex=annex, annex_part=None)
         return
     if part:
-        state["annex_part"] = {"title": [t], "label": part.group(0), "items": [], "open": True}
+        refs = state.pop("pending_refs", [])
+        state["annex_part"] = {"title": [t], "label": part.group(0), "items": [], "open": True, "refs": refs}
         annex["parts"].append(state["annex_part"])
+        return
+    if (
+        b.kind == "p" and not centred and _REF_LINE_RE.match(t) and following is not None
+        and following.align == "center" and following.depth == 1 and _PART_RE.match(following.text)
+    ):
+        # "Regulation 80" printed above "PART 2": the reference that opens the NEXT part.
+        state.setdefault("pending_refs", []).append(t)
         return
     current = state["annex_part"]
     # title lines: centred, plain, straight after the heading (before any item)
@@ -516,7 +628,8 @@ def _schedule_block(state, annexes, b, centred):
 def _annex(annex, out) -> Annex:
     printed = annex["label"] or "Schedule"
     parts = []
-    counter = 0
+    numbering = [0]
+    ref_count = 0
     for part in annex["parts"]:
         title = " ".join(part["title"]) or None
         if part["label"] != annex["label"]:
@@ -524,15 +637,18 @@ def _annex(annex, out) -> Annex:
         else:
             label = printed
         node = AnnexPart(title=title, label=label)
+        flat = []
         for block, text in part["items"]:
-            counter += 1
-            key = ""
-            if block.kind == "p":
-                m = re.match(r"^(?:([0-9]+[A-Z]{0,3})\.\s|\(([0-9]+[A-Z]{0,3}|[a-z]{1,4}|[A-Z]{1,4})\))", text)
-                if m:
-                    key = m.group(1) or m.group(2)
-            item_label = f"{label}, paragraph {key}" if key else label
-            node.items.append(Point(id=f"{annex['id']}-i{counter}", key=key, text=text, label=item_label))
+            key = schedule_key(text) if block.kind == "p" else ""
+            flat.append(Point(id="", key=key, text=text, label=label))
+        node.items = nest_schedule_items(flat, annex["id"], label, numbering)
+        refs = []
+        for ref in part.get("refs", []):
+            ref_count += 1
+            refs.append(Point(id=f"{annex['id']}-r{ref_count}", key="", text=ref, label=label))
+        if refs:
+            # the references print BEFORE the part heading, and are the first lines of the part
+            node.items = refs + node.items
         parts.append(node)
     if not parts:
         parts = [AnnexPart(title=None, label=printed)]
@@ -606,7 +722,7 @@ def si_metadata(html: str, year: str, number: str) -> dict:
     }
 
 
-def si_to_json(path) -> dict:
+def si_to_json(path, pdf_text=None) -> dict:
     from dataclasses import asdict
 
     from common.tagging import tag_usages
@@ -616,7 +732,8 @@ def si_to_json(path) -> dict:
     path = Path(path)
     name = source_name(path)
     html = path.read_text(encoding="utf-8", errors="replace")
-    parsed = parse_blocks(extract_blocks(html))
+    blocks, repairs = read_blocks(html, pdf_text_for(path, pdf_text))
+    parsed = parse_blocks(blocks)
     definitions = extract_definitions(parsed.articles, parsed.annexes)
     _, articles, annexes = tag_usages([], parsed.articles, parsed.annexes, definitions)
     return {
@@ -631,5 +748,9 @@ def si_to_json(path) -> dict:
         "explanatory_notes": parsed.explanatory,
         "structure": parsed.structure,
         "footnotes": parsed.footnotes,
-        "parse_notes": {"warnings": parsed.warnings, "gaps": parsed.gaps, "tiling": parsed.tiling},
+        "parse_notes": {
+            "warnings": parsed.warnings, "gaps": parsed.gaps, "tiling": parsed.tiling,
+            **({"source_repairs": repairs} if repairs else {}),
+            **({"furniture": parsed.furniture} if parsed.furniture else {}),
+        },
     }

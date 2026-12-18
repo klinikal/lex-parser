@@ -120,6 +120,107 @@ def test_marker_tree_nests_by_marker_kind_not_by_position():
 # ---------------------------------------------------------------------------- output shape
 
 
+def _flat(paragraphs):
+    out = []
+
+    def walk(node):
+        out.append(node)
+        for child in getattr(node, "points", []) + getattr(node, "sub_points", []):
+            walk(child)
+
+    for paragraph in paragraphs:
+        walk(paragraph)
+    return out
+
+
+def test_builder_ids_connectors_closing_text_and_omitted_shells():
+    items = [
+        Item(text="Where a person—"),
+        Item(text="(a) does x;"), Item(text="and"),
+        Item(text="(b) does y,"),
+        Item(text="the Bank may act."),
+        Item(text="(2) [repealed]", amendments=["note"]),
+        Item(text="(3)"),
+    ]
+    paragraphs, _, warnings, _ = build("SEC9", "section 9", items)
+    ids = [n.id for n in _flat(paragraphs)]
+    assert warnings == [] and len(ids) == len(set(ids)) and "SEC9" not in ids  # the lead has its own id
+    lead = paragraphs[0]
+    assert [p.key for p in lead.points] == ["a", "b"]
+    assert lead.points[0].text == "does x; and"          # the connector stays with the item it follows
+    assert lead.trailing_text == "the Bank may act."    # closing words are trailing_text, not a point
+    assert not [n for n in _flat(paragraphs) if n.text in ("and", "or")]
+
+
+def test_a_list_with_a_quote_in_its_lead_is_not_an_amending_quotation():
+    # "inserting the appropriate information" is not an amendment; it must not swallow (a)/(b)
+    items = [
+        Item(text="(1) The texts are the following, inserting the appropriate information:", indent=0.5),
+        Item(text="(a) in respect of x: \u201cWarning one\u201d;", indent=1.5),
+        Item(text="(b) in respect of y: \u201cWarning two\u201d.", indent=1.5),
+        Item(text="(2) Regulation 4 is substituted by the following:", indent=0.5),
+        Item(text="\u201c4. Text.\u201d", indent=1.0),
+    ]
+    paragraphs, _, warnings, _ = build("REG1", "Regulation 1", items)
+    assert warnings == [] and [p.number for p in paragraphs] == ["1", "2"]
+    assert [q.key for q in paragraphs[0].points] == ["a", "b"]
+    assert paragraphs[1].points[0].id.endswith("-q1")
+
+
+def test_schedule_sub_items_nest_under_their_paragraph():
+    from common.schema import Point
+    from sources.ie.levels import nest_schedule_items
+
+    flat = [Point(id="", key=k, text=t, label="") for k, t in [
+        ("3", "3. Execution:"), ("a", "(a) direct debits;"), ("b", "(b) cards."), ("4", "4. Other."),
+    ]]
+    top = nest_schedule_items(flat, "SCHED", "Schedule", [0])
+    assert [t.key for t in top] == ["3", "4"] and [c.label for c in top[0].sub_points] == [
+        "Schedule, paragraph 3(a)", "Schedule, paragraph 3(b)"]
+    assert top[0].text == "Execution:"
+
+
+def test_amendment_type_follows_the_note_and_disagreement_is_counted():
+    from sources.ie.amendments import ChangeTracker, note_type
+
+    assert [note_type(n) for n in ("Inserted (1.1.2020) by x", "Substituted Deleted (1.1.2020)",
+                                    "Deleted (1.1.2020)", "Repealed (1.1.2020)", "Commenced")] == [
+        "addition", "substitution", "repeal", "repeal", None]
+    tracker = ChangeTracker({"1": "Inserted (1.1.2020) by x", "2": "no verb here"})
+    assert tracker._amendment("1", "subs").type == "addition" and tracker.disagreements == {"1": ("substitution", "addition")}
+    assert tracker._amendment("2", "subs").type == "substitution"
+
+
+def test_si_source_typos_are_repaired_only_where_the_pdf_shows_the_correction():
+    from sources.ie.sihtml import Block, repair_blocks
+
+    def block(text):
+        b = Block()
+        b.text = text
+        return b
+
+    blocks = [block("on 25st March, 2025 vis--vis anti- corruption 0.5,where (i)the name"), block("on 1st May 2nd June")]
+    pdf = "on 25th March, 2025 vis-\u00e0-vis anti\u2010corruption 0.5, where (i) the name"
+    repairs = repair_blocks(blocks, pdf)
+    assert blocks[0].text == "on 25th March, 2025 vis-\u00e0-vis anti-corruption 0.5, where (i) the name"
+    assert blocks[1].text == "on 1st May 2nd June" and {r["rule"] for r in repairs} == {
+        "ordinal", "lost_letter", "hyphen_space", "punctuation_space", "marker_space"}
+    assert repair_blocks([block("25st March")], "") == []  # nothing is changed without evidence
+
+
+def test_the_gate_names_duplicate_ids_bare_connectors_and_stray_marks(act):
+    broken = copy.deepcopy(act)
+    paragraph = broken["articles"][0]["paragraphs"][0]
+    paragraph["id"] = broken["articles"][0]["id"]
+    paragraph["text"] = "means the >Criminal Justice Act 25st"
+    paragraph["points"].append({**copy.deepcopy(paragraph["points"][0] if paragraph["points"] else paragraph),
+                                "id": "X-u1", "key": "", "text": "and", "points": [], "sub_points": []})
+    from sources.ie.invariants import check_shape
+
+    text = " ".join(check_shape(broken))
+    assert "duplicate ids" in text and "connector" in text and "stray '>'" in text and "ordinals" in text
+
+
 def test_revised_act_shape(act):
     doc = act["document"]
     assert (doc["version"], doc["authoritative"], doc["language"]) == ("revised", False, "en")
