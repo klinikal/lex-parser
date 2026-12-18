@@ -11,9 +11,9 @@ or carrying a future lims:inforce-start-date, which Article.in_force_from
 then holds).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from common.schema import Article, Paragraph, Point
+from common.schema import Article, AnnexPart, Paragraph, Point
 
 
 @dataclass
@@ -31,3 +31,20 @@ class CaParagraph(Paragraph):
 @dataclass
 class CaArticle(Article):
     status: str = ""
+
+
+@dataclass
+class CaAnnexPart(AnnexPart):
+    """A schedule part. `tables` holds the part's CALS tables with their row/column structure
+    (the flattened " | " rows stay in `items` for search/validate):
+
+        {"id", "caption", "title", "footnotes": [str],
+         "header_rows": [[cell, ...]], "rows": [[cell, ...]],
+         "spans": [{"section": "header"|"body", "row", "col", "colspan", "rowspan"}],
+         "row_ids": [id of the flattened item for each body row]}
+
+    Cells are strings in source order; `spans` lists only cells that span (namest/nameend give
+    `colspan`, morerows give `rowspan`); `row`/`col` index the cell's position in `header_rows`/`rows`.
+    """
+
+    tables: list = field(default_factory=list)

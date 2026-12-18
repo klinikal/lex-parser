@@ -1151,29 +1151,43 @@ def check_se_document(artifact, units) -> list[str]:
 #
 # Canadian Acts and regulations carry no declared provision count, but they do
 # carry a clean node tree, so the check is containment in both directions per
-# node: the words a source node owns (its labels, marginal note, <Text>,
-# continued text, historical note, footnote and formula text, NOT its child
-# nodes') must equal, as a multiset, the words of the served node that came
-# from it. A dropped span, an injected span and a span moved to a different
-# node each change one record. Schedules are compared as one word multiset per
-# schedule (their structure is lists, tables and bill pieces, not a node tree),
-# so a word moved WITHIN one schedule is invisible. Quoted text of an amending
-# bill (<AmendedText>) is compared as one record. Exclusions, by name:
-# <Identification> (carried as document metadata; only the titles and the
-# reader's note are compared), <RecentAmendments> (counted against
-# document.recent_amendments) and the BillHistory/Chapter/ConsolidationDate
-# metadata. It cannot see reordering of whole nodes inside one section, nor a
-# change to words that are identical to a sibling's.
+# node, and ORDER-SENSITIVE: the word SEQUENCE a source node owns (its labels,
+# marginal note, <Text>, continued text, historical note, footnote and formula
+# text, NOT its child nodes') must equal the word sequence of the served node
+# that came from it, and the served nodes must come in the source's document
+# order (the per-node records are compared position by position). A dropped
+# span, an injected span, a span moved to another node, two words swapped inside
+# one node, a word replaced by a sibling's word and two reordered subsections
+# each change a record. Schedules are compared node by node too: per part title,
+# per part trailing text, per part amendment note, then one record per item,
+# provision, nested point and table row, in document order; and every CALS
+# table's cells must appear in the structured `tables` of the part, row by row,
+# cell by cell, in order, with every spanning cell recorded. Quoted text of an
+# amending bill (<AmendedText>, <SectionPiece>) is compared as one ordered
+# record. Exclusions, by name: <Identification> (carried as document metadata;
+# only the titles and the reader's note are compared), <RecentAmendments>
+# (counted against document.recent_amendments) and the
+# BillHistory/Chapter/ConsolidationDate metadata. What it still cannot see: a
+# node moved to a different PARENT while keeping the same position in document
+# order (nesting level is not compared: the parser lifts <Definition>s and
+# lead <Text> out to sibling paragraphs, so depth differs from the source by
+# design); the position of words inside one quoted block relative to that block's
+# own children; and a substitution that the source itself repeats at the same
+# place in a node of identical text (identical siblings are indistinguishable).
 
 _CA_NODE_TAGS = frozenset(
-    {"Section", "Subsection", "Paragraph", "Subparagraph", "Clause", "Subclause", "Definition"}
+    {"Section", "Subsection", "Paragraph", "Subparagraph", "Clause", "Subclause", "Definition", "Item", "Provision",
+     "Heading"}
 )
+# Quoted text of an amending bill: one ordered record, never split into nodes.
+_CA_QUOTED_TAGS = frozenset({"AmendedText", "SectionPiece"})
 _CA_WORD = re.compile(r"\w+")
 _CA_SCHEDULE_WORD = re.compile(r"^\s*schedule\b", re.I)
 
 
 def _ca_tokens(*texts) -> tuple:
-    return tuple(sorted(w for t in texts if t for w in _CA_WORD.findall(t.lower())))
+    """The words of the texts, in order (case-folded, punctuation dropped)."""
+    return tuple(w for t in texts if t for w in _CA_WORD.findall(t.lower()))
 
 
 _CA_INLINE = frozenset(
@@ -1201,29 +1215,46 @@ def _ca_source_text(element, drop_schedule_word=False) -> str:
     return " ".join(_ca_blocks(element, drop_schedule_word))
 
 
+def _ca_own_words(node) -> tuple:
+    """The words a source node owns: everything but its child nodes, quoted blocks and lists of items."""
+    kids = [c for c in node if c.tag not in _CA_NODE_TAGS and c.tag not in _CA_QUOTED_TAGS and c.tag != "List"]
+    # Slot order, as served: label, marginal note (the source prints them in either order), the body in
+    # document order, historical notes last.
+    rank = {"Label": 0, "MarginalNote": 1, "HistoricalNote": 3}
+    kids.sort(key=lambda c: rank.get(c.tag, 2))  # stable: the body keeps document order
+    return _ca_tokens(*[_ca_source_text(c) for c in kids])
+
+
+def _ca_quoted_words(node) -> tuple:
+    """A quoted block as ONE ordered record: each node's own words, then its children's, depth first."""
+    words = list(_ca_own_words(node))
+    for child in node:
+        if child.tag in _CA_NODE_TAGS or child.tag in _CA_QUOTED_TAGS:
+            words += _ca_quoted_words(child)
+        elif child.tag == "List":
+            for item in child:
+                words += _ca_quoted_words(item)
+    return tuple(words)
+
+
+def _ca_node_records(node, records):
+    """One record per node (a quoted block is one record), in document order."""
+    if node.tag in _CA_QUOTED_TAGS:
+        records.append(_ca_quoted_words(node))
+        return records
+    records.append(_ca_own_words(node))
+    for child in node:
+        if child.tag in _CA_NODE_TAGS or child.tag in _CA_QUOTED_TAGS:
+            _ca_node_records(child, records)
+        elif child.tag == "List":
+            for item in child:
+                _ca_node_records(item, records)
+    return records
+
+
 def _ca_source_records(section):
     """Per-node records for one Body <Section>, in document order."""
-    records = []
-
-    def own(node):
-        parts = []
-        for child in node:
-            if child.tag in _CA_NODE_TAGS:
-                continue
-            parts.append(_ca_source_text(child))
-        return _ca_tokens(*parts)
-
-    def walk(node):
-        if node.tag == "AmendedText":
-            records.append(_ca_tokens(_ca_source_text(node)))
-            return
-        records.append(own(node))
-        for child in node:
-            if child.tag in _CA_NODE_TAGS or child.tag == "AmendedText":
-                walk(child)
-
-    walk(section)
-    return records
+    return _ca_node_records(section, [])
 
 
 def _ca_point_words(point) -> list:
@@ -1233,6 +1264,7 @@ def _ca_point_words(point) -> list:
 
 
 def _ca_all_words(point) -> list:
+    """A point and everything under it: each node's own words, then its children's, depth first."""
     out = _ca_point_words(point)
     for sub in point.get("sub_points", []):
         out += _ca_all_words(sub)
@@ -1250,15 +1282,15 @@ def _ca_served_points(points, records):
 
 def _ca_served_records(article):
     records = []
-    own = [article.get("number"), article.get("title"), article.get("trailing_text")]
-    own += [a.get("note") for a in article.get("amendments", [])]
     leads = [
         p for p in article["paragraphs"]
         if not p.get("number") and p["id"].startswith(article["id"] + "-text")
     ]
+    own = [article.get("number"), article.get("title")]
     for lead in leads:
         own += [lead.get("text"), lead.get("trailing_text")]
         own += [a.get("note") for a in lead.get("amendments", [])]
+    own += [article.get("trailing_text")] + [a.get("note") for a in article.get("amendments", [])]
     records.append(_ca_tokens(*own))
     for paragraph in article["paragraphs"]:
         if paragraph not in leads:
@@ -1270,14 +1302,141 @@ def _ca_served_records(article):
     return records
 
 
-def _ca_annex_words(annex) -> list:
-    words = [annex.get("number"), annex.get("title")]
+def _ca_heading_words(heading) -> tuple:
+    return _ca_tokens(*[_ca_source_text(c) for c in heading if c.tag != "HistoricalNote"])
+
+
+def _ca_notes(element) -> tuple:
+    return _ca_tokens(*[_ca_source_text(n) for n in element if n.tag == "HistoricalNote"])
+
+
+def _ca_source_schedule(schedule):
+    """Labelled records of a source <Schedule>: its heading, then per part its title, trailing text and
+    amendment notes, then one record per item/provision/nested point/table row, in document order."""
+    head = next((c for c in schedule if c.tag == "ScheduleFormHeading"), None)
+    records = []
+    if head is not None:
+        words = [" ".join(_ca_blocks(c, True, True)) for c in head if c.tag in ("Label", "TitleText")]
+        records.append(("heading", _ca_tokens(*words)))
+    parts = [{"title": (), "trailing": [], "amend": (), "items": []}]
+    if head is not None:
+        parts[0]["trailing"] += [_ca_source_text(c) for c in head if c.tag == "OriginatingRef"]
+
+    def new_part(heading):
+        parts.append({"title": _ca_heading_words(heading) if heading is not None else (), "trailing": [],
+                      "amend": _ca_notes(heading) if heading is not None else (), "items": []})
+        return parts[-1]
+
+    cur = parts[0]
+    for child in schedule:
+        tag = child.tag
+        if tag == "Heading":
+            cur = new_part(child)
+        elif tag == "List":
+            for item in child:
+                _ca_node_records(item, cur["items"])
+        elif tag == "Provision":
+            _ca_node_records(child, cur["items"])
+        elif tag == "TableGroup":
+            for sub in child:
+                if sub.tag in ("Caption", "Footnote"):
+                    cur["trailing"].append(_ca_source_text(sub))
+                elif sub.tag == "table":
+                    for t in sub:
+                        if t.tag == "title":
+                            cur["trailing"].append(_ca_source_text(t))
+                        elif t.tag == "tgroup":
+                            for rows in t:
+                                for row in (rows if rows.tag in ("thead", "tbody") else []):
+                                    cur["items"].append(_ca_tokens(*[_ca_source_text(e) for e in row]))
+        elif tag == "Repealed":
+            cur["trailing"].append(_ca_source_text(child))
+        elif tag in ("BillPiece", "RegulationPiece"):
+            for related in child:
+                heading = next((c for c in related if c.tag == "Heading"), None)
+                cur = new_part(heading)
+                for sub in related:
+                    if sub.tag == "Section":
+                        _ca_node_records(sub, cur["items"])
+    parts[0]["amend"] = _ca_notes(schedule)
+    for n, part in enumerate(parts):
+        records.append((f"part {n} title", part["title"]))
+        records.append((f"part {n} trailing text", _ca_tokens(*part["trailing"])))
+        records.append((f"part {n} amendment notes", part["amend"]))
+        records += [(f"part {n} node", r) for r in part["items"]]
+    return records
+
+
+def _ca_served_schedule(annex):
+    records = [("heading", _ca_tokens(annex.get("number"), annex.get("title")))]
+    for n, part in enumerate(annex.get("parts", [])):
+        records.append((f"part {n} title", _ca_tokens(part.get("title"))))
+        records.append((f"part {n} trailing text", _ca_tokens(part.get("trailing_text"))))
+        records.append((f"part {n} amendment notes", _ca_tokens(*[a.get("note") for a in part.get("amendments", [])])))
+        nodes = []
+        _ca_served_points(part.get("items", []), nodes)
+        records += [(f"part {n} node", r) for r in nodes]
+    return records
+
+
+def _ca_source_tables(schedule):
+    """[(header_rows, rows, n_spanning_cells)] for every CALS table of the schedule, cells as ordered words."""
+    out = []
+    for table in schedule.iter("table"):
+        header, body, spans = [], [], 0
+        for group in table:
+            if group.tag != "tgroup":
+                continue
+            for section in group:
+                if section.tag not in ("thead", "tbody"):
+                    continue
+                for row in section:
+                    cells = [_ca_tokens(_ca_source_text(e)) for e in row]
+                    spans += sum(1 for e in row if e.get("namest") or e.get("nameend") or e.get("morerows"))
+                    (header if section.tag == "thead" else body).append(cells)
+        out.append((header, body, spans))
+    return out
+
+
+def _ca_served_tables(annex):
+    return [t for part in annex.get("parts", []) for t in part.get("tables", [])]
+
+
+def _ca_check_tables(schedule, annex):
+    """Every source table cell appears in the served structured table, in order, and its flattened row exists."""
+    problems = []
+    want, got = _ca_source_tables(schedule), _ca_served_tables(annex)
+    if len(want) != len(got):
+        return [f"{annex['label']}: {len(want)} tables in the source but {len(got)} served structured"]
+    item_text = {}
+
+    def collect(point):
+        item_text[point["id"]] = _ca_tokens(point.get("text"))
+        for sub in point.get("sub_points", []):
+            collect(sub)
+
     for part in annex.get("parts", []):
-        words += [part.get("title"), part.get("trailing_text")]
-        words += [a.get("note") for a in part.get("amendments", [])]
         for item in part.get("items", []):
-            words += _ca_all_words(item)
-    return words
+            collect(item)
+    for n, ((header, body, spans), table) in enumerate(zip(want, got), 1):
+        served_header = [[_ca_tokens(c) for c in row] for row in table.get("header_rows", [])]
+        served_body = [[_ca_tokens(c) for c in row] for row in table.get("rows", [])]
+        for what, w, g in (("header rows", header, served_header), ("rows", body, served_body)):
+            if w != g:
+                at = next((i for i, (x, y) in enumerate(zip(w, g)) if x != y), min(len(w), len(g)))
+                problems.append(f"{annex['label']} table {n}: {what} differ from the source at row {at} "
+                                f"({len(w)} source rows, {len(g)} served)")
+        if spans != len(table.get("spans", [])):
+            problems.append(f"{annex['label']} table {n}: {spans} spanning cells in the source, "
+                            f"{len(table.get('spans', []))} recorded")
+        for ids, rows in ((table.get("header_row_ids", []), served_header), (table.get("row_ids", []), served_body)):
+            if len(ids) != len(rows):
+                problems.append(f"{annex['label']} table {n}: {len(rows)} rows but {len(ids)} flattened row ids")
+                continue
+            for rid, cells in zip(ids, rows):
+                if item_text.get(rid) != _ca_tokens(*[" ".join(c) for c in cells]):
+                    problems.append(f"{annex['label']} table {n}: flattened row {rid} does not match its cells")
+    return problems
 
 
 def _ca_expected_status(element, pit):
@@ -1372,8 +1531,17 @@ def check_ca_document(root, data) -> list[str]:
             problems.append(f"heading {served_heading.get('title')!r}: text differs from the source")
 
     for schedule, annex in zip(schedules, data["annexes"]):
-        if _ca_tokens(_ca_source_text(schedule, drop_schedule_word=True)) != _ca_tokens(*_ca_annex_words(annex)):
-            problems.append(f"{annex['label']}: words differ from the source schedule")
+        want, got = _ca_source_schedule(schedule), _ca_served_schedule(annex)
+        if want != got:
+            at = next((n for n, (w, g) in enumerate(zip(want, got)) if w != g), min(len(want), len(got)))
+            where = (want[at] if at < len(want) else got[at])[0]
+            problems.append(
+                f"{annex['label']}: words differ from the source schedule at record {at} ({where}; "
+                f"{len(want)} source records, {len(got)} served)"
+            )
+        problems += _ca_check_tables(schedule, annex)
+    if sum(1 for _ in root.iter("table")) != sum(len(_ca_served_tables(a)) for a in data["annexes"]):
+        problems.append("tables in the source and structured tables served differ in number")
 
     prelim_source = [
         _ca_source_text(c) for c in root if c.tag in ("Introduction", "Order")

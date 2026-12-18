@@ -45,3 +45,16 @@ def test_provenance_is_recorded(document):
     _path, data = document
     meta = data["document"]
     assert meta["source_commit"] and len(meta["source_commit"]) == 40 and meta["language"] == "en"
+
+
+def test_matches_the_official_html(document):
+    """Independent rendering of the same law (sources/ca/verify_html.py). Skips until a Justice Laws page has
+    been cached under source_documents/ca/ (the site serves scripted clients a bot challenge; see the module)."""
+    from sources.ca import verify_html
+
+    path, data = document
+    cached = verify_html.html_path(data["document"]["id"])
+    if not cached.exists():
+        pytest.skip(f"no Justice Laws HTML cached for {data['document']['id']} (see sources/ca/verify_html.py)")
+    report = verify_html.compare(data, cached.read_text(encoding="utf-8", errors="replace"))
+    assert report["compared"] and not report["mismatches"], report["mismatches"][:5]

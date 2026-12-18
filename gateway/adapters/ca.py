@@ -6,8 +6,11 @@ stem replaces "/" with "-" and spaces with "_"). English text only; French is
 equally authoritative and is not served (document.language is "en").
 
 Units carry extra keys beyond the shared shape: `title` (the marginal note),
-`status` ("" in force, "repealed", "not_in_force") and, for a provision not
-yet in force with a known date, `in_force_from`. A caller MUST look at
+`status` ("" in force, "repealed", "not_in_force"), for a provision not
+yet in force with a known date, `in_force_from`, and, on a schedule table row,
+`table_row` (`table_id`, `section` header|body, `row`, `cells` in column order,
+`spans` of the spanning cells in the row, and the table's `header_rows`,
+`caption` and `title`); `text` stays the cells joined with " | ". A caller MUST look at
 `status` before quoting a unit as current law.
 """
 
@@ -97,9 +100,27 @@ def _own(owners, where, unit_id):
     owners.setdefault(where, []).append(unit_id)
 
 
-def _add_node(node, children, document_id, url, out, taken, owners, article):
+def _row_tables(part):
+    """item id -> the structure of the table row it flattens: its cells, spans and the table's header and caption."""
+    found = {}
+    for table in part.get("tables", []):
+        for kind, ids, rows in (("header", table.get("header_row_ids", []), table.get("header_rows", [])),
+                                ("body", table.get("row_ids", []), table.get("rows", []))):
+            for n, (item_id, cells) in enumerate(zip(ids, rows)):
+                found[item_id] = {
+                    "table_id": table["id"], "section": kind, "row": n, "cells": cells,
+                    "spans": [s for s in table.get("spans", []) if s["section"] == kind and s["row"] == n],
+                    "header_rows": table.get("header_rows", []), "caption": table.get("caption", ""),
+                    "title": table.get("title", ""),
+                }
+    return found
+
+
+def _add_node(node, children, document_id, url, out, taken, owners, article, rows=None):
     label = node.get("label") or node["id"]
     extra = _extra(node, article)
+    if rows and node["id"] in rows:
+        extra["table_row"] = rows[node["id"]]
     _own(owners, node["id"] + ".text", node["id"])
     if not children:
         _own(owners, node["id"] + ".trailing_text", node["id"])
@@ -142,8 +163,9 @@ def _build(data, document_id):
     for annex in data.get("annexes", []):
         start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
+            rows = _row_tables(part)
             for item in part.get("items", []):
-                _add_node(item, item.get("sub_points", []), document_id, url, out, taken, owners, None)
+                _add_node(item, item.get("sub_points", []), document_id, url, out, taken, owners, None, rows)
             if _is_text(part.get("trailing_text")):
                 unit_id = _fresh(f"{annex['id']}-text-{n}", taken)
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
