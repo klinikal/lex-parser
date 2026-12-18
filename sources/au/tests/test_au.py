@@ -145,6 +145,7 @@ def _meta(volumes=1):
 _SCHEDULE = [
     ("ShortT", "Test Act 2001"),
     ("TOC5", "1\tEffect\t1"),
+    ("ActHead2", "Part\u00a01\u2014Things"),
     ("ActHead5", "1  Effect"),
     ("subsection", "\t\tThis Act does not:"),
     ("paragraph", "\t(a)\tapply to a thing; or"),
@@ -154,6 +155,8 @@ _SCHEDULE = [
     ("paragraph", "\t\tif:"),
     ("paragraphsub", "\t(iii)\tthe person is late; or"),
     ("paragraphsub", "\t(iv)\tthe person is early."),
+    ("paragraph", "\t\tin any case."),
+    ("paragraph", "\t(c) \ta third thing."),
     ("ActHead1", "Schedule\u00a01\u2014Forms"),
     ("ActHead3", "Form\u00a01\u2014Keep open notice"),
     ("FreeForm", "Name of the person"),
@@ -173,15 +176,37 @@ def _walk(points):
         yield from _walk(p.get("sub_points", []))
 
 
-def test_unlabelled_continuation_text_belongs_to_the_item_above_it(schedule):
+def test_unlabelled_continuation_text_belongs_to_the_item_that_owns_the_list(schedule):
     path, data = schedule
     assert check_au_document(au_docx.read(path), data) == []
     s1 = data["articles"][0]["paragraphs"][0]
     points = list(_walk(s1["points"]))
     assert [p["label"] for p in points] == [
-        "section 1(a)", "section 1(b)", "section 1(b)(i)", "section 1(b)(ii)", "section 1(b)(iii)", "section 1(b)(iv)"]
+        "section 1(a)", "section 1(b)", "section 1(b)(i)", "section 1(b)(ii)", "section 1(b)(iii)", "section 1(b)(iv)", "section 1(c)"]
     assert not [p for p in points if not p["key"]]  # no unlabelled point is a parent of labelled ones
-    assert [p["trailing_text"] for p in points if p["key"] == "ii"] == ["if:"]
+    b = [p for p in points if p["key"] == "b"][0]
+    assert b["interstitial"] == [{"after": [p for p in points if p["key"] == "ii"][0]["id"], "text": "if:"}]
+    assert [p["key"] for p in b["sub_points"]] == ["i", "ii", "iii", "iv"]
+    # closing words after the sub-list belong to (b), the item that owns it, not to (iv)
+    assert b["trailing_text"] == "in any case."
+    assert not [p for p in points if p["key"] == "iv"][0]["trailing_text"]
+    # a marker followed by a space before its tab is still a labelled item, never trailing text
+    c = [p for p in points if p["key"] == "c"]
+    assert [p["label"] for p in c] == ["section 1(c)"] and not s1["trailing_text"]
+
+
+def test_a_body_heading_is_served_and_dropping_it_fails_the_gate(schedule):
+    from gateway.adapters.au import provisions_of
+
+    path, data = schedule
+    units = {u["id"]: u for u in provisions_of(data, "T")}
+    assert units["part-1"]["kind"] == "title" and units["part-1"]["text"] == "Part 1\u2014Things"
+    bad = copy.deepcopy(data)
+    del bad["outline"][[e["kind"] for e in bad["outline"]].index("structure")]
+    assert any(p.startswith("text:") for p in check_au_document(au_docx.read(path), bad))
+    bad = copy.deepcopy(data)
+    bad["outline"][[e["kind"] for e in bad["outline"]].index("structure")]["title"] = ""
+    assert any("Things" in p or p.startswith("text:") for p in check_au_document(au_docx.read(path), bad))
 
 
 def test_a_schedule_heading_is_served_and_dropping_it_fails_the_gate(schedule):

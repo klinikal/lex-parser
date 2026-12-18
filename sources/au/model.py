@@ -43,6 +43,9 @@ class AuPoint(Point):
     kind: str = "operative"
     term: str = ""  # the defined term, for a Definition-style entry
     heading: str = ""  # a schedule subclause's SubsectionHead
+    # words this item owns that were printed BETWEEN two of its sub-points ("if:"):
+    # [{"after": <id of the sub-point above>, "text": ...}]. Words after the last sub-point are `trailing_text`.
+    interstitial: list = field(default_factory=list)
 
 
 @dataclass
@@ -50,6 +53,7 @@ class AuParagraph(Paragraph):
     heading: str = ""  # the SubsectionHead printed above a subsection
     notes: list = field(default_factory=list)
     kind: str = "operative"
+    interstitial: list = field(default_factory=list)  # as on AuPoint
 
 
 @dataclass

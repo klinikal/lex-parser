@@ -49,7 +49,7 @@ _TABLE_STYLES = {"Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", 
 _SO_STYLES = {"SOText", "SOText2", "SOHeadItalic", "SOBullet", "SOPara", "BoxText", "BoxList", "BoxPara"}
 _SO_SUB = {"SOPara", "BoxPara"}
 _FORM_STYLES = {"FreeForm"}
-_MARK = re.compile(r"^[ \t“‘\"]*\(([0-9A-Za-z]+)\)\t")
+_MARK = re.compile(r"^[ \t“‘\"]*\(([0-9A-Za-z]+)\)[ \t\xa0]*\t")
 _HEAD = re.compile(
     r"^(?P<type>Chapter|Part|Division|Subdivision|Form|Schedule|Appendix|Attachment|Annex)\s+"
     r"(?P<number>[0-9A-Za-z.\-]+)(?:\s*[—–]\s*(?P<title>.*))?$"
@@ -81,6 +81,8 @@ class Node:
     trailing: str = ""
     children: list = field(default_factory=list)
     notes: list = field(default_factory=list)
+    # continuation words this node OWNS: [number of children printed before them, text]
+    conts: list = field(default_factory=list)
 
 
 @dataclass
@@ -91,7 +93,6 @@ class Group:
     notes: list = field(default_factory=list)  # attached to the unit itself
     stack: list = field(default_factory=list)
     pending_heading: str = ""
-    pending_flush: str = ""  # subsection2 text waiting to learn where it belongs
     table_buffer: list = field(default_factory=list)  # standalone Table* paragraphs
     form_buffer: list = field(default_factory=list)
 
@@ -166,32 +167,33 @@ class _Walker:
         note.after = g.stack[-1].key if g.stack else ""
 
     # -- closing -------------------------------------------------------
-    def settle_flush(self, g, more_points_follow, lead=False, next_level=None):
-        if not g.pending_flush:
-            return
-        text, g.pending_flush = g.pending_flush, ""
-        target = None
-        if more_points_follow and g.stack:
-            # words in the middle of a list belong to the point just above them
-            for node in reversed(g.stack):
-                if node.level >= 1:
-                    target = node
-                    break
-        if target is None:
-            defs = [n for n in g.stack if n.level == 0.5]
-            target = defs[0] if defs else (g.stack[0] if g.stack else None)
-        if target is None:
+    def continue_text(self, g, level, text):
+        """Unlabelled running text (`subsection2`, or a `paragraph`/`paragraphsub` with no marker).
+
+        It belongs to the deepest open item at or above its own indentation level: the item whose lead-in
+        introduced the list it follows ("including any circumstances ..." after (c)(i)-(ii) belongs to (c),
+        not to (ii)). The owner keeps it with the number of its children printed before it, so closing words
+        (after every child), words between two children ("if:") and lead-in words (before the first child)
+        stay in the order printed. Later items open under the owner, not under the item above the text.
+        """
+        owner = None
+        for i in range(len(g.stack) - 1, -1, -1):
+            if g.stack[i].level <= level:
+                owner = i
+                break
+        if owner is None:
             # a provision whose whole body is unnumbered text (a lone subsection2)
             node = Node(0, "", text)
             g.top.append(node)
             g.stack = [node]
             return
-        if next_level is not None and next_level > target.level and not target.children and not target.trailing:
-            lead = True  # the next item is this one's child: the words are lead-in, so they stay ahead of it
-        if lead and not target.children and not target.trailing:
-            target.text = (target.text + " " + text).strip()  # "where:" ahead of the definitions
+        del g.stack[owner + 1:]
+        node = g.stack[owner]
+        n = len(node.children)
+        if node.conts and node.conts[-1][0] == n:
+            node.conts[-1][1] = (node.conts[-1][1] + " " + text).strip()
         else:
-            target.trailing = (target.trailing + " " + text).strip()
+            node.conts.append([n, text])
 
     def flush_buffers(self, g):
         if g.table_buffer:
@@ -207,7 +209,6 @@ class _Walker:
         g = self.cur_group
         if g is None:
             return
-        self.settle_flush(g, False)
         self.flush_buffers(g)
         if g.pending_heading:
             self.attach_note(self.new_note("heading", "Heading", g.pending_heading))
@@ -351,35 +352,21 @@ class _Walker:
         if style in _LEVEL:
             level = _LEVEL[style]
             if level >= 1 and not _MARK.match(para.text):
-                # an unlabelled paragraph/paragraphsub ("if:", "or", closing words) between list items is
-                # continuation text of the item above it, never a parent of the items that follow
-                if g.pending_flush:
-                    g.pending_flush = (g.pending_flush + " " + text_norm).strip()
-                else:
-                    g.pending_flush = text_norm
+                self.continue_text(g, level, text_norm)
                 return
-            if style == "subsection":
-                self.settle_flush(g, False)
-            elif level >= 1:
-                self.settle_flush(g, True, next_level=level)
             key, text = split_marker(para.text)
             node = Node(level, key or "", text, heading=g.pending_heading if level == 0 else "")
             if level == 0:
                 g.pending_heading = ""
             self.place(node)
         elif style == "subsection2":
-            if g.pending_flush:  # two runs of closing words in a row stay in order, as one
-                g.pending_flush = (g.pending_flush + " " + text_norm).strip()
-            else:
-                self.settle_flush(g, False)
-                g.pending_flush = text_norm
+            self.continue_text(g, 0.5, text_norm)
         elif style == "Definition" or (
             style == "SubsectionHead" and any(n.level == 0.5 for n in g.stack) and text_norm.endswith(":")
             and re.search(r"\b(means|includes)\b", text_norm)
         ):
             # (a SubsectionHead printed among definitions, ending "means:" with its paragraphs after it,
             # is a definition whose term line was styled as a heading in the source)
-            self.settle_flush(g, False, lead=True)
             g.stack = g.stack[:1]
             if not g.stack:
                 implicit = Node(0, "", "")
@@ -390,20 +377,11 @@ class _Walker:
                 term = re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
             node = Node(0.5, term, text_norm, term=term, heading=g.pending_heading)
             g.pending_heading = ""
-            s0 = g.stack[0]
-            if s0.trailing and not any(c.level == 0.5 for c in s0.children):
-                # closing words and "where:" printed ahead of the definitions stay ahead of them
-                last = s0.children[-1] if s0.children else s0
-                last.trailing = (last.trailing + " " + s0.trailing).strip() if last is not s0 else s0.trailing
-                if last is not s0:
-                    s0.trailing = ""
             g.stack[0].children.append(node)
             g.stack.append(node)
         elif style == "SubsectionHead":
-            self.settle_flush(g, False)
             g.pending_heading = (g.pending_heading + " " + text_norm).strip()
         elif style in _NOTE_STYLES or style == "Penalty":
-            self.settle_flush(g, False)
             label = norm(para.text.split("\t", 1)[0]) if "\t" in para.text else ""
             body = norm(para.text.split("\t", 1)[1]) if "\t" in para.text else text_norm
             label = label.rstrip(":").strip()
@@ -426,11 +404,9 @@ class _Walker:
                 raise NotImplementedError("notepara with no note before it")
             notes[-1].text = (notes[-1].text + " " + text_norm).strip()
         elif style in _TEXT_STYLES:
-            self.settle_flush(g, False)
             self.place(Node(0, "", text_norm.lstrip("•").strip(), kind="text", heading=g.pending_heading))
             g.pending_heading = ""
         elif style in _SO_STYLES:
-            self.settle_flush(g, False)
             if style in _SO_SUB:
                 key, text = split_marker(para.text)
                 node = Node(1, key or "", text, kind="simplified_outline")
@@ -453,7 +429,6 @@ class _Walker:
         if not any(c for r in rows for c in r):
             return
         if g is not None:
-            self.settle_flush(g, False)
             if g.table_buffer or g.form_buffer:
                 self.flush_buffers(g)
         self.attach_note(self.new_note("table", "Table", text, rows=rows))
@@ -474,7 +449,23 @@ def _to_point(node: Node, parent_id: str, parent_label: str, used: set, def_scop
     )
     point.notes = _notes(node.notes, pid)
     point.sub_points = [_to_point(c, pid, label, used) for c in node.children]
+    _settle(point, node, point.sub_points)
     return point
+
+
+def _settle(unit, node: Node, children: list):
+    """Place the continuation words the node owns, by what was printed before them.
+
+    after its last child -> `trailing_text`; before its first -> the end of `text` (lead-in);
+    between two children -> `interstitial` [{"after": <id of the child above>, "text": ...}].
+    """
+    for n_before, text in node.conts:
+        if n_before >= len(children):
+            unit.trailing_text = (unit.trailing_text + " " + text).strip()
+        elif n_before == 0:
+            unit.text = (unit.text + " " + text).strip()
+        else:
+            unit.interstitial.append({"after": children[n_before - 1].id, "text": text})
 
 
 def _unique(used: set, base: str) -> str:
@@ -506,6 +497,7 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
     )
     para.notes = _notes(node.notes, pid)
     para.points = [_to_point(c, pid, label, used) for c in node.children]
+    _settle(para, node, para.points)
     return para
 
 
@@ -541,6 +533,7 @@ def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
                         heading=node.heading)
         point.notes = _notes(node.notes, ident)
         point.sub_points = [_to_point(c, ident, lab, used) for c in node.children]
+        _settle(point, node, point.sub_points)
         items.append(point)
     part.items = items
     part.notes = _notes(part.notes + group.notes, pid)

@@ -199,13 +199,25 @@ def _note_tokens(note: dict) -> list[str]:
     return tokens(note.get("label", "")) + tokens(note.get("text", ""))
 
 
+def _walk_children(node: dict, children: list, fam: str, seq: list, notes: Counter):
+    """Children in order, with the owner's words printed between two of them right after the child above."""
+    between = {}
+    for item in node.get("interstitial", []):
+        between.setdefault(item["after"], []).append(item["text"])
+    for child in children:
+        _walk_point(child, fam, seq, notes)
+        for text in between.pop(child["id"], []):
+            seq.extend(tokens(text))
+    if between:
+        seq.append(f"<<interstitial text after unknown unit {sorted(between)}>>")  # can never match the source
+
+
 def _walk_point(node: dict, fam: str, seq: list, notes: Counter):
     seq.extend(tokens(node.get("heading", "")))
     if fam == "opc" and not node.get("term") and node.get("key"):
         seq.extend(tokens(node["key"]))
     seq.extend(tokens(node.get("text", "")))
-    for child in node.get("sub_points", []):
-        _walk_point(child, fam, seq, notes)
+    _walk_children(node, node.get("sub_points", []), fam, seq, notes)
     seq.extend(tokens(node.get("trailing_text", "")))
     for note in node.get("notes", []):
         _add_note(note, seq, notes)
@@ -223,8 +235,7 @@ def _walk_paragraph(par: dict, fam: str, seq: list, notes: Counter):
     if fam == "opc" and par.get("number"):
         seq.extend(tokens(par["number"]))
     seq.extend(tokens(par.get("text", "")))
-    for point in par.get("points", []):
-        _walk_point(point, fam, seq, notes)
+    _walk_children(par, par.get("points", []), fam, seq, notes)
     seq.extend(tokens(par.get("trailing_text", "")))
     for note in par.get("notes", []):
         _add_note(note, seq, notes)
@@ -249,7 +260,8 @@ def _part_body(part: dict, g: _Group, fam: str):
         _add_note(note, g.seq, g.notes)
 
 
-def output_groups(data: dict) -> list[_Group]:
+def output_groups(data: dict, served: dict | None = None) -> list[_Group]:
+    """`served` maps unit id -> text of what the gateway adapter serves; a body heading is read from it, not from `outline`."""
     fam = data["document"]["family"]
     articles = {a["id"]: a for a in data["articles"]}
     annexes = {a["id"]: a for a in data["annexes"]}
@@ -262,13 +274,18 @@ def output_groups(data: dict) -> list[_Group]:
         if kind == "structure":
             g = _Group(entry["label"])
             if current_annex is None:
-                g.seq.extend(tokens(entry.get("label", "")) + tokens(entry.get("title", "")))
+                if served is None:
+                    g.seq.extend(tokens(entry.get("label", "")) + tokens(entry.get("title", "")))
+                else:
+                    g.seq.extend(tokens(served.get(entry["id"], "")))  # a heading the adapter does not serve is missing
             else:
                 # inside a schedule the heading is read from the part that serves it, not from `outline`
                 i = consumed[current_annex["id"]]
                 if i < len(current_annex["parts"]) and not current_annex["parts"][i].get("heading"):
                     g.seq.extend(tokens(current_annex["parts"][i].get("title") or ""))
             for note in entry.get("notes", []):
+                if served is not None and current_annex is None:
+                    note = {**note, "text": served.get(note["id"], ""), "label": ""} if note.get("type") in ("heading", "text") else note
                 _add_note(note, g.seq, g.notes)
             if current_annex is not None:
                 _unnamed_parts(current_annex, consumed, parts, g, fam)
@@ -400,7 +417,10 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
         problems.append(f"exclusions: recorded {meta['exclusions']} but the .docx holds {expected}")
 
     try:
-        groups = output_groups(data)
+        from gateway.adapters.au import provisions_of  # the gate reads body headings from what is SERVED
+
+        served = {u["id"]: u["text"] for u in provisions_of(data, meta.get("slug", ""))}
+        groups = output_groups(data, served)
     except (KeyError, ValueError, IndexError) as error:
         problems.append(f"outline: the outline names a unit the document does not serve ({error!r})")
         return problems
