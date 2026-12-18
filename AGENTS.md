@@ -178,6 +178,31 @@ Dutch national legislation from the Basis Wettenbestand (BWB, wetten.overheid.nl
 - **Known limits.** Tables flattened (`" | "`); graphics counted not served; footnotes served as separate units with an inline `[noot N]` marker; only article-level amendment provenance. "Bpr" is claimed for the Besluit prudentiële regels Wft although BWB also uses it for the Binnenvaartpolitiereglement.
 - **Tests.** Default run: `sources/nl/tests/test_nl.py` (one verbatim Wft slice, in memory). `-m documents`: `test_nl_documents.py` over every cached instrument. Skill: `.claude/skills/nl-legislation-parser-loop/SKILL.md`.
 
+## Ireland (`sources/ie/`, see `sources/ie/README.md`)
+
+Irish Acts and statutory instruments, English text. Two official sources: the Irish Statute Book (eISB, Office of the Attorney General: Acts as enacted and S.I.s as made, ELI URIs) and the Law Reform Commission's Revised Acts (administrative consolidations). Entry point `scripts/ingest_ie_cli.py <act/2010/6 | si/2018/6 | "S.I. No. 6 of 2018" | short title | URL>`; `scripts/regen_ie_outputs.py` re-parses the cache. Plain `urllib`, no browser. Licence: Oireachtas (Open Data) PSI Licence (CC BY 4.0).
+
+- **Two walkers.** Acts: `xmlact.py` over the eISB/LRC XML (`legislation.dtd`: id-keyed `<sect>`, subsections derived from leading "(1)" markers; LRC `<?change type=...?>` spans become `Amendment`s, type taken from the F-note's verb). S.I.s: eISB serves NO XML for S.I.s, only flat HTML with no structural markup, so `sihtml.py` derives the whole structure from text markers ("PART 1", "N. (1)", "(a)", "(i)"); this is the riskier path.
+- **Versions, never silently current.** S.I.s are `version: "as_made"`: Ireland publishes no consolidation of S.I.s anywhere, so later amendments are not reflected. Revised Acts carry `updated_to` and `authoritative: false` (the LRC disclaims accuracy); the as-enacted text is the official one (`act/2010/6@enacted`). The gateway warns on both.
+- **Citing.** `label`: "section 25(1)(a)" (Acts), "Regulation 5(1)(a)" (S.I.s, capitalised as Irish S.I.s print it).
+- **Source repairs.** Where eISB's HTML/XML has a typo the official PDF does not (`vis--vis`, "25st", glued "(i)the", a stray ">"), the text is corrected from the PDF and every change is recorded in `document.parse_notes.source_repairs`; the gate re-derives the list. Typos with no PDF counterpart are kept.
+- **Quoted amending text** (text an amending instrument inserts into another one) is served under the amending provision, never as this instrument's provisions or glossary entries (same rule as UK `BlockAmendment`).
+- **Verification.** `check_ie_document` (`sources/ie/invariants.py`): Acts against their XML (every TOC section once, two-way text containment, unique ids, amendment type/note agreement counted), S.I.s by block tiling against the HTML, their own contents list and the eISB PDF text, plus numbering continuity, no bare "and"/"or" units, no empty nodes. Not proved: nesting depth when the word order is unchanged.
+- **Ambiguous titles.** "Data Protection Act 2018" is also a UK Act. A bare title still resolves to Ireland (`AMBIGUOUS_TITLES` in `resolve.py`), and every answer from that document carries a warning naming the UK Act.
+- **Tests.** Default run: `sources/ie/tests/test_ie.py` (committed slices of eISB XML/HTML, CC BY). `-m documents`: `test_documents.py` over every cached document. Skill: `.claude/skills/ie-legislation-parser-loop/SKILL.md`.
+
+## Australia (`sources/au/`, see `sources/au/README.md`)
+
+Commonwealth Acts and legislative instruments (including APRA prudential standards and the AUSTRAC AML/CTF Rules) from the Federal Register of Legislation. Entry point `scripts/ingest_au_cli.py <C2006A00169 | F2025L01026 | register id | title | URL> [--date YYYY-MM-DD]`; `scripts/regen_au_outputs.py` re-parses the cache.
+
+- **Fetch.** The Register's public OData API (`api.prod.legislation.gov.au/v1`, no key) gives titles, versions and files but no provision structure. The parse target is the Word (.docx) compilation, whose OPC paragraph styles are semantic (`ActHead2-5`, `subsection`, `paragraph`, `paragraphsub`, `Definition`, `Penalty`, `notetext`, `ENote*`); stdlib `zipfile` only. Prudential standards (`apra.py`) have no semantic styles and use automatic Word numbering, which `docx.py` computes.
+- **Versions.** Point in time via the API's `asat` (`<id>@<date>`). Multi-volume compilations (Corporations Act and Regulations, 7 volumes each) are read as one document; a missing volume fails loudly (`MissingVolume`).
+- **Authority.** The Register authorises the PDF, not the Word file, so `authoritative` is false and `pdf_is_authorised` is recorded. `has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today; the gateway warns.
+- **Citing.** `label`: "section 12A(1)(a)(i)"; instruments use their own unit noun (rule "9-4(3)", APRA "paragraph 21(a)"). Notes, examples and penalties stay on their provision, typed; simplified outlines are served typed as non-operative.
+- **Verification.** `sources/au/invariants.py`: sections against each volume's own contents list in order, no section lost or duplicated at a volume boundary, two-way text containment between the .docx paragraphs and what is served (counted exclusions: contents, endnotes, headers), schedule and body headings checked against what is served, unique ids, no empty-key point parenting labelled points. Endnote amendment history becomes `Amendment` provenance where it names a provision still in the text; the rest is counted.
+- **Licence.** The Register states Creative Commons; the exact terms could not be confirmed (JavaScript page), so no fixture is committed.
+- **Tests.** Default run: `sources/au/tests/test_au.py` (synthetic .docx built in memory). `-m documents`: `test_documents.py`. Skill: `.claude/skills/au-legislation-parser-loop/SKILL.md`.
+
 ## The gateway (`gateway/`)
 
 `gateway/` is the front door for every source in this repo — the
@@ -193,19 +218,21 @@ response envelope (`status`/`source`/`provisions`/`document`/`result`/
 with side effects.
 
 **The adapter protocol.** Each source in `gateway/adapters/` (`eu.py`,
-`uk.py`, `fca.py`, `se.py`, `nl.py`, `guidance.py`, `ca.py`) exposes the same small surface: `NAME`,
+`uk.py`, `fca.py`, `se.py`, `nl.py`, `guidance.py`, `ca.py`, `ie.py`, `au.py`) exposes the same small surface: `NAME`,
 `CAPABILITIES` (a frozenset of which verbs it answers), `documents()`,
 `resolve(ref)`, `document(document_id)`, `provisions(document_id)`,
 `ingest(ref, force=False)`, plus `definitions(document_id)` for
 whichever adapters declare `"define"` in `CAPABILITIES` (currently
-`eu.py`, `uk.py` and `ca.py`; `fca.py` has no Glossary endpoint, so it
+`eu.py`, `uk.py`, `ca.py`, `ie.py` and `au.py`; `fca.py` has no Glossary endpoint, so it
 omits both `"define"` and `definitions()`). It's a duck-typed
 protocol, not a formal `ABC` — nothing enforces the shape beyond the
 registry importing and calling it directly.
 
 **The registry (`gateway/registry.py`) is deliberately a hand-written
-dict** (`eu`, `uk`, `fca`, `se`, `guidance`, `ca`, `nl`), not a plugin protocol —
+dict** (`eu`, `uk`, `fca`, `se`, `guidance`, `ca`, `nl`, `ie`, `au`), not a plugin protocol —
 no entry-point discovery or dynamic import.
+
+**Jurisdiction on every answer.** `gateway/schema.py::response` stamps `jurisdiction` on every provision any verb returns (`JURISDICTIONS`, guidance by issuer), and `list_sources` reports it per source, so a caller never infers it from a source code or a short title. A new source must add its entry (a contract test enforces it).
 
 **Guidance** (`gateway/adapters/guidance.py`) reads cached EBA, ESMA, FCA and JMLSG guidance
 from `output/guidance/<issuer>/`; a new publisher is one line in its `PUBLISHERS` table. A paragraph citation includes its points;
