@@ -17,6 +17,8 @@ OWNED_REFS = {
     "COBS 4.12A.1": "fca",
     "FFFS 2017:2": "se",
     "Lag (2017:630) om åtgärder mot penningtvätt": "se",
+    "Wft 3:17a": "nl",
+    "BWBR0020368": "nl",
 }
 FOREIGN_CASES = [
     (name, ref) for name in ADAPTERS for ref, owner in OWNED_REFS.items() if owner != name
