@@ -1,4 +1,39 @@
+---
+source: "uk"
+title: "UK legislation (legislation.gov.uk, CLML XML)"
+jurisdiction_key: "uk"
+language: "en"
+authority: "official-consolidation"
+fetch: "urllib"
+licence: "Open Government Licence v3"
+redistributable_fixtures: true
+entry_point: "scripts/ingest_uk_cli.py"
+regen: "scripts/regen_uk_outputs.py"
+gate: "common/invariants.py::check_uk_document"
+proves: "Provision counts reconcile with the source's declared totals, unique ids, glossary terms carry text, amendment notes resolve, and every provision's text is checked for invention and silent drops."
+does_not_prove: "Exact byte match: corruption landing exactly on a `;` or `|` separator is invisible, and a word-for-word substitution using only words already in the subtree can pass."
+verbs: ["define", "get", "ingest", "search", "validate"]
+status: "validated"
+limits: ["tables flattened to ' | ' text", "pre-1988 PDF-only and NI/Scotland classes out of scope"]
+caller_traps: ["label", "BlockAmendment", "definition sites", "point in time"]
+skill: "uk-legislation-parser-loop"
+---
+
 # UK legislation (legislation.gov.uk)
+
+## Read this first
+
+- **Read `label`, never the class name.** What the schema calls an `Article` is a *regulation* in a statutory instrument and a *section* in an Act.
+- **Quoted amending text is excluded** from provisions and glossary: CLML wraps text amending another instrument in `<BlockAmendment>`, and those provisions belong to that other instrument.
+- **A term can have several definition sites.** UK instruments legitimately redefine a term per Part; every site is kept, never deduplicated by term text, and `define` surfaces them all.
+- **Point in time:** `--date YYYY-MM-DD`, whole instrument, stored as `<slug>@<date>`.
+- **Tables are flattened** to `" | "`-separated text, not structured rows (reversible decision).
+- **Id collisions** exist (for example `uksi/2011/99`) and are documented in `common/invariants.py`.
+- **What a clean gate run does not prove:** the text-integrity check treats `;`/`|` as untrackable separator boundaries, and a word-for-word substitution where every word already occurs in the subtree can pass both directions. Read it as "no invention, no dropped run, no wholly silent unit", not "verified correct".
+- A deliberate fail-loud `NotImplementedError` (naming the tag and nearest id-bearing ancestor) fires at Body level on an unhandled shape rather than dropping content. Out of scope: pre-1988 PDF-only legislation and Northern Ireland/Scotland-specific document classes.
+- UK documents are queried through the gateway (`--source uk`); see `.claude/skills/uk-query/SKILL.md`.
+
+## What the source is
 
 Self-contained source module: parser code, docs, and tests all live
 under this one folder (`sources/uk/`), the same shape as every other source.
@@ -17,23 +52,15 @@ what's specific to running/testing this folder.
 > names are EUR-Lex-flavoured.
 > `label` always carries the jurisdiction-correct citation.
 
-## Files
+## Fetch and versions
 
-- `clml.py` — walker for articles ("regulation"/"section" unit noun), annexes ("Schedule"), preliminary text, explanatory notes
-- `amendments.py` — Amendment provenance (Addition/Repeal/Substitution) + commentary-ref text resolution; excludes BlockAmendment-quoted provisions (they belong to another instrument, not this one)
-- `definitions.py` — glossary extraction from `<Term>` elements, own-instrument-only, preserving every distinct definition *site* rather than deduplicating by term text (UK instruments legitimately redefine a term per-Part). **Drafting labels are not definitions:** CLML marks intra-clause labels such as `A person (“A”) must…`, `amounts (“X1” and “X2”)`, `referred to as “R”` with `<Term>` too. `is_placeholder_label` excludes them from the glossary (so neither `define` nor tagging sees them): a Term that is one capital letter plus optional digits/prime (A, B, X1, R2, P′), or 2-3 capitals written as a parenthesised quoted label (“CL”), and is not followed by `means`/`has the meaning`/`includes`. Real abbreviations (“VCT”, “PEP”, “ICTA”) are introduced with `means`, not in parentheses, and are kept. `extract_definitions(root, skipped)` records each excluded term; `check_uk_document` excludes labels from the expected-glossary set and fails if one leaks into the output
-- `export.py`, `resolve.py`/`fetch.py`/`ingest.py` — mirrors the EU shape; fetch needs no browser (plain `urllib`, see below)
-- `tests/` — covers `clml.py`/`amendments.py`/`definitions.py`/`fetch.py`/`resolve.py`/`export.py`, plus the UK-specific mechanical-invariants regression suite (`test_invariants.py`, exercising `common/invariants.py`'s `check_uk_document`)
-
-## Entry point
-
+### Entry point
 `.venv/bin/python scripts/ingest_uk_cli.py <legislation.gov.uk URL or id>`
 stays at the top-level `scripts/` (not moved into this folder), same
 reasoning as the EU side — see `sources.uk.ingest.ingest()` for the
 importable form.
 
-## Point-in-time versions
-
+### Point-in-time versions
 A date selects the version in force on that day, for the whole instrument:
 
 ```
@@ -53,24 +80,39 @@ scripts/ingest_uk_cli.py ukpga/2007/3@2026-03-01
 - **Current text only in unscoped queries.** Gateway `search`, `define` and the `sources` document count skip dated versions; `get` and `validate` still reach one by its own id.
 - Whole instruments only; per-provision dated fetch is not supported.
 
-## Dev
+### No browser needed to fetch
+Unlike EUR-Lex (a real browser is required, see `sources/eu/README.md`),
+legislation.gov.uk serves `data.xml` with a plain 200 to an ordinary
+request — `fetch.py` is stdlib `urllib` only.
 
-`.venv/bin/python -m pytest sources/uk/tests/ -v`
+## Mapping to the shared schema
 
-Real fixtures (`source_documents/uk/*.xml`, `output/uk/*.json`) are
-gitignored — most tests here skip cleanly rather than failing without
-them.
+n/a as a separate section: the mapping is the shared one in `common/schema.py` plus UK `Amendment` provenance; see Files.
 
-## Validated instruments
+## Verification gate
 
+n/a as a separate section: see the sections below.
+
+## Documents ingested
+
+| Instrument | Reference |
+|---|---|
+| Payment Services Regulations 2017 | `uksi/2017/752` |
+| Electronic Money Regulations 2011 | `uksi/2011/99` |
+| Money Laundering Regulations 2017 | `uksi/2017/692` |
+
+Acts (for example `ukpga/2000/8`, `ukpga/2018/12`) and point-in-time versions are supported too.
+
+### Validated instruments
 Payment Services Regulations 2017 (`uksi/2017/752`), Electronic Money
 Regulations 2011 (`uksi/2011/99`), Money Laundering Regulations 2017
 (`uksi/2017/692`). Acts (primary legislation, for example
 `ukpga/2000/8` and `ukpga/2018/12`) and point-in-time versions are
 supported too. See `docs/architecture.md`.
 
-## Known limitations
+## Known limits and not modelled
 
+### Known limitations
 - Schedule order is checked per Part: the Part labels (in source order) and,
   within each Part, the P1 paragraphs and bare-`<P>` wrappers by emitted key
   (so a swap of two items sharing a source id is caught), then the sub-points
@@ -101,8 +143,29 @@ supported too. See `docs/architecture.md`.
   with the n-th element would remove both, but only schedule items are checked
   to be in document order, so it is not done.
 
-## No browser needed to fetch
+## Licence
 
-Unlike EUR-Lex (a real browser is required, see `sources/eu/README.md`),
-legislation.gov.uk serves `data.xml` with a plain 200 to an ordinary
-request — `fetch.py` is stdlib `urllib` only.
+legislation.gov.uk material is under the Open Government Licence.
+
+## Tests
+
+To un-skip tests, fetch the three validated SIs and the Acts the tests use (for example `ukpga/2006/46`, `ukpga/2018/12`) with `scripts/ingest_uk_cli.py <ref>`, then run `scripts/regen_uk_outputs.py`.
+
+### Dev
+`.venv/bin/python -m pytest sources/uk/tests/ -v`
+
+Real fixtures (`source_documents/uk/*.xml`, `output/uk/*.json`) are
+gitignored — most tests here skip cleanly rather than failing without
+them.
+
+## Adding a document
+
+n/a as a separate section: the loop is the skill named above.
+
+## Files
+
+- `clml.py` — walker for articles ("regulation"/"section" unit noun), annexes ("Schedule"), preliminary text, explanatory notes
+- `amendments.py` — Amendment provenance (Addition/Repeal/Substitution) + commentary-ref text resolution; excludes BlockAmendment-quoted provisions (they belong to another instrument, not this one)
+- `definitions.py` — glossary extraction from `<Term>` elements, own-instrument-only, preserving every distinct definition *site* rather than deduplicating by term text (UK instruments legitimately redefine a term per-Part). **Drafting labels are not definitions:** CLML marks intra-clause labels such as `A person (“A”) must…`, `amounts (“X1” and “X2”)`, `referred to as “R”` with `<Term>` too. `is_placeholder_label` excludes them from the glossary (so neither `define` nor tagging sees them): a Term that is one capital letter plus optional digits/prime (A, B, X1, R2, P′), or 2-3 capitals written as a parenthesised quoted label (“CL”), and is not followed by `means`/`has the meaning`/`includes`. Real abbreviations (“VCT”, “PEP”, “ICTA”) are introduced with `means`, not in parentheses, and are kept. `extract_definitions(root, skipped)` records each excluded term; `check_uk_document` excludes labels from the expected-glossary set and fails if one leaks into the output
+- `export.py`, `resolve.py`/`fetch.py`/`ingest.py` — mirrors the EU shape; fetch needs no browser (plain `urllib`, see below)
+- `tests/` — covers `clml.py`/`amendments.py`/`definitions.py`/`fetch.py`/`resolve.py`/`export.py`, plus the UK-specific mechanical-invariants regression suite (`test_invariants.py`, exercising `common/invariants.py`'s `check_uk_document`)

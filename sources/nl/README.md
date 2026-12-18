@@ -1,4 +1,38 @@
+---
+source: "nl"
+title: "Netherlands (BWB, wetten.overheid.nl), in Dutch"
+jurisdiction_key: "nl"
+language: "nl"
+authority: "official-consolidation"
+fetch: "urllib"
+licence: "Dutch government open data (BWB)"
+redistributable_fixtures: true
+entry_point: "scripts/ingest_nl_cli.py"
+regen: "scripts/regen_nl_outputs.py"
+gate: "common/invariants.py::check_nl_document"
+proves: "The ordered word sequence of each source region (intitule, aanhef, body, bijlagen, footnotes, closing) equals what the gateway adapter serves, plus ordered numbering, counts and unique ids."
+does_not_prove: "That a list sits under the same lid as in the source when the word order is unchanged; BWB's own consolidation."
+verbs: ["get", "ingest", "search", "validate"]
+status: "validated"
+limits: ["tables flattened", "graphics counted not served", "no define", "article-level amendment provenance only"]
+caller_traps: ["status", "toestand", "no define", "Dutch only"]
+skill: "legislation-parser-loop"
+---
+
 # sources/nl: Dutch national legislation (BWB), in Dutch
+
+## Read this first
+
+- **Dutch only.** `document.language` is `"nl"`; nothing is translated and there is no English to lean on.
+- **A toestand is keyed by geldigheidsdatum + zichtdatum** (zichtdatum is always today; geldigheidsdatum today or `--date`, stored `<BWBR>@<date>`). `document.toestand` records which was served. A date BWB holds no toestand for is `not_found`, never today's text.
+- **Read `status` on a unit before quoting.** `vervallen` articles are kept as "Vervallen" stubs; `nog_niet_in_werking` articles are in the consolidation but not yet in force (`in_force_from`).
+- **No `define`.** Terms are italic `nadruk` text with no definition marker, so a glossary would be guessed; definitions are served as ordinary units.
+- **Numbers are strings** (`3:17a`, `2:3.0b`); labels are unique within a document (definitions by term, unnumbered text by counted place such as `tweede alinea`, a repeated article number by date).
+- **"Bpr"** is claimed for the Besluit prudentiële regels Wft although BWB also uses it for the Binnenvaartpolitiereglement.
+- **Gate:** unknown elements raise `NotImplementedError` naming the tag and nearest `bwb-ng-variabel-deel`. Not proved: that a list sits under the same lid when the word order is unchanged.
+- Footnotes are separate units with an inline `[noot N]` marker; tables are flattened (`" | "`); graphics are counted not served.
+
+## What the source is
 
 Consolidated Dutch laws and regulations from the Basis Wettenbestand (BWB, the
 database behind wetten.overheid.nl), parsed into the shared JSON schema. Dutch
@@ -10,21 +44,7 @@ Entry points: `scripts/ingest_nl_cli.py <BWBR id | URL | Wft | title> [--date YY
 `scripts/regen_nl_outputs.py` (re-parses every cached toestand, no network),
 gateway `--source nl`.
 
-## Ingested (validated) instruments
-
-| Abbreviation | BWBR | Title |
-|---|---|---|
-| Wft | BWBR0020368 | Wet op het financieel toezicht |
-| Wwft | BWBR0024282 | Wet ter voorkoming van witwassen en financieren van terrorisme |
-| BGfo | BWBR0020421 | Besluit Gedragstoezicht financiële ondernemingen Wft |
-| Bpr | BWBR0020420 | Besluit prudentiële regels Wft |
-| – | BWBR0020537 | Uitvoeringsregeling Wft |
-
-"Bpr" is also BWB's abbreviation of the Binnenvaartpolitiereglement; here it is
-claimed for the Wft Besluit (`sources/nl/scope.py`), anything else needs a BWBR id.
-
-## What the source is (verified against live files, 2026-12-17)
-
+### What the source is (verified against live files, 2026-12-17)
 * **Search/resolve**: SRU at `zoekservice.overheid.nl/sru/Search?x-connection=BWB`
   (SRU 1.2). A record is one *toestand* of one regulation. Indexes used:
   `dcterms.identifier`, `overheidbwb.afkorting`, `overheidbwb.titel` (word search,
@@ -46,8 +66,13 @@ claimed for the Wft Besluit (`sources/nl/scope.py`), anything else needs a BWBR 
 * **Citation ids**: BWBR ids, juriconnect `jci1.3:c:BWBR…&artikel=…&lid=…&g=<date>` (a `z=`
   zichtdatum is refused, it is not selectable). No ELI for national law.
 
-## Elements
+## Fetch and versions
 
+n/a as a separate section: see What the source is and Mapping.
+
+## Mapping to the shared schema
+
+### Elements
 `toestand > wetgeving > intitule, citeertitel, (wet-besluit | regeling)`;
 `wet-besluit > aanhef, wettekst, wetsluiting, bijlage*` (a ministeriële regeling uses
 `regeling > aanhef, regeling-tekst, regeling-sluiting`); `wettekst` holds
@@ -59,8 +84,7 @@ be absent); `artikel > kop(label, nr, titel?) , (lid(lidnr) | al | lijst | table
 artikel's own attributes (`bron="Stb.2026-219"`, `effect`, `inwerking`). `meta-data` /
 `jcis` blocks are publication references, not text.
 
-## Mapping
-
+### Mapping
 | BWB | Schema | `label` |
 |---|---|---|
 | artikel `3:17a` (number is a string) | `Article` | `artikel 3:17a` |
@@ -83,8 +107,7 @@ flattened to `" | "` cells and one row per line, as UK.
 in the toestand but not yet in force, a `vervallen` one is a stub ("Vervallen") kept so the number
 stays addressable.
 
-## Labels: unique, and honest about what is counted
-
+### Labels: unique, and honest about what is counted
 `check_nl_document` fails any label borne by two nodes (a node served in pieces, `…/closing`, and an article's
 own heading unit share their node's label by design). How that is achieved without inventing numbers:
 
@@ -102,15 +125,15 @@ own heading unit share their node's label by design). How that is achieved witho
   `artikel 3:267d`; the other is `artikel-3:267d@2019-01-01` / `artikel 3:267d (vervallen per 2019-01-01)`, keyed by BWB's own date.
 * **Divisie numbers** come from the kop, else from BWB's path (`/Divisie_1`); a bijlage likewise (`/Bijlage_2`), none for a lone `/Bijlage`.
 
-## Definitions: omitted
-
+### Definitions: omitted
 Art. 1:1 Wft, art. 1 Wwft and the Besluiten define terms as `al`/`li` text led by `<nadruk type="cur">term:</nadruk>`.
 `nadruk cur` is plain italics used for emphasis too; nothing marks a definition. So, as for Sweden,
 `definitions` is empty and the adapter has no `define` verb. The definitions are served as ordinary
 units (each defined term is its own `al`, so its own unit).
 
-## Verification
+## Verification gate
 
+### Verification
 `common/invariants.py::check_nl_document` runs on every ingest and regen, reading the output back through the
 gateway adapter. Per region (intitulé, aanhef, body, bijlagen, footnotes, closing) it compares the *ordered word
 sequence* of the source (written independently of the walker) with the served units, so dropped, invented,
@@ -119,16 +142,49 @@ headings, bijlage, vervallen, nog niet in werking, graphics) and unique non-empt
 belongs to the lid the source puts it in rather than to a plausible neighbour with the same words in the same order,
 divisie numbers (only in labels), or BWB's own consolidation. Unknown elements raise `NotImplementedError` naming the tag and nearest `bwb-ng-variabel-deel`.
 
-## Limits
+## Documents ingested
 
+### Ingested (validated) instruments
+| Abbreviation | BWBR | Title |
+|---|---|---|
+| Wft | BWBR0020368 | Wet op het financieel toezicht |
+| Wwft | BWBR0024282 | Wet ter voorkoming van witwassen en financieren van terrorisme |
+| BGfo | BWBR0020421 | Besluit Gedragstoezicht financiële ondernemingen Wft |
+| Bpr | BWBR0020420 | Besluit prudentiële regels Wft |
+| – | BWBR0020537 | Uitvoeringsregeling Wft |
+
+"Bpr" is also BWB's abbreviation of the Binnenvaartpolitiereglement; here it is
+claimed for the Wft Besluit (`sources/nl/scope.py`), anything else needs a BWBR id.
+
+## Known limits and not modelled
+
+### Limits
 Current and point-in-time toestanden of one regulation at a time; no search across BWB; amendments
 are only the article-level `bron`/`effect` (new, changed, repealed) as `Amendment`; `vernummering` is not
 recorded. Treaties, Staatscourant publications, DNB/AFM guidance and Q&As are not BWB and not covered.
 The licence note in `document.licence` rests on Auteurswet art. 11 (legislation is not copyright); the BWB
 site terms for the consolidation as a compilation were not reachable and have not been confirmed.
 
+## Licence
+
+BWB is Dutch government open data.
+
 ## Tests
 
 Default run: `tests/test_nl.py`, one verbatim slice of the Wft (`tests/fixtures/`), in memory, 0.1s; plus the
 parametrised gateway contract/registry tests. `-m documents`: `tests/test_nl_documents.py`, per instrument
 (skips cleanly without the cached toestand).
+
+## Adding a document
+
+n/a as a separate section: the procedure is in the generic `legislation-parser-loop` skill, section nl.
+
+## Files
+
+- `bwb.py`: Walker for BWB toestand XML (Basis Wettenbestand, wetten.overheid.nl) -> the shared schema.
+- `export.py`: Assemble a parsed BWB toestand into the shared JSON shape.
+- `fetch.py`: Find and download a BWB toestand (consolidated text valid on one day).
+- `ingest.py`: Public entry point: resolve a Dutch reference, fetch the toestand, parse, check, write.
+- `labels.py`: Dutch citation labels. Pure; shared by the walker and the reference resolver
+- `resolve.py`: Resolve a reference to a Dutch regulation (BWBR id), a date and a pinpoint.
+- `scope.py`: The Dutch financial-services instruments this source is validated against.

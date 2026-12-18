@@ -1,4 +1,37 @@
+---
+source: "eu"
+title: "EU legislation (EUR-Lex)"
+jurisdiction_key: "eu"
+language: "en"
+authority: "official"
+fetch: "playwright"
+licence: "EU reuse policy (EUR-Lex)"
+redistributable_fixtures: true
+entry_point: "scripts/ingest_cli.py"
+regen: "scripts/regen_eu_outputs.py"
+gate: "none"
+proves: "Parsed counts and text reconciled against committed oracle JSON and the Official Journal PDF text (verify loop, whole-document QA fan-out); generic invariants in tests."
+does_not_prove: "Exact byte match to the authentic Official Journal text; embedded images (32024R1503 Article 5 formula) have no text."
+verbs: ["define", "get", "ingest", "search", "validate"]
+status: "validated"
+limits: ["32024R1503 partial (formula image)", "generic use of a defined term can be tagged"]
+caller_traps: ["browser fetch", "partial instrument", "zero definitions"]
+skill: "eurlex-reg-parser-loop"
+---
+
 # EU legislation (EUR-Lex)
+
+## Read this first
+
+- **Fetching needs a real browser.** Plain `curl`/`urllib` meets an AWS WAF challenge (HTTP 202, empty body) and a spoofed User-Agent does not help; `fetch.py` drives Playwright (headless is fine).
+- **`32024R1503` is `partial`.** Its Article 5 formula is an embedded image with no text alternative in the source: a content gap needing a product decision (accept or OCR), not a parser bug.
+- **A missing Definitions article is a legitimate zero-definitions case** (secondary legislation inherits definitions from its parent regulation), not an error.
+- **Defined-term tagging is generic.** A generic use of a defined word can be tagged; this is an accepted, documented limitation.
+- **`common/query.py` is EU-only** and indexes top-level `output/*.json`, not `output/secondary/` or `output/uk/`. Bulk tasks should call `parse_recitals`/`parse_articles`/`parse_annexes` directly rather than `export.to_json()` if they do not need definitions tagging.
+- `number` is a string; `Paragraph` and `Point` carry `trailing_text` for closing text after a point-list table.
+- Tests use real-text fixtures verified against the PDF; `tests/test_guards.py` is the one deliberate synthetic exception.
+
+## What the source is
 
 Self-contained source module: parser code, docs, and tests all live
 under this one folder (`sources/eu/`).
@@ -11,19 +44,9 @@ design write-up (schema-first walking, the three annex shapes, the
 verify-against-PDF loop, defined-terms tagging) — this file only
 covers what's specific to running/testing this folder.
 
-## Files
+## Fetch and versions
 
-- `core.py` — schema-first walker for recitals/articles/paragraphs (ID-keyed, not generic recursion)
-- `points.py` — recursive table-walker for lettered/numbered/dash-bulleted sub-points (no native id in the ELI schema); nests to at least 3 levels (letter → roman numeral → dash bullet)
-- `annexes.py` — walker for Annexes (3 distinct shapes: Parts+items, literal data table, infringement lists)
-- `consolidated.py` — walker for EUR-Lex *consolidated* texts (CELEX `0YYYYLNNNN-YYYYMMDD`), a different HTML dialect from the Official Journal text; see "Consolidated texts" below
-- `definitions.py` — defined-terms glossary *extraction* only (usage tagging lives in `common/tagging.py`, shared with `sources/uk/`)
-- `export.py` — dumps full parsed output (recitals/articles/annexes/definitions) to JSON
-- `resolve.py`/`fetch.py`/`ingest.py` — on-demand ingest entry point (reference/URL/CELEX → CELEX → fetch via Playwright → parse)
-- `tests/` — real-text fixtures verified against the actual Official Journal PDF (not synthetic HTML) — `test_guards.py` is the one deliberate exception (small hand-built synthetic snippets for error-path and guard-rail behaviour). `test_generic_invariants.py` runs generic structural sanity checks against whatever's in `source_documents/` — collects zero tests and passes trivially until you fetch something.
-
-## Consolidated texts
-
+### Consolidated texts
 A consolidated text is an Official Journal act with its later amendments
 folded in, published by EUR-Lex under its own CELEX: sector `0`, the act's
 number, and the date that version took effect (`02015L0849-20240709`).
@@ -68,14 +91,46 @@ amending act you care about applied. For Directive 2015/849 that is
 "virtual currencies" and "custodian wallet providers" with "crypto-asset
 service providers"; it parses with the same code if wanted.
 
-## Entry point
-
+### Entry point
 `.venv/bin/python scripts/ingest_cli.py "<EUR-Lex URL, CELEX number, or statutory reference>"`
 lives at the top-level `scripts/` as a thin CLI wrapper. See
 `sources.eu.ingest.ingest()` for the importable form.
 
-## Dev
+## Mapping to the shared schema
 
+n/a as a separate section: the shared schema is defined in `common/schema.py`; EU labels are `Article 5(1)(a)`.
+
+## Verification gate
+
+n/a as a separate section: the verification method is described in the sections below.
+
+## Documents ingested
+
+| Instrument | Reference | Notes |
+|---|---|---|
+| MiCA | CELEX 32023R1114 | validated |
+| DORA | (EU) 2022/2554 | validated |
+| GDPR | (EU) 2016/679 | validated |
+| PSD2 | (EU) 2015/2366 | validated |
+| MiCA secondary legislation | 37 Delegated and Implementing Regulations under `output/secondary/` | `32024R1503` is `partial` |
+
+## Known limits and not modelled
+
+### Known limitation
+**Fetching EUR-Lex pages needs a real browser.** Plain `curl`/`urllib`
+is blocked by an AWS WAF challenge, and a spoofed User-Agent does not
+help. `fetch.py` drives Playwright (headless is fine), which solves the
+challenge and returns the document.
+
+## Licence
+
+EUR-Lex texts are reused under the EU's reuse policy; `source_documents/` captures are never committed.
+
+## Tests
+
+To un-skip the tests that need real documents, fetch MiCA, DORA, GDPR, PSD2 and the MiCA Level 2 acts with `scripts/ingest_cli.py` for each (Playwright needed), then run `scripts/regen_eu_outputs.py`.
+
+### Dev
 `.venv/bin/python -m pytest sources/eu/tests/ -v`
 
 Real fixtures (`source_documents/*.html`, `output/*.json`) are
@@ -83,9 +138,17 @@ gitignored — see the root README's Quick start for how to fetch one.
 Without them, most of `sources/eu/tests/` skip cleanly rather than
 failing.
 
-## Known limitation
+## Adding a document
 
-**Fetching EUR-Lex pages needs a real browser.** Plain `curl`/`urllib`
-is blocked by an AWS WAF challenge, and a spoofed User-Agent does not
-help. `fetch.py` drives Playwright (headless is fine), which solves the
-challenge and returns the document.
+n/a as a separate section: the loop is the skill named above.
+
+## Files
+
+- `core.py` — schema-first walker for recitals/articles/paragraphs (ID-keyed, not generic recursion)
+- `points.py` — recursive table-walker for lettered/numbered/dash-bulleted sub-points (no native id in the ELI schema); nests to at least 3 levels (letter → roman numeral → dash bullet)
+- `annexes.py` — walker for Annexes (3 distinct shapes: Parts+items, literal data table, infringement lists)
+- `consolidated.py` — walker for EUR-Lex *consolidated* texts (CELEX `0YYYYLNNNN-YYYYMMDD`), a different HTML dialect from the Official Journal text; see "Consolidated texts" below
+- `definitions.py` — defined-terms glossary *extraction* only (usage tagging lives in `common/tagging.py`, shared with `sources/uk/`)
+- `export.py` — dumps full parsed output (recitals/articles/annexes/definitions) to JSON
+- `resolve.py`/`fetch.py`/`ingest.py` — on-demand ingest entry point (reference/URL/CELEX → CELEX → fetch via Playwright → parse)
+- `tests/` — real-text fixtures verified against the actual Official Journal PDF (not synthetic HTML) — `test_guards.py` is the one deliberate exception (small hand-built synthetic snippets for error-path and guard-rail behaviour). `test_generic_invariants.py` runs generic structural sanity checks against whatever's in `source_documents/` — collects zero tests and passes trivially until you fetch something.

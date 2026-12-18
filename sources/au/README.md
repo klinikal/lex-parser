@@ -1,4 +1,37 @@
+---
+source: "au"
+title: "Australia (Commonwealth Acts and legislative instruments)"
+jurisdiction_key: "au"
+language: "en"
+authority: "official-consolidation"
+fetch: "urllib"
+licence: "Creative Commons (terms not confirmed; no fixture committed)"
+redistributable_fixtures: false
+entry_point: "scripts/ingest_au_cli.py"
+regen: "scripts/regen_au_outputs.py"
+gate: "sources/au/invariants.py::check_au_document"
+proves: "Sections equal each volume's own contents list in order with none lost at a volume boundary; two-way text containment between the .docx paragraphs and what is served; schedule and body headings; unique ids."
+does_not_prove: "That the Word compilation equals the authorised PDF; nesting where text order is unchanged."
+verbs: ["define", "get", "ingest", "search", "validate"]
+status: "validated"
+limits: ["Word file not authorised (the PDF is)", "latest compilation may include unincorporated amendments"]
+caller_traps: ["authoritative", "unincorporated amendments", "point in time"]
+skill: "legislation-parser-loop"
+---
+
 # sources/au: Australian Commonwealth legislation
+
+## Read this first
+
+- **Not authoritative.** The Register authorises the PDF, not the Word file, so `authoritative` is false and `pdf_is_authorised` is recorded.
+- **`has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today.** The gateway warns; read `result.warnings`.
+- **Point in time** via the API's `asat` (`<id>@<date>`). Multi-volume compilations (Corporations Act and Regulations, 7 volumes each) are read as one document; a missing volume fails loudly (`MissingVolume`).
+- **Simplified outlines** are served typed as non-operative; Notes, Examples and Penalties stay on their provision, typed.
+- **Section letter suffixes do not sort alphabetically** (9AA, 9AB, 9A).
+- **Unknown paragraph styles** raise `NotImplementedError` naming the style; map it deliberately, never add it to a skip list.
+- **Licence:** the Register states Creative Commons but the exact terms could not be confirmed (JavaScript page), so no fixture is committed.
+
+## What the source is
 
 Acts and legislative instruments from the Federal Register of Legislation, parsed into the shared JSON
 shape and served through `gateway/adapters/au.py`. No new dependency (stdlib `zipfile` + `xml`).
@@ -10,8 +43,19 @@ shape and served through `gateway/adapters/au.py`. No new dependency (stdlib `zi
 .venv/bin/python scripts/regen_au_outputs.py                               # offline, byte-identical
 ```
 
-## What the source serves
+### Two families of .docx
+* **OPC** (`opc.py`): Acts and instruments drafted by the Office of Parliamentary Counsel. Styles are
+  semantic (`ActHead1-5`, `subsection`, `paragraph`, `paragraphsub`, `Definition`, `SubsectionHead`,
+  `notetext`, `Penalty`, `SO*`/`Box*`, `TOC*`). Hierarchy is read from the heading words (Part, Division,
+  Schedule, Form), not the style digit.
+* **Numbered-paragraph standards** (`apra.py`): APRA prudential standards. No semantic styles; "18.",
+  "(a)", "(i)" are automatic list numbering, computed by `docx.py` from `numbering.xml`/`styles.xml`.
 
+Anything an unrecognised style would silently drop raises `NotImplementedError` naming the style.
+
+## Fetch and versions
+
+### What the source serves
 The public OData API (`https://api.prod.legislation.gov.au/v1`, no auth) has `titles` and `documents`
 (one row per version x volume x format x type). There is **no provision-level structure and no
 XML/HTML**: the Word file is the parse target. `fetch.py` is the client (typed errors, retry with
@@ -35,19 +79,9 @@ compilation register id or URL into a title and one version; names are resolved 
   count matches the API (Word and PDF rows) and that no section is lost or duplicated at a boundary. A missing volume is `fetch_failed`,
   never a shorter document.
 
-## Two families of .docx
+## Mapping to the shared schema
 
-* **OPC** (`opc.py`): Acts and instruments drafted by the Office of Parliamentary Counsel. Styles are
-  semantic (`ActHead1-5`, `subsection`, `paragraph`, `paragraphsub`, `Definition`, `SubsectionHead`,
-  `notetext`, `Penalty`, `SO*`/`Box*`, `TOC*`). Hierarchy is read from the heading words (Part, Division,
-  Schedule, Form), not the style digit.
-* **Numbered-paragraph standards** (`apra.py`): APRA prudential standards. No semantic styles; "18.",
-  "(a)", "(i)" are automatic list numbering, computed by `docx.py` from `numbering.xml`/`styles.xml`.
-
-Anything an unrecognised style would silently drop raises `NotImplementedError` naming the style.
-
-## Output
-
+### Output
 Same keys as `sources/uk` (`document`, `preliminary`, `recitals` (empty), `articles`, `annexes`,
 `definitions`, `explanatory_notes`) plus `outline` (headings, provisions and schedule items in document
 order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it with optional fields.
@@ -94,8 +128,9 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
   and the objectives box. It is gated but not served as provisions.
 * Footnotes (prudential standards) are not served; their number is in `exclusions.footnotes_not_served`.
 
-## The gate (`invariants.py::check_au_document`)
+## Verification gate
 
+### The gate (`invariants.py::check_au_document`)
 Run by every ingest and by regeneration; a failing document is written to `output/au/_failed/`, not
 `output/au/`, and ingest returns `gate_failed`. It checks: contents entries (TOC5) = body ActHead5 headings
 = served provisions, in order; the body text both ways as ordered word sequences per heading group (a dropped
@@ -107,15 +142,53 @@ Its docstring lists what a clean run does not prove (punctuation and case are no
 No PDF cross-check is built: pypdf of the authorised PDF is available through `common/pdf_text.py` but it
 was not wired in.
 
-## Validated documents (compilations read 2026-12-17)
+## Documents ingested
 
+| Document | Register id | Notes |
+|---|---|---|
+| AML/CTF Act 2006 | `C2006A00169` | comp. 64, and `@2024-06-01` comp. 56 |
+| AML/CTF Rules 2025 | `F2025L01026` | comp. 1 |
+| Corporations Act 2001 | `C2004A00818` | comp. 151, 7 volumes |
+| Corporations Regulations 2001 | `F2001B00274` | 7 volumes |
+| Payment Systems (Regulation) Act 1998 | `C2004A00318` | |
+| Banking Act 1959 | `C1959A00006` | |
+| Prudential Standard CPS 230 | `F2026L00475` | 2026 re-determination; the repealed 2023 one (`F2023L01242`) uses other styles, not supported |
+
+### Validated documents (compilations read 2026-12-17)
 AML/CTF Act 2006 (`C2006A00169`, comp. 64, and `@2024-06-01`, comp. 56), AML/CTF Rules 2025
 (`F2025L01026`, comp. 1), Corporations Act 2001 (`C2004A00818`, comp. 151, 7 volumes), Corporations Regulations 2001 (`F2001B00274`, 7 volumes),
 Payment Systems (Regulation) Act 1998 (`C2004A00318`), Banking Act 1959
 (`C1959A00006`), Prudential Standard CPS 230 (`F2026L00475`, the 2026 re-determination; the 2023 one,
 `F2023L01242`, is repealed and uses other styles, not supported).
 
+## Known limits and not modelled
+
+n/a as a separate section: see the traps above.
+
+## Licence
+
+n/a as a separate section: see the Licence line in Read this first.
+
 ## Tests
 
 `sources/au/tests/test_au.py` (default tier, no network): a tiny synthetic .docx, the mutation nets, the
 resolver and the adapter. `test_documents.py` (`-m documents`) re-gates and re-generates every ingested document.
+
+## Adding a document
+
+n/a as a separate section: the procedure is in the generic `legislation-parser-loop` skill, section au.
+
+## Files
+
+- `apra.py`: Walker for APRA prudential standards (and other numbered-paragraph instruments).
+- `definitions.py`: Glossary for `define`: every Definition-style entry, one per definition SITE.
+- `docx.py`: Read a Federal Register .docx with the standard library only.
+- `endnotes.py`: Endnote 4 (amendment history) as Amendment provenance, plus Endnote 3 names.
+- `export.py`: Assemble a parsed Australian document into the shared JSON shape.
+- `fetch.py`: Client for the Federal Register of Legislation's public OData API.
+- `ingest.py`: Public entry point: resolve a Federal Register reference, fetch, parse, gate, write.
+- `invariants.py`: The gate for a parsed Australian document: `check_au_document(docx, data)`.
+- `model.py`: Australian additions to the shared output schema.
+- `opc.py`: Walker for Acts and instruments drafted by the Office of Parliamentary Counsel.
+- `resolve.py`: Resolve a Federal Register reference to a title and one version of it.
+- `volumes.py`: Multi-volume compilations read as ONE document.
