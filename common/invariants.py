@@ -1147,6 +1147,283 @@ def check_se_document(artifact, units) -> list[str]:
     return problems
 
 
+# --- Canada (Justice Canada LIMS XML) -------------------------------------
+#
+# Canadian Acts and regulations carry no declared provision count, but they do
+# carry a clean node tree, so the check is containment in both directions per
+# node: the words a source node owns (its labels, marginal note, <Text>,
+# continued text, historical note, footnote and formula text, NOT its child
+# nodes') must equal, as a multiset, the words of the served node that came
+# from it. A dropped span, an injected span and a span moved to a different
+# node each change one record. Schedules are compared as one word multiset per
+# schedule (their structure is lists, tables and bill pieces, not a node tree),
+# so a word moved WITHIN one schedule is invisible. Quoted text of an amending
+# bill (<AmendedText>) is compared as one record. Exclusions, by name:
+# <Identification> (carried as document metadata; only the titles and the
+# reader's note are compared), <RecentAmendments> (counted against
+# document.recent_amendments) and the BillHistory/Chapter/ConsolidationDate
+# metadata. It cannot see reordering of whole nodes inside one section, nor a
+# change to words that are identical to a sibling's.
+
+_CA_NODE_TAGS = frozenset(
+    {"Section", "Subsection", "Paragraph", "Subparagraph", "Clause", "Subclause", "Definition"}
+)
+_CA_WORD = re.compile(r"\w+")
+_CA_SCHEDULE_WORD = re.compile(r"^\s*schedule\b", re.I)
+
+
+def _ca_tokens(*texts) -> tuple:
+    return tuple(sorted(w for t in texts if t for w in _CA_WORD.findall(t.lower())))
+
+
+_CA_INLINE = frozenset(
+    {"XRefExternal", "XRefInternal", "DefinedTermEn", "DefinedTermFr", "DefinitionRef", "DefinitionEnOnly",
+     "Language", "Emphasis", "Repealed", "FootnoteRef"}
+)
+
+
+def _ca_blocks(element, drop_schedule_word=False, in_heading=False) -> list:
+    """The element's text as blocks: a node whose children are all inline markup is one block,
+    joined with no separator (the source's own spacing), anything else is split into its children."""
+    if drop_schedule_word and element.tag == "Label" and in_heading:
+        return [_CA_SCHEDULE_WORD.sub("", "".join(element.itertext()))]
+    if all(c.tag in _CA_INLINE for c in element):
+        return ["".join(element.itertext())]
+    out = [element.text or ""]
+    heading = in_heading or element.tag == "ScheduleFormHeading"
+    for child in element:
+        out += _ca_blocks(child, drop_schedule_word, heading)
+        out.append(child.tail or "")
+    return out
+
+
+def _ca_source_text(element, drop_schedule_word=False) -> str:
+    return " ".join(_ca_blocks(element, drop_schedule_word))
+
+
+def _ca_source_records(section):
+    """Per-node records for one Body <Section>, in document order."""
+    records = []
+
+    def own(node):
+        parts = []
+        for child in node:
+            if child.tag in _CA_NODE_TAGS:
+                continue
+            parts.append(_ca_source_text(child))
+        return _ca_tokens(*parts)
+
+    def walk(node):
+        if node.tag == "AmendedText":
+            records.append(_ca_tokens(_ca_source_text(node)))
+            return
+        records.append(own(node))
+        for child in node:
+            if child.tag in _CA_NODE_TAGS or child.tag == "AmendedText":
+                walk(child)
+
+    walk(section)
+    return records
+
+
+def _ca_point_words(point) -> list:
+    words = [point.get("key"), point.get("title"), point.get("text"), point.get("trailing_text")]
+    words += [a.get("note") for a in point.get("amendments", [])]
+    return words
+
+
+def _ca_all_words(point) -> list:
+    out = _ca_point_words(point)
+    for sub in point.get("sub_points", []):
+        out += _ca_all_words(sub)
+    return out
+
+
+def _ca_served_points(points, records):
+    for point in points:
+        if point.get("label", "").endswith("[quoted text]"):
+            records.append(_ca_tokens(*_ca_all_words(point)))
+            continue
+        records.append(_ca_tokens(*_ca_point_words(point)))
+        _ca_served_points(point.get("sub_points", []), records)
+
+
+def _ca_served_records(article):
+    records = []
+    own = [article.get("number"), article.get("title"), article.get("trailing_text")]
+    own += [a.get("note") for a in article.get("amendments", [])]
+    leads = [
+        p for p in article["paragraphs"]
+        if not p.get("number") and p["id"].startswith(article["id"] + "-text")
+    ]
+    for lead in leads:
+        own += [lead.get("text"), lead.get("trailing_text")]
+        own += [a.get("note") for a in lead.get("amendments", [])]
+    records.append(_ca_tokens(*own))
+    for paragraph in article["paragraphs"]:
+        if paragraph not in leads:
+            words = [paragraph.get("number"), paragraph.get("title"), paragraph.get("text"),
+                     paragraph.get("trailing_text")]
+            words += [a.get("note") for a in paragraph.get("amendments", [])]
+            records.append(_ca_tokens(*words))
+        _ca_served_points(paragraph.get("points", []), records)
+    return records
+
+
+def _ca_annex_words(annex) -> list:
+    words = [annex.get("number"), annex.get("title")]
+    for part in annex.get("parts", []):
+        words += [part.get("title"), part.get("trailing_text")]
+        words += [a.get("note") for a in part.get("amendments", [])]
+        for item in part.get("items", []):
+            words += _ca_all_words(item)
+    return words
+
+
+def _ca_expected_status(element, pit):
+    start = element.get("{http://justice.gc.ca/lims}inforce-start-date") or ""
+    if (start and pit and start > pit) or element.get("in-force") == "no":
+        return "not_in_force"
+    texts = [c for c in element if c.tag == "Text"]
+    if texts and len(texts[0]) == 1 and texts[0][0].tag == "Repealed" and not (texts[0].text or "").strip():
+        return "repealed"
+    return ""
+
+
+def _ca_walk_ids(data):
+    for article in data["articles"]:
+        yield article["id"]
+        stack = list(article["paragraphs"])
+        while stack:
+            node = stack.pop(0)
+            yield node["id"]
+            stack = node.get("points", []) + node.get("sub_points", []) + stack
+    for annex in data["annexes"]:
+        yield annex["id"]
+        stack = [i for part in annex["parts"] for i in part["items"]]
+        while stack:
+            node = stack.pop(0)
+            yield node["id"]
+            stack = node.get("sub_points", []) + stack
+    for heading in data["headings"]:
+        yield heading["id"]
+
+
+def check_ca_document(root, data) -> list[str]:
+    """Problems found comparing a parsed Canadian document with its source tree.
+    Empty means "no dropped, invented or moved words per node, unique non-empty
+    ids, every definition non-empty, statuses agree with the source" within
+    the limits stated above; it does not mean "identical to the source"."""
+    problems = []
+    pit = root.get("{http://justice.gc.ca/lims}pit-date") or ""
+    body = root.find("Body")
+    sections = [c for c in body if c.tag == "Section"] if body is not None else []
+    headings = [c for c in body if c.tag == "Heading"] if body is not None else []
+    schedules = [c for c in root if c.tag == "Schedule"]
+
+    if len(sections) != len(data["articles"]):
+        problems.append(f"{len(sections)} sections in the source but {len(data['articles'])} articles served")
+    if len(schedules) != len(data["annexes"]):
+        problems.append(f"{len(schedules)} schedules in the source but {len(data['annexes'])} annexes served")
+    if len(headings) != len(data["headings"]):
+        problems.append(f"{len(headings)} headings in the source but {len(data['headings'])} served")
+
+    ids = list(_ca_walk_ids(data))
+    blank = [i for i in ids if not i]
+    if blank:
+        problems.append(f"{len(blank)} served node(s) have an empty id")
+    repeated = sorted({i for i in ids if ids.count(i) > 1}) if len(set(ids)) != len(ids) else []
+    if repeated:
+        problems.append(f"duplicate ids: {repeated[:5]}")
+
+    served_ids = set(ids)
+    for definition in data["definitions"]:
+        if not definition["text"].strip():
+            problems.append(f"definition {definition['term']!r} has no text")
+        if not definition["term"].strip():
+            problems.append(f"definition at {definition['citation_id']} has no term")
+        if definition["citation_id"] not in served_ids:
+            problems.append(f"definition {definition['term']!r} points at missing id {definition['citation_id']}")
+    body_definitions = [d for s in sections for d in _ca_body_definitions(s, [])]
+    if len(body_definitions) != len(data["definitions"]):
+        problems.append(
+            f"{len(body_definitions)} definition sites in the body but {len(data['definitions'])} glossary entries"
+        )
+
+    expected = [_ca_expected_status(s, pit) for s in sections]
+    served = [a.get("status", "") for a in data["articles"]]
+    if expected != served[: len(expected)] or len(expected) != len(served):
+        bad = [a["label"] for e, a in zip(expected, data["articles"]) if e != a.get("status", "")]
+        problems.append(f"status differs from the source on {len(bad)} article(s): {bad[:3]}")
+
+    for section, article in zip(sections, data["articles"]):
+        want, got = _ca_source_records(section), _ca_served_records(article)
+        if want != got:
+            at = next((n for n, (w, g) in enumerate(zip(want, got)) if w != g), min(len(want), len(got)))
+            problems.append(
+                f"{article['label']}: text differs from the source at node {at} "
+                f"({len(want)} source nodes, {len(got)} served)"
+            )
+
+    for heading, served_heading in zip(headings, data["headings"]):
+        words = [served_heading.get("label"), served_heading.get("title")]
+        words += [a.get("note") for a in served_heading.get("amendments", [])]
+        if _ca_tokens(_ca_source_text(heading)) != _ca_tokens(*words):
+            problems.append(f"heading {served_heading.get('title')!r}: text differs from the source")
+
+    for schedule, annex in zip(schedules, data["annexes"]):
+        if _ca_tokens(_ca_source_text(schedule, drop_schedule_word=True)) != _ca_tokens(*_ca_annex_words(annex)):
+            problems.append(f"{annex['label']}: words differ from the source schedule")
+
+    prelim_source = [
+        _ca_source_text(c) for c in root if c.tag in ("Introduction", "Order")
+    ]
+    if _ca_tokens(*prelim_source) != _ca_tokens(*[p["text"] for p in data["preliminary"]]):
+        problems.append("preliminary text (introduction/order) differs from the source")
+
+    meta = data["document"]
+    ident = root.find("Identification")
+    if ident is not None:
+        note = ident.find("ReaderNote")
+        if note is not None and _ca_tokens(_ca_source_text(note)) != _ca_tokens(meta.get("reader_note")):
+            problems.append("reader's note differs from the source")
+    if not meta.get("title"):
+        problems.append("document has no title")
+    if meta.get("language") != "en":
+        problems.append(f"document.language is {meta.get('language')!r}, not 'en'")
+    recent = [a for a in root.iter("Amendment") if a.find("AmendmentCitation") is not None]
+    if len(recent) != len(meta.get("recent_amendments", [])):
+        problems.append("recent amendments do not match the source")
+    return problems
+
+
+def _ca_has_term(element) -> bool:
+    return element.find(".//DefinedTermEn") is not None
+
+
+def _ca_body_definitions(node, out):
+    """Definition sites of this instrument's own terms (not inside quoted amending text): every
+    <Definition> element, plus every <Text> that defines a term inline outside one ("In this Act,
+    X means ..."), except the lead <Text> of a <Definition> that has no term of its own, which that
+    <Definition> already accounts for."""
+    children = list(node)
+    for n, child in enumerate(children):
+        if child.tag == "AmendedText":
+            continue
+        if child.tag == "Definition":
+            out.append(child)
+        elif child.tag == "Text" and node.tag != "Definition" and _ca_has_term(child):
+            following = children[n + 1] if n + 1 < len(children) else None
+            termless = (
+                following is not None and following.tag == "Definition"
+                and not any(_ca_has_term(t) for t in following if t.tag == "Text")
+            )
+            if not termless:
+                out.append(child)
+        _ca_body_definitions(child, out)
+    return out
+
+
 # --- Guidance (narrative PDFs) ----------------------------------------------
 #
 # EBA Guidelines and (later) consultation papers have no structure in the

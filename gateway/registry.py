@@ -19,9 +19,9 @@ reference shape contains — EU uses a slash or a bare CELEX, UK uses
 tests/test_lex_registry.py in both directions, not assumed.
 """
 
-from gateway.adapters import eu, fca, guidance, nl, se, uk
+from gateway.adapters import ca, eu, fca, guidance, nl, se, uk
 
-ADAPTERS = {"eu": eu, "uk": uk, "fca": fca, "se": se, "guidance": guidance, "nl": nl}
+ADAPTERS = {"eu": eu, "uk": uk, "fca": fca, "se": se, "guidance": guidance, "ca": ca, "nl": nl}
 
 
 def adapter_for(source):
