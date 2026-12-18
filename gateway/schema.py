@@ -61,6 +61,7 @@ JURISDICTIONS = {
     "uk": "United Kingdom",
     "fca": "United Kingdom",
     "se": "Sweden",
+    "nl": "Netherlands",
     "ie": "Ireland",
     "ca": "Canada (federal)",
     "au": "Australia (Commonwealth)",
