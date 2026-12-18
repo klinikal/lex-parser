@@ -48,8 +48,10 @@ class AmbiguousReference(UnresolvableReference):
         self.candidates = candidates
 
 
-class MultiVolumeUnsupported(Exception):
-    """The chosen compilation is split over several volumes. Refused, never truncated."""
+class MissingVolume(Exception):
+    """A multi-volume compilation does not list volumes 1..N, or lacks a file for one.
+
+    Raised rather than returning a shorter document."""
 
 
 @dataclass(frozen=True)
@@ -245,9 +247,21 @@ def _title_from_name(name: str) -> dict:
     return rows[0]
 
 
+def check_volumes_listed(version: Version, title_id: str = "") -> None:
+    """Loud failure unless the Word volumes are exactly 1..N, once each, and the PDF lists the same ones."""
+    numbers = sorted({r.get("volumeNumber", 0) for r in version.word})
+    where = f"{title_id} {version.register_id}".strip()
+    if version.volumes > 1:
+        if numbers != list(range(1, version.volumes + 1)) or len(version.word) != len(numbers):
+            raise MissingVolume(f"{where}: the API lists Word volumes {[r.get('volumeNumber') for r in version.word]}, expected 1..{version.volumes}")
+    pdf_numbers = sorted({r.get("volumeNumber", 0) for r in version.pdf})
+    if version.pdf and pdf_numbers != numbers:
+        raise MissingVolume(f"{where}: the API lists Word volumes {numbers} but PDF volumes {pdf_numbers}")
+
+
 def resolve(reference: str, date: str | None = None) -> Resolved:
     """Network: title row + the chosen Version. Raises UnresolvableReference,
-    MultiVolumeUnsupported or a fetch.AuApiError."""
+    MissingVolume or a fetch.AuApiError."""
     ref = parse_reference(reference, date)
     pinned = None
     if ref.kind == "register_id":
@@ -268,12 +282,7 @@ def resolve(reference: str, date: str | None = None) -> Resolved:
     else:
         version = select_version(versions, ref.date)
         slug = slug_for(title["id"], ref.date)
-    if version.volumes > 1:
-        raise MultiVolumeUnsupported(
-            f"{title['id']} compilation {version.compilation_number} ({version.register_id}) is split "
-            f"over {version.volumes} volumes; multi-volume compilations are not supported yet, and "
-            "taking volume 1 alone would silently drop most of the law"
-        )
+    check_volumes_listed(version, title["id"])
     return Resolved(title, version, slug, ref.date)
 
 

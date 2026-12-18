@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sources.au import apra, endnotes, opc
 from sources.au.definitions import extract_definitions
-from sources.au.docx import read
+from sources.au import volumes as au_volumes
 from sources.au.invariants import advisories
 
 LICENCE = (
@@ -70,8 +70,9 @@ def document_block(meta: dict, fam: str, noun: str, stats: dict, history: dict |
 
 
 def to_json(docx_path, meta: dict) -> dict:
-    docx_path = Path(docx_path)
-    doc = read(docx_path)
+    """`docx_path` is one file, or the list of a multi-volume compilation's files in volume order."""
+    paths = [Path(p) for p in (docx_path if isinstance(docx_path, (list, tuple)) else [docx_path])]
+    doc, _volumes, report = au_volumes.load(paths)
     fam = family(doc)
     collection = meta["title"].get("collection")
     parsed = opc.parse(doc, collection) if fam == "opc" else apra.parse(doc, collection)
@@ -80,10 +81,12 @@ def to_json(docx_path, meta: dict) -> dict:
     definitions = extract_definitions(parsed.articles, parsed.annexes)
     articles = [asdict(a) for a in parsed.articles]
     annexes = [asdict(a) for a in parsed.annexes]
-    document = document_block(
-        meta, fam, noun, parsed.stats, history, hashlib.sha256(docx_path.read_bytes()).hexdigest()
-    )
-    document["advisories"] = advisories({"articles": articles, "annexes": annexes})
+    sha = hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in paths)).hexdigest() \
+        if len(paths) > 1 else hashlib.sha256(paths[0].read_bytes()).hexdigest()
+    document = document_block(meta, fam, noun, parsed.stats, history, sha)
+    if report is not None:
+        document["volume_detail"] = report
+    document["advisories"] = advisories({"document": document, "articles": articles, "annexes": annexes})
     return {
         "document": document,
         "preliminary": parsed.preliminary,

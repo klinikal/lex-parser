@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sources.au import fetch  # noqa: E402
-from sources.au.ingest import ingest_files  # noqa: E402
+from sources.au.ingest import docx_paths, ingest_files  # noqa: E402
 
 
 def main():
@@ -22,11 +22,12 @@ def main():
     for mp in metas:
         slug = mp.name[: -len(".meta.json")]
         meta = json.loads(mp.read_text(encoding="utf-8"))
-        docx_path = fetch.AU_SOURCE_DIR / f"{meta['version']['docx']}.docx"
-        if not docx_path.exists():
-            print(f"skip {slug}: {docx_path} not fetched")
+        paths = docx_paths(meta)
+        missing = [p for p in paths if not p.exists()]
+        if missing:
+            print(f"skip {slug}: {missing[0]} not fetched")
             continue
-        result = ingest_files(slug, docx_path, meta)
+        result = ingest_files(slug, paths, meta)
         print(f"{result['status']:>11}  {slug}  {result['path']}")
         if result["status"] != "ok":
             failed += 1

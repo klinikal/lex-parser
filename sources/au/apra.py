@@ -141,7 +141,6 @@ def parse(doc: Docx, collection: str | None = None) -> Parsed:
                 cur_annex = AuAnnex(
                     type=kind, roman=None, number="", id=unique(kind), title=title, label=m.group(1).title()
                 )
-                cur_annex.parts = [AuAnnexPart(title=None, label=cur_annex.label)]
                 annexes.append(cur_annex)
                 outline.append({"kind": "annex", "id": cur_annex.id, "label": cur_annex.label, "title": title, "ancestry": []})
                 headings = {}

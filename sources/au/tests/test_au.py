@@ -123,3 +123,109 @@ def test_adapter_serves_typed_units_and_warns(synthetic, tmp_path, monkeypatch):
     assert [u["kind"] for u in units if u["kind"] == "note"] == ["note"]
     assert au.warnings("C0000A00000")  # Word is not the authorised copy
     assert au.resolve("Test Act 2001") == ("C0000A00000", None)
+
+
+# ---- continuation text, schedule headings, multi-volume (all synthetic, fast) ----------------------------
+
+def _write(path, body):
+    xml = f'<w:document {_NS}><w:body>' + "".join(_para(s, t) for s, t in body) + "</w:body></w:document>"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", xml)
+    return path
+
+
+def _meta(volumes=1):
+    return {
+        "title": {"id": "C0000A00000", "name": "Test Act 2001", "collection": "Act", "status": "InForce"},
+        "version": {"register_id": "C0000C00000", "compilation_number": "1", "start": "2026-01-01",
+                    "rectification": 0, "volumes": volumes, "is_authorised": False, "pdf_is_authorised": True},
+    }
+
+
+_SCHEDULE = [
+    ("ShortT", "Test Act 2001"),
+    ("TOC5", "1\tEffect\t1"),
+    ("ActHead5", "1  Effect"),
+    ("subsection", "\t\tThis Act does not:"),
+    ("paragraph", "\t(a)\tapply to a thing; or"),
+    ("paragraph", "\t(b)\taffect a person who has:"),
+    ("paragraphsub", "\t(i)\ta first thing; or"),
+    ("paragraphsub", "\t(ii)\ta second thing;"),
+    ("paragraph", "\t\tif:"),
+    ("paragraphsub", "\t(iii)\tthe person is late; or"),
+    ("paragraphsub", "\t(iv)\tthe person is early."),
+    ("ActHead1", "Schedule\u00a01\u2014Forms"),
+    ("ActHead3", "Form\u00a01\u2014Keep open notice"),
+    ("FreeForm", "Name of the person"),
+    ("ENotesHeading1", "Endnotes"),
+]
+
+
+@pytest.fixture(scope="module")
+def schedule(tmp_path_factory):
+    path = _write(tmp_path_factory.mktemp("au2") / "s.docx", _SCHEDULE)
+    return path, to_json(path, _meta())
+
+
+def _walk(points):
+    for p in points:
+        yield p
+        yield from _walk(p.get("sub_points", []))
+
+
+def test_unlabelled_continuation_text_belongs_to_the_item_above_it(schedule):
+    path, data = schedule
+    assert check_au_document(au_docx.read(path), data) == []
+    s1 = data["articles"][0]["paragraphs"][0]
+    points = list(_walk(s1["points"]))
+    assert [p["label"] for p in points] == [
+        "section 1(a)", "section 1(b)", "section 1(b)(i)", "section 1(b)(ii)", "section 1(b)(iii)", "section 1(b)(iv)"]
+    assert not [p for p in points if not p["key"]]  # no unlabelled point is a parent of labelled ones
+    assert [p["trailing_text"] for p in points if p["key"] == "ii"] == ["if:"]
+
+
+def test_a_schedule_heading_is_served_and_dropping_it_fails_the_gate(schedule):
+    path, data = schedule
+    part = data["annexes"][0]["parts"][1]
+    assert part["title"] == "Form 1\u2014Keep open notice" and part["label"] == "Schedule 1 Form 1"
+    bad = copy.deepcopy(data)
+    bad["annexes"][0]["parts"][1]["title"] = None
+    assert any(p.startswith("text:") and "Form 1" in p for p in check_au_document(au_docx.read(path), bad))
+
+
+_V1 = [
+    ("ShortT", "Test Act 2001"), ("TOC5", "1\tOne\t1"), ("TOC5", "2\tTwo\t1"),
+    ("ActHead2", "Part\u00a01\u2014Things"), ("ActHead5", "1  One"), ("subsection", "\t\tOne."),
+    ("ActHead5", "2  Two"), ("subsection", "\t\tTwo."),
+]
+_V2 = [
+    ("ShortT", "Test Act 2001"), ("TOC5", "3\tThree\t1"),
+    ("ActHead2", "Part\u00a01\u2014Things"), ("ActHead5", "3  Three"), ("subsection", "\t\tThree."),
+    ("ENotesHeading1", "Endnotes"),
+]
+
+
+def test_two_volumes_read_as_one_document_and_a_lost_section_fails(tmp_path):
+    from sources.au.volumes import load
+
+    paths = [_write(tmp_path / "v1.docx", _V1), _write(tmp_path / "v2.docx", _V2)]
+    data = to_json(paths, _meta(2))
+    doc, volumes, _ = load(paths)
+    assert check_au_document(doc, data, volumes) == []
+    assert [a["label"] for a in data["articles"]] == ["section 1", "section 2", "section 3"]
+    assert len([e for e in data["outline"] if e["kind"] == "structure"]) == 1  # Part 1 is not announced twice
+    lost = copy.deepcopy(data)
+    del lost["articles"][2]
+    assert any(p.startswith("volumes:") or p.startswith("outline:") for p in check_au_document(doc, lost, volumes))
+    assert any("volumes:" in p for p in check_au_document(doc, data, volumes[:1]))  # a volume not read
+
+
+def test_a_missing_volume_is_a_loud_failure():
+    from sources.au.resolve import MissingVolume, Version, check_volumes_listed
+
+    row = lambda n, fmt: {"volumeNumber": n, "format": fmt}  # noqa: E731
+    ok = Version("C1", 0, "2026-01-01", "1", [row(1, "Word"), row(2, "Word")], [row(1, "Pdf"), row(2, "Pdf")])
+    check_volumes_listed(ok)
+    for word, pdf in (([row(1, "Word"), row(3, "Word")], []), ([row(1, "Word"), row(2, "Word")], [row(1, "Pdf"), row(2, "Pdf"), row(3, "Pdf")])):
+        with pytest.raises(MissingVolume):
+            check_volumes_listed(Version("C1", 0, "2026-01-01", "1", word, pdf))

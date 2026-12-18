@@ -35,21 +35,28 @@ from dataclasses import dataclass, field
 from sources.au.docx import Docx, Para, Table, norm
 from sources.au.model import AuAnnex, AuAnnexPart, AuArticle, AuParagraph, AuPoint, Note
 
-_LEVEL = {"subsection": 0, "paragraph": 1, "paragraphsub": 2, "paragraphsubsub": 3, "paragraphsubsubsub": 4}
-_NOTE_STYLES = {"notetext", "notemargin"}
+_LEVEL = {"subsection": 0, "paragraph": 1, "paragraphsub": 2, "paragraphsubsub": 3, "paragraphsubsubsub": 4,
+          "paragraphsub-sub": 3, "Paragraphsub-sub-sub": 4}
+_NOTE_STYLES = {"notetext", "notemargin", "noteToPara", "NoteToSubpara", "Note", "TLPnoteright", "SOTextNote"}
+_NOTE_CONT = {"notepara", "TLPNotebullet"}
+# Unnumbered running text (schedule items, quoted amendment text, form text): kept in order as text units.
+_TEXT_STYLES = {
+    None, "Body", "Item", "Subitem", "SingleParagraph", "P1", "R1", "R2", "Specials", "Speciald", "Specialih",
+    "Specialaat", "ItemHead", "Formula", "Formheading3", "form1", "form2", "form3",
+}
 _TABLE_STYLES = {"Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", "Tablei2"}
 # Simplified outlines: SO* from 2012-ish drafting, Box* in older compilations of the same Acts.
-_SO_STYLES = {"SOText", "SOBullet", "SOPara", "BoxText", "BoxList", "BoxPara"}
+_SO_STYLES = {"SOText", "SOText2", "SOHeadItalic", "SOBullet", "SOPara", "BoxText", "BoxList", "BoxPara"}
 _SO_SUB = {"SOPara", "BoxPara"}
 _FORM_STYLES = {"FreeForm"}
-_MARK = re.compile(r"^\t*\(([0-9A-Za-z]+)\)\t")
+_MARK = re.compile(r"^[ \t“‘\"]*\(([0-9A-Za-z]+)\)\t")
 _HEAD = re.compile(
     r"^(?P<type>Chapter|Part|Division|Subdivision|Form|Schedule|Appendix|Attachment|Annex)\s+"
-    r"(?P<number>[0-9A-Za-z.\-]+)\s*[—–]\s*(?P<title>.*)$"
+    r"(?P<number>[0-9A-Za-z.\-]+)(?:\s*[—–]\s*(?P<title>.*))?$"
 )
 _RANK = {"Chapter": 1, "Part": 2, "Division": 3, "Subdivision": 4, "Form": 5}
 _ANNEX_TYPES = {"Schedule", "Appendix", "Attachment", "Annex"}
-_NUMBER = re.compile(r"^(\d+[A-Z]{0,3}(?:-\d+[A-Z]{0,3})?)\s+(.*)$")
+_NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
 
 def slug(text: str) -> str:
@@ -159,7 +166,7 @@ class _Walker:
         note.after = g.stack[-1].key if g.stack else ""
 
     # -- closing -------------------------------------------------------
-    def settle_flush(self, g, more_points_follow):
+    def settle_flush(self, g, more_points_follow, lead=False, next_level=None):
         if not g.pending_flush:
             return
         text, g.pending_flush = g.pending_flush, ""
@@ -174,8 +181,17 @@ class _Walker:
             defs = [n for n in g.stack if n.level == 0.5]
             target = defs[0] if defs else (g.stack[0] if g.stack else None)
         if target is None:
-            raise NotImplementedError("continuation text (subsection2) with nothing before it")
-        target.trailing = (target.trailing + " " + text).strip()
+            # a provision whose whole body is unnumbered text (a lone subsection2)
+            node = Node(0, "", text)
+            g.top.append(node)
+            g.stack = [node]
+            return
+        if next_level is not None and next_level > target.level and not target.children and not target.trailing:
+            lead = True  # the next item is this one's child: the words are lead-in, so they stay ahead of it
+        if lead and not target.children and not target.trailing:
+            target.text = (target.text + " " + text).strip()  # "where:" ahead of the definitions
+        else:
+            target.trailing = (target.trailing + " " + text).strip()
 
     def flush_buffers(self, g):
         if g.table_buffer:
@@ -203,7 +219,7 @@ class _Walker:
         m = _HEAD.match(text)
         if not m:
             raise NotImplementedError(f"heading {text!r} (style {para.style}) is not Chapter/Part/Division/Subdivision/Schedule")
-        kind, number, title = m.group("type"), m.group("number"), m.group("title").strip()
+        kind, number, title = m.group("type"), m.group("number"), (m.group("title") or "").strip()
         label = f"{kind} {number}"
         if kind in _ANNEX_TYPES:
             self.cur_annex = AuAnnex(
@@ -236,6 +252,10 @@ class _Walker:
         self.cur_group = None
         if self.cur_annex is not None:
             self.new_part(None)  # text under a Part/Division/Form heading inside a schedule
+            part = self.cur_annex.parts[-1]
+            # the heading itself is served on the part it opens, so it is in the tree and not only in `outline`
+            part.title = text
+            part.label = f"{self.cur_annex.label} {label}"
             self.cur_struct = entry
 
     def ancestry_list(self):
@@ -302,6 +322,15 @@ class _Walker:
 
     def paragraph(self, para):
         g = self.cur_group
+        if g is None and self.cur_struct is not None and self.cur_annex is None:
+            # a Part or Division that carries text of its own and no sections (the Corporations
+            # Act's small business guide): kept in order on the heading as typed "text" notes
+            txt = norm(para.text)
+            if txt:
+                self.cur_struct.setdefault("notes", []).append(self.new_note("text", "", txt))
+            else:
+                self.counts["empty"] += 1
+            return
         if g is None:
             raise NotImplementedError(f"text {norm(para.text)[:50]!r} (style {para.style}) outside any provision or schedule")
         style = para.style
@@ -321,27 +350,53 @@ class _Walker:
             return
         if style in _LEVEL:
             level = _LEVEL[style]
+            if level >= 1 and not _MARK.match(para.text):
+                # an unlabelled paragraph/paragraphsub ("if:", "or", closing words) between list items is
+                # continuation text of the item above it, never a parent of the items that follow
+                if g.pending_flush:
+                    g.pending_flush = (g.pending_flush + " " + text_norm).strip()
+                else:
+                    g.pending_flush = text_norm
+                return
             if style == "subsection":
                 self.settle_flush(g, False)
             elif level >= 1:
-                self.settle_flush(g, True)
+                self.settle_flush(g, True, next_level=level)
             key, text = split_marker(para.text)
             node = Node(level, key or "", text, heading=g.pending_heading if level == 0 else "")
             if level == 0:
                 g.pending_heading = ""
             self.place(node)
         elif style == "subsection2":
-            self.settle_flush(g, False)
-            g.pending_flush = text_norm
-        elif style == "Definition":
-            self.settle_flush(g, False)
+            if g.pending_flush:  # two runs of closing words in a row stay in order, as one
+                g.pending_flush = (g.pending_flush + " " + text_norm).strip()
+            else:
+                self.settle_flush(g, False)
+                g.pending_flush = text_norm
+        elif style == "Definition" or (
+            style == "SubsectionHead" and any(n.level == 0.5 for n in g.stack) and text_norm.endswith(":")
+            and re.search(r"\b(means|includes)\b", text_norm)
+        ):
+            # (a SubsectionHead printed among definitions, ending "means:" with its paragraphs after it,
+            # is a definition whose term line was styled as a heading in the source)
+            self.settle_flush(g, False, lead=True)
             g.stack = g.stack[:1]
             if not g.stack:
                 implicit = Node(0, "", "")
                 g.top.append(implicit)
                 g.stack = [implicit]
             term = norm(para.lead_emphasis).rstrip(":;,. ")
-            node = Node(0.5, term, text_norm, term=term)
+            if not term:
+                term = re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
+            node = Node(0.5, term, text_norm, term=term, heading=g.pending_heading)
+            g.pending_heading = ""
+            s0 = g.stack[0]
+            if s0.trailing and not any(c.level == 0.5 for c in s0.children):
+                # closing words and "where:" printed ahead of the definitions stay ahead of them
+                last = s0.children[-1] if s0.children else s0
+                last.trailing = (last.trailing + " " + s0.trailing).strip() if last is not s0 else s0.trailing
+                if last is not s0:
+                    s0.trailing = ""
             g.stack[0].children.append(node)
             g.stack.append(node)
         elif style == "SubsectionHead":
@@ -360,7 +415,7 @@ class _Walker:
                 type_ = "note"
             note = self.new_note(type_, label, body)
             self.attach_note(note)
-        elif style == "notepara":
+        elif style in _NOTE_CONT:
             container = None
             for node in reversed(g.stack):
                 if node.level <= 0.5:
@@ -370,6 +425,10 @@ class _Walker:
             if not notes:
                 raise NotImplementedError("notepara with no note before it")
             notes[-1].text = (notes[-1].text + " " + text_norm).strip()
+        elif style in _TEXT_STYLES:
+            self.settle_flush(g, False)
+            self.place(Node(0, "", text_norm.lstrip("•").strip(), kind="text", heading=g.pending_heading))
+            g.pending_heading = ""
         elif style in _SO_STYLES:
             self.settle_flush(g, False)
             if style in _SO_SUB:
@@ -411,7 +470,7 @@ def _to_point(node: Node, parent_id: str, parent_label: str, used: set, def_scop
                  if node.key else parent_label)
     point = AuPoint(
         id=pid, key=node.key, text=node.text, label=label, trailing_text=node.trailing,
-        kind=node.kind, notes=[], term=node.term,
+        kind=node.kind, notes=[], term=node.term, heading=node.heading,
     )
     point.notes = _notes(node.notes, pid)
     point.sub_points = [_to_point(c, pid, label, used) for c in node.children]

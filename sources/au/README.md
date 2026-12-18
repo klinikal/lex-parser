@@ -29,8 +29,11 @@ compilation register id or URL into a title and one version; names are resolved 
   Among versions sharing a start date an authorised, highest-rectification one is preferred.
 * **`has_commenced_unincorporated_amendments`** is in the document block, and the gateway adapter's
   `warnings()` surfaces it in `get`'s `result.warnings`.
-* **Multi-volume compilations** (Corporations Act: 7) are refused: ingest returns status `unsupported`.
-  Volume 1 is never taken alone. Not done.
+* **Multi-volume compilations** (Corporations Act 2001 and Regulations 2001: 7 volumes each) are fetched whole and read as ONE
+  document in volume order (`volumes.py`). The repeated cover/"About" of volumes 2..N and a Part/Division heading repeated at the top of a
+  volume are dropped and counted (`document.volume_detail`). The gate checks each volume's contents against its body, that the volume
+  count matches the API (Word and PDF rows) and that no section is lost or duplicated at a boundary. A missing volume is `fetch_failed`,
+  never a shorter document.
 
 ## Two families of .docx
 
@@ -84,7 +87,8 @@ was not wired in.
 ## Validated documents (compilations read 2026-12-17)
 
 AML/CTF Act 2006 (`C2006A00169`, comp. 64, and `@2024-06-01`, comp. 56), AML/CTF Rules 2025
-(`F2025L01026`, comp. 1), Payment Systems (Regulation) Act 1998 (`C2004A00318`), Banking Act 1959
+(`F2025L01026`, comp. 1), Corporations Act 2001 (`C2004A00818`, comp. 151, 7 volumes), Corporations Regulations 2001 (`F2001B00274`, 7 volumes),
+Payment Systems (Regulation) Act 1998 (`C2004A00318`), Banking Act 1959
 (`C1959A00006`), Prudential Standard CPS 230 (`F2026L00475`, the 2026 re-determination; the 2023 one,
 `F2023L01242`, is repealed and uses other styles, not supported).
 

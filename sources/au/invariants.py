@@ -53,11 +53,12 @@ from sources.au.docx import Docx, Para, Table, norm
 
 _NOTE_STYLES = {
     "notetext", "notemargin", "notepara", "Penalty", "FreeForm",
+    "noteToPara", "NoteToSubpara", "Note", "TLPnoteright", "TLPNotebullet", "SOTextNote",
     "Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", "Tablei2",
 }
 _DIVIDERS = ("The Schedules", "The Schedule")
 _WORD = re.compile(r"[^\W_]+")
-_NUMBER = re.compile(r"^(\d+[A-Z]{0,3}(?:-\d+[A-Z]{0,3})?)\s+(.*)$")
+_NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
 
 def tokens(text: str) -> list[str]:
@@ -193,7 +194,7 @@ def source_stream_apra(doc: Docx):
 # ---- the output side ---------------------------------------------------------
 
 def _note_tokens(note: dict) -> list[str]:
-    if note.get("type") in ("table", "form", "heading"):
+    if note.get("type") in ("table", "form", "heading", "text"):
         return tokens(note.get("text", ""))
     return tokens(note.get("label", "")) + tokens(note.get("text", ""))
 
@@ -211,7 +212,7 @@ def _walk_point(node: dict, fam: str, seq: list, notes: Counter):
 
 
 def _add_note(note: dict, seq: list, notes: Counter):
-    if note.get("type") == "heading":
+    if note.get("type") in ("heading", "text"):
         seq.extend(_note_tokens(note))  # a stray SubsectionHead is running text in the source
     else:
         notes.update(_note_tokens(note))
@@ -260,7 +261,13 @@ def output_groups(data: dict) -> list[_Group]:
         kind = entry["kind"]
         if kind == "structure":
             g = _Group(entry["label"])
-            g.seq.extend(tokens(entry.get("label", "")) + tokens(entry.get("title", "")))
+            if current_annex is None:
+                g.seq.extend(tokens(entry.get("label", "")) + tokens(entry.get("title", "")))
+            else:
+                # inside a schedule the heading is read from the part that serves it, not from `outline`
+                i = consumed[current_annex["id"]]
+                if i < len(current_annex["parts"]) and not current_annex["parts"][i].get("heading"):
+                    g.seq.extend(tokens(current_annex["parts"][i].get("title") or ""))
             for note in entry.get("notes", []):
                 _add_note(note, g.seq, g.notes)
             if current_annex is not None:
@@ -270,7 +277,7 @@ def output_groups(data: dict) -> list[_Group]:
             current_annex = annexes[entry["id"]]
             consumed[current_annex["id"]] = 0
             g = _Group(entry["label"])
-            g.seq.extend(tokens(entry["label"]) + tokens(entry["title"]))
+            g.seq.extend(tokens(current_annex["label"]) + tokens(current_annex["title"]))
             for note in current_annex.get("notes", []):
                 _add_note(note, g.seq, g.notes)
             for row in current_annex.get("data_table") or []:
@@ -310,13 +317,14 @@ def _num_key(number: str):
     suffix does not sort alphabetically; only the numeric part is checked for
     order, and the full number is checked for uniqueness.
     """
-    out = []
-    for part in number.split("-"):
-        m = re.match(r"^(\d+)([A-Z]*)$", part)
-        if not m:
-            return None
-        out.append(int(m.group(1)))
-    return tuple(out)
+    if not re.fullmatch(r"\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*", number):
+        return None
+    if "." in number:
+        # Corporations Regulations style: 2.1.01, 2C.1.01 (Part letter sorts after the bare Part)
+        head, *rest = re.split(r"[-.]", number)
+        m = re.match(r"(\d+)([A-Z]*)(\d*)$", head)
+        return (int(m.group(1)), m.group(2), *(int(x) for x in re.findall(r"\d+", ".".join(rest))))
+    return tuple(int(x) for x in re.findall(r"\d+", number))
 
 
 def _ascending(label: str, numbers: list[str]) -> list[str]:
@@ -354,8 +362,13 @@ def _all_ids(tree):
     return []
 
 
-def check_au_document(doc: Docx, data: dict) -> list[str]:
+def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> list[str]:
+    """`doc` is the (merged) document; `volumes` the individual volume Docx objects, if there are several."""
     problems: list[str] = []
+    if volumes is not None:
+        from sources.au.volumes import check_volumes
+
+        problems += check_volumes(volumes, data)
     meta = data["document"]
     fam = meta["family"]
 
@@ -386,7 +399,11 @@ def check_au_document(doc: Docx, data: dict) -> list[str]:
     if meta["exclusions"] != expected:
         problems.append(f"exclusions: recorded {meta['exclusions']} but the .docx holds {expected}")
 
-    groups = output_groups(data)
+    try:
+        groups = output_groups(data)
+    except (KeyError, ValueError, IndexError) as error:
+        problems.append(f"outline: the outline names a unit the document does not serve ({error!r})")
+        return problems
     if fam == "opc":
         src, toc, heads, prelim = source_groups_opc(doc)
         if not toc:
@@ -422,11 +439,9 @@ def check_au_document(doc: Docx, data: dict) -> list[str]:
                     problems.append(
                         f"notes: {o.label or s.label}: missing {sorted(lost.elements())[:8]} extra {sorted(extra.elements())[:8]}"
                     )
-        # numbering continuity
-        body_numbers = [a["number"] for a in data["articles"]]
-        problems += _ascending("provisions", body_numbers)
-        for annex in data["annexes"]:
-            problems += _ascending(annex["label"], [p["number"] for p in annex["parts"] if p.get("heading")])
+        # numbering continuity is an advisory (see advisories()): the served order is already
+        # proved equal to the body's own heading order above, so a repeated or backwards number
+        # is the source's, not the walker's
     else:
         seq, bag, top = source_stream_apra(doc)
         out_seq = [t for p in data["preliminary"] for t in tokens(p)]
@@ -458,6 +473,10 @@ def advisories(data: dict) -> list[str]:
     "(vi)" (the Rules 2025 do, in rule 9-4). They are reported, never repaired.
     """
     out = []
+    if data["document"]["family"] == "opc":
+        out += _ascending("provisions", [a["number"] for a in data["articles"]])
+        for annex in data["annexes"]:
+            out += _ascending(annex["label"], [p["number"] for p in annex["parts"] if p.get("heading")])
     for article in data["articles"]:
         out += _sibling_checks(article["label"], article["paragraphs"])
     for annex in data["annexes"]:

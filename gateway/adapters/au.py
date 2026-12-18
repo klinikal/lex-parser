@@ -137,8 +137,9 @@ def provisions(document_id):
         for row_no, row in enumerate(annex.get("data_table") or [], 1):
             out.append(_unit(document_id, f"{annex['id']}-row-{row_no}", annex["label"], " | ".join(row), url, "table", extra))
         for part in annex["parts"]:
-            if part.get("heading"):
-                out.append(_unit(document_id, part["id"], part["label"], part["heading"], url, "title", extra))
+            if part.get("heading") or part.get("title"):
+                # a schedule item's heading ("1  Definitions") or the Part/Form heading a part sits under
+                out.append(_unit(document_id, part["id"], part["label"], part.get("heading") or part["title"], url, "title", extra))
             for item in part["items"]:
                 _node(item, document_id, url, out, extra, None)
             _notes(part.get("notes"), part["label"], document_id, url, out, extra)

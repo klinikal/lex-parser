@@ -15,6 +15,7 @@ subsection text and are not dropped:
   type "table"              a table inside a provision (operative; `rows` holds it)
   type "form"               a form reproduced in an instrument (operative)
   type "heading"            a SubsectionHead nothing followed
+  type "text"               running text under a Part/Division heading that has no sections of its own
 
 `kind` on a unit says whether the unit itself is operative:
   "operative"            the law
