@@ -110,6 +110,8 @@ def _find_usages(text, stem_index, exclude_citation):
 
 
 def _tag_point(point, stem_index):
+    if getattr(point, "quoted", False):
+        return point  # quoted amending text is another instrument's words, not this one's use of its terms
     terms_used = _find_usages(point.text, stem_index, point.id)
     if point.trailing_text:
         for tu in _find_usages(point.trailing_text, stem_index, point.id):

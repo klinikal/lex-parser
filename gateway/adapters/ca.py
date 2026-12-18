@@ -111,9 +111,42 @@ def _row_tables(part):
                     "table_id": table["id"], "section": kind, "row": n, "cells": cells,
                     "spans": [s for s in table.get("spans", []) if s["section"] == kind and s["row"] == n],
                     "header_rows": table.get("header_rows", []), "caption": table.get("caption", ""),
-                    "title": table.get("title", ""),
+                    "title": table.get("title", ""), "footnotes": table.get("footnotes", []),
                 }
     return found
+
+
+def _table_edges(part):
+    """(first, last): item id -> the tables whose first / last row it is. A table's caption and title are
+    served as one unit just before its first row, its footnotes after its last; rowless tables under ""."""
+    first, last = {}, {}
+    for table in part.get("tables", []):
+        ids = table.get("header_row_ids", []) + table.get("row_ids", [])
+        if ids:
+            first.setdefault(ids[0], []).append(table)
+            last.setdefault(ids[-1], []).append(table)
+        else:
+            first.setdefault("", []).append(table)
+    return first, last
+
+
+def _table_notes(table, part, annex, kind, document_id, url, out, taken, owners):
+    label = f"{part.get('label') or annex['label']}, table {table['id'].rsplit('-', 1)[-1]}"
+    if kind == "caption":
+        text = " ".join(t for t in (table.get("caption", ""), table.get("title", "")) if t)
+        if _is_text(text):
+            unit_id = _fresh(table["id"] + "-caption", taken)
+            for key in ("caption", "title"):
+                _own(owners, f"{table['id']}.{key}", unit_id)
+            out.append(provision(NAME, document_id, unit_id, label + " caption", text, url,
+                                 title=part.get("title") or "", status=""))
+        return
+    for n, note in enumerate(table.get("footnotes", []), 1):
+        if _is_text(note):
+            unit_id = _fresh(f"{table['id']}-footnote-{n}", taken)
+            _own(owners, f"{table['id']}.footnote{n}", unit_id)
+            out.append(provision(NAME, document_id, unit_id, f"{label} footnote {n}", note, url,
+                                 title=part.get("title") or "", status=""))
 
 
 def _add_node(node, children, document_id, url, out, taken, owners, article, rows=None):
@@ -164,8 +197,16 @@ def _build(data, document_id):
         start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
             rows = _row_tables(part)
+            opening, closing = _table_edges(part)
             for item in part.get("items", []):
+                for table in opening.get(item["id"], []):
+                    _table_notes(table, part, annex, "caption", document_id, url, out, taken, owners)
                 _add_node(item, item.get("sub_points", []), document_id, url, out, taken, owners, None, rows)
+                for table in closing.get(item["id"], []):
+                    _table_notes(table, part, annex, "footnotes", document_id, url, out, taken, owners)
+            for table in opening.get("", []):  # a table with no rows: its notes still need a place
+                _table_notes(table, part, annex, "caption", document_id, url, out, taken, owners)
+                _table_notes(table, part, annex, "footnotes", document_id, url, out, taken, owners)
             if _is_text(part.get("trailing_text")):
                 unit_id = _fresh(f"{annex['id']}-text-{n}", taken)
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
@@ -193,6 +234,11 @@ def _fields(data):
             yield f"{annex['id']}.part{n}.trailing_text", part.get("trailing_text")
             for item in part.get("items", []):
                 yield from node_fields(item)
+            for table in part.get("tables", []):
+                yield f"{table['id']}.caption", table.get("caption")
+                yield f"{table['id']}.title", table.get("title")
+                for k, note in enumerate(table.get("footnotes", []), 1):
+                    yield f"{table['id']}.footnote{k}", note
 
 
 def unserved_text(data, units):

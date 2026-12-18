@@ -60,6 +60,35 @@ def test_structure_labels_status_and_glossary(parsed):
     assert any("[quoted text]" in i["label"] for p in nif["parts"] for it in p["items"] for i in it["sub_points"])
 
 
+def test_fixed_qa_findings_on_real_text(parsed):
+    """One example per finding, taken from the real Bank Act / PCMLTFA / PCMLTFR text in the fixture."""
+    _root, data = parsed
+    by_number = {a["number"]: a for a in data["articles"]}
+    glossary = {d["citation_id"]: d for d in data["definitions"]}
+    # 1. "subsidiary of a foreign bank ... the definition foreign bank in section 2" cites a definition, defines nothing
+    assert "section-396-3" not in glossary and by_number["396"]["paragraphs"][0]["text"]
+    # 2. a repealed definition keeps its term, says so, and a space separates the term from the stub
+    repealed = next(d for d in data["definitions"] if d["term"] == "registrant")
+    assert repealed["status"] == "repealed" and repealed["text"] == "registrant [Repealed, 2005, c. 54, s. 27]"
+    assert not any(d["status"] for d in data["definitions"] if d["term"] != "registrant")
+    lead = by_number["13"]["paragraphs"][0]  # the lead paragraph of a repealed section is repealed too
+    assert by_number["13"]["status"] == lead["status"] == "repealed"
+    # 4. "*83": the number is 83, the marker and its footnote stay
+    sec = by_number["83"]
+    assert sec["label"] == "section 83" and sec["footnote_marker"] == "*" and sec["footnote_ref"]
+    assert sec["trailing_text"].startswith("* [Note:")
+    # 3. each caption is its own table group's; titles and captions are not folded into the part's trailing text
+    sched = next(a for a in data["annexes"] if a["label"] == "Schedule")
+    tables = sched["parts"][0]["tables"]
+    assert [t["caption"] for t in tables] == ["PART 1", "PART 2"]
+    assert sched["parts"][0]["trailing_text"] == "(Sections 3 and 4)"
+    # 6. quoted text is not tagged and its label has one marker and a separator
+    quoted = [i for p in next(a for a in data["annexes"] if a["id"].startswith("schedule-nifprovs"))["parts"]
+              for it in p["items"] for i in it["sub_points"]]
+    assert quoted and all(not q["terms_used"] and q["quoted"] for q in quoted)
+    assert all(q["label"].count("[quoted text]") == 1 and "](" not in q["label"] for q in quoted)
+
+
 def _words(data):
     return next(a for a in data["articles"] if a["number"] == "99")["paragraphs"]
 
@@ -118,6 +147,11 @@ def _table_rows(data):  # structured table: two body rows reordered
     table["rows"][0], table["rows"][1] = table["rows"][1], table["rows"][0]
 
 
+def _caption_shift(data):  # each caption moves to the previous table: the words are all still there
+    tables = next(a for a in data["annexes"] if a["label"] == "Schedule")["parts"][0]["tables"]
+    tables[0]["caption"], tables[1]["caption"] = "", tables[0]["caption"]
+
+
 def _dup_id(data):
     data["articles"][1]["id"] = data["articles"][0]["id"]
 
@@ -131,7 +165,7 @@ def _drop_status(data):
 
 
 @pytest.mark.parametrize("mutate", [_drop, _inject, _move, _reorder_subsections, _swap_words, _sibling_word, _schedule_move,
-     _table_cells, _table_rows, _dup_id, _empty_definition, _drop_status])
+     _table_cells, _table_rows, _caption_shift, _dup_id, _empty_definition, _drop_status])
 def test_each_mutation_of_a_real_parse_is_caught(parsed, mutate):
     root, data = parsed
     broken = copy.deepcopy(data)
@@ -187,3 +221,7 @@ def test_gateway_serves_the_slice(parsed, tmp_path, monkeypatch):
     assert verbs.define(term, source="ca")["status"] == "ok"
     quote = verbs.validate("R-7.36", quote="registered payment service provider", provision="section 99", source="ca")
     assert quote["result"]["quote_found"] is True
+    # a table's caption and title are served once, as a unit just before its first row
+    notes = [u for u in units if u["id"].endswith("-caption")]
+    assert [u["text"].split()[:2] for u in notes] == [["PART", "1"], ["PART", "2"]]
+    assert units.index(notes[0]) + 1 < units.index(notes[1])

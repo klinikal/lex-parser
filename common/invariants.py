@@ -71,6 +71,7 @@ from common.narrative import (
     SPACED_DASH, _slug, join_pieces, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
 )
 
+from sources.ca.definitions import inline_terms, is_repealed_text
 from sources.uk.amendments import build_commentary_index
 from sources.uk.clml import (  # _para_children is the parser's own container splice, reused so both read a provision the same way
     UNRESOLVED_CHARACTER_ATTR,
@@ -1273,7 +1274,7 @@ def _ca_all_words(point) -> list:
 
 def _ca_served_points(points, records):
     for point in points:
-        if point.get("label", "").endswith("[quoted text]"):
+        if point.get("quoted"):
             records.append(_ca_tokens(*_ca_all_words(point)))
             continue
         records.append(_ca_tokens(*_ca_point_words(point)))
@@ -1286,7 +1287,7 @@ def _ca_served_records(article):
         p for p in article["paragraphs"]
         if not p.get("number") and p["id"].startswith(article["id"] + "-text")
     ]
-    own = [article.get("number"), article.get("title")]
+    own = [(article.get("footnote_marker") or "") + (article.get("number") or ""), article.get("title")]
     for lead in leads:
         own += [lead.get("text"), lead.get("trailing_text")]
         own += [a.get("note") for a in lead.get("amendments", [])]
@@ -1339,13 +1340,11 @@ def _ca_source_schedule(schedule):
             _ca_node_records(child, cur["items"])
         elif tag == "TableGroup":
             for sub in child:
-                if sub.tag in ("Caption", "Footnote"):
-                    cur["trailing"].append(_ca_source_text(sub))
-                elif sub.tag == "table":
+                # a table's Caption, title and Footnote are checked against that table's own record
+                # (_ca_check_tables), not folded into the part's trailing text
+                if sub.tag == "table":
                     for t in sub:
-                        if t.tag == "title":
-                            cur["trailing"].append(_ca_source_text(t))
-                        elif t.tag == "tgroup":
+                        if t.tag == "tgroup":
                             for rows in t:
                                 for row in (rows if rows.tag in ("thead", "tbody") else []):
                                     cur["items"].append(_ca_tokens(*[_ca_source_text(e) for e in row]))
@@ -1380,21 +1379,34 @@ def _ca_served_schedule(annex):
 
 
 def _ca_source_tables(schedule):
-    """[(header_rows, rows, n_spanning_cells)] for every CALS table of the schedule, cells as ordered words."""
+    """[(header_rows, rows, n_spanning_cells, caption, title, footnotes)] for every CALS table of the
+    schedule, cells as ordered words. A table's caption is the <Caption> of ITS <TableGroup> (it precedes
+    the table), its footnotes the group's <Footnote>s after it."""
     out = []
-    for table in schedule.iter("table"):
-        header, body, spans = [], [], 0
-        for group in table:
-            if group.tag != "tgroup":
-                continue
-            for section in group:
-                if section.tag not in ("thead", "tbody"):
-                    continue
-                for row in section:
-                    cells = [_ca_tokens(_ca_source_text(e)) for e in row]
-                    spans += sum(1 for e in row if e.get("namest") or e.get("nameend") or e.get("morerows"))
-                    (header if section.tag == "thead" else body).append(cells)
-        out.append((header, body, spans))
+    for tg in schedule.iter("TableGroup"):
+        caption, tables = [], []
+        for child in tg:
+            if child.tag == "Caption":
+                caption.append(_ca_source_text(child))
+            elif child.tag == "table":
+                header, body, spans, title = [], [], 0, ()
+                for group in child:
+                    if group.tag == "title":
+                        title = _ca_tokens(_ca_source_text(group))
+                    if group.tag != "tgroup":
+                        continue
+                    for section in group:
+                        if section.tag not in ("thead", "tbody"):
+                            continue
+                        for row in section:
+                            cells = [_ca_tokens(_ca_source_text(e)) for e in row]
+                            spans += sum(1 for e in row if e.get("namest") or e.get("nameend") or e.get("morerows"))
+                            (header if section.tag == "thead" else body).append(cells)
+                tables.append([header, body, spans, _ca_tokens(*caption), title, []])
+                caption = []
+            elif child.tag == "Footnote" and tables:
+                tables[-1][5].append(_ca_tokens(_ca_source_text(child)))
+        out += [tuple(t) for t in tables]
     return out
 
 
@@ -1418,7 +1430,14 @@ def _ca_check_tables(schedule, annex):
     for part in annex.get("parts", []):
         for item in part.get("items", []):
             collect(item)
-    for n, ((header, body, spans), table) in enumerate(zip(want, got), 1):
+    for n, ((header, body, spans, caption, title, footnotes), table) in enumerate(zip(want, got), 1):
+        if caption != _ca_tokens(table.get("caption")):
+            problems.append(f"{annex['label']} table {n}: caption {table.get('caption')!r} is not the caption of its own "
+                            f"table group in the source")
+        if title != _ca_tokens(table.get("title")):
+            problems.append(f"{annex['label']} table {n}: title differs from the source")
+        if footnotes != [_ca_tokens(f) for f in table.get("footnotes", [])]:
+            problems.append(f"{annex['label']} table {n}: footnotes differ from the source")
         served_header = [[_ca_tokens(c) for c in row] for row in table.get("header_rows", [])]
         served_body = [[_ca_tokens(c) for c in row] for row in table.get("rows", [])]
         for what, w, g in (("header rows", header, served_header), ("rows", body, served_body)):
@@ -1444,7 +1463,7 @@ def _ca_expected_status(element, pit):
     if (start and pit and start > pit) or element.get("in-force") == "no":
         return "not_in_force"
     texts = [c for c in element if c.tag == "Text"]
-    if texts and len(texts[0]) == 1 and texts[0][0].tag == "Repealed" and not (texts[0].text or "").strip():
+    if texts and is_repealed_text(texts[0]):
         return "repealed"
     return ""
 
@@ -1509,11 +1528,28 @@ def check_ca_document(root, data) -> list[str]:
             f"{len(body_definitions)} definition sites in the body but {len(data['definitions'])} glossary entries"
         )
 
+    repealed_sites = sum(
+        1 for d in body_definitions
+        if is_repealed_text(d if d.tag == "Text" else next((t for t in d if t.tag == "Text"), d))
+    )
+    served_repealed = sum(1 for d in data["definitions"] if d.get("status") == "repealed")
+    if repealed_sites != served_repealed or any(d.get("status", "") not in ("", "repealed") for d in data["definitions"]):
+        problems.append(f"{repealed_sites} repealed definition sites in the body but {served_repealed} glossary entries "
+                        f"marked repealed")
+
     expected = [_ca_expected_status(s, pit) for s in sections]
     served = [a.get("status", "") for a in data["articles"]]
     if expected != served[: len(expected)] or len(expected) != len(served):
         bad = [a["label"] for e, a in zip(expected, data["articles"]) if e != a.get("status", "")]
         problems.append(f"status differs from the source on {len(bad)} article(s): {bad[:3]}")
+
+    for article in data["articles"]:
+        stale = [p["id"] for p in article["paragraphs"]
+                 if not p.get("number") and p["id"].startswith(article["id"] + "-text")
+                 and p.get("status", "") != article.get("status", "")]
+        if stale:
+            problems.append(f"{article['label']}: lead paragraph(s) {stale[:2]} do not carry the section's status "
+                            f"{article.get('status')!r}")
 
     for section, article in zip(sections, data["articles"]):
         want, got = _ca_source_records(section), _ca_served_records(article)
@@ -1580,7 +1616,7 @@ def _ca_body_definitions(node, out):
             continue
         if child.tag == "Definition":
             out.append(child)
-        elif child.tag == "Text" and node.tag != "Definition" and _ca_has_term(child):
+        elif child.tag == "Text" and node.tag != "Definition" and inline_terms(child):
             following = children[n + 1] if n + 1 < len(children) else None
             termless = (
                 following is not None and following.tag == "Definition"

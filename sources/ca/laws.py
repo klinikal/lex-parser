@@ -18,8 +18,9 @@ and never a silent drop.
 import re
 import xml.etree.ElementTree as ET
 
-from common.schema import Amendment, Annex, Definition
-from sources.ca.schema import CaAnnexPart, CaArticle, CaParagraph, CaPoint
+from common.schema import Amendment, Annex
+from sources.ca.definitions import inline_terms, is_repealed_text
+from sources.ca.schema import CaAnnexPart, CaArticle, CaDefinition, CaParagraph, CaPoint
 
 LIMS = "{http://justice.gc.ca/lims}"
 
@@ -74,8 +75,9 @@ class Parser:
             node = self.parents.get(node)
         raise NotImplementedError(f"{why}: <{element.tag}> (nearest id {near or 'none'})")
 
-    def flat(self, element, allowed=INLINE):
-        """Whitespace-collapsed text of `element`; every nested tag must be a known inline one."""
+    def flat(self, element, allowed=INLINE, skip=()):
+        """Whitespace-collapsed text of `element`; every nested tag must be a known inline one.
+        A child tag in `skip` is left out (its tail stays)."""
         parts = []
 
         def walk(node, top):
@@ -84,7 +86,10 @@ class Parser:
             for child in node:
                 if child.tag not in allowed:
                     self.fail(child, f"unhandled inline element inside <{node.tag}>")
-                walk(child, False)
+                if child.tag not in skip:
+                    if child.tag == "Repealed" and parts and not parts[-1][-1:].isspace():
+                        parts.append(" ")  # "<DefinedTermEn>x</DefinedTermEn><Repealed>" must not glue
+                    walk(child, False)
                 if child.tail:
                     parts.append(child.tail)
 
@@ -92,18 +97,43 @@ class Parser:
         return _ws("".join(parts))
 
     def formula(self, element):
-        pieces = [t for t in element.itertext()]
+        """Formula text: the formula's own pieces (terms, connectors, Text) are separated by a space,
+        inline markup inside a piece (a cross-reference followed by a comma) is not."""
         for node in element.iter():
             if node is not element and node.tag not in FORMULA and node.tag not in INLINE and node.tag not in ("Text", "Label"):
                 self.fail(node, "unhandled element inside <FormulaGroup>")
+        pieces = []
+
+        def walk(node):
+            if all(c.tag in INLINE for c in node):
+                pieces.append("".join(node.itertext()))
+                return
+            pieces.append(node.text or "")
+            for child in node:
+                walk(child)
+                pieces.append(child.tail or "")
+
+        walk(element)
         return _ws(" ".join(pieces))
 
     def child(self, element, tag):
         return next((c for c in element if c.tag == tag), None)
 
-    def label(self, element):
+    def label(self, element, marker_ok=False):
+        """The element's label, without a footnote marker. Only a Section keeps its marker (`footnote`);
+        a marker anywhere else fails loudly rather than being dropped."""
         node = self.child(element, "Label")
-        return self.flat(node) if node is not None else ""
+        if node is None:
+            return ""
+        if node.find("FootnoteRef") is not None and not marker_ok:
+            self.fail(node.find("FootnoteRef"), "footnote marker inside a <Label> other than a section's")
+        return self.flat(node, skip=("FootnoteRef",))
+
+    def footnote_marker(self, element):
+        """(marker, idref) of a <FootnoteRef> inside the element's <Label>, else ("", "")."""
+        node = self.child(element, "Label")
+        ref = node.find("FootnoteRef") if node is not None else None
+        return (self.flat(ref), ref.get("idref") or "") if ref is not None else ("", "")
 
     @staticmethod
     def key(label):
@@ -130,7 +160,7 @@ class Parser:
         if element.get("in-force") == "no":
             return "not_in_force", ""
         texts = [c for c in element if c.tag == "Text"]
-        if texts and len(texts[0]) == 1 and texts[0][0].tag == "Repealed" and not (texts[0].text or "").strip():
+        if texts and is_repealed_text(texts[0]):
             return "repealed", ""
         return "", ""
 
@@ -149,7 +179,7 @@ class Parser:
 
     def site(self, text_element, node):
         """Remember a Body <Text> that defines a term inline (outside a <Definition> element)."""
-        if self.in_body and text_element.find(".//DefinedTermEn") is not None:
+        if self.in_body and inline_terms(text_element):
             self.sites.append((text_element, node))
 
     @staticmethod
@@ -180,19 +210,23 @@ class Parser:
         tag = element.tag
         lab = self.label(element)
         key = self.key(lab)
+        quoted = quoted or tag in ("SectionPiece", "AmendedText")
+        in_quote = "[quoted text]" in parent_label
         if tag == "Definition":
             term = self.defined_terms(element)
             key = ""
             lab_cite = f"{parent_label}, definition of “{term[0]}”" if term else f"{parent_label}, definition"
             base = f"{parent_id}-def-{slug(term[0])}" if term else f"{parent_id}-def"
         elif tag in ("SectionPiece", "AmendedText"):
-            lab_cite, base = f"{parent_label} [quoted text]", f"{parent_id}-quoted"
-            key = ""
+            # one marker per quoted block: a block nested in another is cited as its parent is
+            lab_cite = parent_label if in_quote else f"{parent_label} [quoted text]"
+            base, key = f"{parent_id}-quoted", ""
         elif tag in ("Section", "Subsection", "Item", "Provision") or tag in POINT_LEVELS:
             if not lab:
                 lab_cite, base = parent_label, f"{parent_id}-p"
             elif lab.startswith("("):
-                lab_cite = f"{parent_label}({key})"
+                # "section 54(1) [quoted text]" then ", (1.1)": the marker is not run into the number
+                lab_cite = f"{parent_label}, ({key})" if parent_label.endswith("[quoted text]") else f"{parent_label}({key})"
             else:
                 lab_cite = f"{parent_label}, {'section' if tag == 'Section' else 'item'} {lab}"
             if lab:
@@ -205,7 +239,7 @@ class Parser:
         status, since = self.status(element)
         node = CaPoint(
             id=self.uid(base), key=key, text="", label=lab_cite,
-            title=self.note_title(element) if tag != "Heading" else "", status=status,
+            title=self.note_title(element) if tag != "Heading" else "", status=status, quoted=quoted,
         )
         if tag == "Heading":
             node.text = self.heading_text(element)
@@ -298,13 +332,14 @@ class Parser:
         )
 
     def article(self, section, ordinal):
-        num = self.label(section)
+        num = self.label(section, marker_ok=True)
+        marker, marker_ref = self.footnote_marker(section)
         status, since = self.status(section)
         aid = self.uid(f"section-{slug(num)}")
         cite = f"section {num}"
         art = CaArticle(
             type="section", number=num, id=aid, title=self.note_title(section), label=cite,
-            ordinal=ordinal, in_force_from=since, status=status,
+            ordinal=ordinal, in_force_from=since, status=status, footnote_marker=marker, footnote_ref=marker_ref,
         )
         art.amendments = self.amendments(section)
         paras = art.paragraphs
@@ -312,7 +347,7 @@ class Parser:
 
         def new_lead():
             p = CaParagraph(id=self.uid(f"{aid}-text"), number="", text="", label=cite, ordinal=len(paras) + 1)
-            p.status = ""
+            p.status = status  # the lead of a repealed / not-in-force section is as repealed / not in force as it
             paras.append(p)
             return p
 
@@ -379,7 +414,7 @@ class Parser:
         cur = p
 
         def lead():
-            q = CaParagraph(id=self.uid(f"{p.id}-text"), number="", text="", label=p.label)
+            q = CaParagraph(id=self.uid(f"{p.id}-text"), number="", text="", label=p.label, status=p.status)
             paras.append(q)
             return q
 
@@ -430,7 +465,8 @@ class Parser:
         paras.append(para)
         if terms:
             text = _ws(f"{lead} {self.definition_text(para)}")
-            self.definitions.append(Definition(term=terms[0], aliases=terms[1:], text=text, citation_id=para.id))
+            self.definitions.append(CaDefinition(term=terms[0], aliases=terms[1:], text=text, citation_id=para.id,
+                                                 status=para.status if para.status == "repealed" else ""))
         return para
 
     # ---- body --------------------------------------------------------------
@@ -441,11 +477,12 @@ class Parser:
         for text_element, node in self.sites:
             if text_element in self.consumed:
                 continue
-            terms = self.defined_terms_in(text_element)
+            terms = inline_terms(text_element)
             para = node if hasattr(node, "points") else CaParagraph(
                 id=node.id, number="", text=node.text, points=node.sub_points, trailing_text=node.trailing_text)
             self.definitions.append(
-                Definition(term=terms[0], aliases=terms[1:], text=self.definition_text(para), citation_id=node.id)
+                CaDefinition(term=terms[0], aliases=terms[1:], text=self.definition_text(para), citation_id=node.id,
+                             status="repealed" if is_repealed_text(text_element) else "")
             )
 
     def parse_body(self):
@@ -562,16 +599,20 @@ class Parser:
 
     def table(self, group, part, cite, aid, counter):
         """One <TableGroup>: the flattened " | " row items (search/validate) and `part.tables`
-        (row/column structure, spans)."""
+        (row/column structure, spans). A <Caption> precedes the <table> it names and a <Footnote> follows
+        the one it annotates, both inside the same <TableGroup>: they belong to that table's record (and
+        are served from there once), never to the part's trailing_text or to a neighbouring table."""
+        pending_caption = ""
+        mine = []  # this group's tables
         for child in group:
             if child.tag == "table":
-                structured = {"id": self.uid(f"{aid}-table-{len(part.tables) + 1}"), "caption": "", "title": "",
-                              "footnotes": [], "header_rows": [], "rows": [], "spans": [],
+                structured = {"id": self.uid(f"{aid}-table-{len(part.tables) + 1}"), "caption": pending_caption,
+                              "title": "", "footnotes": [], "header_rows": [], "rows": [], "spans": [],
                               "header_row_ids": [], "row_ids": []}
+                pending_caption = ""
                 for sub in child:
                     if sub.tag == "title":
                         structured["title"] = self.flat(sub)
-                        part.trailing_text = _ws(f"{part.trailing_text} {structured['title']}")
                     elif sub.tag == "tgroup":
                         columns = [c.get("colname") for c in sub if c.tag == "colspec"]
                         for section in sub:
@@ -602,26 +643,17 @@ class Parser:
                     else:
                         self.fail(sub, "unhandled element inside <table>")
                 part.tables.append(structured)
+                mine.append(structured)
             elif child.tag == "Caption":
-                text = self.flat(child)
-                part.trailing_text = _ws(f"{part.trailing_text} {text}")
-                self.table_note(part, "caption", text)
+                pending_caption = _ws(f"{pending_caption} {self.flat(child)}")
             elif child.tag == "Footnote":
-                text = self.footnote(child)
-                part.trailing_text = _ws(f"{part.trailing_text} {text}")
-                self.table_note(part, "footnote", text)
+                if not mine:
+                    self.fail(child, "<Footnote> before any <table> in a <TableGroup>")
+                mine[-1]["footnotes"].append(self.footnote(child))
             else:
                 self.fail(child, "unhandled child of <TableGroup>")
-
-    @staticmethod
-    def table_note(part, kind, text):
-        """A Caption or Footnote sits beside its <table> in the <TableGroup>: attach it to the nearest table."""
-        if not part.tables:
-            return  # before any table of the group: stays in trailing_text only
-        if kind == "caption":
-            part.tables[-1]["caption"] = _ws(f"{part.tables[-1]['caption']} {text}")
-        else:
-            part.tables[-1]["footnotes"].append(text)
+        if pending_caption:
+            self.fail(group, "<Caption> with no <table> after it in a <TableGroup>")
 
     def span(self, entry, columns, kind, row, col):
         """The span record of an <entry> that spans columns (namest/nameend) or rows (morerows), else None."""

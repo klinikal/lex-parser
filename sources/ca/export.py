@@ -29,7 +29,9 @@ def to_json(xml_path) -> dict:
     root = load(xml_path)
     parsed = Parser(root).parse()
     articles, annexes = parsed["articles"], parsed["annexes"]
-    _recitals, articles, annexes = tag_usages([], articles, annexes, parsed["definitions"])
+    # A repealed definition stays in the glossary (with its status) but is not a term in force: it tags nothing.
+    in_force = [d for d in parsed["definitions"] if not d.status]
+    _recitals, articles, annexes = tag_usages([], articles, annexes, in_force)
 
     meta = parsed["metadata"]
     source = read_meta(xml_path)

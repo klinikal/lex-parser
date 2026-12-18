@@ -58,3 +58,93 @@ def test_matches_the_official_html(document):
         pytest.skip(f"no Justice Laws HTML cached for {data['document']['id']} (see sources/ca/verify_html.py)")
     report = verify_html.compare(data, cached.read_text(encoding="utf-8", errors="replace"))
     assert report["compared"] and not report["mismatches"], report["mismatches"][:5]
+
+
+def _nodes(data):
+    def walk(node):
+        yield node
+        for sub in node.get("sub_points", []) + node.get("points", []):
+            yield from walk(sub)
+
+    for article in data["articles"]:
+        yield article
+        for paragraph in article["paragraphs"]:
+            yield from walk(paragraph)
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            for item in part["items"]:
+                yield from walk(item)
+
+
+# QA findings (cross-references as definitions, repealed markers, caption shift, "*83", quoted text), per document.
+FALSE_SITES = {  # glossary entries that cited somebody else's definition ("... of the definition X in section 2")
+    "B-1.01": ["section-24-text", "section-157-3-a", "section-268-text-a", "section-371-2-c", "section-396-3",
+               "section-401.2-2.1", "section-487-4", "section-925-1", "section-522.23-text-h", "section-746-text-f"],
+}
+
+
+def test_glossary_holds_only_real_definition_sites(document):
+    _path, data = document
+    ids = {d["citation_id"] for d in data["definitions"]}
+    assert not ids & set(FALSE_SITES.get(data["document"]["id"], []))
+    for d in data["definitions"]:
+        assert d["status"] in ("", "repealed") and d["text"].strip()
+    if data["document"]["id"] == "B-1.01":
+        assert {"loan", "senior officer", "foreign bank"} <= {d["term"] for d in data["definitions"]}  # kept: real sites
+        assert len(data["definitions"]) == 320
+
+
+def test_repealed_definitions_and_leads_are_marked(document):
+    _path, data = document
+    by_id = {n["id"]: n for n in _nodes(data)}
+    for d in data["definitions"]:
+        # a repealed paragraph INSIDE a live definition (Bank Act 522.29(1) "affected foreign bank" (c)) leaves it live
+        assert d["status"] != "repealed" or "[Repealed" in d["text"], d["citation_id"]
+        assert (d["status"] == "repealed") == (by_id[d["citation_id"]]["status"] == "repealed"), d["citation_id"]
+        if d["status"] == "repealed":
+            assert " [Repealed" in d["text"] and "[Repealed" not in d["text"].replace(" [Repealed", "")  # a space, not "term[Repealed"
+    for article in data["articles"]:
+        if article["status"]:
+            assert all(p["status"] == article["status"] for p in article["paragraphs"]
+                       if not p["number"] and p["id"].startswith(article["id"] + "-text"))
+    ids = {d["citation_id"]: d for d in data["definitions"]}
+    expect = {"B-1.01": ["section-2-def-foreign-bank-subsidiary", "section-2-def-nafta-country-resident",
+                         "section-156.01-def-registrant", "section-265-1-def-distributing-bank",
+                         "section-265-1-def-insider", "section-283-1-def-exempt-offer"],
+              "P-24.501": ["section-2-1-def-commissioner"],
+              "SOR/2001-317": ["section-1-2-def-cash-dup2"]}.get(data["document"]["id"], [])
+    assert all(ids[i]["status"] == "repealed" for i in expect)
+
+
+def test_footnote_markers_stay_out_of_numbers(document):
+    _path, data = document
+    assert not [a["label"] for a in data["articles"] if "*" in a["number"] or "*" in a["label"]]
+    marked = {a["number"]: a for a in data["articles"] if a["footnote_marker"]}
+    expect = {"P-24.501": {"83", "99"}, "SOR/2023-229": {"55"}}.get(data["document"]["id"], set())
+    assert set(marked) == expect
+    for article in marked.values():
+        assert article["footnote_ref"] and article["trailing_text"].startswith(article["footnote_marker"])
+
+
+def test_each_table_caption_is_its_own_groups(document):
+    path, data = document
+    source = [g for g in load(path).iter("TableGroup")]
+    served = [t for a in data["annexes"] for p in a["parts"] for t in p["tables"]]
+    assert [t["caption"] for t in served] == [
+        " ".join(" ".join("".join(c.itertext()).split()) for c in g if c.tag == "Caption") for g in source]
+    if data["document"]["id"] == "SOR/2007-292":
+        assert [t["caption"] for t in served] == ["PART 1", "PART 2", "PART 3"]
+    if data["document"]["id"] == "SOR/2023-229":
+        assert [t["caption"] for t in served] == ["PART 1", "PART 2"]
+    if data["document"]["id"] == "B-1.01":
+        assert [t["caption"] for t in served if t["caption"]] == ["TABLE 1", "TABLE 2"]
+        assert not any("TABLE 1" in p["trailing_text"] for a in data["annexes"] for p in a["parts"])
+
+
+def test_quoted_text_is_untagged_and_labelled_once(document):
+    _path, data = document
+    for node in _nodes(data):
+        if node.get("quoted"):
+            assert not node["terms_used"]
+        if "label" in node and "[quoted text]" in node["label"]:
+            assert node["quoted"] and node["label"].count("[quoted text]") == 1 and "](" not in node["label"]

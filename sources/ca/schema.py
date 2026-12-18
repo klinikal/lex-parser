@@ -13,13 +13,14 @@ then holds).
 
 from dataclasses import dataclass, field
 
-from common.schema import Article, AnnexPart, Paragraph, Point
+from common.schema import Article, AnnexPart, Definition, Paragraph, Point
 
 
 @dataclass
 class CaPoint(Point):
     title: str = ""
     status: str = ""
+    quoted: bool = False  # inside quoted amending text (another instrument's words): never tagged with terms_used
 
 
 @dataclass
@@ -30,6 +31,18 @@ class CaParagraph(Paragraph):
 
 @dataclass
 class CaArticle(Article):
+    status: str = ""
+    # A <FootnoteRef> inside the section's <Label> ("*83"): `number` is "83"; the marker and the
+    # footnote it points to stay here, the footnote text is in `trailing_text`.
+    footnote_marker: str = ""
+    footnote_ref: str = ""
+
+
+@dataclass
+class CaDefinition(Definition):
+    """A glossary entry. `status` is "" or "repealed": a repealed definition keeps its term and its
+    "[Repealed, ...]" stub as text (it is not in force), and is not used to tag terms_used."""
+
     status: str = ""
 
 
