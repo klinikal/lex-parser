@@ -35,6 +35,9 @@ ALIASES = {
     "criminal justice (money laundering and terrorist financing) (amendment) act 2021": ("act", "2021", "3"),
     "european union (payment services) regulations 2018": ("si", "2018", "6"),
     "european communities (electronic money) regulations 2011": ("si", "2011", "183"),
+    "european union (markets in crypto-assets) regulations 2024": ("si", "2024", "607"),
+    "european union (markets in financial instruments) regulations 2017": ("si", "2017", "375"),
+    "central bank (individual accountability framework) act 2023": ("act", "2023", "5"),
 }
 
 # Short titles that also name another jurisdiction's law. A bare title still resolves here (the

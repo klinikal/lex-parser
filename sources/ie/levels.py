@@ -28,7 +28,8 @@ from dataclasses import dataclass, field
 from common.schema import Amendment, Paragraph, Point
 from sources.ie.text import CLOSE_QUOTE, OPEN_QUOTE, quote_depth
 
-MARKER_RE = re.compile(r"^\(\s*([0-9]+[A-Z]{0,3}|[a-z]{1,4}|[A-Z]{1,4})\s*\)\s*")
+# a roman numeral may run past four letters: (xviii), (xxxviii)
+MARKER_RE = re.compile(r"^\(\s*([0-9]+[A-Z]{0,3}|[a-z]{1,4}|[A-Z]{1,4}|[ivxlcdm]{5,8}|[IVXLCDM]{5,8})\s*\)\s*")
 
 # "I." / "II." printed without brackets (some S.I.s number a sub-list this way).
 DOT_MARKER_RE = re.compile(r"^([IVXLCDM]{1,6})\.\s+(?=\S)")
@@ -45,7 +46,7 @@ _FOLLOWING_RE = re.compile(
 )
 
 # A line that is only the connective between two list items ("...;" / "and" / "(b) ...").
-CONNECTOR_RE = re.compile(r"^(?:and|or)\s*[,;.]?$", re.IGNORECASE)
+CONNECTOR_RE = re.compile(r"^[,;]?\s*(?:and|or)\s*[,;.]?$", re.IGNORECASE)
 
 # What a repealed provision's empty shell reads as: the LRC's own printed placeholder.
 OMITTED = "[\u2026]"
@@ -144,6 +145,8 @@ def _follows(kind: str, prev_key: str, key: str) -> bool:
     if kind in ("alpha", "Alpha"):
         if len(key) == 1 and b[0] == a[0] + 1:
             return True
+        if prev_key.lower() == "z" and key.lower() == "aa":  # (z) is followed by (aa), (ab) ...
+            return True
         return b[0] == a[0] and b[1] > a[1]
     return (b[0] == a[0] + 1 and b[1] == "") or (b[0] == a[0] and b[1] > a[1])
 
@@ -192,6 +195,9 @@ def classify_quotes(items: list[Item]) -> list[bool]:
         starts = text.startswith(OPEN_QUOTE)
         after = quote_depth(text)
         intro = prev_struct.rstrip().endswith(_INTRO_END) and bool(_INTRO_RE.search(prev_struct))
+        # "(a) by inserting the following after the definition of "deposit broker";" (a semicolon
+        # where the instrument means a colon, S.I. 375/2017 regulation 142)
+        intro = intro or (prev_struct.rstrip().endswith(";") and bool(_FOLLOWING_RE.search(prev_struct)))
         if starts and (after > 0 or intro) and not (not intro and _DEF_RE.match(text)):
             flags.append(True)
             depth = max(after, 0)

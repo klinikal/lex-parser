@@ -251,6 +251,10 @@ class Walker:
         ident = element.get("id") or ""
         label_line, title = heading_parts(element.find("title"), rf"{kind}\s+\S+")
         number = re.sub(rf"(?i)^{kind}\s+", "", label_line) or re.sub(rf"(?i)^{kind.upper()}", "", ident)
+        if not ident and number:
+            # eISB's enacted XML for newer Acts (Act 5/2023) carries no ids at all: derive them the way
+            # the LRC's own ids read ("PART3", "PART3-CHAP1")
+            ident = f"{parent}-CHAP{number}" if kind == "chapter" and parent else f"{kind.upper()}{number}"
         entry = {"type": kind, "id": ident, "number": number, "title": title, "parent": parent, "sections": []}
         self.structure.append(entry)
         for child in element:

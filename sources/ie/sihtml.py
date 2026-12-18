@@ -246,7 +246,31 @@ def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
             repairs.append({"block": block.index, "rule": "hyphen_space", "was": m.group(0), "now": f"{m.group(1)}-{m.group(2)}"})
             return f"{m.group(1)}-{m.group(2)}"
 
-        text = _ORDINAL_RE.sub(ordinal, block.text)
+        def marker_case(text, block=block):
+            """"(i)" printed where the PDF has "(I)" (S.I. 10/2023, regulations 8 and 78): the HTML
+            lost the capital of a roman marker, which changes the nesting if left alone."""
+            m = re.match(r"\((?:[ivxlcdm]+|[IVXLCDM]+)\)\s+", text)
+            if not m:
+                return text
+            swapped = m.group(0).swapcase()
+            follow = re.sub(r"\s+", " ", text[m.end():m.end() + 30])
+            if follow and f"{swapped.strip()} {follow}" in pdf and f"{m.group(0).strip()} {follow}" not in pdf:
+                repairs.append({"block": block.index, "rule": "marker_case", "was": m.group(0).strip(), "now": swapped.strip()})
+                return swapped + text[m.end():]
+            return text
+
+        def stray_gt(text, block=block):
+            """A ">" glued to the end of a word ("PART 4>", S.I. 375/2017) that the PDF does not print."""
+            def drop(m):
+                context = re.sub(r"\s+", " ", text[max(0, m.start() - 8):m.start()])
+                if f"{context}>" in pdf:
+                    return m.group(0)
+                repairs.append({"block": block.index, "rule": "stray_gt", "was": text[max(0, m.start() - 12):m.end()], "now": context})
+                return ""
+            return re.sub(r"(?<=\w)>(?=\s|$)", drop, text)
+
+        text = marker_case(stray_gt(block.text))
+        text = _ORDINAL_RE.sub(ordinal, text)
         text = _LOST_LETTER_RE.sub(lost, text)
         text = _HYPHEN_SPACE_RE.sub(hyphen_space, text)
         text = _MARKER_GLUE_RE.sub(marker_glue, text)
@@ -254,10 +278,65 @@ def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
     return repairs
 
 
+def restore_missing_headings(blocks: list[Block], pdf_text: str | None) -> list[dict]:
+    """Put back a regulation heading the HTML left out ("Sanctions for contraventions" above
+    regulation 119 of S.I. 375/2017) when the publisher's own contents list names it AND the PDF
+    prints it directly above the regulation's number. The heading is inserted as an italic block
+    (blocks are renumbered); returns what was inserted, in block order."""
+    if not pdf_text:
+        return []
+    making_at = next(
+        (b.index for b in blocks if b.depth == 1 and len(b.text) > 60 and _MAKING_RE.search(b.text) and b.fn_def is None), None
+    )
+    if making_at is None:
+        return []
+    listed = {}
+    for b in blocks[:making_at]:
+        m = _CONTENTS_ENTRY_RE.match(b.text)
+        if m and (b.indent or b.align != "center" or b.depth == 2) and len(m.group(2)) > 3:
+            listed.setdefault(m.group(1), tidy(m.group(2)))
+    pdf = re.sub(r"[^a-z0-9]", "", re.sub(r"\s+", " ", pdf_text).lower())
+    inserts = []
+    # only the regulations proper, found the way the walker finds them: the next number in turn, outside
+    # an amending quotation, before the first schedule (a schedule numbers its own paragraphs 1, 2, 3)
+    end = next((b.index for b in blocks[making_at + 1:] if b.depth == 1 and b.align == "center" and _SCHEDULE_RE.match(b.text)), len(blocks))
+    scan = [b for b in blocks[making_at + 1:end] if not (b.align == "center" and b.depth == 1)]
+    flags = dict(zip((b.index for b in scan), classify_quotes(
+        [Item(text=b.text, indent=b.margin + (0.5 if b.indent else 0.0)) for b in scan]
+    )))
+    prev_reg = None
+    for pos in range(making_at + 1, end):
+        b = blocks[pos]
+        m = _REG_RE.match(b.text) if b.kind == "p" and b.depth == 1 else None
+        if not m or not _follows(prev_reg, int(m.group(1)), m.group(2)) or (flags.get(b.index) and _is_quote_start(b.text)):
+            continue
+        prev_reg = (int(m.group(1)), m.group(2))
+        number = f"{m.group(1)}{m.group(2)}"
+        if number not in listed:
+            continue
+        title = listed[number]
+        prev = next((x for x in reversed(blocks[making_at + 1:pos]) if x.text), None)
+        if prev is None or (prev.italic and prev.align != "center") or squash(prev.text) == squash(title):
+            continue  # the heading is there
+        if re.sub(r"[^a-z0-9]", "", f"{title}{number}".lower()) in pdf:
+            inserts.append((pos, title, number))
+    for pos, title, number in reversed(inserts):
+        block = Block()
+        block.kind, block.depth, block.align, block.italic, block.text = "p", 1, "justify", True, title
+        blocks.insert(pos, block)
+    for n, b in enumerate(blocks):
+        b.index = n
+    return [
+        {"block": pos + shift, "rule": "missing_heading", "was": "", "now": title, "regulation": number}
+        for shift, (pos, title, number) in enumerate(inserts)
+    ]
+
+
 def read_blocks(html: str, pdf_text: str | None = None):
     """(blocks, repairs): the instrument's blocks with the PDF-evidenced repairs applied."""
     blocks = extract_blocks(html)
-    return blocks, repair_blocks(blocks, pdf_text)
+    repairs = repair_blocks(blocks, pdf_text)
+    return blocks, repairs + restore_missing_headings(blocks, pdf_text)
 
 
 def pdf_text_for(path, pdf_text=None):
@@ -277,14 +356,23 @@ def pdf_text_for(path, pdf_text=None):
 _MAKING_RE = re.compile(r"in exercise of the powers?|hereby makes?|makes? the following|make the following", re.I)
 _NOTICE_RE = re.compile(r"^Notice of the making|Iris Oifigi", re.I)
 _TITLE_LINE_RE = re.compile(r"^S\.I\. No\. \d+ of \d{4}$", re.I)
-_PART_RE = re.compile(r"^part\s+(\d+[A-Z]{0,3})$", re.I)
+_PART_RE = re.compile(r"^part\s+(\d+[A-Z]{0,3}|[IVXL]+)$", re.I)
 _CHAPTER_RE = re.compile(r"^chapter\s+(\d+[A-Z]{0,3})$", re.I)
-_SCHEDULE_RE = re.compile(r"^schedule(?:\s+(\d+[A-Z]{0,3}))?$", re.I)
-_REG_RE = re.compile(r"^(\d+)([A-Z]{0,3})\.\s*(?=\S)")
+# "SCHEDULE", "Schedule 2", and the unnumbered "Schedule - Reporting Requirements" (title after a dash)
+_SCHEDULE_RE = re.compile(r"^schedule(?:\s+(\d+[A-Z]{0,3}))?(?:\s*[\u2013\u2014-]\s*(\S.*))?$", re.I)
+_STRICT_SCHEDULE_RE = re.compile(r"^schedule\s+\d+[A-Z]{0,3}$", re.I)
+# a part of a schedule: "PART 2", or "Schedule, Part 2" where the schedule is unnumbered
+_SCHED_PART_RE = re.compile(r"^(?:schedule,\s*)?(part\s+(?:\d+[A-Z]{0,3}|[IVXL]+))$", re.I)
+# "12. (1) ..."; some printed instruments drop the full stop ("76 (1) An investment firm ...", S.I.
+# 10/2023, in the PDF as well), which is accepted only before a first subsection and only as the next
+# number in turn (see _follows) and is listed in parse_notes.gaps
+_REG_RE = re.compile(r"^(\d+)([A-Z]{0,3})(?:\.\s*|\s+(?=\(1\)))(?=\S)")
 _SIGNED_RE = re.compile(r"^(?:GIVEN under|Signed (?:for and )?on behalf of|I,? .{3,80} (?:Minister|Governor).{0,40}hereby)", re.I)
 _EXPLANATORY_RE = re.compile(r"^EXPLANATORY (NOTE|MEMORANDUM)", re.I)
 _REF_LINE_RE = re.compile(r"^Regulations?\s+\d", re.I)
-_CONTENTS_ENTRY_RE = re.compile(r"^(\d+[A-Z]{0,3})\.?\s*(?:\|\s*)?(\S.*)$")
+# a capital that is followed by a lower-case letter belongs to the title ("13Annual review": the
+# publisher dropped the space), not to the number ("13A")
+_CONTENTS_ENTRY_RE = re.compile(r"^(\d+(?:[A-Z]{1,3}(?![a-z]))?)\.?\s*(?:\|\s*)?(\S.*)$")
 
 
 class Unit:
@@ -415,7 +503,9 @@ def _read_contents(blocks):
             entries.append({"type": "schedule", "number": (sched.group(1) or "").upper(), "title": ""})
         elif _CONTENTS_ENTRY_RE.match(t) and (b.indent or b.align != "center" or b.depth == 2):
             m = _CONTENTS_ENTRY_RE.match(t)
-            entries.append({"type": "regulation", "number": m.group(1), "title": tidy(m.group(2))})
+            # numbered lines after a schedule heading are that schedule's paragraphs, not regulations
+            in_schedule = any(e["type"] == "schedule" for e in entries)
+            entries.append({"type": "schedule_item" if in_schedule else "regulation", "number": m.group(1), "title": tidy(m.group(2))})
         elif entries and entries[-1]["type"] != "regulation" and not entries[-1]["title"]:
             entries[-1]["title"] = t
         elif entries and entries[-1]["type"] == "schedule" and entries[-1]["title"]:
@@ -459,6 +549,14 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
             _claim(articles, annexes, state, b)
             continue
         centred = b.align == "center" and b.depth == 1
+        # a schedule heading is not always centred: S.I. 147/2024 prints "Schedule 1" justified and its
+        # parts as bold "Part 1" lines. Exactly "Schedule <number>" (or, inside a schedule, a bold "Part <n>")
+        # alone on a line, outside any quotation, is a heading wherever it is aligned.
+        plain_heading = (
+            not centred and b.kind == "p" and b.depth == 1 and not b.italic and not flags.get(b.index)
+            and (_STRICT_SCHEDULE_RE.match(t) or (state["mode"] == "schedule" and b.bold and _SCHED_PART_RE.match(t)))
+        )
+        centred = centred or bool(plain_heading)
         if state["mode"] == "body" and centred:
             part, chapter, sched = _PART_RE.match(t), _CHAPTER_RE.match(t), _SCHEDULE_RE.match(t)
             if part or chapter:
@@ -478,7 +576,8 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
                 continue
             if sched:
                 number = (sched.group(1) or "").upper()
-                annex = {"id": f"SCHED{number}", "number": number, "title": [], "blocks": [b.index], "parts": [], "label": f"Schedule {number}".strip()}
+                annex = {"id": f"SCHED{number}", "number": number, "title": [sched.group(2)] if sched.group(2) else [],
+                         "blocks": [b.index], "parts": [], "label": f"Schedule {number}".strip()}
                 annexes.append(annex)
                 state.update(mode="schedule", annex=annex, annex_part=None, article=None)
                 open_heading = annex
@@ -491,6 +590,17 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
         if state["mode"] == "schedule":
             _schedule_block(state, annexes, b, centred, next_text(pos))
             continue
+        if (
+            state["mode"] == "body" and open_heading is not None and "sections" in open_heading
+            and not open_heading["title"] and b.kind == "p" and b.italic and not centred and not _REG_RE.match(t)
+        ):
+            # a Part's or Chapter's title printed italic and un-centred (S.I. 375/2017 Part 11 Chapter 2):
+            # it is followed by the italic heading of the first regulation
+            nxt = next_text(pos)
+            if nxt is not None and nxt.kind == "p" and nxt.italic and nxt.align != "center":
+                open_heading["title"] = tidy(t)
+                open_heading["blocks"].append(b.index)
+                continue
         close_heading()
         following = next_text(pos)
         if (
@@ -512,6 +622,8 @@ def _parse_body(out: Parsed, body: list[Block], blocks):
             quoted = flags.get(b.index) and not _follows(prev_reg, number, suffix)
             if _follows(prev_reg, number, suffix) and not (flags.get(b.index) and _is_quote_start(t)):
                 prev_reg = (number, suffix)
+                if "." not in m.group(0):
+                    out.gaps.append(f"Regulation {number}{suffix}: printed without a full stop after its number")
                 title_blocks = pending_title
                 pending_title = []
                 article = {"number": f"{number}{suffix}", "title": " ".join(x.text for x in title_blocks),
@@ -586,24 +698,26 @@ def _claim(articles, annexes, state, block):
 def _schedule_block(state, annexes, b, centred, following=None):
     annex = state["annex"]
     t = b.text
-    part = _PART_RE.match(t) if centred else None
+    part = _SCHED_PART_RE.match(t) if centred else None
     sched = _SCHEDULE_RE.match(t) if centred else None
     if not sched:
         annex["blocks"].append(b.index)
     if sched:
         number = (sched.group(1) or "").upper()
-        annex = {"id": f"SCHED{number}", "number": number, "title": [], "blocks": [b.index], "parts": [], "label": f"Schedule {number}".strip()}
+        annex = {"id": f"SCHED{number}", "number": number, "title": [sched.group(2)] if sched.group(2) else [],
+                 "blocks": [b.index], "parts": [], "label": f"Schedule {number}".strip()}
         annexes.append(annex)
         state.update(annex=annex, annex_part=None)
         return
     if part:
         refs = state.pop("pending_refs", [])
-        state["annex_part"] = {"title": [t], "label": part.group(0), "items": [], "open": True, "refs": refs}
+        state["annex_part"] = {"title": [t], "label": part.group(1), "items": [], "open": True, "refs": refs,
+                                "bold": b.bold and b.align != "center"}
         annex["parts"].append(state["annex_part"])
         return
     if (
         b.kind == "p" and not centred and _REF_LINE_RE.match(t) and following is not None
-        and following.align == "center" and following.depth == 1 and _PART_RE.match(following.text)
+        and following.align == "center" and following.depth == 1 and _SCHED_PART_RE.match(following.text)
     ):
         # "Regulation 80" printed above "PART 2": the reference that opens the NEXT part.
         state.setdefault("pending_refs", []).append(t)
@@ -615,6 +729,9 @@ def _schedule_block(state, annexes, b, centred, following=None):
         return
     if current is not None and current.get("open") and centred and not b.bold and not _REF_LINE_RE.match(t) and b.kind == "p":
         current["title"].append(t)
+        return
+    if current is not None and current.get("open") and current.get("bold") and b.bold and b.kind == "p" and not schedule_key(t):
+        current["title"].append(t)  # the bold title lines under a bold "Part 2"
         return
     annex["started"] = True
     if current is None:

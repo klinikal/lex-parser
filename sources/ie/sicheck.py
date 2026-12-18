@@ -39,6 +39,7 @@ _PAGE_MARK_RE = re.compile(r"^(?:\d+\s*\[\d+\]|\[\d+\]\s*\d+)$")
 _SERIES_RE = re.compile(r"^(?:STATUTORY INSTRUMENTS\.?|S\.I\. No\. \d+ of \d{4}|[\u2014_\-\u2013]{4,})$")
 _NOTICE_RE = re.compile(r"^Notice of the making|Iris Oifigi", re.I)
 _IMPRINT_RE = re.compile(r"PUBLISHED BY THE STATIONERY OFFICE")
+_IMPRINT_START_RE = re.compile(r"^(?:BAILE .THA CLIATH|ARNA FHOILSI|DUBLIN|PUBLISHED BY THE STATIONERY OFFICE)\b")
 _UNUSED_LIMIT = 0.01
 
 
@@ -266,9 +267,12 @@ def _pdf_body(pdf_text: str, title: str) -> str:
     that happens to read "S.I. No. 6 of 2018" is kept; the imprint page is dropped."""
     lines = []
     for page in pdf_text.split("\f"):
-        if _IMPRINT_RE.search(page):
-            continue
         page_lines = [ln.strip() for ln in page.splitlines() if ln.strip()]
+        if _IMPRINT_RE.search(page):
+            # the imprint (Irish then English "published by ...") closes the last page, which can
+            # also carry the end of the instrument or its explanatory note: cut there, keep the rest
+            cut = next((n for n, ln in enumerate(page_lines) if _IMPRINT_START_RE.match(ln)), len(page_lines))
+            page_lines = page_lines[:cut]
         i = 0
         while i < len(page_lines):
             ln = page_lines[i]
@@ -358,6 +362,17 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
         notes.append(f"note: {block.text[:50]!r} differs from the PDF at {diffs[:3]!r}")
         return head
 
+    def first_free(pattern, start):
+        """The first match at or after `start` that no earlier unit has already claimed: a schedule
+        repeats identical rows ("PR1 | Responsibility for ...") in each of its parts, and each
+        PDF occurrence belongs to exactly one of them."""
+        compiled, pos = re.compile(pattern), start
+        while True:
+            found = compiled.search(body, pos)
+            if found is None or not any(used[found.start():found.end()]):
+                return found
+            pos = found.start() + 1
+
     def block_by_block(unit, ids, start):
         """A run whose blocks the PDF prints in another order (a reference line above its
         heading) or a table whose cells it interleaves: each block is found on its own, a table
@@ -368,9 +383,11 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
             block = blocks[i]
             if _is_furniture(block, title) or not plain(block.text) or plain(block.text) in fn_plain:
                 continue
-            found = re.compile(_block_pattern(block, title)).search(body, start)
-            if found is None and block.kind != "row":
-                found = re.compile(_block_pattern(block, title)).search(body)
+            pattern = _block_pattern(block, title)
+            if block.kind == "row":
+                found = first_free(pattern, start)  # identical rows each take their own occurrence
+            else:
+                found = re.compile(pattern).search(body, start) or re.compile(pattern).search(body)
             if found is not None:
                 mark(found)
                 end = max(end, found.end())

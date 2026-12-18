@@ -62,6 +62,7 @@ def test_resolve_refuses_what_it_cannot_serve(reference):
 def test_aliases_resolve_to_their_numbers():
     assert {resolve(name).id for name in ALIASES} == {
         "act/2010/6", "act/2018/7", "act/2013/26", "act/2021/3", "si/2018/6", "si/2011/183",
+        "si/2024/607", "si/2017/375", "act/2023/5",
     }
 
 

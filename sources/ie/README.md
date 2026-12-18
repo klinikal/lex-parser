@@ -16,6 +16,12 @@ Validated instruments (first wave, financial services and anti-money-laundering)
 | European Communities (Electronic Money) Regulations 2011 (S.I. No. 183 of 2011) | eISB HTML + PDF, as made | `si/2011/183` |
 | Central Bank Reform Act 2010 (Section 17A) (Standards for Business) Regulations 2025 (S.I. No. 80 of 2025) | eISB HTML + PDF, as made | `si/2025/80` |
 | Central Bank (Supervision and Enforcement) Act 2013 (Section 48) (Consumer Protection) Regulations 2025 (S.I. No. 81 of 2025) | eISB HTML + PDF, as made | `si/2025/81` |
+| European Union (Markets in Crypto-Assets) Regulations 2024 (S.I. No. 607 of 2024) | eISB HTML + PDF, as made | `si/2024/607` |
+| Central Bank (Supervision and Enforcement) Act 2013 (Section 48(1)) (Senior Executive Accountability Regime) Regulations 2024 (S.I. No. 147 of 2024) | eISB HTML + PDF, as made | `si/2024/147` |
+| European Union (Markets in Financial Instruments) Regulations 2017 (S.I. No. 375 of 2017) | eISB HTML + PDF, as made | `si/2017/375` |
+| Central Bank (Supervision and Enforcement) Act 2013 (Section 48(1)) Minimum Competency Regulations 2017 (S.I. No. 391 of 2017) | eISB HTML + PDF, as made | `si/2017/391` |
+| Central Bank (Supervision and Enforcement) Act 2013 (Section 48(1)) (Investment Firms) Regulations 2023 (S.I. No. 10 of 2023) | eISB HTML + PDF, as made | `si/2023/10` |
+| Central Bank (Individual Accountability Framework) Act 2023 (No. 5 of 2023) | eISB enacted XML (no revision exists; the XML carries no ids, they are derived) | `act/2023/5` |
 
 > **Citing provisions.** Read the `label` field: `section 25(1)(a)` for an Act, `Regulation 5(1)(a)`
 > for a statutory instrument, `Schedule 2, paragraph 3` for a schedule item. The class names
@@ -130,6 +136,16 @@ Statutory instruments (HTML):
   regulation 419(2) quotes "unregulated activities" and the glossary rightly lacks it). A list that
   merely mentions "inserting the appropriate information" is not an amendment: the intro must name the
   amending verb before "the following".
+- **Source typos repaired from the PDF** (all listed in `parse_notes.source_repairs`, re-derived by the gate): a
+  roman marker whose capital the HTML lost (`(i)` for `(I)`, 10/2023), a stray `>` on a heading (`PART 4>`,
+  375/2017), and a regulation heading the HTML omits but the contents list and the PDF both print above the
+  regulation's number (`missing_heading`, 375/2017 regulation 119, inserted as an italic block). A regulation
+  printed without its full stop (`76 (1) An investment firm`, in the PDF too) is accepted before a first
+  subsection when it is the next number in turn, and is listed in `gaps`.
+- Schedule headings need not be centred (`Schedule 1` justified, bold `Part 1` lines, S.I. 147/2024), an
+  unnumbered `Schedule - Title` / `Schedule, Part 1` is read (10/2023), roman Part numerals (`PART I`) and
+  letter markers `(aa)`..`(ab)` after `(z)` and numerals past four letters (`(xviii)`) are read, and a
+  `, and` line joins the item above it.
 - Some S.I.s number a sub-list with unbracketed `I.`, `II.`; some lines are unnumbered first paragraphs
   (`gaps` lists "Regulation 167: (2) with no (1) before it", a source quirk, not a parse failure).
 
@@ -155,7 +171,9 @@ capitalised "Th"/"St" at a word start is optional, ordinal suffixes are optional
 "25st March" where the PDF has "25th"), and accented letters are ignored ("vis--vis" in the HTML).
 A block that differs from the PDF by a few characters is accepted and recorded under
 `parse_notes.pdf_differences` (S.I. 6/2018 regulation 142: the HTML says "S.I. No. 6 of 2018", the PDF
-still says "XX of 2018"). A table row whose cells the PDF interleaves is matched by its letters.
+still says "XX of 2018"). A table row whose cells the PDF interleaves is matched by its letters, and identical rows repeated in
+several parts of a schedule each claim their own occurrence in the PDF. The imprint on the last page is cut
+off at its first line, so an explanatory note sharing that page is still checked.
 
 What a clean run does not prove: that a sub-paragraph boundary is in the right place when the words are
 unchanged (the checks see words in order, not nesting); that an error present in both renderings of an

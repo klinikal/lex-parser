@@ -24,6 +24,13 @@ SOURCES = {
     "si-2011-183": "si-2011-183.made.html",
     "si-2025-80": "si-2025-80.made.html",
     "si-2025-81": "si-2025-81.made.html",
+    # financial regulation: crypto-assets, investment firms and Central Bank conduct regulations
+    "si-2024-607": "si-2024-607.made.html",
+    "si-2024-147": "si-2024-147.made.html",
+    "si-2017-375": "si-2017-375.made.html",
+    "si-2017-391": "si-2017-391.made.html",
+    "si-2023-10": "si-2023-10.made.html",
+    "act-2023-5": "act-2023-5.enacted.xml",
 }
 
 

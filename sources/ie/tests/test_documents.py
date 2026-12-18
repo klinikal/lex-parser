@@ -25,6 +25,12 @@ DOCUMENTS = {
     "si-2011-183.made.html": (82, 1),
     "si-2025-80.made.html": (14, 0),
     "si-2025-81.made.html": (420, 9),
+    "si-2024-607.made.html": (23, 0),
+    "si-2024-147.made.html": (12, 3),
+    "si-2017-375.made.html": (148, 5),
+    "si-2017-391.made.html": (17, 1),
+    "si-2023-10.made.html": (107, 1),
+    "act-2023-5.enacted.xml": (98, 0),
 }
 
 

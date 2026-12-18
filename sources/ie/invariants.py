@@ -211,7 +211,7 @@ def _strings(node):
             yield from _strings(value)
 
 
-_CONNECTOR_RE = re.compile(r"^(?:and|or)\s*[,;.]?$", re.IGNORECASE)
+_CONNECTOR_RE = re.compile(r"^[,;]?\s*(?:and|or)\s*[,;.]?$", re.IGNORECASE)
 
 
 def check_shape(data) -> list[str]:
@@ -263,11 +263,35 @@ def _toc_refs(root) -> list[str]:
     return refs
 
 
+def source_sect_id(sect) -> str | None:
+    """A section's id as the source gives it: the id attribute, else (eISB's enacted XML for newer
+    Acts has none) "SEC" and the printed number of its <number> element."""
+    if sect.get("id"):
+        return sect.get("id")
+    number = sect.find("number")
+    raw = re.sub(r"\s+", "", "".join(number.itertext())).rstrip(".") if number is not None else ""
+    return f"SEC{raw}" if raw else None
+
+
+def source_container_id(el, parent_id="") -> str | None:
+    """A part's or chapter's id as the source gives it, else derived from the printed heading
+    ("PART 2" -> PART2, a chapter inside it PART2-CHAP1), like the LRC's own ids."""
+    if el.get("id"):
+        return el.get("id")
+    title = el.find("title")
+    first = " ".join("".join(title.find("p").itertext()).split()) if title is not None and title.find("p") is not None else ""
+    m = re.match(rf"(?i){el.tag}\s+(\S+)$", first)
+    if not m:
+        return None
+    number = m.group(1).upper()
+    return f"{parent_id}-CHAP{number}" if el.tag == "chapter" and parent_id else f"{el.tag.upper()}{number}"
+
+
 def check_act(root, data) -> list[str]:
     problems = []
     sects = list(root.iter("sect"))
     articles = data["articles"]
-    source_ids = [s.get("id") for s in sects]
+    source_ids = [source_sect_id(s) for s in sects]
     out_ids = [a["id"] for a in articles]
 
     if out_ids != source_ids:
@@ -288,7 +312,7 @@ def check_act(root, data) -> list[str]:
 
     by_id = {a["id"]: a for a in articles}
     for sect in sects:
-        article = by_id.get(sect.get("id"))
+        article = by_id.get(source_sect_id(sect))
         if article is None:
             continue
         label = article["label"]
@@ -324,11 +348,14 @@ def check_act(root, data) -> list[str]:
 def _check_structure(root, data) -> list[str]:
     problems = []
     source = []
+    parents = {child: parent for parent in root.find("body").iter() for child in parent}
     for kind in ("part", "chapter"):
         for el in root.find("body").iter(kind):
             title = el.find("title")
             paras = title.findall("p") if title is not None else []
-            source.append((el.get("id"), [w for p in paras for w in _words(p)] or (_words(title) if title is not None else [])))
+            up = parents.get(el)
+            parent_id = source_container_id(up) if up is not None and up.tag == "part" else ""
+            source.append((source_container_id(el, parent_id or ""), [w for p in paras for w in _words(p)] or (_words(title) if title is not None else [])))
     out = {e["id"]: e for e in data["structure"] if e["id"]}
     for ident, words in source:
         entry = out.get(ident)
