@@ -108,7 +108,7 @@ def test_fixed_citations_of_the_wft():
     assert arts["artikel-3:267d@2019-01-01"]["type"] == "vervallen" and arts["artikel-3:267d@2019-01-01"]["ceases"] == "2019-01-01"
     assert arts["artikel-3:267d"]["label"] == "artikel 3:267d" and "artikel 3:267d (vervallen per 2019-01-01)" in labels
     assert not any("-dup" in i for i in arts)
-    assert "bijlage 2, divisie, divisie 1" in labels
+    assert "bijlage 2, divisie 1" in labels and not any("divisie, divisie" in label for label in labels)
 
 
 def test_fixed_citations_of_the_besluiten_and_regeling():

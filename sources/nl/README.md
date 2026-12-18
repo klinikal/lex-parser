@@ -68,7 +68,7 @@ artikel's own attributes (`bron="Stb.2026-219"`, `effect`, `inwerking`). `meta-d
 | li, nested | `NlPoint(key="b")`, `sub_points` | letters `…, onderdeel b`; numbers `…, onder 1°` (also at the top level); deeper levels `onder`; dashes `gedachtestreepje n` (counted per list) |
 | article with no lid | one unnumbered `Paragraph` per `al`, a `lijst` attaches to the preceding one | `artikel 1:1` (the only `al`), `artikel 1, tweede alinea` (several), `artikel 1:1, onder "aanbieden"` (a definition) |
 | hoofdstuk, afdeling, § | `structure` outline (ids of articles) and served heading units | `Hoofdstuk 3.2` (selects everything beneath it) |
-| bijlage / divisie | `NlAnnex` / `AnnexPart`; every block an ordered `Point` | `bijlage A, divisie 2.1`, `bijlage 2, divisie, divisie 1, tweede alinea`; a single unnumbered bijlage is `bijlage` (number `""`) |
+| bijlage / divisie | `NlAnnex` / `AnnexPart`; every block an ordered `Point` | `bijlage A, divisie 2.1`, `bijlage 2, divisie 1, tweede alinea` (an unnumbered outer divisie is not repeated); a single unnumbered bijlage is `bijlage` (number `""`) |
 | vervallen / nogniet | `Article.type` `vervallen` / `nog_niet_in_werking`; `ceases` = the date the repeal took effect (BWB `inwerking`), `in_force_from` = when a not-yet-in-force one starts; units carry `status` and the date | |
 | kop titel / subtitel | `title` and `subtitle` kept apart (`NlArticle`, `NlAnnex`, structure nodes); served as one unit, `title\nsubtitle` | |
 | table | `NlPoint(type="table")` | `artikel 7, tabel 1` (the caption's own number when it prints `Tabel 1.`, else counted) |

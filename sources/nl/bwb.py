@@ -458,7 +458,7 @@ class Walker:
             part.items.append(point)
             return point
 
-        def walk(container, part, part_label):
+        def walk(container, part, part_label, base):
             # one set of counters per container: prose after a nested divisie continues its numbering
             cs = {"scope": part_label, "blocks": 0, "tables": 0, "opened": False, "counts": {}}
             bare = sum(1 for c in container if c.tag == "divisie" and not norm(c.findtext("kop/nr")) and not self.derived_number(c))
@@ -496,16 +496,18 @@ class Walker:
                     dnr = (norm(dkop.findtext("nr")) if dkop is not None else "") or self.derived_number(child)
                     if not dnr:
                         seen_bare += 1
-                    dlabel = f"{part_label}, divisie {dnr}" if dnr else (
+                    # a divisie without a number is not a level a citation names: the numbered ones
+                    # inside it hang from `base` ("bijlage 2, divisie 1"), only its own text is "…, divisie"
+                    dlabel = f"{base}, divisie {dnr}" if dnr else (
                         f"{part_label}, divisie" if bare == 1 else f"{part_label}, divisie (positie {seen_bare})")
                     subtitle = self.subheading(dkop)
                     sub = new_part(self.heading(dkop) + (f"\n{subtitle}" if subtitle else ""), dlabel)
-                    walk(child, sub, dlabel)
+                    walk(child, sub, dlabel, dlabel if dnr else base)
                     part = new_part(None, part_label)  # prose after a nested divisie continues the parent
                 else:
                     self.refuse(child, container)
 
-        walk(el, new_part(None, label), label)
+        walk(el, new_part(None, label), label, label)
         parts = [p for p in parts if p.items or p.title]
         title, subtitle = self.heading(kop), self.subheading(kop)
         self.annex_label = ""
