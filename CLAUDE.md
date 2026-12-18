@@ -1,6 +1,6 @@
 # lex-parser
 
-Converts EU legislation (EUR-Lex, ELI HTML schema), UK legislation (legislation.gov.uk, CLML XML), Swedish law, FCA Handbook content and regulator guidance (PDF) into a shared structured JSON schema at article/paragraph/sub-point (or regulation/section) granularity, behind one gateway. EU validation targets: MiCA, DORA, GDPR, PSD2 and the MiCA secondary legislation. UK validation targets: the Payment Services Regulations 2017, Electronic Money Regulations 2011 and Money Laundering Regulations 2017.
+Converts EU legislation (EUR-Lex, ELI HTML schema), UK legislation (legislation.gov.uk, CLML XML), Swedish law, Dutch law (BWB toestand XML), FCA Handbook content and regulator guidance (PDF) into a shared structured JSON schema at article/paragraph/sub-point (or regulation/section) granularity, behind one gateway. EU validation targets: MiCA, DORA, GDPR, PSD2 and the MiCA secondary legislation. UK validation targets: the Payment Services Regulations 2017, Electronic Money Regulations 2011 and Money Laundering Regulations 2017.
 
 **Stack:** Python 3.14, venv at `.venv` (pip is externally-managed via Homebrew — always use the venv, never `pip install` globally). Deps pinned in `requirements.txt`: `beautifulsoup4` (HTML parsing, `html.parser` builtin backend — no lxml needed), `pypdf` (PDF ground-truth text extraction — `pdfminer.six` silently drops body text from EUR-Lex's print-PDFs, so it is not used), `pytest`.
 
@@ -59,7 +59,7 @@ Converts EU legislation (EUR-Lex, ELI HTML schema), UK legislation (legislation.
 
 **Defined terms.** Each EU regulation's own glossary is extracted and tagged wherever used (`sources/eu/definitions.py` + `common/tagging.py`). A generic use of a defined word can be tagged; this is an accepted, documented limitation. A missing Definitions article (normal for secondary legislation, which inherits definitions from its parent regulation) is a legitimate zero-definitions case, not an error. `Paragraph` and `Point` carry a `trailing_text` field for closing text that follows a point-list table, so it is not glued onto the lead.
 
-**`output/` is regenerable working data, not a source of truth.** Every file under `output/` is a cached parse of the corresponding source document, never hand-edited, and stale the moment the parser code that produced it changes. `scripts/regen_eu_outputs.py`, `scripts/regen_uk_outputs.py` and `scripts/regen_se_outputs.py` unconditionally rewrite every EU, UK and Swedish output file respectively; run the matching one after any change to `common/` or that source. Stale outputs drift unnoticed and produce wrong conclusions when read, so treat any claim about output content as unverified until it has been regenerated and re-checked, not read off disk.
+**`output/` is regenerable working data, not a source of truth.** Every file under `output/` is a cached parse of the corresponding source document, never hand-edited, and stale the moment the parser code that produced it changes. `scripts/regen_eu_outputs.py`, `scripts/regen_uk_outputs.py` and `scripts/regen_se_outputs.py` (and `regen_nl_outputs.py` for Dutch) unconditionally rewrite every EU, UK and Swedish output file respectively; run the matching one after any change to `common/` or that source. Stale outputs drift unnoticed and produce wrong conclusions when read, so treat any claim about output content as unverified until it has been regenerated and re-checked, not read off disk.
 
 ## UK legislation (`sources/uk/`, see `sources/uk/README.md`)
 
@@ -151,6 +151,18 @@ The one source that publishes **no** machine-readable structure: Swedish statute
 
 Full detail, including the mirror commands and the spot-check results: `sources/se/README.md`.
 
+## Netherlands (`sources/nl/`, see `sources/nl/README.md`)
+
+Dutch national legislation from the Basis Wettenbestand (BWB, wetten.overheid.nl), **in Dutch**, handled like Sweden on language (`document.language` is `"nl"`, nothing translated, no `define`) and like UK on parsing (structured XML walker, mechanical invariant as the gate). Entry point `scripts/ingest_nl_cli.py <BWBR0020368 | Wft | URL> [--date YYYY-MM-DD]`; `scripts/regen_nl_outputs.py` re-parses the cached XML. Fetching needs no browser: the SRU service (`zoekservice.overheid.nl`) names the toestand, `repository.officiele-overheidspublicaties.nl` serves it.
+
+- **Versions.** A toestand is keyed by geldigheidsdatum + zichtdatum; we always send zichtdatum = today, geldigheidsdatum = today or `--date` (stored as `<BWBR>@<date>`). `document.toestand` records which toestand was served (validity and zicht periods, id, URL). A date BWB holds no toestand for is `not_found`, never today's text.
+- **Citing.** Read `label`: `artikel 3:17a, tweede lid, onderdeel b`. Numbers are strings (`3:17a`, `2:3.0b`). Ids use `/`.
+- **`status` on a unit must be read before quoting.** `vervallen` articles are kept as "Vervallen" stubs; `nog_niet_in_werking` articles are in the consolidation but not yet in force (`in_force_from`).
+- **Definitions are not extracted.** Terms are italic `nadruk` text with no definition marker, so a glossary would be guessed; `define` is omitted, definitions are served as ordinary units.
+- **Verification.** `common/invariants.py::check_nl_document` compares the ordered word sequence of each source region (intitulé, aanhef, body, bijlagen, footnotes, closing) with what the gateway adapter serves, plus ordered numbering, counts and unique ids; it runs on every ingest and regen. Unknown elements raise `NotImplementedError` naming the tag and nearest `bwb-ng-variabel-deel`. Not proved: that a list sits under the same lid as in the source when the word order is unchanged; BWB's own consolidation.
+- **Known limits.** Tables flattened (`" | "`); graphics counted not served; footnotes served as separate units with an inline `[noot N]` marker; only article-level amendment provenance. "Bpr" is claimed for the Besluit prudentiële regels Wft although BWB also uses it for the Binnenvaartpolitiereglement.
+- **Tests.** Default run: `sources/nl/tests/test_nl.py` (one verbatim Wft slice, in memory). `-m documents`: `test_nl_documents.py` over every cached instrument. Skill: `.claude/skills/nl-legislation-parser-loop/SKILL.md`.
+
 ## The gateway (`gateway/`)
 
 `gateway/` is the front door for every source in this repo — the
@@ -166,7 +178,7 @@ response envelope (`status`/`source`/`provisions`/`document`/`result`/
 with side effects.
 
 **The adapter protocol.** Each source in `gateway/adapters/` (`eu.py`,
-`uk.py`, `fca.py`, `se.py`, `guidance.py`) exposes the same small surface: `NAME`,
+`uk.py`, `fca.py`, `se.py`, `nl.py`, `guidance.py`) exposes the same small surface: `NAME`,
 `CAPABILITIES` (a frozenset of which verbs it answers), `documents()`,
 `resolve(ref)`, `document(document_id)`, `provisions(document_id)`,
 `ingest(ref, force=False)`, plus `definitions(document_id)` for
@@ -177,7 +189,7 @@ protocol, not a formal `ABC` — nothing enforces the shape beyond the
 registry importing and calling it directly.
 
 **The registry (`gateway/registry.py`) is deliberately a hand-written
-dict** (`eu`, `uk`, `fca`, `se`, `guidance`), not a plugin protocol —
+dict** (`eu`, `uk`, `fca`, `se`, `guidance`, `nl`), not a plugin protocol —
 no entry-point discovery or dynamic import.
 
 **Guidance** (`gateway/adapters/guidance.py`) reads cached EBA, ESMA, FCA and JMLSG guidance
