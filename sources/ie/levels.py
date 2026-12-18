@@ -38,12 +38,26 @@ _INTRO_RE = re.compile(r"\b(insert\w*|substitut\w*|adding|added|replac\w*)\b", r
 _INTRO_END = (":", "\u2014", "\u2013", "-")
 # An introduction whose quotation carries no quote marks, only a deeper indent
 # (the LRC and eISB print an amending Act's inserted subsections this way).
-_FOLLOWING_RE = re.compile(r"\bthe following\b", re.IGNORECASE)
+# The amending verb comes BEFORE "the following" ("substituted by the following:"). "contain the
+# following texts, inserting the appropriate information ..." is an ordinary list, not an amendment.
+_FOLLOWING_RE = re.compile(
+    r"\b(?:insert\w*|substitut\w*|adding|added|replac\w*)\b[^:]{0,200}?\bthe following\b", re.IGNORECASE
+)
+
+# A line that is only the connective between two list items ("...;" / "and" / "(b) ...").
+CONNECTOR_RE = re.compile(r"^(?:and|or)\s*[,;.]?$", re.IGNORECASE)
+
+# What a repealed provision's empty shell reads as: the LRC's own printed placeholder.
+OMITTED = "[\u2026]"
 
 _DEF_RE = re.compile(
     "^\u201c[^\u201d]+\u201d(?:\\s*(?:,|and|or)\\s*\u201c[^\u201d]+\u201d)*\\s+"
     r"(?:means|includes?|has|have|shall|is|are|does|in relation)\b"
 )
+
+# A line opening with a quote mark starts a defined term, not a continuation (the LRC prints some
+# of its own additions with straight quotes).
+_QUOTE_STARTS = ("\u201c", "\"", "\u2018")
 
 _ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
@@ -207,6 +221,8 @@ class Builder:
         self._stack: list[_Entry] = []
         self._used: set[str] = set()
         self._counter: dict[str, int] = {}
+        self._unnumbered = 0
+        self._tail = None  # (node, field) where the last words of the source were put
 
     # --- ids -------------------------------------------------------------
     def _unique(self, base: str) -> str:
@@ -224,13 +240,18 @@ class Builder:
 
     # --- node creation ---------------------------------------------------
     def _new_paragraph(self, key: str, text: str, amendments) -> _Entry:
-        node_id = self._unique(f"{self.article_id}-{key}" if key else self.article_id)
+        if key:
+            node_id = self._unique(f"{self.article_id}-{key}")
+        else:
+            self._unnumbered += 1  # never the article's own id: every id in a document is unique
+            node_id = self._unique(f"{self.article_id}-p{self._unnumbered}")
         label = f"{self.article_label}({key})" if key else self.article_label
         para = Paragraph(
             id=node_id, number=key, text=text, label=label,
             amendments=list(amendments), ordinal=len(self.paragraphs) + 1,
         )
         self.paragraphs.append(para)
+        self._tail = (para, "text")
         return _Entry("num" if key else "base", 1, key, para, node_id, label)
 
     def _children(self, node):
@@ -245,7 +266,12 @@ class Builder:
             label = parent.label
         point = Point(id=node_id, key=key, text=text, label=label, amendments=list(amendments))
         self._children(parent.node).append(point)
+        self._tail = (point, "text")
         return _Entry("", 0, key, point, node_id, label)
+
+    @staticmethod
+    def _attach_amendments_to(node, amendments):
+        node.amendments.extend(amendments)
 
     def _attach_amendments(self, amendments):
         if not amendments:
@@ -327,9 +353,22 @@ class Builder:
                 if dotted and self._try_dotted(item, dotted):
                     continue
             if marker is None:
-                self._feed_plain(item)
+                if not item.plain and self._tail is not None and CONNECTOR_RE.match(text):
+                    self._append_tail(text)  # "...;" "and" "(b) ...": the word belongs to the item it follows
+                else:
+                    self._feed_plain(item)
             else:
                 self._feed_marker(item, marker)
+
+    def _append_tail(self, text: str):
+        node, field_name = self._tail
+        setattr(node, field_name, f"{getattr(node, field_name)} {text}".strip())
+
+    def _close_with(self, node, text: str):
+        """Closing words after a list ("... shall so notify the Bank") are the trailing_text of
+        the node whose list they close, never a point of their own."""
+        node.trailing_text = f"{node.trailing_text} {text}".strip()
+        self._tail = (node, "trailing_text")
 
     def _try_dotted(self, item: Item, dotted) -> bool:
         key = dotted.group(1)
@@ -368,12 +407,21 @@ class Builder:
         if closing:
             parent_index = len(self._stack) - 2
             parent = self._stack[parent_index]
-            new = self._new_point(parent, "", text, item.amendments)
             if text.rstrip().endswith((":", "\u2014", "\u2013", "-")):
                 # "require that individual to-" resumes the sentence and opens a list of its own.
+                new = self._new_point(parent, "", text, item.amendments)
                 del self._stack[parent_index + 1:]
                 new.kind, new.depth = "", parent.depth + 0.5
                 self._stack.append(new)
+            else:
+                self._close_with(parent.node, text)
+                self._attach_amendments_to(parent.node, item.amendments)
+            return
+        if deeper and text[:1] not in _QUOTE_STARTS and not _DEF_RE.match(text):
+            # A new sentence after a list that nothing leads into: it closes the whole paragraph.
+            del self._stack[1:]
+            self._close_with(base.node, text)
+            self._attach_amendments_to(base.node, item.amendments)
             return
         parent = base if (deeper and not text[:1].islower()) else self._stack[-1]
         if deeper:
@@ -414,8 +462,103 @@ class Builder:
             self._feed_marker(Item(text, indent=item.indent), again)
 
 
+def _mark_omitted(node):
+    """A provision the source prints as "(1) [...]" (repealed, the text gone) is an empty shell
+    with an amendment note. Say so, in the LRC's own words, instead of serving an empty text."""
+    children = node.points if isinstance(node, Paragraph) else node.sub_points
+    for child in children:
+        _mark_omitted(child)
+    if not node.text.strip() and not children and not node.trailing_text.strip() and node.amendments:
+        node.text = OMITTED
+
+
 def build(article_id: str, article_label: str, items: list[Item]):
     """(paragraphs, article_amendments, warnings, gaps) for one provision."""
     builder = Builder(article_id, article_label)
     builder.feed(items)
+    for paragraph in builder.paragraphs:
+        _mark_omitted(paragraph)
     return builder.paragraphs, builder.article_amendments, builder.warnings, builder.gaps
+
+
+# --------------------------------------------------------------------------- schedule items
+
+SCHEDULE_MARKER_RE = re.compile(r"^(?:([0-9]+[A-Z]{0,3})\.\s+|\(([0-9]+[A-Z]{0,3}|[a-z]{1,4}|[A-Z]{1,4})\)\s*)")
+_SCHEDULE_DEPTH = {"dot": 1, "text": 0, "num": 2, "alpha": 2, "roman": 3, "Alpha": 4, "Roman": 5}
+
+
+def schedule_key(text: str) -> str:
+    """The printed marker a flat schedule line opens with ("3." or "(a)"), without its punctuation."""
+    m = SCHEDULE_MARKER_RE.match(text)
+    return (m.group(1) or m.group(2)) if m else ""
+
+
+def nest_schedule_items(points: list, id_prefix: str, label: str, counter: list) -> list:
+    """Turn a schedule part's flat lines into a tree.
+
+    A schedule prints "3. Execution of payment transactions ..." and then "(a)", "(b)", "(c)" as
+    separate lines. Those are the sub-paragraphs of 3: they are nested under it (label "Schedule,
+    paragraph 3(a)") rather than served as siblings that all read "paragraph a". A "(a)" has a
+    parent only where one can be named: a numbered paragraph, or a line ending in a colon
+    ("[Include the following information:"); otherwise it stays where it is. The printed marker is
+    taken out of the text and kept as the key. A line that opens with an opening quote after a line
+    ending in a colon is the text that line introduces ("At the end, insert the following:"), and
+    stays with it. Top-level ids run `<prefix>-i<n>` on the shared `counter`; children take their
+    parent's id plus their key.
+    """
+    top: list = []
+    stack: list = []  # [(kind, key, point)]
+    last = None
+    newest = None  # the point created last, at any depth
+    quotes = 0
+    for point in points:
+        if newest is not None and not point.key and CONNECTOR_RE.match(point.text):
+            newest.text = f"{newest.text} {point.text}".strip()  # "or" between two alternatives
+            continue
+        m = SCHEDULE_MARKER_RE.match(point.text) if point.key else None
+        if m:
+            point.text = point.text[m.end():].strip()
+        kinds = ["dot"] if (m and m.group(1)) else (kinds_of(point.key) if m else [])
+        parent, kind = None, None
+        if kinds and kinds != ["dot"]:
+            for index in range(len(stack) - 1, -1, -1):
+                entry = stack[index]
+                hit = next((k for k in kinds if entry[0] == k and _follows(k, entry[1], point.key)), None)
+                if hit:
+                    parent, kind = (stack[index - 1][2] if index else None), hit
+                    del stack[index:]
+                    break
+            else:
+                for k in kinds:
+                    if not stack or not _is_first(k, point.key) or _SCHEDULE_DEPTH[k] <= _SCHEDULE_DEPTH[stack[-1][0]]:
+                        continue
+                    lead = stack[-1]
+                    if lead[0] == "dot" or lead[2].text.rstrip().endswith(":") or lead[2].sub_points:
+                        parent, kind = lead[2], k
+                        break
+        if kind is None and kinds:
+            kind = kinds[0]
+            stack.clear()
+        if parent is None and last is not None and not kinds and point.text.startswith(OPEN_QUOTE) \
+                and last.text.rstrip().endswith(":"):
+            quotes += 1
+            point.id = f"{last.id}-q{quotes}"
+            last.sub_points.append(point)
+            newest = point
+            continue
+        if parent is None:
+            counter[0] += 1
+            point.id = f"{id_prefix}-i{counter[0]}"
+            point.label = f"{label}, paragraph {point.key}" if point.key else label
+            top.append(point)
+            newest = point
+            quotes = 0
+            last = point
+            stack = [(kind or "text", point.key, point)]
+        else:
+            point.id = f"{parent.id}-{point.key}"
+            point.label = f"{parent.label}({point.key})" if parent.key else f"{label}, paragraph ({point.key})"
+            parent.sub_points.append(point)
+            newest = point
+            stack.append((kind, point.key, point))
+    return top

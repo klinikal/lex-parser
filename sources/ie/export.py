@@ -9,6 +9,7 @@ from pathlib import Path
 from common.tagging import tag_usages
 from sources.ie import xmlact
 from sources.ie.definitions import extract_definitions
+from sources.ie.text import STRAY_GT_RE
 
 LICENCE = (
     "Oireachtas (Open Data) PSI Licence, which incorporates the Creative Commons Attribution 4.0 "
@@ -62,6 +63,24 @@ def act_metadata(root, name, path) -> dict:
     }
 
 
+def _act_notes(root, walker) -> dict:
+    notes = {"warnings": walker.warnings, "gaps": walker.gaps}
+    disagreements = walker.changes.disagreements
+    if disagreements:
+        # Advisory: the LRC's marker type and its own f-note disagree; the note's verb is used.
+        notes["amendment_type_disagreements"] = {
+            "count": len(disagreements),
+            "rule": "type follows the f-note's leading verb; the change marker's type is the fallback",
+            "ids": {i: {"marker": m, "note": n} for i, (m, n) in sorted(disagreements.items())},
+        }
+    stray = sum(
+        len(STRAY_GT_RE.findall(t)) for el in root.iter() for t in (el.text, el.tail) if t
+    )
+    if stray:
+        notes["source_artefacts"] = {"stray_gt_removed": stray}
+    return notes
+
+
 def act_to_json(path) -> dict:
     path = Path(path)
     name = source_name(path)
@@ -79,18 +98,19 @@ def act_to_json(path) -> dict:
         "explanatory_notes": [],
         "structure": walker.structure,
         "footnotes": walker.footnotes,
-        "parse_notes": {"warnings": walker.warnings, "gaps": walker.gaps},
+        "parse_notes": _act_notes(root, walker),
     }
 
 
-def to_json(path) -> dict:
-    """Dispatch on the cached file's kind."""
+def to_json(path, pdf_text=None) -> dict:
+    """Dispatch on the cached file's kind. `pdf_text` is an S.I.'s PDF text, where it is not the
+    .pdf beside the HTML."""
     name = source_name(path)
     if name["ext"] == "xml":
         return act_to_json(path)
     from sources.ie.sihtml import si_to_json
 
-    return si_to_json(path)
+    return si_to_json(path, pdf_text)
 
 
 if __name__ == "__main__":

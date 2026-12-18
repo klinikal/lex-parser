@@ -40,7 +40,7 @@ def enacted():
 
 @pytest.fixture(scope="session")
 def si():
-    return to_json(SI)
+    return to_json(SI, pdf_text=SI_PDF_TEXT)
 
 
 @pytest.fixture

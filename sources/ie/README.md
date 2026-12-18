@@ -86,7 +86,20 @@ Acts (XML):
   (commencement and editorial notes) are not captured.
 - Inserted sections print the title before the number; some inserted sections have no number
   element (the id suffix is used). Enacted XML numbers read `1.`; its contents list has no links.
-- Schedules are served as one `Annex` of flat items (tables become `" | "`-separated rows, as for the UK).
+- Schedules are served as one `Annex` (tables become `" | "`-separated rows, as for the UK). A schedule
+  line "3. Execution ..." followed by "(a)", "(b)" is paragraph 3 with sub-items `paragraph 3(a)`,
+  `3(b)` (the printed marker is the `key`, not repeated in the text); a "(a)" is nested only under a
+  numbered paragraph or a line ending in a colon.
+- **An amendment's type is the f-note's leading verb**, not the change marker's: the LRC types a marker
+  "subs" on text its own note calls "Inserted". `Inserted` is an addition, `Substituted` a substitution,
+  `Deleted`/`Repealed` a repeal; "Substituted Deleted (...)" is read by its first verb; the marker's type
+  is only the fallback for a note with no verb. Disagreements are an advisory count in
+  `parse_notes.amendment_type_disagreements` (the gate recomputes it from the XML).
+- **Stray ">" in the enacted XML** ("means the >Criminal Justice ... Act 2010"): eISB lost the start of a
+  cross-reference and left the ">" behind. It is removed from the text and counted in
+  `parse_notes.source_artefacts.stray_gt_removed`.
+- A repealed provision whose text the LRC prints as "[...]" is served with the text `[…]` (and its repeal
+  amendment), never as an empty node.
 
 Statutory instruments (HTML):
 
@@ -98,18 +111,39 @@ Statutory instruments (HTML):
 - A signature block and then an EXPLANATORY NOTE end the law; the note is kept apart (`explanatory_notes`)
   and not served. Footnote definitions sit at the end of the document and are attached to the
   unit that references them.
+- **The HTML has typos the PDF does not** ("25st March", "vis--vis" for "vis-à-vis" (the HTML has no
+  entity for the "à"), "anti- corruption", "0.5,where", "(i)the name"). Each is repaired from the eISB PDF
+  and only where the PDF shows the corrected form (`sihtml.repair_blocks`); every repair is listed in
+  `parse_notes.source_repairs` and the gate re-derives the same list. Bullet glyphs follow the HTML
+  (`•`), not the PDF's `✓` / `➢`.
+- A reference line printed above a PART heading ("Regulation 80") is the first line of the part it opens
+  (id `SCHED-r<n>`), not the last item of the part above. One printed above the SCHEDULE heading
+  ("Regulations 79 to 81") is named furniture: kept in `parse_notes.furniture` and its own tiling unit,
+  not served as text of the regulation above it.
+- Closing words after a list ("..., the Bank may refuse") are the `trailing_text` of the node whose list
+  they close; a bare "and"/"or" line between two items is appended to the item it follows. An unnumbered
+  lead paragraph has the id `<article>-p<n>`, never the article's own id. What stays an unkeyed point:
+  defined terms and the lead of a further list.
+- **Quoted amending text never feeds the glossary.** A definition inside "... is substituted by the
+  following: "(5) In this Regulation, "unregulated activities" means ..."" defines a term of the OTHER
+  instrument, so it is kept whole as a `-q<n>` point and is not a definition of this one (S.I. 81/2025
+  regulation 419(2) quotes "unregulated activities" and the glossary rightly lacks it). A list that
+  merely mentions "inserting the appropriate information" is not an amendment: the intro must name the
+  amending verb before "the following".
 - Some S.I.s number a sub-list with unbracketed `I.`, `II.`; some lines are unnumbered first paragraphs
   (`gaps` lists "Regulation 167: (2) with no (1) before it", a source quirk, not a parse failure).
 
 ## The gate (`check_ie_document`)
 
 Run on every document `ingest` and `regen` write (the JSON is written either way; a failing gate returns
-`incomplete`). Mechanical, not LLM QA.
+`incomplete`). Every document, Act or S.I., must also pass `check_shape`: every id unique (a lead paragraph never
+reuses its article's id), no unit that is only "and"/"or", no node with neither text nor children, no
+stray ">", no ordinal with the wrong suffix. Mechanical, not LLM QA.
 
 Acts, against the XML: the section ids equal the output ids in order; the contents list names each
 section once; the ordered words of every section, schedule item, title and footnote equal the source
 subtree's (an independent extractor, excluding annotations and change markers); every change id has a
-non-empty note; section and subsection numbers run in turn; ids are unique; the builder raised no warnings.
+non-empty note and the type its note's verb names, with the disagreements counted; no stray ">" ; section and subsection numbers run in turn; ids are unique; the builder raised no warnings.
 
 S.I.s, against the HTML and the PDF: every text block of the instrument lands in exactly one output
 unit (`parse_notes.tiling`), the units run in source order, and each unit's words (marker keys

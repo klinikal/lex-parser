@@ -23,6 +23,29 @@ def tidy(text: str) -> str:
     return _SPACE_AFTER_OPEN_RE.sub(r"\1", text)
 
 
+# eISB's enacted XML has lost the start of a cross-reference in places and left its ">" behind:
+# "means the >Criminal Justice ... Act 2010", "(>S.I. No. 578 of 2019)". No law prints it.
+STRAY_GT_RE = re.compile(r"(?:(?<=[\s(\[\u201c\u2018])|^)>(?=[^\s>])")
+
+
+def strip_stray_gt(text: str) -> str:
+    return STRAY_GT_RE.sub("", text)
+
+
+ORDINAL_RE = re.compile(r"\b(\d+)(st|nd|rd|th)\b")
+
+
+def ordinal_suffix(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        return "th"
+    return {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
+def wrong_ordinals(text: str) -> list[str]:
+    """Ordinals such as "25st" or "2th" in `text`."""
+    return [m.group(0) for m in ORDINAL_RE.finditer(text) if m.group(2) != ordinal_suffix(int(m.group(1)))]
+
+
 def tokens(text: str) -> list[str]:
     """Lower-cased alphanumeric words. Punctuation, quotes and spacing are not
     compared: the sources disagree on them (curly or straight quotes, "-" or

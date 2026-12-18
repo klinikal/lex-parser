@@ -25,8 +25,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from sources.ie.invariants import _check_sequence, _diff, _ids, _node_words, _order_key
-from sources.ie.sihtml import extract_blocks
+from sources.ie.invariants import _check_sequence, _diff, _node_words, _order_key, check_shape
+from sources.ie.sihtml import _REF_LINE_RE, pdf_text_for, read_blocks
 from sources.ie.text import squash as _squash
 from sources.ie.text import tokens
 
@@ -51,7 +51,7 @@ def _unit_words(unit, data) -> list[str] | None:
         return tokens(data.get("closing", ""))
     if kind == "explanatory_notes":
         return [w for line in data.get("explanatory_notes", []) for w in tokens(line)]
-    if kind == "contents":
+    if kind in ("contents", "furniture"):
         return None
     for article in data["articles"]:
         if article["id"] == kind:
@@ -63,10 +63,15 @@ def _unit_words(unit, data) -> list[str] | None:
         if annex["id"] == kind:
             words = tokens(annex["label"]) + tokens(annex.get("title") or "")
             for part in annex["parts"]:
+                # a reference line ("Regulation 80") prints above the PART heading it opens
+                refs = [i for i in part["items"] if re.search(r"-r\d+$", i["id"])]
+                for item in refs:
+                    words += _node_words(item)
                 if part.get("title"):
                     words += tokens(part["title"])
                 for item in part["items"]:
-                    words += _node_words(item, with_key=False)
+                    if item not in refs:
+                        words += _node_words(item)
             return words
     for entry in data["structure"]:
         if entry["id"] == kind:
@@ -101,6 +106,7 @@ def _check_tiling(blocks, data) -> list[str]:
         + [a["id"] for a in data["annexes"]]
         + [s["id"] for s in data["structure"]]
         + (["explanatory_notes"] if data.get("explanatory_notes") else [])
+        + (["furniture"] if data["parse_notes"].get("furniture") else [])
     )
     if len(ids) != len(set(ids)):
         problems.append("tiling: a unit is tiled more than once")
@@ -115,6 +121,15 @@ def _check_tiling(blocks, data) -> list[str]:
         order = [start[i] for i in unit_ids if i in start]
         if order != sorted(order):
             problems.append(f"tiling: {name} are not served in the order they are printed")
+
+    furniture = data["parse_notes"].get("furniture") or []
+    for entry in furniture:
+        if entry.get("class") != "schedule_reference_line" or not _REF_LINE_RE.match(entry.get("text", "")):
+            problems.append(f"furniture: block {entry.get('block')} is not a recognised furniture line: {entry.get('text', '')[:50]!r}")
+        elif blocks[entry["block"]].text != entry["text"]:
+            problems.append(f"furniture: block {entry['block']} does not hold the recorded text")
+    if [f["block"] for f in furniture] != next((t["blocks"] for t in tiles if t["unit"] == "furniture"), []):
+        problems.append("furniture: the recorded furniture blocks are not the furniture tile")
 
     for tile in tiles:
         expected = _unit_words(tile, data)
@@ -166,9 +181,6 @@ def _check_outline(data) -> list[str]:
         problems += [f"{article['label']}: {p}" for p in _check_sequence("paragraphs", keys, repealed_ok=explained)]
     for message in data["parse_notes"].get("warnings", []):
         problems.append(f"walker warning: {message}")
-    ids = _ids(data)
-    if len(ids) != len(set(ids)):
-        problems.append("ids: duplicate provision ids")
     article_ids = {a["id"] for a in data["articles"]}
     for entry in data["structure"]:
         for ref in entry.get("sections", []):
@@ -315,7 +327,7 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
             used[i] = True
 
     front = [t for t in tiles if t["unit"] in ("preliminary", "contents", "closing", "explanatory_notes")]
-    run = sorted((t for t in tiles if t not in front and t["blocks"]), key=lambda t: t["blocks"][0])
+    run = sorted((t for t in tiles if t not in front and t["unit"] != "furniture" and t["blocks"]), key=lambda t: t["blocks"][0])
     reported = 0
 
     def report(message):
@@ -429,14 +441,11 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
 def check_si(path, data, pdf_text=None, notes=None) -> list[str]:
     path = Path(path)
     html = path.read_text(encoding="utf-8", errors="replace")
-    blocks = extract_blocks(html)
-    problems = _check_tiling(blocks, data) + _check_outline(data) + _footnote_checks(blocks, data)
-    if pdf_text is None:
-        pdf = path.with_suffix(".pdf")
-        if pdf.exists():
-            from common.pdf_text import get_pdf_text
-
-            pdf_text = get_pdf_text(pdf)
+    pdf_text = pdf_text_for(path, pdf_text)
+    blocks, repairs = read_blocks(html, pdf_text)
+    problems = _check_tiling(blocks, data) + _check_outline(data) + _footnote_checks(blocks, data) + check_shape(data)
+    if repairs != data["parse_notes"].get("source_repairs", []):
+        problems.append("repairs: the source repairs recorded in parse_notes are not the ones the PDF evidences")
     if pdf_text:
         problems += _check_pdf(blocks, data, pdf_text, notes if notes is not None else [])
     else:

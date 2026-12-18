@@ -19,6 +19,7 @@ SOURCES = {
     "act-2018-7": "act-2018-7.revised.xml",
     "act-2013-26": "act-2013-26.revised.xml",
     "act-2021-3": "act-2021-3.enacted.xml",
+    "act-2010-6@enacted": "act-2010-6.enacted.xml",
     "si-2018-6": "si-2018-6.made.html",
     "si-2011-183": "si-2011-183.made.html",
     "si-2025-80": "si-2025-80.made.html",
