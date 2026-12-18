@@ -2489,12 +2489,14 @@ def _nl_words(el, out, where):
     written independently of sources/nl/bwb.py. meta-data, numbering tags and
     graphics are dropped, a footnote leaves a marker, and every element that is
     not inline text starts and ends a word (so "G."+"Zalm" are two words but
-    "artikel 3:9"+"," stay one)."""
+    "artikel 3:9"+"," stay one). That boundary is the sentinel "\\x00", not a space:
+    a punctuation mark that directly follows it belongs to the word before it
+    (`</organisatie>, <naam>` reads "Financiën," not "Financiën ,")."""
     if el.tag in ("artikel", "bijlage"):
         where = f"{el.tag} {(el.findtext('kop/nr') or '').strip()}"
     block = el.tag not in _NL_INLINE
     if block:
-        out.append((" ", where))
+        out.append(("\x00", where))
     out.append((el.text or "", where))
     for child in el:
         if child.tag == "noot":
@@ -2503,7 +2505,7 @@ def _nl_words(el, out, where):
             _nl_words(child, out, where)
         out.append((child.tail or "", where))
     if block:
-        out.append((" ", where))
+        out.append(("\x00", where))
 
 
 def _nl_tokens(pieces):
@@ -2515,7 +2517,16 @@ def _nl_tokens(pieces):
     from bisect import bisect_left
 
     ends = [e for e, _ in bounds]
-    return [(m.group(), bounds[min(bisect_left(ends, m.start() + 1), len(bounds) - 1)][1]) for m in re.finditer(r"\S+", text)]
+    tokens, previous_end = [], 0
+    for m in re.finditer(r"[^\s\x00]+", text):
+        where = bounds[min(bisect_left(ends, m.start() + 1), len(bounds) - 1)][1]
+        gap = text[previous_end:m.start()]
+        if tokens and gap and set(gap) == {"\x00"} and m.group()[0] in ",.;:":
+            tokens[-1] = (tokens[-1][0] + m.group(), tokens[-1][1])
+        else:
+            tokens.append((m.group(), where))
+        previous_end = m.end()
+    return tokens
 
 
 def _nl_numbers(el, out):
@@ -2585,7 +2596,7 @@ def check_nl_document(root, data, units) -> list[str]:
     The numbers (articles, leden, list markers, headings, bijlagen) are compared
     as a second ordered sequence, and the counts of articles, leden, headings,
     repealed / not-yet-in-force articles and graphics are reconciled. Ids must be
-    unique and every unit labelled.
+    unique, every unit labelled, and every label (citation) borne by one node only.
 
     Does NOT prove: that the structure (which lid a list belongs to) is the
     source's rather than a plausible one with the same words in the same order;
@@ -2598,6 +2609,11 @@ def check_nl_document(root, data, units) -> list[str]:
         problems.append("document serves NO units at all")
     problems += [f"duplicate unit id {i!r}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     problems += [f"unit {u['id']!r} has no label" for u in units if not u.get("label")]
+    # A label is a citation: one label, one node. A node served in pieces (lead text, then its
+    # closing words) and an article's own heading unit share the node's label by design.
+    article_ids = {a["id"] for a in data.get("articles", [])}
+    labelled = Counter(u["label"] for u in units if u.get("label") and not u["id"].endswith("/closing") and u["id"] not in article_ids)
+    problems += [f"label {label!r} is shared by {n} units" for label, n in sorted(labelled.items()) if n > 1]
     problems += [f"unit without id: {u.get('label')!r}" for u in units if not u.get("id")]
 
     wetgeving = root.find("wetgeving")
