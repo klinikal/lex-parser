@@ -19,6 +19,7 @@ OWNED_REFS = {
     "C2006A00169": "au",
     "S.I. No. 6 of 2018": "ie",
     "Lag (2017:630) om åtgärder mot penningtvätt": "se",
+    "SOR/2002-184": "ca",
 }
 FOREIGN_CASES = [
     (name, ref) for name in ADAPTERS for ref, owner in OWNED_REFS.items() if owner != name
@@ -40,7 +41,7 @@ def test_name_and_capabilities(name):
 
 # Which sources answer `define`, declared here: the check above is symmetric, so a source that lost both `define` and
 # `definitions()` would pass it. FCA has no Glossary endpoint built, Sweden's statutes mark up no terms, guidance has none.
-DEFINES = {"eu", "uk", "au", "ie"}
+DEFINES = {"eu", "uk", "ca", "au", "ie"}
 
 
 @pytest.mark.parametrize("name", ADAPTERS)

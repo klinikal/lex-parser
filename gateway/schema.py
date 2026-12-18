@@ -62,6 +62,7 @@ JURISDICTIONS = {
     "fca": "United Kingdom",
     "se": "Sweden",
     "ie": "Ireland",
+    "ca": "Canada (federal)",
     "au": "Australia (Commonwealth)",
 }
 GUIDANCE_JURISDICTIONS = {

@@ -3,8 +3,8 @@
 from gateway import registry
 
 
-def test_registered_sources():
-    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "au", "ie"}
+def test_sources_registered():
+    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca", "au", "ie"}
 
 
 def test_adapter_for_unknown_source_returns_none():
@@ -64,6 +64,8 @@ def test_the_four_reference_shapes_do_not_overlap():
         "COBS 4.12A.1": "fca",
         "2017:630": "se",
         "FFFS 2017:2": "se",
+        "B-1.01": "ca",
+        "SOR/2002-184": "ca",
     }
     for reference, source in expected.items():
         detected = registry.detect(reference)

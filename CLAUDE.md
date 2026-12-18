@@ -151,6 +151,18 @@ The one source that publishes **no** machine-readable structure: Swedish statute
 
 Full detail, including the mirror commands and the spot-check results: `sources/se/README.md`.
 
+## Canada (`sources/ca/`, see `sources/ca/README.md`)
+
+Federal Acts and regulations from Justice Canada's consolidated LIMS XML (`justicecanada/laws-lois-xml`, Open Government Licence - Canada), **English only**. Closest analogue is `sources/uk`: fetch, walker, glossary, historical notes as `Amendment`s, and a mechanical invariant as the gate. Entry point `scripts/ingest_ca_cli.py <B-1.01 | SOR/2002-184 | URL>`; `scripts/regen_ca_outputs.py` re-parses the cached XML. Fetching needs no browser: `sources/ca/fetch.py` resolves the repository head to a commit and reads the file from raw.githubusercontent.com at that commit, recording it in `document.source_commit`.
+
+- **Language.** `document.language` is `"en"`; French is equally authoritative and not ingested yet (`authoritative_languages` says so). Never present the English text as the only authoritative one.
+- **Citing.** Read `label`: "section 5(1)(a)(i)" for Acts and regulations alike, `section 2, definition of “bank”` for a definition, "Schedule II" for a schedule. The shared class names are not Canadian words.
+- **Schema.** Canadian marginal notes and statuses live in `sources/ca/schema.py` subclasses (`CaArticle`/`CaParagraph`/`CaPoint`: `title`, `status`), not in `common/schema.py`, so other jurisdictions' output is unchanged.
+- **Repealed and not-in-force provisions are kept, never dropped or merged.** `status` is `"repealed"` (the "[Repealed, ...]" stub stays as text), `"not_in_force"` (`in-force="no"`, or a future `lims:inforce-start-date`, also held in `Article.in_force_from`) or `""`. The gateway serves `status`/`title`/`in_force_from` on every unit: check `status` before quoting a unit as current law. Quoted text of not-yet-in-force amendments (`<AmendedText>`) is a labelled "[quoted text]" point inside the "Amendments not in force" schedule, never in the body or glossary.
+- **Verification.** `common/invariants.py::check_ca_document` is node-by-node word containment in both directions plus counts, unique ids, non-empty definitions and statuses; read a clean run like the UK one ("no dropped, invented or moved words per node", not "verified correct"). Blind spots: reordering of whole nodes inside a section, words moved within one schedule. Unknown elements raise `NotImplementedError` naming the tag and nearest `lims:id`.
+- **Known limits.** Tables are flattened to `" | "` rows (like UK); only the current consolidation exists (no point-in-time); federal only (securities and OSFI/FINTRAC guidance are separate sources). The source's own typos are reproduced (the Bank Act prints "abona fide").
+- **Tests.** Default run: `sources/ca/tests/test_ca.py` (one committed slice, in memory). `-m documents`: `sources/ca/tests/test_ca_documents.py` over every cached document. The fixture is OGL-Canada text, allowed by the publish check (only PDFs, `source_documents/` and `output/` are blocked).
+
 ## The gateway (`gateway/`)
 
 `gateway/` is the front door for every source in this repo — the
@@ -166,12 +178,12 @@ response envelope (`status`/`source`/`provisions`/`document`/`result`/
 with side effects.
 
 **The adapter protocol.** Each source in `gateway/adapters/` (`eu.py`,
-`uk.py`, `fca.py`, `se.py`, `guidance.py`) exposes the same small surface: `NAME`,
+`uk.py`, `fca.py`, `se.py`, `guidance.py`, `ca.py`) exposes the same small surface: `NAME`,
 `CAPABILITIES` (a frozenset of which verbs it answers), `documents()`,
 `resolve(ref)`, `document(document_id)`, `provisions(document_id)`,
 `ingest(ref, force=False)`, plus `definitions(document_id)` for
 whichever adapters declare `"define"` in `CAPABILITIES` (currently
-`eu.py` and `uk.py`; `fca.py` has no Glossary endpoint, so it
+`eu.py`, `uk.py` and `ca.py`; `fca.py` has no Glossary endpoint, so it
 omits both `"define"` and `definitions()`). It's a duck-typed
 protocol, not a formal `ABC` — nothing enforces the shape beyond the
 registry importing and calling it directly.
