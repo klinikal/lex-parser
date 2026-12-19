@@ -25,6 +25,11 @@ SEARCHES = [
     (["bank"], {"limit": 50}),
     (["onder"], {"source": "se"}),
     (["zzzzqqqq"], {}),
+    # one word, narrowed to a source that does not search by prefix: nothing may be matched by prefix
+    (["safe"], {"source": "uk"}),
+    (["crypto"], {"source": "uk"}),
+    (["crypto"], {"source": "fca", "limit": 3}),
+    (["the"], {"source": "se", "limit": 20}),
     (["liquidity", "own funds"], {"source": "eu", "limit": 7}),
     (["Wwft"], {"source": "nl"}),
     ([], {}),

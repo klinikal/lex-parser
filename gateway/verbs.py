@@ -511,7 +511,8 @@ def _dutch_indexed(connection, queries, rows, limit, prefixed, names):
     for row in rows:
         add(row)
     words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
-    if words and len(out) < limit:
+    # only a source that searches by prefix is filled by prefix: with none in scope there is nothing to add
+    if words and prefixed and len(out) < limit:
         expr = " OR ".join(f'"{w.strip()}"*' for w in words)
         for row in index.search_rows(connection, expr, names, limit, only=prefixed):
             add(row)

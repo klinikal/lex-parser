@@ -454,6 +454,8 @@ def search_rows(connection, expression, sources, limit, only=None):
     Ties in relevance are broken by corpus order (registry, document, position), so a result does not
     depend on the order documents were indexed in. `only` narrows to those sources after matching.
     """
+    if only is not None and not only:
+        return []  # narrowed to no source at all: an empty filter must never read as "every source"
     names = tuple(only if only is not None else sources or ())
     where = f" AND d.source IN ({','.join('?' * len(names))})" if names else ""
     table = fts_table(sources)

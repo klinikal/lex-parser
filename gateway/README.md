@@ -165,6 +165,11 @@ nothing skipped is `not_found`.
 
 `source` may be repeated (`--source uk --source nl`) to search several sources;
 the envelope then lists them in `source`.
+One source is ranked against that source alone, as before. Several sources
+are ranked against everything indexed and then narrowed, so their order is the
+order an unscoped search would give them. The JSON fallback (index off or
+unusable) ranks several sources against those sources only, so the same hits
+can come back in a different order there.
 
 ### The index
 
