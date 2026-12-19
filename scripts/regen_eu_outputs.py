@@ -42,4 +42,7 @@ def main():
 
 
 if __name__ == "__main__":
+    from gateway import index
+
     main()
+    index.refresh()  # the gateway's index follows the files just written

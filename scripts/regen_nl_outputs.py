@@ -29,4 +29,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    from gateway import index
+
+    status = main()
+    index.refresh()  # the gateway's index follows the files just written
+    sys.exit(status)
