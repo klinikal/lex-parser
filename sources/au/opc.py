@@ -30,6 +30,7 @@ style and the nearest heading; it never drops it.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
@@ -218,8 +219,9 @@ def unit_noun(doc_collection: str | None, texts: list[str]) -> str:
 
 
 class _Walker:
-    def __init__(self, noun):
+    def __init__(self, noun, schedule_nouns=None):
         self.noun = noun
+        self.schedule_nouns = schedule_nouns or {}
         self.articles = []
         self.annexes = []
         self.outline = []
@@ -366,7 +368,11 @@ class _Walker:
             part = self.cur_annex.parts[-1]
             # the heading itself is served on the part it opens, so it is in the tree and not only in `outline`
             part.title = text
-            part.label = f"{self.cur_annex.label} {label}"
+            qualified_label = label
+            if kind in ("Division", "Subdivision"):
+                parents = under or [a for a in ancestry if a.startswith("Division ")]
+                qualified_label = ", ".join(parents + [label])
+            part.label = f"{self.cur_annex.label} {qualified_label}"
             self.cur_struct = entry
 
     def ancestry_list(self):
@@ -407,7 +413,8 @@ class _Walker:
             part._anon = True
         else:
             number, title = head
-            part = AuAnnexPart(title=title, label=f"{annex.label} clause {number}")
+            noun = self.schedule_nouns.get(annex.label, "clause")
+            part = AuAnnexPart(title=title, label=f"{annex.label} {noun} {number}")
             part.number, part.heading = number, f"{number}  {title}"
             part.kind = "operative"
             pid = self.unique(f"{annex.id}-clause-{slug(number)}")
@@ -640,7 +647,13 @@ class _Walker:
         if any(c for r in rows for c in r):
             if g is not None and (g.table_buffer or g.form_buffer):
                 self.flush_buffers(g)
-            self.attach_note(self.new_note("table", "Table", text, rows=rows))
+            if self.cur_annex is not None and self.cur is not None and not self.cur.heading:
+                # A free-standing schedule table is operative content, not a
+                # note on the preceding line. Keep each source row citable.
+                for row in rows:
+                    self.place(Node(0, "", " | ".join(row), kind="table_row"))
+            else:
+                self.attach_note(self.new_note("table", "Table", text, rows=rows))
         for row in tbl.rows:
             for cell in row:
                 for p in cell:
@@ -649,24 +662,59 @@ class _Walker:
                             self.attach_formula(alt)
 
 
-def _to_point(node: Node, parent_id: str, parent_label: str, used: set, def_scope: str = "") -> AuPoint:
+def _to_point(node: Node, parent_id: str, parent_label: str, used: set, qualifier: str = "",
+              separate_marker: bool = False) -> AuPoint:
     if node.term:
         pid = _unique(used, f"{parent_id}-def-{slug(node.term)}")
         label = f'{parent_label}, definition of "{node.term}"'
+        if qualifier:
+            label += f" {qualifier}"
     else:
         base = f"{parent_id}-{slug(node.key)}" if node.key else f"{parent_id}-p"
         pid = _unique(used, base)
-        label = (f"{parent_label}{' ' if parent_label.endswith((chr(34), '(quoted)')) else ''}({node.key})"
-                 if node.key else parent_label)
+        separator = " " if separate_marker or parent_label.endswith("(quoted)") else ""
+        label = f"{parent_label}{separator}({node.key})" if node.key else parent_label
+        if qualifier:
+            label += f", {qualifier}"
     point = AuPoint(
         id=pid, key=node.key, text=node.text, label=label, trailing_text=node.trailing,
         kind=node.kind, notes=[], term=node.term, heading=node.heading,
     )
     point.notes = _notes(node.notes, pid)
-    point.sub_points = [_to_point(c, pid, label, used) for c in node.children]
+    point.sub_points = _to_points(node.children, pid, label, used, definition_parent=bool(node.term or qualifier))
     _settle(point, node, point.sub_points)
     return point
 
+
+
+def _to_points(nodes, parent_id, parent_label, used, definition_parent=False):
+    # Repeated bold terms can have distinct printed contexts ("investment in
+    # a registered scheme"). Preserve those contexts in the citation and its
+    # descendants; fall back to occurrence when the source has no qualifier.
+    totals = {}
+    for node in nodes:
+        if node.term:
+            totals[node.term] = totals.get(node.term, 0) + 1
+    qualifiers = []
+    for node in nodes:
+        match = (re.match(rf"^{re.escape(node.term)}\s+(.*?)\s+(?:means|includes)\b", node.text, re.I)
+                 if node.term else None)
+        qualifiers.append(match.group(1) if match and len(match.group(1)) <= 150 else "")
+    repeated_keys = Counter(node.key for node in nodes if node.key and not node.term)
+    seen = Counter()
+    key_occurrences = Counter()
+    out = []
+    for node, printed in zip(nodes, qualifiers):
+        qualifier = ""
+        if node.term and totals[node.term] > 1:
+            seen[node.term] += 1
+            duplicate = sum(1 for other, q in zip(nodes, qualifiers) if other.term == node.term and q == printed) > 1
+            qualifier = printed if printed and not duplicate else f"(occurrence {seen[node.term]})"
+        elif node.key and repeated_keys[node.key] > 1:
+            key_occurrences[node.key] += 1
+            qualifier = f"occurrence {key_occurrences[node.key]}"
+        out.append(_to_point(node, parent_id, parent_label, used, qualifier, definition_parent))
+    return out
 
 def _settle(unit, node: Node, children: list):
     """Place the continuation words the node owns, by what was printed before them.
@@ -698,7 +746,12 @@ def _notes(notes, owner_id):
     return notes
 
 
-def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> AuParagraph:
+def _quote_citation(node: Node) -> str:
+    marker = re.match(r"^[“‘\"]?\(([0-9A-Za-z]+)\)", node.text)
+    return "(quoted)" + (f" ({marker.group(1)})" if marker else "")
+
+
+def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list, suffix: str) -> AuParagraph:
     if node.key:
         pid = _unique(used, f"{art.id}-{slug(node.key)}")
         label = f"{art.label}({node.key})"
@@ -706,16 +759,16 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
         n_unnumbered[0] += 1
         pid = _unique(used, f"{art.id}-p{n_unnumbered[0]}")
         label = art.label
-        if node.kind == "quoted":
-            # the quoted item's own marker tells apart several quoted items of one provision
-            marker = re.match(r"^[“‘\"]?\(([0-9A-Za-z]+)\)", node.text)
-            label = f"{art.label} (quoted)" + (f" ({marker.group(1)})" if marker else "")
+        if art.kind in ("simplified_outline", "guide"):
+            label = f"{art.label}, paragraph {n_unnumbered[0]}"
+        if suffix:
+            label = f"{art.label}{suffix}"
     para = AuParagraph(
         id=pid, number=node.key, text=node.text, label=label, trailing_text=node.trailing,
         heading=node.heading, kind=node.kind, ordinal=0,
     )
     para.notes = _notes(node.notes, pid)
-    para.points = [_to_point(c, pid, label, used) for c in node.children]
+    para.points = _to_points(node.children, pid, label, used)
     _settle(para, node, para.points)
     if node.kind == "quoted":
         _set_kind(para, "quoted")
@@ -743,7 +796,21 @@ def _finish_article(art: AuArticle, group: Group, used: set):
         art.kind = "simplified_outline"
         art.label = f"{art.label} (simplified outline)"
     n_unnumbered = [0]
-    art.paragraphs = [_to_paragraph(n, art, used, n_unnumbered) for n in group.top]
+    quote_counts = Counter(_quote_citation(n) for n in group.top if n.kind == "quoted" and not n.key)
+    quote_occurrences = Counter()
+    art.paragraphs = []
+    for node in group.top:
+        suffix = ""
+        if node.kind == "quoted" and not node.key:
+            citation = _quote_citation(node)
+            suffix = f" {citation}"
+            if quote_counts[citation] > 1:
+                quote_occurrences[citation] += 1
+                suffix += f", occurrence {quote_occurrences[citation]}"
+        elif not node.key and n_unnumbered[0] and art.kind not in ("simplified_outline", "guide"):
+            ordinal = n_unnumbered[0] + 1
+            suffix = f", note (paragraph {ordinal})" if node.text.startswith("Note:") else f", paragraph {ordinal}"
+        art.paragraphs.append(_to_paragraph(node, art, used, n_unnumbered, suffix))
     for i, p in enumerate(art.paragraphs, 1):
         p.ordinal = i
     art.notes = _notes(art.notes + group.notes, art.id)
@@ -808,8 +875,15 @@ def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
     items = []
     amending = _amending_labels(part, annex, group.top)
     taken = set()
+    table_row = 0
+    keys = Counter(node.key for node, base in zip(group.top, amending) if base is None and node.kind != "table_row")
+    occurrences = Counter()
     for node, base in zip(group.top, amending):
-        if base is not None:
+        if node.kind == "table_row":
+            table_row += 1
+            ident = _unique(used, f"{pid}-row-{table_row}")
+            lab = f"{label}, table row {table_row}"
+        elif base is not None:
             lab = f"{base}({node.key})" if node.key else base
             if lab in taken:  # two units of one item with nothing to tell them apart: numbered by occurrence
                 n = 2
@@ -820,12 +894,17 @@ def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
             ident = _unique(used, f"{pid}-{slug(node.key)}" if node.key else f"{pid}-p{len(items) + 1}")
         elif node.key:
             ident, lab = _unique(used, f"{pid}-{slug(node.key)}"), f"{label}({node.key})"
+            if keys[node.key] > 1:
+                occurrences[node.key] += 1
+                lab += f", occurrence {occurrences[node.key]}"
         else:
             ident, lab = _unique(used, f"{pid}-p{len(items) + 1}"), label
+            if keys[""] > 1 or node.kind == "simplified_outline":
+                lab = f"{label}, paragraph {len(items) + 1}"
         point = AuPoint(id=ident, key=node.key, text=node.text, label=lab, trailing_text=node.trailing, kind=node.kind,
                         heading=node.heading)
         point.notes = _notes(node.notes, ident)
-        point.sub_points = [_to_point(c, ident, lab, used) for c in node.children]
+        point.sub_points = _to_points(node.children, ident, lab, used)
         _settle(point, node, point.sub_points)
         items.append(point)
     part.items = items
@@ -870,7 +949,28 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
                 stats["empty_paragraphs"] += 1
 
     texts = [norm(p.text) for b in blocks[first_head:end] if isinstance(b, Para) for p in [b]]
-    walker = _Walker(unit_noun(collection, texts))
+    # Schedule provisions can use a different noun from the host Act. Infer it
+    # only from that schedule's own text; otherwise retain the historical clause.
+    schedule_texts = {}
+    current_schedule = None
+    for block in blocks[first_head:end]:
+        if not isinstance(block, Para):
+            continue
+        if block.style and block.style.startswith("ActHead"):
+            head = _HEAD.match(norm(block.text))
+            if head and head.group("type") in _ANNEX_TYPES:
+                current_schedule = f"{head.group('type')} {head.group('number')}"
+                schedule_texts.setdefault(current_schedule, [])
+        if current_schedule:
+            schedule_texts[current_schedule].append(norm(block.text))
+    schedule_nouns = {}
+    for label, parts in schedule_texts.items():
+        blob = " ".join(parts)
+        counts = {noun: len(re.findall(rf"\bthis {noun}\b", blob, re.I))
+                  for noun in ("section", "clause")}
+        if max(counts.values()) >= 2 and counts["section"] > counts["clause"]:
+            schedule_nouns[label] = "section"
+    walker = _Walker(unit_noun(collection, texts), schedule_nouns)
     group_for = {}  # id(unit) -> Group, resolved after the walk
 
     def finish_current():
@@ -913,6 +1013,17 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
     stats["endnote_paragraphs"] = sum(
         1 for b in blocks[end:] for p in ([b] if isinstance(b, Para) else [q for row in b.rows for c in row for q in c])
     )
+
+    repeated = Counter(article.label for article in walker.articles)
+    qualified = Counter()
+    for article in walker.articles:
+        if repeated[article.label] > 1:
+            owner = _from_part(article.ancestry)
+            if owner:
+                article.label = ", ".join([*owner, article.label])
+            qualified[article.label] += 1
+            if qualified[article.label] > 1:
+                article.label += f", occurrence {qualified[article.label]}"
 
     used = set(walker.used_ids)
     for cur, group, annex in group_for.values():

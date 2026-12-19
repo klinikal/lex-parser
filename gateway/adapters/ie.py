@@ -80,9 +80,9 @@ def warnings(document_id):
     return out
 
 
-def provision(source, document_id, id, label, text, url=None):
+def provision(source, document_id, id, label, text, url=None, **extra):
     """A provision stamped with which text it is (see the module docstring)."""
-    return _provision(source, document_id, id, label, text, url, **_VERSION.get(document_id, {}))
+    return _provision(source, document_id, id, label, text, url, **_VERSION.get(document_id, {}), **extra)
 
 
 def _stamp(document_id, data):
@@ -146,7 +146,7 @@ def _own(owners, where, unit_id):
         owners.setdefault(where, []).append(unit_id)
 
 
-def _add_node(node, children, document_id, url, out, taken, owners=None):
+def _add_node(node, children, document_id, url, out, taken, owners=None, in_force_from=None):
     """Emit a node, its descendants, then its closing words.
 
     A node with children serves its lead-in alone, and its trailing_text
@@ -154,24 +154,26 @@ def _add_node(node, children, document_id, url, out, taken, owners=None):
     nothing to come after, so its text and trailing_text stay joined.
     """
     label = node.get("label") or node["id"]
+    in_force_from = node.get("in_force_from") or in_force_from
+    extra = {"in_force_from": in_force_from} if in_force_from else {}
     _own(owners, node["id"] + ".text", node["id"])
     if not children:
         _own(owners, node["id"] + ".trailing_text", node["id"])
-        out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url))
+        out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url, **extra))
         return
-    out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url))
+    out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
     start = len(out)
-    _add_points(children, document_id, url, out, taken, owners)
+    _add_points(children, document_id, url, out, taken, owners, in_force_from)
     if node.get("trailing_text"):
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
-        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
+        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url, **extra))
     mark_descendants(out, start, node)
 
 
-def _add_points(points, document_id, url, out, taken, owners=None):
+def _add_points(points, document_id, url, out, taken, owners=None, in_force_from=None):
     for point in points:
-        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners)
+        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners, in_force_from)
 
 
 def provisions(document_id):
@@ -197,14 +199,16 @@ def _build(data, document_id):
         )
     for article in data.get("articles", []):
         start = len(out)
+        in_force_from = article.get("in_force_from")
         for paragraph in article.get("paragraphs", []):
-            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken, owners)
+            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken, owners, in_force_from)
         # Prose after the article's last paragraph with no provision of its own.
         if _is_text(article.get("trailing_text")):
             label = article.get("label") or article["id"]
             closing = _closing_id(article["id"], taken)
             _own(owners, article["id"] + ".trailing_text", closing)
-            out.append(provision(NAME, document_id, closing, label, article["trailing_text"], url))
+            extra = {"in_force_from": in_force_from} if in_force_from else {}
+            out.append(provision(NAME, document_id, closing, label, article["trailing_text"], url, **extra))
         mark_descendants(out, start, article)
     for annex in data.get("annexes", []):
         for n, part in enumerate(annex.get("parts", []), 1):

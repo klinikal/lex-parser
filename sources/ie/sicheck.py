@@ -519,6 +519,7 @@ def check_si(path, data, pdf_text=None, notes=None) -> list[str]:
             f"(undeclared {[g for g in got if g not in declared][:3]}, "
             f"no longer found {[d for d in declared if d not in got][:3]})"
         )
+    problems += source_defects.check_documented_text(slug, html, pdf_text)
     problems += _check_label_uniqueness(data, notes)
     if pdf_text:
         problems += _check_pdf(blocks, data, pdf_text, notes if notes is not None else [])

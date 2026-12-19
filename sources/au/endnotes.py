@@ -25,14 +25,15 @@ in the text" and underlines them in the endnotes. Each such `Amendment` carries 
 """
 
 import re
+from collections import Counter
 
 from sources.au.docx import Docx, Para, Table, norm
 from sources.au.model import AuAmendment, Amendment
 
 _TYPES = {"am": "amendment", "ad": "addition", "rep": "repeal", "rs": "substitution", "rn": "renumbering"}
 _ACTION = re.compile(r"(?:(?<=^)|(?<=\s))(am|ad|rep|rs|rn|ed|exp)(?=\s)")
-_KEY = re.compile(r"^(?:ss?|rr?|regs?|cls?|c|paras?)\s+(.+)$", re.I)
-_NUM = re.compile(r"\d+[A-Z]{0,6}(?:-\d+[A-Z]{0,6})?")
+_KEY = re.compile(r"^(?:ss?|rr?|regs?|cls?|c|paras?)\.?\s+(.+)$", re.I)
+_NUM = re.compile(r"\d+[A-Z]{0,6}(?:\.\d+[A-Z]{0,6})*(?:-\d+[A-Z]{0,6}(?:\.\d+[A-Z]{0,6})*)?", re.I)
 
 
 def _cell(cell) -> str:
@@ -66,7 +67,14 @@ def key_numbers(key: str) -> list[str]:
     m = _KEY.match(key)
     if not m or re.search(r"[–—]|\bto\b", m.group(1)):
         return []
-    return _NUM.findall(re.split(r"\(", m.group(1))[0])
+    numbers = []
+    for item in re.split(r",|;|\band\b", m.group(1), flags=re.I):
+        # Subsection/subregulation markers qualify the provision, not its number.
+        item = re.sub(r"(?:\s*\([^)]*\))+\s*$", "", item.strip())
+        if not _NUM.fullmatch(item):
+            return []
+        numbers.append(item)
+    return numbers
 
 
 def _underlined(cell) -> list[str]:
@@ -116,7 +124,10 @@ def attach(doc: Docx, articles: list, names: dict | None = None) -> dict:
     """Fill `amendments` on matching Articles; return the counts that go in the document block."""
     names = legislation_names(doc) if names is None else names
     # a guide pseudo-section ("Part 1.5 guide, section 9") is not the Act's section of that number
-    by_number = {a.number: a for a in articles if getattr(a, "kind", "operative") != "guide"}
+    operative = [a for a in articles if getattr(a, "kind", "operative") != "guide"]
+    counts = Counter(a.number for a in operative)
+    # A bare endnote number cannot tell apart two provisions that print the same number.
+    by_number = {a.number: a for a in operative if counts[a.number] == 1}
     stats = {"rows": 0, "attached": 0, "amendments": 0, "unattached_structure": 0, "unattached_range": 0,
              "unattached_unknown": 0, "unattached_examples": [], "uncommenced_amendments": 0,
              "uncommenced_not_attached": 0}

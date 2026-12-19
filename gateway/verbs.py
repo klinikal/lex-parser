@@ -238,7 +238,8 @@ def _dutch_search(connection, queries, rows, units, limit):
     for unit in units:
         found = _DEFINED_TERM.search(unit["label"]) if unit["source"] in prefixed else None
         if found and found.group(1).casefold() in wanted:
-            add((unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], unit["text"][:120]))
+            excerpt = unit["text"][:120]
+            add((unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
     for row in rows:
         add(row)
     words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
@@ -246,7 +247,8 @@ def _dutch_search(connection, queries, rows, units, limit):
         marks = ",".join("?" * len(prefixed))
         expr = " OR ".join(f'"{w.strip()}"*' for w in words)
         for row in connection.execute(
-            "SELECT source, document_id, citation_id, label, url, snippet(units, 5, '**', '**', '...', 12) "
+            "SELECT source, document_id, citation_id, label, url, "
+            "snippet(units, 5, '', '', '...', 12), snippet(units, 5, '**', '**', '...', 12) "
             f"FROM units WHERE units MATCH ? AND source IN ({marks}) ORDER BY rank LIMIT ?",
             (expr, *sorted(prefixed), limit),
         ):
@@ -297,12 +299,17 @@ def search(queries, source=None, limit=20):
     # doubled. Without this, a query containing one is malformed syntax
     # and raises rather than simply not matching.
     match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
-    rows = connection.execute(
-        "SELECT source, document_id, citation_id, label, url, "
-        "snippet(units, 5, '**', '**', '...', 12) "
-        "FROM units WHERE units MATCH ? ORDER BY rank LIMIT ?",
-        (match_expr, limit),
-    ).fetchall()
+    try:
+        rows = connection.execute(
+            "SELECT source, document_id, citation_id, label, url, "
+            "snippet(units, 5, '', '', '...', 12), "
+            "snippet(units, 5, '**', '**', '...', 12) "
+            "FROM units WHERE units MATCH ? ORDER BY rank LIMIT ?",
+            (match_expr, limit),
+        ).fetchall()
+    except sqlite3.Error as error:
+        # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
+        return response("error", source=source, error=f"search could not run {queries!r}: {error}")
 
     indexed = {(u["source"], u["document_id"], u["id"]): u for u in units}
     rows = _dutch_search(connection, queries, rows, units, limit)
@@ -313,8 +320,8 @@ def search(queries, source=None, limit=20):
             "id": row[2],
             "label": row[3],
             "url": row[4],
-            "text": "",
-            "snippet": row[5],
+            "text": row[5],
+            "snippet": row[6],
         }
         for row in rows
     ]

@@ -70,7 +70,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### ca
 - English only (`language` `"en"`; French equally authoritative, not ingested). Check `status` (`repealed`, `not_in_force`) and `in_force_from` before quoting a unit as current; such provisions are kept, never dropped.
 - Quoted amending text (`<AmendedText>`) is a labelled "[quoted text]" point in the not-in-force schedule, never tagged. Glossary entries are real definition sites only. Tables are served as `table_row`. Text printed between list items is its own `-cont-` unit (`kind` `continuation`), in order.
-- Only the current consolidation, federal only. `verify_html.py` (needs a visible Chrome and a person clicking Cloudflare's box once per page) matches the website for the Bank Act and PCMLTFA; nine Bank Act sections differ only in word position (a list interrupted by "together with"); the other seven documents are not yet compared.
+- Only the current consolidation, federal only. The `verify_html.py` website comparison for the Bank Act and PCMLTFA predates the fix for nine Bank Act sections with text that interrupts a list. The nine sections were rechecked against the XML. A fresh website comparison still requires access to the full-text pages.
 
 ### nl
 - Dutch, `language` `"nl"`, never translated. No `define`. A date BWB has no toestand for is `not_found`, never today's text.
@@ -83,11 +83,12 @@ Only what a caller would get wrong without it; detail is in the source README's 
 - S.I.s are `as_made`: no consolidation exists, later amendments are not reflected. Revised Acts carry `updated_to` and `authoritative: false`; the as-enacted text (`@enacted`) is official. The gateway warns.
 - "Data Protection Act 2018" is also a UK Act: a bare title resolves to Ireland, with a warning. "Regulation" is capitalised in S.I. labels.
 - Quoted amending text is served under the amending provision only, split at its own markers and labelled through it; points in a definition are labelled `definition of “term”, (a)`. S.I. structure is derived from HTML text markers (no XML exists); source typos are repaired from the PDF and declared in `sources/ie/source_defects.py`, logged in `source_repairs`.
+- S.I. provisions can carry `in_force_from` when a commencement clause expressly names the provision and gives a calendar date. Consult the instrument for other commencement rules.
 
 ### au
 - `authoritative` is false: the Register authorises the PDF, not the Word file. `has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today; the gateway warns.
 - Multi-volume compilations are one document; a missing volume fails loudly (`MissingVolume`). Simplified outlines are typed non-operative. APRA standards and AUSTRAC AML/CTF Rules are in scope. No fixture is committed (licence terms unconfirmed).
-- `define` entries carry `scope` and `kind` (`signpost` = only points at the real definition); an amendment with `commenced: false` is not in the text (gateway warns); quoted replacement wording is typed `quoted`; `terms_used` is always empty.
+- `define` entries carry `scope` and `kind` (`signpost` = only points at the real definition); an amendment with `commenced: false` is not in the text (gateway warns); quoted replacement wording is typed `quoted`. The gateway warns that AU does not compute `terms_used`.
 
 ## The gateway
 

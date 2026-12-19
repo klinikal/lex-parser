@@ -7,6 +7,7 @@ publishers: the committed fixtures.
 """
 
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -39,8 +40,9 @@ CASES = {
 }
 
 
+@cache
 def _build(case):
-    registry, export, slug, pdf, _, _ = CASES[case]
+    registry, export, slug, pdf, _, _ = STABLE[case]
     doc = registry[slug]
     require(pdf)
     data, body = export.build(pdf, doc, None)
@@ -109,8 +111,7 @@ def test_serving_parent_headings_does_not_move_any_existing_id(case):
     FG17/6, JMLSG) keep their numbers because the new title units have their own id space (`h-<n>`)."""
     registry, export, slug, pdf, _, _ = STABLE[case]
     doc = registry[slug]
-    require(pdf)
-    new, _ = export.build(pdf, doc, None)
+    _, new, _, _ = _build(case)
     old, _ = export.build(pdf, replace(doc, scheme=replace(doc.scheme, title_unit_levels=tuple(l for l in doc.scheme.title_unit_levels if l not in doc.scheme.title_unit_h_levels))), None)
     before, after = _units(old), _units(new)
     moved = {i: (before[i], after.get(i)) for i in before if after.get(i) != before[i]}
