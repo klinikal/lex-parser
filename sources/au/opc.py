@@ -69,6 +69,32 @@ def _bulleted(para, text):
     return text if text.startswith("•") or para.number != "•" else f"• {text}"
 
 
+_LEVEL_STYLE = {1: "paragraph", 2: "paragraphsub", 3: "paragraphsubsub", 4: "paragraphsubsubsub"}
+_ROMAN = re.compile(r"[ivxlcdm]+|[IVXLCDM]+")
+_AMBIGUOUS = {"i": "h", "v": "u", "x": "w", "I": "H", "V": "U", "X": "W"}  # a roman numeral or the next letter
+
+
+def infer_list_style(text: str, stack: list) -> str | None:
+    """The paragraph style an UNSTYLED list item should have had, read from its marker and the open items.
+
+    The source sometimes leaves the style off a list paragraph ("\\t(a)\\t..." with no `w:pStyle`, as in s 675(2)
+    of the Corporations Act). A digit marker is left alone (it could be a form's footnote); a letter marker is
+    paragraph (a), a roman numeral paragraphsub (i), a capital paragraphsubsub (A). An "(i)" is the letter after
+    "(h)" when the open list is at "(h)", else a roman numeral.
+    """
+    m = _MARK.match(text)
+    if not m or not stack or not m.group(1).isalpha():
+        return None
+    key = m.group(1)
+    open_items = [n for n in stack if n.level >= 1]
+    last_sibling = next((n.key for n in reversed(stack) if n.level == 1), "")
+    if key.isupper():
+        return _LEVEL_STYLE[3] if open_items else None
+    if _ROMAN.fullmatch(key) and not (key in _AMBIGUOUS and last_sibling == _AMBIGUOUS[key]):
+        return _LEVEL_STYLE[2] if open_items else _LEVEL_STYLE[1]
+    return _LEVEL_STYLE[1]
+
+
 def split_marker(text: str) -> tuple[str | None, str]:
     m = _MARK.match(text)
     if m:
@@ -383,6 +409,8 @@ class _Walker:
         if not text_norm:
             self.counts["empty"] += 1
             return
+        if style is None:
+            style = infer_list_style(para.text, g.stack) or style
         if style in _LEVEL:
             level = _LEVEL[style]
             m = _RUN_ON.match(para.text)

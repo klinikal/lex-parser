@@ -509,6 +509,7 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
             problems.append("numbers: paragraph numbers do not run 1..N without a gap")
 
     problems += check_definitions(data)
+    problems += check_subsection_labels(data)
     for article in data["articles"]:
         for amendment in article.get("amendments", []):
             if not amendment.get("ref") or not amendment.get("note"):
@@ -576,6 +577,23 @@ def check_definitions(data: dict) -> list[str]:
         if site is not None and tokens(entry["text"]) != _site_tokens(site):
             problems.append(f"definitions: {cid}: the glossary text differs from its definition site: "
                             f"{_first_diff(_site_tokens(site), tokens(entry['text']))}")
+    return problems
+
+
+def check_subsection_labels(data: dict) -> list[str]:
+    """No operative subsection is lettered ("section 675(c)") in a provision whose other subsections are numbered.
+
+    That is a paragraph (c) that lost its list level (an unstyled paragraph in the source), cited as a
+    subsection of a section that has none: the word order is unchanged, so the body gate cannot see it.
+    """
+    problems = []
+    for article in data["articles"]:
+        pars = [p for p in article["paragraphs"] if p.get("kind", "operative") == "operative"]
+        numbered = any(p.get("number", "")[:1].isdigit() for p in pars)
+        for p in pars:
+            if numbered and p.get("number", "").isalpha():
+                problems.append(f"{article['label']}: {p['label']} is a lettered subsection among numbered ones "
+                                f"(a list paragraph that lost its level)")
     return problems
 
 
