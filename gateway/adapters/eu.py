@@ -38,6 +38,15 @@ def _paths():
     return found
 
 
+def cache_files():
+    """Every file documents() and provisions() read, for the search index's staleness check."""
+    files = [CONVERSION_INDEX_PATH] if CONVERSION_INDEX_PATH.exists() else []
+    for directory in (_ONDEMAND, OUTPUT_DIR, OUTPUT_DIR / "secondary"):
+        if directory.exists():
+            files += sorted(directory.glob("*.json"))
+    return files
+
+
 def _index_entries():
     """Base-regulation entries from the optional private conversion index.
 

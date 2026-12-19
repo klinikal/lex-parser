@@ -73,6 +73,7 @@ from common.narrative import (
     SPACED_DASH, _slug, join_pieces, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
 )
 
+from sources.ca.definitions import inline_terms, is_repealed_text
 from sources.uk.amendments import build_commentary_index
 from sources.uk.clml import (  # _para_children is the parser's own container splice, reused so both read a provision the same way
     UNRESOLVED_CHARACTER_ATTR,
@@ -1270,6 +1271,610 @@ def check_se_document(artifact, units) -> list[str]:
     return problems
 
 
+# --- Canada (Justice Canada LIMS XML) -------------------------------------
+#
+# Canadian Acts and regulations carry no declared provision count, but they do
+# carry a clean node tree, so the check is containment in both directions per
+# node, and ORDER-SENSITIVE: the word SEQUENCE a source node owns (its labels,
+# marginal note, <Text>, continued text, historical note, footnote and formula
+# text, NOT its child nodes') must equal the word sequence of the served node
+# that came from it, and the served nodes must come in the source's document
+# order (the per-node records are compared position by position). A dropped
+# span, an injected span, a span moved to another node, two words swapped inside
+# one node, a word replaced by a sibling's word and two reordered subsections
+# each change a record. Schedules are compared node by node too: per part title,
+# per part trailing text, per part amendment note, then one record per item,
+# provision, nested point and table row, in document order; and every CALS
+# table's cells must appear in the structured `tables` of the part, row by row,
+# cell by cell, in order, with every spanning cell recorded. Quoted text of an
+# amending bill (<AmendedText>, <SectionPiece>) is compared as one ordered
+# record. Exclusions, by name: <Identification> (carried as document metadata;
+# only the titles and the reader's note are compared), <RecentAmendments>
+# (counted against document.recent_amendments) and the
+# BillHistory/Chapter/ConsolidationDate metadata. What it still cannot see: a
+# node moved to a different PARENT while keeping the same position in document
+# order (nesting level is not compared: the parser lifts <Definition>s and
+# lead <Text> out to sibling paragraphs, so depth differs from the source by
+# design); the position of words inside one quoted block relative to that block's
+# own children; and a substitution that the source itself repeats at the same
+# place in a node of identical text (identical siblings are indistinguishable).
+
+_CA_NODE_TAGS = frozenset(
+    {"Section", "Subsection", "Paragraph", "Subparagraph", "Clause", "Subclause", "Definition", "Item", "Provision",
+     "Heading"}
+)
+# Quoted text of an amending bill: one ordered record, never split into nodes.
+_CA_QUOTED_TAGS = frozenset({"AmendedText", "SectionPiece"})
+_CA_WORD = re.compile(r"\w+")
+_CA_SCHEDULE_WORD = re.compile(r"^\s*schedule\b", re.I)
+
+
+def _ca_tokens(*texts) -> tuple:
+    """The words of the texts, in order (case-folded, punctuation dropped)."""
+    return tuple(w for t in texts if t for w in _CA_WORD.findall(t.lower()))
+
+
+_CA_INLINE = frozenset(
+    {"XRefExternal", "XRefInternal", "DefinedTermEn", "DefinedTermFr", "DefinitionRef", "DefinitionEnOnly",
+     "Language", "Emphasis", "Repealed", "FootnoteRef"}
+)
+
+
+def _ca_blocks(element, drop_schedule_word=False, in_heading=False) -> list:
+    """The element's text as blocks: a node whose children are all inline markup is one block,
+    joined with no separator (the source's own spacing), anything else is split into its children."""
+    if drop_schedule_word and element.tag == "Label" and in_heading:
+        return [_CA_SCHEDULE_WORD.sub("", "".join(element.itertext()))]
+    if all(c.tag in _CA_INLINE for c in element):
+        return ["".join(element.itertext())]
+    out = [element.text or ""]
+    heading = in_heading or element.tag == "ScheduleFormHeading"
+    for child in element:
+        out += _ca_blocks(child, drop_schedule_word, heading)
+        out.append(child.tail or "")
+    return out
+
+
+def _ca_source_text(element, drop_schedule_word=False) -> str:
+    return " ".join(_ca_blocks(element, drop_schedule_word))
+
+
+_CA_LIST_LEVELS = frozenset({"Paragraph", "Subparagraph", "Clause", "Subclause", "List"})
+
+
+def _ca_interrupting(node) -> list:
+    """The <Continued...> children printed BETWEEN two list items of the node ("together with"): the
+    parser serves each as its own `interstitial` entry, after the item above it, not in `trailing_text`."""
+    kids = list(node)
+    return [
+        c for n, c in enumerate(kids)
+        if c.tag.startswith("Continued")
+        and any(k.tag in _CA_LIST_LEVELS for k in kids[:n]) and any(k.tag in _CA_LIST_LEVELS for k in kids[n + 1:])
+    ]
+
+
+def _ca_own_words(node) -> tuple:
+    """The words a source node owns: everything but its child nodes, quoted blocks, lists of items and
+    the continued text that interrupts its list (a record of its own, in its place)."""
+    interrupting = _ca_interrupting(node)
+    kids = [c for c in node if c.tag not in _CA_NODE_TAGS and c.tag not in _CA_QUOTED_TAGS and c.tag != "List"
+            and c not in interrupting]
+    # Slot order, as served: label, marginal note (the source prints them in either order), the body in
+    # document order, historical notes last.
+    rank = {"Label": 0, "MarginalNote": 1, "HistoricalNote": 3}
+    kids.sort(key=lambda c: rank.get(c.tag, 2))  # stable: the body keeps document order
+    return _ca_tokens(*[_ca_source_text(c) for c in kids])
+
+
+def _ca_quoted_words(node) -> tuple:
+    """A quoted block as ONE ordered record: each node's own words, then its children's, depth first."""
+    words = list(_ca_own_words(node))
+    interrupting = _ca_interrupting(node)
+    for child in node:
+        if child.tag in _CA_NODE_TAGS or child.tag in _CA_QUOTED_TAGS:
+            words += _ca_quoted_words(child)
+        elif child.tag == "List":
+            for item in child:
+                words += _ca_quoted_words(item)
+        elif child in interrupting:
+            words += _ca_tokens(_ca_source_text(child))
+    return tuple(words)
+
+
+def _ca_node_records(node, records):
+    """One record per node (a quoted block is one record), in document order."""
+    if node.tag in _CA_QUOTED_TAGS:
+        records.append(_ca_quoted_words(node))
+        return records
+    records.append(_ca_own_words(node))
+    interrupting = _ca_interrupting(node)
+    for child in node:
+        if child.tag in _CA_NODE_TAGS or child.tag in _CA_QUOTED_TAGS:
+            _ca_node_records(child, records)
+        elif child.tag == "List":
+            for item in child:
+                _ca_node_records(item, records)
+        elif child in interrupting:  # its own record, between the items it was printed between
+            records.append(_ca_tokens(_ca_source_text(child)))
+    return records
+
+
+def _ca_source_records(section):
+    """Per-node records for one Body <Section>, in document order."""
+    return _ca_node_records(section, [])
+
+
+def _ca_point_words(point) -> list:
+    words = [point.get("key"), point.get("title"), point.get("text"), point.get("trailing_text")]
+    words += [a.get("note") for a in point.get("amendments", [])]
+    return words
+
+
+def _ca_all_words(point) -> list:
+    """A point and everything under it: each node's own words, then its children's, depth first."""
+    out = _ca_point_words(point)
+    between = _ca_between(point)
+    for sub in point.get("sub_points", []):
+        out += _ca_all_words(sub)
+        out += between.get(sub["id"], [])
+    return out
+
+
+def _ca_between(node) -> dict:
+    """The node's `interstitial` text, by the id of the sub-point it follows."""
+    found = {}
+    for item in node.get("interstitial", []):
+        found.setdefault(item["after"], []).append(item["text"])
+    return found
+
+
+def _ca_served_points(points, records, between=None):
+    """One record per served point, depth first; the owner's interstitial text is its own record, after
+    the point it follows (`between`: point id -> texts)."""
+    between = between or {}
+    for point in points:
+        if point.get("quoted"):
+            records.append(_ca_tokens(*_ca_all_words(point)))
+        else:
+            records.append(_ca_tokens(*_ca_point_words(point)))
+            _ca_served_points(point.get("sub_points", []), records, _ca_between(point))
+        records += [_ca_tokens(t) for t in between.get(point["id"], [])]
+
+
+def _ca_served_records(article):
+    records = []
+    leads = [
+        p for p in article["paragraphs"]
+        if not p.get("number") and p["id"].startswith(article["id"] + "-text")
+    ]
+    own = [(article.get("footnote_marker") or "") + (article.get("number") or ""), article.get("title")]
+    for lead in leads:
+        own += [lead.get("text"), lead.get("trailing_text")]
+        own += [a.get("note") for a in lead.get("amendments", [])]
+    own += [article.get("trailing_text")] + [a.get("note") for a in article.get("amendments", [])]
+    records.append(_ca_tokens(*own))
+    for paragraph in article["paragraphs"]:
+        if paragraph not in leads:
+            words = [paragraph.get("number"), paragraph.get("title"), paragraph.get("text"),
+                     paragraph.get("trailing_text")]
+            words += [a.get("note") for a in paragraph.get("amendments", [])]
+            records.append(_ca_tokens(*words))
+        _ca_served_points(paragraph.get("points", []), records, _ca_between(paragraph))
+    return records
+
+
+def _ca_heading_words(heading) -> tuple:
+    return _ca_tokens(*[_ca_source_text(c) for c in heading if c.tag != "HistoricalNote"])
+
+
+def _ca_notes(element) -> tuple:
+    return _ca_tokens(*[_ca_source_text(n) for n in element if n.tag == "HistoricalNote"])
+
+
+def _ca_source_schedule(schedule):
+    """Labelled records of a source <Schedule>: its heading, then per part its title, trailing text and
+    amendment notes, then one record per item/provision/nested point/table row, in document order."""
+    head = next((c for c in schedule if c.tag == "ScheduleFormHeading"), None)
+    records = []
+    if head is not None:
+        words = [" ".join(_ca_blocks(c, True, True)) for c in head if c.tag in ("Label", "TitleText")]
+        records.append(("heading", _ca_tokens(*words)))
+    parts = [{"title": (), "trailing": [], "amend": (), "items": []}]
+    if head is not None:
+        parts[0]["trailing"] += [_ca_source_text(c) for c in head if c.tag == "OriginatingRef"]
+
+    def new_part(heading):
+        parts.append({"title": _ca_heading_words(heading) if heading is not None else (), "trailing": [],
+                      "amend": _ca_notes(heading) if heading is not None else (), "items": []})
+        return parts[-1]
+
+    cur = parts[0]
+    for child in schedule:
+        tag = child.tag
+        if tag == "Heading":
+            cur = new_part(child)
+        elif tag == "List":
+            for item in child:
+                _ca_node_records(item, cur["items"])
+        elif tag == "Provision":
+            _ca_node_records(child, cur["items"])
+        elif tag == "TableGroup":
+            for sub in child:
+                # a table's Caption, title and Footnote are checked against that table's own record
+                # (_ca_check_tables), not folded into the part's trailing text
+                if sub.tag == "table":
+                    for t in sub:
+                        if t.tag == "tgroup":
+                            for rows in t:
+                                for row in (rows if rows.tag in ("thead", "tbody") else []):
+                                    cur["items"].append(_ca_tokens(*[_ca_source_text(e) for e in row]))
+        elif tag == "Repealed":
+            cur["trailing"].append(_ca_source_text(child))
+        elif tag in ("BillPiece", "RegulationPiece"):
+            for related in child:
+                heading = next((c for c in related if c.tag == "Heading"), None)
+                cur = new_part(heading)
+                for sub in related:
+                    if sub.tag == "Section":
+                        _ca_node_records(sub, cur["items"])
+    parts[0]["amend"] = _ca_notes(schedule)
+    for n, part in enumerate(parts):
+        records.append((f"part {n} title", part["title"]))
+        records.append((f"part {n} trailing text", _ca_tokens(*part["trailing"])))
+        records.append((f"part {n} amendment notes", part["amend"]))
+        records += [(f"part {n} node", r) for r in part["items"]]
+    return records
+
+
+def _ca_served_schedule(annex):
+    records = [("heading", _ca_tokens(annex.get("number"), annex.get("title")))]
+    for n, part in enumerate(annex.get("parts", [])):
+        records.append((f"part {n} title", _ca_tokens(part.get("title"))))
+        records.append((f"part {n} trailing text", _ca_tokens(part.get("trailing_text"))))
+        records.append((f"part {n} amendment notes", _ca_tokens(*[a.get("note") for a in part.get("amendments", [])])))
+        nodes = []
+        _ca_served_points(part.get("items", []), nodes)
+        records += [(f"part {n} node", r) for r in nodes]
+    return records
+
+
+def _ca_source_tables(schedule):
+    """[(header_rows, rows, n_spanning_cells, caption, title, footnotes)] for every CALS table of the
+    schedule, cells as ordered words. A table's caption is the <Caption> of ITS <TableGroup> (it precedes
+    the table), its footnotes the group's <Footnote>s after it."""
+    out = []
+    for tg in schedule.iter("TableGroup"):
+        caption, tables = [], []
+        for child in tg:
+            if child.tag == "Caption":
+                caption.append(_ca_source_text(child))
+            elif child.tag == "table":
+                header, body, spans, title = [], [], 0, ()
+                for group in child:
+                    if group.tag == "title":
+                        title = _ca_tokens(_ca_source_text(group))
+                    if group.tag != "tgroup":
+                        continue
+                    for section in group:
+                        if section.tag not in ("thead", "tbody"):
+                            continue
+                        for row in section:
+                            cells = [_ca_tokens(_ca_source_text(e)) for e in row]
+                            spans += sum(1 for e in row if e.get("namest") or e.get("nameend") or e.get("morerows"))
+                            (header if section.tag == "thead" else body).append(cells)
+                tables.append([header, body, spans, _ca_tokens(*caption), title, []])
+                caption = []
+            elif child.tag == "Footnote" and tables:
+                tables[-1][5].append(_ca_tokens(_ca_source_text(child)))
+        out += [tuple(t) for t in tables]
+    return out
+
+
+def _ca_served_tables(annex):
+    return [t for part in annex.get("parts", []) for t in part.get("tables", [])]
+
+
+def _ca_check_tables(schedule, annex):
+    """Every source table cell appears in the served structured table, in order, and its flattened row exists."""
+    problems = []
+    want, got = _ca_source_tables(schedule), _ca_served_tables(annex)
+    if len(want) != len(got):
+        return [f"{annex['label']}: {len(want)} tables in the source but {len(got)} served structured"]
+    item_text = {}
+
+    item_label = {}
+
+    def collect(point):
+        item_text[point["id"]] = _ca_tokens(point.get("text"))
+        item_label[point["id"]] = point.get("label", "")
+        for sub in point.get("sub_points", []):
+            collect(sub)
+
+    for part in annex.get("parts", []):
+        for item in part.get("items", []):
+            collect(item)
+    for n, ((header, body, spans, caption, title, footnotes), table) in enumerate(zip(want, got), 1):
+        if caption != _ca_tokens(table.get("caption")):
+            problems.append(f"{annex['label']} table {n}: caption {table.get('caption')!r} is not the caption of its own "
+                            f"table group in the source")
+        if title != _ca_tokens(table.get("title")):
+            problems.append(f"{annex['label']} table {n}: title differs from the source")
+        if footnotes != [_ca_tokens(f) for f in table.get("footnotes", [])]:
+            problems.append(f"{annex['label']} table {n}: footnotes differ from the source")
+        served_header = [[_ca_tokens(c) for c in row] for row in table.get("header_rows", [])]
+        served_body = [[_ca_tokens(c) for c in row] for row in table.get("rows", [])]
+        for what, w, g in (("header rows", header, served_header), ("rows", body, served_body)):
+            if w != g:
+                at = next((i for i, (x, y) in enumerate(zip(w, g)) if x != y), min(len(w), len(g)))
+                problems.append(f"{annex['label']} table {n}: {what} differ from the source at row {at} "
+                                f"({len(w)} source rows, {len(g)} served)")
+        if spans != len(table.get("spans", [])):
+            problems.append(f"{annex['label']} table {n}: {spans} spanning cells in the source, "
+                            f"{len(table.get('spans', []))} recorded")
+        for ids, rows in ((table.get("header_row_ids", []), served_header), (table.get("row_ids", []), served_body)):
+            if len(ids) != len(rows):
+                problems.append(f"{annex['label']} table {n}: {len(rows)} rows but {len(ids)} flattened row ids")
+                continue
+            for rid, cells in zip(ids, rows):
+                if item_text.get(rid) != _ca_tokens(*[" ".join(c) for c in cells]):
+                    problems.append(f"{annex['label']} table {n}: flattened row {rid} does not match its cells")
+        # a table with an "Item" column is cited by the printed item number, not by position
+        headed = table.get("header_rows") and re.fullmatch(r"(?i)\s*(items?|no\.?|item no\.?)\s*",
+                                                           table["header_rows"][-1][0] or "")
+        if headed:
+            for rid, cells in zip(table.get("row_ids", []), table.get("rows", [])):
+                item = (cells[0] if cells else "").strip()
+                if item and not item_label.get(rid, "").endswith(f"item {item}") and f"item {item} (" not in item_label.get(rid, ""):
+                    problems.append(f"{annex['label']} table {n}: row {rid} is labelled {item_label.get(rid)!r}, "
+                                    f"not by its printed item {item!r}")
+    return problems
+
+
+def _ca_expected_status(element, pit):
+    start = element.get("{http://justice.gc.ca/lims}inforce-start-date") or ""
+    if (start and pit and start > pit) or element.get("in-force") == "no":
+        return "not_in_force"
+    texts = [c for c in element if c.tag == "Text"]
+    if texts and is_repealed_text(texts[0]):
+        return "repealed"
+    return ""
+
+
+def label_duplicates(units, *, allow_split_containers=True):
+    """Served labels that more than one unit carries, minus the cases where sharing is the design.
+
+    `units`: dicts with `id`, `label`, `parent` (id or None), `numbered` (the unit has its own printed number)
+    and `has_text`. A label is a citation, so two units answering to one is a unit a reader cannot name. Allowed,
+    by category (each only where stated):
+
+    - ``own_words``: a container and its ONE unnumbered child, which is the container's own words ("section 5"
+      and its lead paragraph, a schedule and its single unnamed part, a quoted block and the block inside it).
+      A second unnumbered child of the same container is not allowed: it is a duplicate.
+    - ``split_container`` (when allowed): text-less containers that repeat one label because the source splits one provision's
+      children between two blocks (Bank Act, quoted amendments of section 316): every child carries its own label.
+
+    Returns [(label, [ids of the units that cannot be told apart])], in served order, empty if every label is
+    unique or allowed.
+    """
+    units = list(units)
+    by_label = {}
+    for unit in units:
+        by_label.setdefault(unit["label"], []).append(unit)
+    children = {}
+    for unit in units:
+        children.setdefault(unit["parent"], []).append(unit)
+    out = []
+    for label, group in by_label.items():
+        if len(group) < 2 or not label:
+            continue
+        ids = {u["id"] for u in group}
+        allowed, claimed = set(), set()
+        for unit in group:
+            parent = unit["parent"]
+            if parent in ids and not unit["numbered"] and parent not in claimed:
+                claimed.add(parent)  # the parent's own words: one per parent
+                allowed.add(unit["id"])
+        rest = [u for u in group if u["id"] not in allowed]
+        if allow_split_containers and len(rest) > 1 and all(not u["has_text"] and children.get(u["id"]) for u in rest):
+            child_labels = [c["label"] for u in rest for c in children[u["id"]]]
+            if len(child_labels) == len(set(child_labels)):
+                continue  # split_container
+        if len(rest) > 1:
+            out.append((label, [u["id"] for u in rest]))
+    return out
+
+
+def _ca_walk_ids(data):
+    for article in data["articles"]:
+        yield article["id"]
+        stack = list(article["paragraphs"])
+        while stack:
+            node = stack.pop(0)
+            yield node["id"]
+            stack = node.get("points", []) + node.get("sub_points", []) + stack
+    for annex in data["annexes"]:
+        yield annex["id"]
+        stack = [i for part in annex["parts"] for i in part["items"]]
+        while stack:
+            node = stack.pop(0)
+            yield node["id"]
+            stack = node.get("sub_points", []) + stack
+    for heading in data["headings"]:
+        yield heading["id"]
+
+
+def _ca_label_units(data):
+    """Every served node of a Canadian document as a `label_duplicates` unit."""
+    def unit(node, parent):
+        return {"id": node["id"], "label": node.get("label", ""), "parent": parent,
+                "numbered": bool(node.get("number") or node.get("key")), "has_text": bool(node.get("text"))}
+
+    def below(node, parent):
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield unit(child, parent)
+            yield from below(child, child["id"])
+
+    for article in data["articles"]:
+        yield unit(article, None)
+        for paragraph in article["paragraphs"]:
+            yield unit(paragraph, article["id"])
+            yield from below(paragraph, paragraph["id"])
+    for annex in data["annexes"]:
+        yield unit(annex, None)
+        for part in annex["parts"]:
+            part_id = part.get("id") or annex["id"] + "-part-" + str(annex["parts"].index(part))
+            yield {"id": part_id, "label": part.get("label", ""), "parent": annex["id"], "numbered": False,
+                   "has_text": False}
+            for item in part["items"]:
+                yield unit(item, part_id)
+                yield from below(item, item["id"])
+
+
+def check_ca_document(root, data) -> list[str]:
+    """Problems found comparing a parsed Canadian document with its source tree.
+    Empty means "no dropped, invented or moved words per node, unique non-empty
+    ids, every definition non-empty, statuses agree with the source" within
+    the limits stated above; it does not mean "identical to the source"."""
+    problems = []
+    pit = root.get("{http://justice.gc.ca/lims}pit-date") or ""
+    body = root.find("Body")
+    sections = [c for c in body if c.tag == "Section"] if body is not None else []
+    headings = [c for c in body if c.tag == "Heading"] if body is not None else []
+    schedules = [c for c in root if c.tag == "Schedule"]
+
+    if len(sections) != len(data["articles"]):
+        problems.append(f"{len(sections)} sections in the source but {len(data['articles'])} articles served")
+    if len(schedules) != len(data["annexes"]):
+        problems.append(f"{len(schedules)} schedules in the source but {len(data['annexes'])} annexes served")
+    if len(headings) != len(data["headings"]):
+        problems.append(f"{len(headings)} headings in the source but {len(data['headings'])} served")
+
+    for label, shared in label_duplicates(_ca_label_units(data))[:5]:
+        problems.append(f"served label {label!r} is carried by {len(shared)} units that cannot be told apart "
+                        f"({shared[:3]}): a label is a citation and must be unique within the document")
+
+    ids = list(_ca_walk_ids(data))
+    blank = [i for i in ids if not i]
+    if blank:
+        problems.append(f"{len(blank)} served node(s) have an empty id")
+    repeated = sorted({i for i in ids if ids.count(i) > 1}) if len(set(ids)) != len(ids) else []
+    if repeated:
+        problems.append(f"duplicate ids: {repeated[:5]}")
+
+    served_ids = set(ids)
+    for definition in data["definitions"]:
+        if not definition["text"].strip():
+            problems.append(f"definition {definition['term']!r} has no text")
+        if not definition["term"].strip():
+            problems.append(f"definition at {definition['citation_id']} has no term")
+        if definition["citation_id"] not in served_ids:
+            problems.append(f"definition {definition['term']!r} points at missing id {definition['citation_id']}")
+    body_definitions = [d for s in sections for d in _ca_body_definitions(s, [])]
+    if len(body_definitions) != len(data["definitions"]):
+        problems.append(
+            f"{len(body_definitions)} definition sites in the body but {len(data['definitions'])} glossary entries"
+        )
+
+    repealed_sites = sum(
+        1 for d in body_definitions
+        if is_repealed_text(d if d.tag == "Text" else next((t for t in d if t.tag == "Text"), d))
+    )
+    served_repealed = sum(1 for d in data["definitions"] if d.get("status") == "repealed")
+    if repealed_sites != served_repealed or any(d.get("status", "") not in ("", "repealed") for d in data["definitions"]):
+        problems.append(f"{repealed_sites} repealed definition sites in the body but {served_repealed} glossary entries "
+                        f"marked repealed")
+
+    expected = [_ca_expected_status(s, pit) for s in sections]
+    served = [a.get("status", "") for a in data["articles"]]
+    if expected != served[: len(expected)] or len(expected) != len(served):
+        bad = [a["label"] for e, a in zip(expected, data["articles"]) if e != a.get("status", "")]
+        problems.append(f"status differs from the source on {len(bad)} article(s): {bad[:3]}")
+
+    for article in data["articles"]:
+        stale = [p["id"] for p in article["paragraphs"]
+                 if not p.get("number") and p["id"].startswith(article["id"] + "-text")
+                 and p.get("status", "") != article.get("status", "")]
+        if stale:
+            problems.append(f"{article['label']}: lead paragraph(s) {stale[:2]} do not carry the section's status "
+                            f"{article.get('status')!r}")
+
+    for section, article in zip(sections, data["articles"]):
+        want, got = _ca_source_records(section), _ca_served_records(article)
+        if want != got:
+            at = next((n for n, (w, g) in enumerate(zip(want, got)) if w != g), min(len(want), len(got)))
+            problems.append(
+                f"{article['label']}: text differs from the source at node {at} "
+                f"({len(want)} source nodes, {len(got)} served)"
+            )
+
+    for heading, served_heading in zip(headings, data["headings"]):
+        words = [served_heading.get("label"), served_heading.get("title")]
+        words += [a.get("note") for a in served_heading.get("amendments", [])]
+        if _ca_tokens(_ca_source_text(heading)) != _ca_tokens(*words):
+            problems.append(f"heading {served_heading.get('title')!r}: text differs from the source")
+
+    for schedule, annex in zip(schedules, data["annexes"]):
+        want, got = _ca_source_schedule(schedule), _ca_served_schedule(annex)
+        if want != got:
+            at = next((n for n, (w, g) in enumerate(zip(want, got)) if w != g), min(len(want), len(got)))
+            where = (want[at] if at < len(want) else got[at])[0]
+            problems.append(
+                f"{annex['label']}: words differ from the source schedule at record {at} ({where}; "
+                f"{len(want)} source records, {len(got)} served)"
+            )
+        problems += _ca_check_tables(schedule, annex)
+    if sum(1 for _ in root.iter("table")) != sum(len(_ca_served_tables(a)) for a in data["annexes"]):
+        problems.append("tables in the source and structured tables served differ in number")
+
+    prelim_source = [
+        _ca_source_text(c) for c in root if c.tag in ("Introduction", "Order")
+    ]
+    if _ca_tokens(*prelim_source) != _ca_tokens(*[p["text"] for p in data["preliminary"]]):
+        problems.append("preliminary text (introduction/order) differs from the source")
+
+    meta = data["document"]
+    ident = root.find("Identification")
+    if ident is not None:
+        note = ident.find("ReaderNote")
+        if note is not None and _ca_tokens(_ca_source_text(note)) != _ca_tokens(meta.get("reader_note")):
+            problems.append("reader's note differs from the source")
+    if not meta.get("title"):
+        problems.append("document has no title")
+    if meta.get("language") != "en":
+        problems.append(f"document.language is {meta.get('language')!r}, not 'en'")
+    recent = [a for a in root.iter("Amendment") if a.find("AmendmentCitation") is not None]
+    if len(recent) != len(meta.get("recent_amendments", [])):
+        problems.append("recent amendments do not match the source")
+    return problems
+
+
+def _ca_has_term(element) -> bool:
+    return element.find(".//DefinedTermEn") is not None
+
+
+def _ca_body_definitions(node, out):
+    """Definition sites of this instrument's own terms (not inside quoted amending text): every
+    <Definition> element, plus every <Text> that defines a term inline outside one ("In this Act,
+    X means ..."), except the lead <Text> of a <Definition> that has no term of its own, which that
+    <Definition> already accounts for."""
+    children = list(node)
+    for n, child in enumerate(children):
+        if child.tag == "AmendedText":
+            continue
+        if child.tag == "Definition":
+            out.append(child)
+        elif child.tag == "Text" and node.tag != "Definition" and inline_terms(child):
+            following = children[n + 1] if n + 1 < len(children) else None
+            termless = (
+                following is not None and following.tag == "Definition"
+                and not any(_ca_has_term(t) for t in following if t.tag == "Text")
+            )
+            if not termless:
+                out.append(child)
+        _ca_body_definitions(child, out)
+    return out
+
+
 # --- Guidance (narrative PDFs) ----------------------------------------------
 #
 # EBA Guidelines and (later) consultation papers have no structure in the
@@ -2114,4 +2719,391 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
             cited_twice += max(0, sum(1 for m, _pg, _sz in body.positional_markers if m == n) - 1)
         if layout.footnote_first is not None and body.exclusions.get("footnote_markers") - cited_twice != len(body.footnotes):
             problems.append("footnote markers removed do not equal footnotes found")
+    return problems
+
+
+# --- Netherlands (BWB toestand XML) -------------------------------------------
+
+_NL_NUMBERING = {"nr", "lidnr", "li.nr", "label"}
+_NL_REGIONS = ("intitule", "aanhef", "body", "annex", "footnote", "closing")
+
+
+_NL_INLINE = frozenset({"nadruk", "intref", "extref", "redactie", "sup", "inf"})
+
+
+def _nl_words(el, out, where):
+    """Append the source text of `el` to `out` (a list of (fragment, where)),
+    written independently of sources/nl/bwb.py. meta-data, numbering tags and
+    graphics are dropped, a footnote leaves a marker, and every element that is
+    not inline text starts and ends a word (so "G."+"Zalm" are two words but
+    "artikel 3:9"+"," stay one). That boundary is the sentinel "\\x00", not a space:
+    a punctuation mark that directly follows it belongs to the word before it
+    (`</organisatie>, <naam>` reads "Financiën," not "Financiën ,")."""
+    if el.tag in ("artikel", "bijlage"):
+        where = f"{el.tag} {(el.findtext('kop/nr') or '').strip()}"
+    block = el.tag not in _NL_INLINE
+    if block:
+        out.append(("\x00", where))
+    out.append((el.text or "", where))
+    for child in el:
+        if child.tag == "noot":
+            out.append((f" [noot {(child.findtext('noot.nr') or '').strip()}]", where))
+        elif child.tag not in _NL_NUMBERING and child.tag not in ("meta-data", "plaatje", "noot.al"):
+            _nl_words(child, out, where)
+        out.append((child.tail or "", where))
+    if block:
+        out.append(("\x00", where))
+
+
+def _nl_tokens(pieces):
+    """[(word, where)] from fragments: split the joined text, mapping each word back to its fragment."""
+    text, bounds = "", []
+    for fragment, where in pieces:
+        text += fragment
+        bounds.append((len(text), where))
+    from bisect import bisect_left
+
+    ends = [e for e, _ in bounds]
+    tokens, previous_end = [], 0
+    for m in re.finditer(r"[^\s\x00]+", text):
+        where = bounds[min(bisect_left(ends, m.start() + 1), len(bounds) - 1)][1]
+        gap = text[previous_end:m.start()]
+        if tokens and gap and set(gap) == {"\x00"} and m.group()[0] in ",.;:":
+            tokens[-1] = (tokens[-1][0] + m.group(), tokens[-1][1])
+        else:
+            tokens.append((m.group(), where))
+        previous_end = m.end()
+    return tokens
+
+
+def _nl_numbers(el, out):
+    """Printed numbers in document order: structure, article, lid, list marker, bijlage."""
+    from sources.nl.bwb import point_key
+
+    for child in el:
+        if child.tag == "meta-data":
+            continue
+        nr = None
+        if child.tag in ("titeldeel", "hoofdstuk", "afdeling", "paragraaf", "sub-paragraaf", "artikel", "bijlage"):
+            nr = (child.findtext("kop/nr") or "").strip()
+        elif child.tag == "lid":
+            nr = (child.findtext("lidnr") or "").strip()
+        elif child.tag == "li":
+            nr = point_key(child.findtext("li.nr") or "")
+        if nr:
+            out.append(nr)
+        _nl_numbers(child, out)
+
+
+def _nl_served_numbers(data):
+    out = []
+
+    def points(items):
+        for p in items:
+            if p.get("key"):
+                out.append(p["key"])
+            points(p.get("sub_points", []))
+
+    def paragraph(p):
+        if p.get("number"):
+            out.append(p["number"])
+        points(p.get("points", []))
+
+    arts = {a["id"]: a for a in data.get("articles", [])}
+
+    def walk(nodes):
+        for item in nodes:
+            if "article" in item:
+                a = arts[item["article"]]
+                out.append(a["number"])
+                for p in a.get("paragraphs", []):
+                    paragraph(p)
+            else:
+                if item.get("number"):
+                    out.append(item["number"])
+                walk(item["children"])
+
+    walk(data.get("structure", []))
+    for annex in data.get("annexes", []):
+        if annex.get("printed_number"):
+            out.append(annex["printed_number"])
+        for part in annex.get("parts", []):
+            points(part.get("items", []))
+    return out
+
+
+_NL_KINDS = ("heading", "text", "table", "continuation", "entry", "footnote")
+
+
+def _nl_citation_problems(units):
+    """Every label the gateway serves must be a citation a caller can type back: two different labels must not fold to
+    the same citation (`sources/nl/labels.py::fold`: case, `tweede lid` / `lid 2`, `onderdeel` / `onder`, quotes), else
+    typing one of them selects the other. The round trip itself (through `adapter.resolve` and `get`) is tested per
+    document in sources/nl/tests/test_nl_documents.py."""
+    from sources.nl import labels
+
+    folded = {}
+    for u in units:
+        folded.setdefault(labels.fold(u["label"]), set()).add(u["label"])
+    clash = sorted(sorted(group) for group in folded.values() if len(group) > 1)
+    return [f"labels {group} are the same citation once case, ordinals and quotes are folded" for group in clash[:10]]
+
+
+def _nl_remark_texts(root):
+    """The BWB editorial remarks (`opmerkingen-inhoud`) of a toestand, counted straight from the XML."""
+    return sorted(" ".join(" ".join(o.itertext()).split()) for o in root.iter("opmerkingen-inhoud"))
+
+
+def _nl_remark_problems(root, data, units):
+    """Every BWB remark is served (`notes`, on the node it belongs to) or the gate says so: the served texts must equal the
+    source's, and every unit of an article must carry that article's remarks."""
+    served = list(data.get("notes") or [])
+    for a in data.get("articles", []):
+        served += a.get("notes", [])
+    annexes = data.get("annexes", [])
+    for a in annexes:
+        served += a.get("notes", [])
+
+    def nodes(items):
+        for n in items:
+            if "article" not in n:
+                yield n
+                yield from nodes(n["children"])
+
+    for n in nodes(data.get("structure", [])):
+        served += n.get("notes", [])
+    problems = []
+    wanted = _nl_remark_texts(root)
+    if sorted(served) != wanted:
+        problems.append(f"BWB remarks: source has {len(wanted)}, output serves {len(served)} (or their words differ)")
+    for a in data.get("articles", []):
+        mine = [u for u in units if u["id"] == a["id"] or u["id"].startswith(a["id"] + "/")]
+        if any(list(u.get("notes") or []) != a.get("notes", []) for u in mine):
+            problems.append(f"article {a['id']}: its units do not all carry the article's BWB remarks")
+    # the amending acts behind the not-yet-in-force articles (the only pending-amendment flag the toestand has) are all counted
+    pending = Counter((el.get("bron", ""), el.get("inwerking", "")) for el in root.iter("artikel") if el.get("status") == "nogniet")
+    recorded = Counter({(p["bron"], p["in_force_from"]): p["articles"] for p in data.get("pending_amendments", [])})
+    if pending != recorded:
+        problems.append(f"pending amending acts: source has {dict(pending)}, output records {dict(recorded)}")
+    return problems
+
+
+def _nl_leaf_problems(root, data):
+    """A lid / li that is only an editorial "vervallen" note is marked `status` "vervallen", counted from the source."""
+    def repealed(el):
+        body = [c for c in el if c.tag not in ("meta-data", "li.nr", "lidnr")]
+        if len(body) != 1 or body[0].tag != "al":
+            return False
+        reds = [c for c in body[0] if c.tag == "redactie"]
+        return (len(reds) == 1 and len(body[0]) == 1 and not (body[0].text or "").strip()
+                and "vervallen" in " ".join("".join(reds[0].itertext()).split()).lower()
+                and (reds[0].tail or "").strip() in ("", ".", ";", ","))
+
+    wanted = sum(1 for el in root.iter() if el.tag in ("lid", "li") and repealed(el))
+
+    def served(points):
+        return sum((p.get("status") == "vervallen") + served(p.get("sub_points", [])) for p in points)
+
+    got = 0
+    for a in data.get("articles", []):
+        for p in a["paragraphs"]:
+            got += (p.get("status") == "vervallen") + served(p.get("points", []))
+    for annex in data.get("annexes", []):
+        for part in annex["parts"]:
+            got += served(part["items"])
+    return [] if wanted == got else [f"repealed leden/items: source has {wanted}, output marks {got} as vervallen"]
+
+
+def _nl_definition_problems(root, data, units):
+    """A definition is cited by its term and must be served whole: for each definition site in the source (a lid-less
+    article's `al` led by an emphasised term, with the lists and the closing words that follow it up to the next
+    definition; or a keyless list item of a lid led by one), the words of the units cited by that term equal the words of
+    the whole site. Catches a closing clause orphaned from its definition (Wft 1:1 "dochteronderneming")."""
+    from sources.nl import bwb, labels
+
+    problems = []
+
+    def words(*els):
+        pieces = []
+        for el in els:
+            _nl_words(el, pieces, "definition")
+        return [w for w, _ in _nl_tokens(pieces)]
+
+    def served(label):
+        return [w for u in units if u["label"] == label or label in u.get("ancestor_refs", ())
+                for w in " ".join(str(u.get("text") or "").split("|")).split()]
+
+    twins = Counter(a.findtext("kop/nr") for a in root.iter("artikel"))
+    for art in root.iter("artikel"):
+        number = (art.findtext("kop/nr") or "").strip()
+        if twins[number] > 1 or any(c.tag == "lid" for c in art):
+            continue
+        label = labels.article_label(number)
+        kids = [c for c in art if c.tag not in ("kop", "meta-data")]
+        site = None
+        sites = []
+        for kid in kids:
+            term = bwb.Walker.term_of(kid) if kid.tag == "al" else ""
+            if term:
+                site = [term, [kid]]
+                sites.append(site)
+            elif site is not None and kid.tag in ("lijst", "al", "table"):
+                site[1].append(kid)
+            else:
+                site = None
+        for term, els in sites:
+            want, got = words(*els), served(labels.definition_label(label, term))
+            if want != got:
+                problems.append(f"definition {term!r} of {label}: the units cited by its term do not hold the whole definition "
+                                f"({len(want)} source words, {len(got)} served; first source word not served: "
+                                f"{next((w for w in want if w not in got), None)!r})")
+    return problems[:20]
+
+
+def _nl_defect_problems(root, data, structure_tags):
+    """The known defects of the BWB text (sources/nl/source_defects.py) equal the ones found in the toestand, both ways,
+    for the current consolidation of a document (a dated toestand has the defects of its own date, not claimed)."""
+    from sources.nl import bwb, source_defects
+
+    doc = data["document"]["id"]
+    if (data["document"].get("toestand") or {}).get("dated_request"):
+        return []
+    wetgeving = root.find("wetgeving")
+    body = next((c for c in wetgeving if c.tag in ("wet-besluit", "regeling")), None)
+    numbers = {(a.findtext("kop/nr") or "").strip().lower() for a in root.iter("artikel")}
+    found = set()
+    for annex in body.iter("bijlage"):
+        nr = (annex.findtext("kop/nr") or "").strip() or bwb.Walker.derived_number(annex)
+        name = f"bijlage {nr}" if nr else "bijlage"
+        for al in annex.iter("al"):
+            match = bwb._ENTRY.match(" ".join("".join(al.itertext()).split()))
+            if match:
+                number = re.sub(r"^artikel\s+", "", match.group(0), flags=re.I).strip().lower()
+                if number not in numbers:
+                    found.add(("bijlage_names_missing_article", f"{name}: {number}"))
+
+    def empty(el):
+        for child in el:
+            if child.tag in structure_tags:
+                if child.get("status", "goed") == "goed" and not any(True for _ in child.iter("artikel")):
+                    kop = child.find("kop")
+                    yield f"{bwb.HEADING_LABEL[child.tag]} {(kop.findtext('nr') or '').strip()}".strip()
+                yield from empty(child)
+
+    for part in body:
+        if part.tag in ("wettekst", "regeling-tekst"):
+            found |= {("empty_heading", s) for s in empty(part)}
+    declared = source_defects.declared(doc)
+    problems = [f"source defect not declared in sources/nl/source_defects.py: {kind} {subject!r}" for kind, subject in sorted(found - declared)]
+    # a document with no recorded toestand (an in-memory slice in a test) is not a whole consolidation: it cannot be missing a defect
+    if (data["document"].get("toestand") or {}).get("toestand_id"):
+        problems += [f"declared source defect no longer in the source (delete it): {kind} {subject!r}" for kind, subject in sorted(declared - found)]
+    return problems
+
+
+def check_nl_document(root, data, units) -> list[str]:
+    """Every word of a BWB toestand must be served, in order, and nothing else.
+
+    `root` is the parsed toestand XML, `data` the output JSON, `units` what
+    `gateway.adapters.nl.provisions()` serves for it. Per region (intitule,
+    aanhef, body, annex, footnotes, closing) the ordered word sequence of the
+    source is compared with the ordered words of the served units: stronger than
+    containment, it also sees dropped, invented, duplicated and reordered words.
+    The numbers (articles, leden, list markers, headings, bijlagen) are compared
+    as a second ordered sequence, and the counts of articles, leden, headings,
+    repealed / not-yet-in-force articles and graphics are reconciled. Ids must be
+    unique, every unit labelled, and every label (citation) borne by one node only.
+
+    Does NOT prove: that the structure (which lid a list belongs to) is the
+    source's rather than a plausible one with the same words in the same order;
+    that divisie numbers (carried only in labels) are right; that BWB's own
+    consolidation is correct. Whitespace and non-breaking spaces are ignored.
+    """
+    problems = []
+    ids = [u["id"] for u in units]
+    if not units:
+        problems.append("document serves NO units at all")
+    problems += [f"duplicate unit id {i!r}" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    problems += [f"unit {u['id']!r} has no label" for u in units if not u.get("label")]
+    # A label is a citation: one label, one node. A node served in pieces (lead text, then its
+    # closing words) and an article's own heading unit share the node's label by design.
+    article_ids = {a["id"] for a in data.get("articles", [])}
+    # Two categories of unit may carry the label of the node they belong to, and no others: the closing words of a node
+    # served in pieces (`kind` "continuation"), and an article's own heading unit (id == article id). Both are declared
+    # by `kind`; any other repeated label is two citations for two nodes.
+    problems += [f"unit {u['id']!r} has no known kind ({u.get('kind')!r})" for u in units if u.get("kind") not in _NL_KINDS]
+    labelled = Counter(u["label"] for u in units if u.get("label") and u.get("kind") != "continuation" and u["id"] not in article_ids)
+    problems += [f"label {label!r} is shared by {n} units" for label, n in sorted(labelled.items()) if n > 1]
+    problems += [f"unit {u['id']!r} is a closing piece but not a /closing unit" for u in units if (u.get("kind") == "continuation") != u["id"].endswith("/closing")]
+    problems += _nl_citation_problems(units)
+    problems += [f"unit without id: {u.get('label')!r}" for u in units if not u.get("id")]
+
+    wetgeving = root.find("wetgeving")
+    body = next((c for c in wetgeving if c.tag in ("wet-besluit", "regeling")), None)
+    if body is None:
+        return problems + ["source has no wet-besluit/regeling"]
+
+    def region_of(tag):
+        return {"aanhef": "aanhef", "wettekst": "body", "regeling-tekst": "body", "bijlage": "annex",
+                "wetsluiting": "closing", "regeling-sluiting": "closing"}.get(tag)
+
+    pieces = {r: [] for r in _NL_REGIONS}
+    _nl_words(wetgeving.find("intitule"), pieces["intitule"], "intitule")
+    for child in body:
+        region = region_of(child.tag)
+        if region:
+            _nl_words(child, pieces[region], child.tag)
+    for note in root.iter("noot"):
+        for al in note.findall("noot.al"):
+            _nl_words(al, pieces["footnote"], f"noot {(note.findtext('noot.nr') or '').strip()}")
+    source = {r: _nl_tokens(p) for r, p in pieces.items()}
+
+    for region in _NL_REGIONS:
+        served = [w for u in units if u.get("region") == region for w in " ".join(str(u.get("text") or "").split("|")).split()]
+        wanted = source[region]
+        if [w for w, _ in wanted] == served:
+            continue
+        n = next((i for i, (w, _) in enumerate(wanted) if i >= len(served) or served[i] != w), len(wanted))
+        near = wanted[n][1] if n < len(wanted) else (wanted[-1][1] if wanted else "start")
+        problems.append(
+            f"{region}: served words differ from the source at word {n} (near {near}): "
+            f"source {[w for w, _ in wanted[max(n - 3, 0):n + 5]]} vs served {served[max(n - 3, 0):n + 5]} "
+            f"({len(wanted)} source words, {len(served)} served)"
+        )
+
+    wanted_numbers, served_numbers = [], _nl_served_numbers(data)
+    _nl_numbers(body, wanted_numbers)
+    if wanted_numbers != served_numbers:
+        n = next((i for i, w in enumerate(wanted_numbers) if i >= len(served_numbers) or served_numbers[i] != w), len(wanted_numbers))
+        problems.append(
+            f"numbering differs at item {n}: source {wanted_numbers[max(n - 2, 0):n + 3]} "
+            f"vs served {served_numbers[max(n - 2, 0):n + 3]}"
+        )
+
+    structure_tags = ("titeldeel", "hoofdstuk", "afdeling", "paragraaf", "sub-paragraaf")
+
+    def count_nodes(nodes):
+        return sum(1 + count_nodes(n["children"]) for n in nodes if "article" not in n)
+
+    articles = data.get("articles", [])
+    checks = {
+        "artikel": (sum(1 for _ in body.iter("artikel")), len(articles)),
+        "lid": (sum(1 for _ in body.iter("lid")), sum(1 for a in articles for p in a["paragraphs"] if p["number"])),
+        "structure headings": (sum(1 for t in structure_tags for _ in body.iter(t)), count_nodes(data.get("structure", []))),
+        "bijlage": (sum(1 for _ in body.iter("bijlage")), len(data.get("annexes", []))),
+        "vervallen artikel": (
+            sum(1 for a in body.iter("artikel") if a.get("status") == "vervallen"),
+            sum(1 for a in articles if a["type"] == "vervallen"),
+        ),
+        "nog niet in werking artikel": (
+            sum(1 for a in body.iter("artikel") if a.get("status") == "nogniet"),
+            sum(1 for a in articles if a["type"] == "nog_niet_in_werking"),
+        ),
+        "graphics": (sum(1 for _ in root.iter("plaatje")), len(data.get("graphics_omitted", []))),
+    }
+    problems += [f"{what}: source has {a}, output has {b}" for what, (a, b) in checks.items() if a != b]
+    problems += _nl_remark_problems(root, data, units)
+    problems += _nl_leaf_problems(root, data)
+    problems += _nl_definition_problems(root, data, units)
+    problems += _nl_defect_problems(root, data, structure_tags)
     return problems

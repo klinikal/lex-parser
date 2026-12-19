@@ -1,4 +1,37 @@
+---
+source: "fca"
+title: "FCA Handbook API"
+jurisdiction_key: "fca"
+language: "en"
+authority: "official"
+fetch: "api-key"
+licence: "FCA Handbook API terms (token required)"
+redistributable_fixtures: true
+entry_point: "sources/fca/scripts/ingest.py"
+regen: "sources/fca/scripts/sync.py"
+gate: "none"
+proves: "Existence of a citation and, with a quote, that the quote is a genuine substring of the real provision text (validate)."
+does_not_prove: "Anything about chapters not cached; the module caches the API's own JSON and does not parse."
+verbs: ["get", "ingest", "search", "validate"]
+status: "validated"
+limits: ["no Glossary endpoint support", "default scope is COBS 4 and CASS"]
+caller_traps: ["not_cached", "scope", "no define"]
+skill: "fca-handbook-query"
+---
+
 # FCA Handbook API
+
+## Read this first
+
+- **Fetch, cache and query, not a parser.** The API already returns structured JSON. Needs `FCA_HANDBOOK_API_TOKEN` (free key, in `.env`, never committed).
+- **One-call lookup.** `chapter_id` is derivable: `sourcebook.lower() + chapter_number`, letter suffix kept (`COBS 4.12A.1` is `cobs4`). `sources.fca.lookup.lookup()` is cache-first, then live.
+- **The gateway does not go live.** `get` and `validate` return `not_cached` with a hint to run `ingest`; `search` covers cached chapters only (FTS5, deliberately separate from `common/query.py`).
+- **Scope.** Any token reaches the whole Handbook; the default crawl scope (`scope.py`) is COBS 4 and all of CASS.
+- **API quirks.** An unknown `chapter_id` returns `400`, not `404`; a past `timeline_date` returns `422`. The tree-walk fallback triggers only on not-found or invalid-request (not the base `FcaApiError`), so auth, rate-limit and server errors propagate instead of becoming "not found"; `validate` raises on a real API failure rather than reporting `exists: False`.
+- **No `define`.** The Glossary endpoint's `filter_by` param 500s whatever the value, so Glossary and Technical Standards are not built.
+- FCA *guidance* PDFs (FG/PS/CP) are a different source, `sources/fca_guidance/`.
+
+## What the source is
 
 Self-contained source module: client code, docs, tests, and cache
 config all live under this one folder (`sources/fca/`). Every source
@@ -19,8 +52,9 @@ and put it in `.env` (repo root, gitignored) as `FCA_HANDBOOK_API_TOKEN`;
 see `.env.example`. Any user with a token can look up and cache any part
 of the Handbook. Nothing is limited to the default scope below.
 
-## Base URL and auth
+## Fetch and versions
 
+### Base URL and auth
 ```
 https://api.handbook.fca.org.uk
 ```
@@ -37,8 +71,7 @@ Rate-limited per user + endpoint path; over-limit returns `429` with a
 `Retry-After` header. `fetch.py`'s `post_json` retries once
 automatically, sleeping for the given `Retry-After`.
 
-## Date handling
-
+### Date handling
 Where `timeline_date` is accepted: format `YYYY-MM-DD`, omitted defaults
 to today, future dates are accepted (this is a timeline/versioning
 API — a future date returns the Handbook as it will read once that
@@ -49,8 +82,7 @@ a past date..."}]}`, FastAPI's validation-error shape). A dated lookup
 always goes live and is never read from or written to the cache — see
 "Cache and dated lookups" below.
 
-## Direct provision lookup — one call, no tree walk
-
+### Direct provision lookup — one call, no tree walk
 `chapter_id` is not opaque. It's `sourcebook.lower() + chapter_number`,
 no separator, letter suffix kept:
 
@@ -74,13 +106,12 @@ id turns out wrong (see "Known API quirks" below).
 .venv/bin/python sources/fca/scripts/lookup.py "COBS 4.12A.1"
 ```
 
-## Endpoints (in scope: Handbook provisions)
-
+### Endpoints (in scope: Handbook provisions)
 All `POST`, all require auth. Only the two Handbook endpoints are built
 here so far — Technical Standards and Glossary follow the same pattern
 later.
 
-### `/get_all_handbook_tree`
+#### `/get_all_handbook_tree`
 Nested Handbook hierarchy (`blocks` → `sourcebook` → `chapter` →
 `section`) for a given date. `tree.py`'s only consumer — used for
 discovering a sourcebook's chapter list when crawling, never for a
@@ -90,7 +121,7 @@ single lookup. A sourcebook node's `contains` field is its short code
 Body: `{"timeline_date": "YYYY-MM-DD"}` (optional). The whole tree is
 about 63 sourcebooks and 968 chapters.
 
-### `/get_latest_handbook_provisions`
+#### `/get_latest_handbook_provisions`
 Rule/guidance text for one chapter — the workhorse endpoint. Real
 example (`chapter_id: "cobs4"`, filtered for `COBS 4.12A.1`):
 
@@ -118,27 +149,7 @@ example (`chapter_id: "cobs4"`, filtered for `COBS 4.12A.1`):
 "Security" below). `Content` is HTML, not plain text — `query.strip_html`
 tag-strips and entity-decodes it for search/validation.
 
-## Known API quirks (not in the official docs)
-
-- **Unknown `chapter_id` returns `400`, not `404`.** The docs' own error
-  table lists `400` as "invalid chapter format or past timeline_date"
-  and `401`/`429`/`500` separately — a syntactically valid but
-  non-existent chapter_id (e.g. `cobs99`) also comes back `400`
-  (`{"detail":"Invalid chapter_id 'cobs99'. ..."}`), not `404`.
-  `lookup.lookup()` treats `FcaNotFound` (404) and `FcaInvalidRequest`
-  (400) as "the chapter_id itself was wrong, try the tree-walk
-  fallback" — and *only* those two, not the base `FcaApiError`, so an
-  auth/rate-limit/server error from the same call correctly propagates
-  instead of being reinterpreted as a misleading "not found" (see
-  "Error handling" below).
-- **Past `timeline_date` returns `422`, not `400`.** See "Date handling"
-  above.
-- **`get_latest_glossary`'s `filter_by` param 500s regardless of
-  value.** Omit it; the endpoint returns the full glossary without it.
-  Glossary is not built here, but this matters if you add it.
-
-## Error handling
-
+### Error handling
 `fetch.py` raises typed exceptions per HTTP status, all subclassing
 `FcaApiError`: `FcaAuthError` (401), `FcaInvalidRequest` (400),
 `FcaNotFound` (404), `FcaRateLimited` (429, carries `retry_after`),
@@ -154,8 +165,7 @@ the same discipline one layer up — it treats `ProvisionNotFound` as a
 genuine "doesn't exist" answer but lets a real API failure raise rather
 than reporting `exists: False` for it.
 
-## Security: chapter_id path validation
-
+### Security: chapter_id path validation
 `chapter_id` flows into a filesystem path (`output/fca/<sourcebook>/
 <chapter_id>.json`). A CLI or library caller can pass an arbitrary
 string — `crawl._validated()` rejects anything outside
@@ -166,8 +176,7 @@ checks), and only when a path is actually built — a dated lookup
 (`cache=False`) never builds one, so it isn't validated at that layer
 either (nothing to protect).
 
-## Cache and dated lookups
-
+### Cache and dated lookups
 `output/fca/<sourcebook>/<chapter_id>.json` is a single **dateless**
 cache slot per chapter (today's snapshot), same "regenerable cache,
 never hand-edited" rule as `output/uk/*.json`. A `timeline_date` lookup
@@ -177,8 +186,7 @@ today's, and vice versa) and never written to it either (a dated
 snapshot would silently corrupt the dateless slot for every future
 undated lookup of that chapter).
 
-## Full Handbook mirror (playbook)
-
+### Full Handbook mirror (playbook)
 `crawl.crawl_sourcebook(name)` already scales from "one pilot chapter"
 to "every chapter in a sourcebook" — it does one `get_all_handbook_tree`
 call to discover the sourcebook's chapters, then `crawl_chapter` for
@@ -201,8 +209,7 @@ minutes of pacing alone, before request time — reasonable for a one-off
 overnight run, not something to trigger casually or repeatedly. Run it
 only when full-corpus search is wanted.
 
-## Configured mirror scope and sync
-
+### Configured mirror scope and sync
 `scope.py` is the source of truth for the default crawl scope: each
 `SCOPE` entry is `(sourcebook, chapters)`, where `chapters` is a tuple such
 as `("4",)` or the literal `"all"`. The default is COBS chapter 4 and all of
@@ -234,12 +241,61 @@ cache first, fetches only misses through `crawl_chapter()`, and reports
 `cached`, `fetched`, or `failed` per chapter. For an `"all"` entry it uses
 the existing Handbook-tree discovery helper to expand that sourcebook.
 
-## Common errors
+## Mapping to the shared schema
 
+n/a as a separate section: the API returns a flat per-chapter provision list that is cached as is, not mapped to the recital/article tree.
+
+## Verification gate
+
+n/a as a separate section: no parser output to verify; `validate` checks agent citations and quotes against the cache and API.
+
+## Documents tested against
+
+n/a as a separate section: chapters are cached on demand under `output/fca/`; the scope is in `scope.py`.
+
+## Known limits and not modelled
+
+### Known API quirks (not in the official docs)
+- **Unknown `chapter_id` returns `400`, not `404`.** The docs' own error
+  table lists `400` as "invalid chapter format or past timeline_date"
+  and `401`/`429`/`500` separately — a syntactically valid but
+  non-existent chapter_id (e.g. `cobs99`) also comes back `400`
+  (`{"detail":"Invalid chapter_id 'cobs99'. ..."}`), not `404`.
+  `lookup.lookup()` treats `FcaNotFound` (404) and `FcaInvalidRequest`
+  (400) as "the chapter_id itself was wrong, try the tree-walk
+  fallback" — and *only* those two, not the base `FcaApiError`, so an
+  auth/rate-limit/server error from the same call correctly propagates
+  instead of being reinterpreted as a misleading "not found" (see
+  "Error handling" below).
+- **Past `timeline_date` returns `422`, not `400`.** See "Date handling"
+  above.
+- **`get_latest_glossary`'s `filter_by` param 500s regardless of
+  value.** Omit it; the endpoint returns the full glossary without it.
+  Glossary is not built here, but this matters if you add it.
+
+### Common errors
 `400` invalid format / unknown chapter_id · `401` missing/invalid token
 · `404` no data for the date (tree/provisions endpoints only) · `422`
 past `timeline_date` · `429` rate limit · `500` server error · `503`
 database unavailable (`get_all_handbook_tree` only, per spec).
+
+## Licence
+
+The API is used under the FCA's token terms (a free key, never committed).
+
+## Tests
+
+To un-skip tests, set `FCA_HANDBOOK_API_TOKEN` in `.env`, then run `sources/fca/scripts/ingest.py cobs4` (or any chapter id) or `sources/fca/scripts/sync.py` for the default scope.
+
+n/a as a separate section: see `sources/fca/tests/`; live tests are `-m fca_network`.
+
+## Adding a document
+
+### Agent skill
+`.claude/skills/fca-handbook-query/SKILL.md` (repo root, where Claude Code
+discovers skills)
+teaches an agent how to use this module: citation lookup, search,
+validation, and when to reach for each.
 
 ## Files
 
@@ -254,9 +310,7 @@ database unavailable (`get_all_handbook_tree` only, per spec).
 - `scripts/ingest.py`, `scripts/lookup.py`, `scripts/sync.py` — CLI entry points
 - `tests/` — unit, real-fixture and regression tests
 
-## Agent skill
+## Testing coverage
 
-`.claude/skills/fca-handbook-query/SKILL.md` (repo root, where Claude Code
-discovers skills)
-teaches an agent how to use this module: citation lookup, search,
-validation, and when to reach for each.
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

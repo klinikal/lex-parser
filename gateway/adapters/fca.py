@@ -38,6 +38,15 @@ def _url_for(chapter_id):
     return f"https://www.handbook.fca.org.uk/handbook/{sourcebook.upper()}/{chapter.upper()}/"
 
 
+def cache_files():
+    """Every file documents() and provisions() read, for the search index's staleness check."""
+    from sources.fca import crawl
+
+    # documents() lists this module's directory; cached_chapter() reads crawl's
+    roots = {FCA_CACHE_DIR, crawl.FCA_CACHE_DIR}
+    return sorted(path for root in roots if root.exists() for path in root.glob("*/*.json"))
+
+
 def documents():
     if not FCA_CACHE_DIR.exists():
         return []

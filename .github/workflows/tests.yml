@@ -86,3 +86,11 @@ jobs:
 
       - name: Check .agents/skills/ mirrors .claude/skills/
         run: python3 scripts/mirror-skills.py --check
+
+      # Index of sources (docs/sources.md) is generated from each source
+      # README's front matter and the gateway code; the same step lints that
+      # every adapter has a README with the template headings, its verbs match
+      # CAPABILITIES, declared caller traps have a CLAUDE.md stub, and
+      # CLAUDE.md is within its word budget. Needs no installed dependencies.
+      - name: Check docs/sources.md and per-source READMEs
+        run: python3 scripts/gen-sources-index.py --check

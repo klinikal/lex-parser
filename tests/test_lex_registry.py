@@ -1,10 +1,25 @@
 """Registry and source detection."""
 
+from functools import cache
+from pathlib import Path
+
 from gateway import registry
 
 
-def test_five_sources_registered():
-    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance"}
+@cache
+def _guidance_fixture(issuer, slug, pdf):
+    if issuer == 'eba':
+        from sources.eba.documents import DOCUMENTS
+        from sources.eba.export import build
+    else:
+        from sources.esma.documents import DOCUMENTS
+        from sources.esma.export import build
+
+    return build(Path(pdf), DOCUMENTS[slug])[0]
+
+
+def test_sources_registered():
+    assert set(registry.ADAPTERS) == {"eu", "uk", "fca", "se", "guidance", "ca", "au", "ie", "nl"}
 
 
 def test_adapter_for_unknown_source_returns_none():
@@ -51,6 +66,13 @@ def test_detect_routes_a_swedish_pinpoint_with_its_provision_label():
     assert provision_label == "1 kap. 1 §"
 
 
+def test_detect_routes_a_dutch_citation_to_nl_with_its_provision_label():
+    adapter, document_id, provision_label = registry.detect("artikel 3:17, tweede lid, onderdeel b Wft")
+    assert adapter.NAME == "nl"
+    assert document_id == "BWBR0020368"
+    assert provision_label == "artikel 3:17, tweede lid, onderdeel b"
+
+
 def test_the_four_reference_shapes_do_not_overlap():
     """detect() takes the FIRST adapter that claims a reference, so an
     over-claiming resolver silently hijacks another source. Sweden's
@@ -64,6 +86,10 @@ def test_the_four_reference_shapes_do_not_overlap():
         "COBS 4.12A.1": "fca",
         "2017:630": "se",
         "FFFS 2017:2": "se",
+        "Wft 3:17a": "nl",
+        "BWBR0020368": "nl",
+        "B-1.01": "ca",
+        "SOR/2002-184": "ca",
     }
     for reference, source in expected.items():
         detected = registry.detect(reference)
@@ -94,13 +120,9 @@ def test_esma_references_are_recognised_from_the_registry_not_by_shape():
 
 def test_esma_guidance_gateway_against_pdf(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.esma.documents import DOCUMENTS
-    from sources.esma.export import build
-
-    data, _ = build(Path('sources/esma/tests/fixtures/ESMA35-43-3448.pdf'), DOCUMENTS['esma35-43-3448'])
+    data = _guidance_fixture('esma', 'esma35-43-3448', 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf')
     path = tmp_path / 'esma' / 'esma35-43-3448.json'
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')
@@ -135,21 +157,15 @@ def test_esma_guidance_gateway_against_pdf(tmp_path, monkeypatch):
 
 def test_the_two_publishers_are_served_side_by_side(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS as EBA
-    from sources.eba.export import build as build_eba
-    from sources.esma.documents import DOCUMENTS as ESMA
-    from sources.esma.export import build as build_esma
-
-    for issuer, build, doc, pdf in (
-        ('eba', build_eba, EBA['eba-gl-2022-15'], 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
-        ('esma', build_esma, ESMA['esma35-43-3448'], 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf'),
+    for issuer, slug, pdf in (
+        ('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
+        ('esma', 'esma35-43-3448', 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf'),
     ):
-        data, _ = build(Path(pdf), doc)
+        data = _guidance_fixture(issuer, slug, pdf)
         (tmp_path / issuer).mkdir()
-        (tmp_path / issuer / f'{doc.slug}.json').write_text(json.dumps(data), encoding='utf-8')
+        (tmp_path / issuer / f'{slug}.json').write_text(json.dumps(data), encoding='utf-8')
     monkeypatch.setattr(guidance, 'GUIDANCE_DIR', tmp_path)
     assert guidance.documents() == ['eba-gl-2022-15', 'esma35-43-3448']
     # a document is read from its own publisher's directory only
@@ -188,6 +204,7 @@ def test_capabilities_reports_which_sources_cannot_define():
     # defined terms, so neither can answer `define`.
     assert "define" not in caps["fca"]
     assert "define" not in caps["se"]
+    assert "define" not in caps["nl"]
 
 
 def test_capabilities_values_are_sorted_lists_not_sets():
@@ -204,14 +221,9 @@ def test_guidance_reference_detection():
 
 def test_guidance_gateway_against_pdf(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS
-    from sources.eba.export import build
-
-    pdf = Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
-    data, _ = build(pdf, DOCUMENTS['eba-gl-2022-15'])
+    data = _guidance_fixture('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
     path = tmp_path / 'eba' / 'eba-gl-2022-15.json'
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')
@@ -291,13 +303,9 @@ def test_served_reference_counts_from_pdf(tmp_path, monkeypatch):
 
 def test_unregistered_guidance_is_not_searchable(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS
-    from sources.eba.export import build
-    data, _ = build(Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
-                    DOCUMENTS['eba-gl-2022-15'])
+    data = _guidance_fixture('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
     path = tmp_path / 'eba' / 'eba-gl-2099-99.json'  # a slug the registry does not list
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')

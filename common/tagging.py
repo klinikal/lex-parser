@@ -204,18 +204,23 @@ def _find_usages(text, stem_index, exclude_citation, node_id=None):
 
 
 def _own_usages(node, stem_index, untagged):
-    """terms_used for a node's own text and trailing_text (not its children)."""
+    """terms_used for a node's own text, trailing_text and any text printed
+    between its sub-points (Canada's `interstitial`), not its children."""
     if node.id in untagged:
         return []
     terms_used = _find_usages(node.text, stem_index, node.id, node.id)
-    if node.trailing_text:
-        for tu in _find_usages(node.trailing_text, stem_index, node.id, node.id):
+    extra = [node.trailing_text] if node.trailing_text else []
+    extra += [between["text"] for between in getattr(node, "interstitial", None) or []]
+    for text in extra:
+        for tu in _find_usages(text, stem_index, node.id, node.id):
             if tu not in terms_used:
                 terms_used.append(tu)
     return terms_used
 
 
 def _tag_point(point, stem_index, untagged=frozenset()):
+    if getattr(point, "quoted", False):
+        return point  # quoted amending text is another instrument's words, not this one's use of its terms
     sub_points = [_tag_point(sp, stem_index, untagged) for sp in point.sub_points]
     return replace(point, terms_used=_own_usages(point, stem_index, untagged), sub_points=sub_points)
 

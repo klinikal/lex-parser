@@ -21,7 +21,7 @@ def _run(capsys, argv):
         (["get", "mica", "--limit", "5"], lambda p: len(p["provisions"]) == 5),
         (["get", "mica", "--limit", "0"], lambda p: len(p["provisions"]) > 1000),
         (["get", "mica", "--granularity", "document", "--limit", "0"], lambda p: p["document"] is not None),
-        (["search", "crypto-asset", "white paper", "--limit", "3"], lambda p: len(p["provisions"]) <= 3),
+        (["search", "crypto-asset", "white paper", "--source", "eu", "--limit", "3"], lambda p: len(p["provisions"]) <= 3),
         (["define", "crypto-asset"], lambda p: p["result"]["definitions"]),
         (
             ["validate", "mica", "--quote", "no such text anywhere at all"],

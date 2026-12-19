@@ -42,6 +42,8 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
     assert result["status"] == "partial"
     assert "incomplete" in result["error"]
     assert [hit["document_id"] for hit in result["provisions"]] == ["good"]
+    assert result["provisions"][0]["text"] == "matching text"
+    assert result["provisions"][0]["snippet"] == "**matching** text"
     assert result["result"]["skipped"] == [
         {"source": "partial", "document_id": "bad", "error": "OSError: broken document"},
         {"source": "broken", "document_id": None, "error": "OSError: source unavailable"},
@@ -74,7 +76,7 @@ def _require_full_corpus():
 
 def test_search_returns_the_standard_envelope():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset"])
+    result = verbs.search(["crypto-asset"], source="eu")
     assert set(result) == {
         "status", "source", "provisions", "document", "result", "error", "hint"
     }
@@ -94,7 +96,7 @@ def test_search_covers_secondary_legislation_not_just_top_level_output():
     require_output_json("mica")
     if not (OUTPUT_DIR / "secondary").exists():
         pytest.skip("output/secondary/ not generated")
-    result = verbs.search(["fees"], limit=500)
+    result = verbs.search(["fees"], source="eu", limit=500)
     document_ids = {p["document_id"] for p in result["provisions"]}
     assert any(d.startswith("3") for d in document_ids), "no secondary-legislation hits"
 
@@ -113,7 +115,7 @@ def test_unknown_source_filter_is_an_error():
 
 def test_results_carry_a_snippet_and_a_citation_label():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset white paper"], limit=5)
+    result = verbs.search(["crypto-asset white paper"], source="eu", limit=5)
     hit = result["provisions"][0]
     assert hit["snippet"]
     assert hit["label"]
@@ -122,14 +124,14 @@ def test_results_carry_a_snippet_and_a_citation_label():
 
 def test_limit_is_respected():
     require_output_json("mica")
-    assert len(verbs.search(["the"], limit=3)["provisions"]) <= 3
+    assert len(verbs.search(["the"], source="eu", limit=3)["provisions"]) <= 3
 
 
 def test_a_query_containing_a_double_quote_does_not_raise():
     # FTS5 phrase quoting: an embedded " must be doubled, or the query is
     # malformed syntax and sqlite3 raises. Real bug, fixed once already.
     require_output_json("mica")
-    result = verbs.search(['crypto "asset"'])
+    result = verbs.search(['crypto "asset"'], source="eu")
     assert result["status"] in ("ok", "not_found")
 
 
@@ -159,5 +161,151 @@ def test_empty_query_list_is_an_error_not_a_crash():
 
 def test_result_reports_how_many_documents_were_indexed():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset"])
+    result = verbs.search(["crypto-asset"], source="eu")
     assert result["result"]["documents_indexed"] >= 1
+
+
+def test_a_compound_word_source_returns_the_same_hit_shape_as_every_other(monkeypatch):
+    """A source with SEARCH_PREFIX (Dutch) adds definition-first and prefix rows to the
+    result. Those rows must carry both `text` and `snippet`, like an exact match:
+    a row one column short raised IndexError for any search that reached them."""
+
+    class Compound:
+        NAME = "nl"
+        CAPABILITIES = {"search"}
+        SEARCH_PREFIX = True
+
+        @staticmethod
+        def documents():
+            return ["doc"]
+
+        @staticmethod
+        def provisions(document_id):
+            return [
+                provision("nl", "doc", "a", 'artikel 1, onder "bank"', "bank: een kredietinstelling"),
+                provision("nl", "doc", "b", "artikel 2", "de cryptoactivadienstverlener meldt"),
+                provision("nl", "doc", "c", "artikel 3", "een bank meldt"),
+            ]
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"nl": Compound})
+    for query, first in (("bank", "a"), ("crypto", "b")):
+        result = verbs.search([query])
+        assert result["status"] == "ok"
+        assert result["provisions"][0]["id"] == first
+        for hit in result["provisions"]:
+            assert hit["text"] and hit["snippet"]
+
+
+def test_a_query_sqlite_cannot_parse_is_an_error_not_a_crash():
+    result = verbs.search(["\x00"], source="fca")
+    assert result["status"] == "error"
+
+
+def _file_backed_adapter(path, calls):
+    """A source whose one document is `path`; `calls` counts how often it is read."""
+
+    class FileBacked:
+        NAME = "filed"
+        CAPABILITIES = {"search"}
+
+        @staticmethod
+        def cache_files():
+            return [path] if path.exists() else []
+
+        @staticmethod
+        def documents():
+            return ["doc"] if path.exists() else []
+
+        @staticmethod
+        def provisions(document_id):
+            calls.append(document_id)
+            return [provision("filed", "doc", "1", "Article 1", path.read_text(encoding="utf-8"))]
+
+    return FileBacked
+
+
+def test_the_index_is_reused_only_while_every_file_it_was_built_from_is_unchanged(tmp_path, monkeypatch):
+    """The staleness guarantee: a second search may reuse the index, but a rewritten, added
+    or removed output file must be read again before anything is answered."""
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding of client funds", encoding="utf-8")
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": _file_backed_adapter(path, calls)})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    assert verbs.search(["client"])["status"] == "ok"
+    assert len(calls) == 1, "the second search re-read an unchanged corpus"
+
+    path.write_text("segregation of customer money", encoding="utf-8")  # regenerated: new size
+    assert verbs.search(["safeguarding"])["status"] == "not_found", "answered from the old text"
+    assert verbs.search(["segregation"])["status"] == "ok"
+    assert len(calls) == 2
+
+    stat = path.stat()  # same size, only the modification time differs
+    path.write_text("segregation of customer funds", encoding="utf-8")
+    import os
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1))
+    assert verbs.search(["funds"])["status"] == "ok"
+    assert len(calls) == 3
+
+    path.unlink()
+    assert verbs.search(["segregation"])["status"] == "not_found"
+
+
+def test_the_index_is_not_reused_when_staleness_cannot_be_checked(tmp_path, monkeypatch):
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding", encoding="utf-8")
+    adapter = _file_backed_adapter(path, calls)
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+
+    # a source that does not say what it reads: every search reads it again
+    del adapter.cache_files
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    verbs.search(["safeguarding"]), verbs.search(["safeguarding"])
+    assert len(calls) == 2 and not verbs._INDEX_CACHE
+
+    # an index built while a document could not be read is never kept
+    class Broken:
+        NAME, CAPABILITIES = "broken", {"search"}
+        cache_files = staticmethod(lambda: [])
+        documents = staticmethod(lambda: ["x"])
+
+        @staticmethod
+        def provisions(document_id):
+            raise OSError("unreadable")
+
+    adapter.cache_files = staticmethod(lambda: [path])
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter, "broken": Broken})
+    assert verbs.search(["safeguarding"])["status"] == "partial"
+    assert verbs.search(["safeguarding"])["status"] == "partial"
+    assert not verbs._INDEX_CACHE
+
+    # the switch
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    monkeypatch.setenv("LEX_SEARCH_NO_CACHE", "1")
+    before = len(calls)
+    verbs.search(["safeguarding"]), verbs.search(["safeguarding"])
+    assert len(calls) == before + 2
+
+
+def test_a_replaced_reader_is_a_different_corpus(tmp_path, monkeypatch):
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding", encoding="utf-8")
+    adapter = _file_backed_adapter(path, calls)
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    monkeypatch.setattr(adapter, "provisions", staticmethod(lambda document_id: [provision("filed", "doc", "1", "Article 1", "custody")]))
+    assert verbs.search(["safeguarding"])["status"] == "not_found"
+
+
+def test_every_registered_adapter_says_which_files_it_reads():
+    """Without cache_files() on every adapter the index is silently never reused."""
+    from gateway import registry
+
+    for name, adapter in registry.ADAPTERS.items():
+        assert callable(getattr(adapter, "cache_files", None)), name
+        assert all(hasattr(path, "stat") for path in adapter.cache_files()), name

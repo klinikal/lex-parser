@@ -10,7 +10,10 @@ than a parser, and Sweden
 ([`sources/se/README.md`](../sources/se/README.md)) maps a mirrored
 third-party corpus rather than parsing a primary source. The Swedish
 design reasoning is summarised below; the caveats that matter before
-citing anything from it are in that file.
+citing anything from it are in that file. The Netherlands, Ireland, Canada
+and Australia are parsers of an official source each, and their design notes
+live in their own READMEs (see [Netherlands, Ireland, Canada and
+Australia](#netherlands-ireland-canada-and-australia) below).
 
 ## Why this needed building
 
@@ -42,7 +45,7 @@ legislation and regulator rules" below for what is done instead.
 
 `gateway/` (see [`gateway/README.md`](../gateway/README.md) for the full verb-by-verb
 reference) sits on top of `sources.eu`, `sources.uk`, `sources/fca`,
-`sources/se` and the guidance sources (`sources/eba`, `sources/esma`,
+`sources/se`, `sources/nl`, `sources/ie`, `sources/ca`, `sources/au` and the guidance sources (`sources/eba`, `sources/esma`,
 `sources/fca_guidance`, `sources/jmlsg`) and gives them one interface:
 five verbs, one response envelope, source auto-detection from the
 reference shape. None of the underlying packages know it exists — the
@@ -104,8 +107,8 @@ fabricated one.
 top-level `output/*.json` files only; it does not index
 `output/secondary/`, `output/uk/`, FCA or any other source.
 `gateway.verbs.search` covers the whole corpus (every cached
-document from every source, built fresh per call over an in-memory
-SQLite FTS5 index — see `gateway/gateway.py`), and is the tool to reach for
+document from every source, over an in-memory SQLite FTS5 index that is
+rebuilt whenever an output file has changed — see `gateway/gateway.py`), and is the tool to reach for
 when "search everything" is the actual need. `common/query.py`'s
 `define`/`usages` commands are useful for EU-specific glossary and usage
 questions scoped to the documents it covers; it is not the
@@ -363,9 +366,11 @@ same gap `sources/eu` records for 32024R1503's formula image.
 
 `output/se/` holds 262 documents, not the mirror's 26,214, and the
 bound is **search latency, not disk**. Converting everything is cheap
-(seconds, a few hundred MB), but `gateway.verbs.search` rebuilds its FTS index in
-memory per call — deliberately, so a search cannot serve a stale answer
-— which means corpus size is paid per *query*: 262 documents
+(seconds, a few hundred MB), but `gateway.verbs.search` builds its FTS index in
+memory and never writes it to disk — deliberately, so a search cannot serve a stale answer.
+The index is reused inside one process only while every output file is unchanged (each
+adapter's `cache_files()`, compared by size and modification time before every search), so
+corpus size is paid by the first search of a process and by the first after any change: 262 documents
 / 40,832 provisions take about 0.3s, the whole mirror / 1,043,456 provisions
 13-15s. The scope lives in `sources/se/scope.py`: every FFFS, plus
 every statute they are made under (derived from each regulation's
@@ -374,8 +379,8 @@ acts — needed because `bemyndigande` names the *förordning* that
 delegates power to FI, never the *lag* above it.
 
 Widening the scope is a one-line change. Full-corpus conversion only becomes sensible if
-the gateway persists its search index, which trades away a deliberate
-staleness guarantee and is its own decision.
+the gateway persists its search index on disk, which is its own decision:
+the in-memory index is still built once per process.
 
 ### Everything here is Swedish
 
@@ -388,6 +393,35 @@ measures records render "Translation failed" for Swedish entries. There
 is no upstream English to lean on, so the Swedish text is stored as
 canonical, `document.language` is always `"sv"`, and nothing is machine
 -translated.
+
+## Netherlands, Ireland, Canada and Australia
+
+Each is a self-contained parser of an official publication, mapped into the
+same schema, with its own gate and its own README holding the detail. Two
+rules carried over from Sweden and the UK apply to all four:
+
+- **Extra fields live in the source's own schema subclasses**
+  (`sources/<name>/schema.py`), not in `common/schema.py`, so EU and UK output
+  does not change shape. Canada's structured tables, `quoted` flag and
+  footnote markers, the Dutch `subtitle`, and the Irish version fields are
+  examples.
+- **A citation never invents a number.** Where the source prints none, the
+  label names what is counted (`tweede alinea`, `ongemarkeerd onderdeel
+  (positie n)`, `table row n`), and a definition is cited by its term
+  (`artikel 1:1, onder "aanbieden"`, the way Dutch drafting cites it). Each
+  gate fails two units sharing a label or an id.
+
+| source | official text read | language | gate | README |
+|---|---|---|---|---|
+| `nl` | BWB toestand XML (consolidated) | Dutch | `common/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
+| `ie` | Irish Statute Book XML and HTML; Law Reform Commission revised Acts | English | `sources/ie/invariants.py::check_ie_document` | [`sources/ie/README.md`](../sources/ie/README.md) |
+| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `common/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
+| `au` | Federal Register of Legislation Word compilations | English | `sources/au/invariants.py::check_au_document` | [`sources/au/README.md`](../sources/au/README.md) |
+
+Each gate reads the same source file the parser reads, so an error in the
+source itself is invisible to it. That is why Canada also has an HTML
+cross-check against Justice Laws (`sources/ca/verify_html.py`), partly run so
+far because the site's bot check needs a person for every page.
 
 ## How it's built
 

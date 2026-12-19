@@ -9,7 +9,8 @@ needs a tree fetch — see sources.fca.lookup.
 
 import re
 
-_CITATION_RE = re.compile(r"^([A-Za-z]+)\s*(\d+[A-Za-z]?)(?:\.(.*))?$")
+# Chapter numbers never start with 0: that keeps another register's ids (BWBR0020368) out.
+_CITATION_RE = re.compile(r"^([A-Za-z]+)\s*([1-9]\d*[A-Za-z]?)(?:\.(.*))?$")
 
 
 class UnparsableCitation(Exception):

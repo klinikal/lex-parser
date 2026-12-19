@@ -14,6 +14,8 @@ reference: `gateway/README.md`.
 .venv/bin/python -m gateway.cli <verb> ...
 ```
 
+Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md` (for example Swedish twin provisions, Canadian and Dutch `status`, Irish `as_made`). One row per source, with authority, gate and status: `docs/sources.md`.
+
 ## Which tool: gateway vs. the older per-source skills
 
 - **Don't know (or don't care) which source has the answer** — a
