@@ -163,3 +163,39 @@ def test_result_reports_how_many_documents_were_indexed():
     require_output_json("mica")
     result = verbs.search(["crypto-asset"])
     assert result["result"]["documents_indexed"] >= 1
+
+
+def test_a_compound_word_source_returns_the_same_hit_shape_as_every_other(monkeypatch):
+    """A source with SEARCH_PREFIX (Dutch) adds definition-first and prefix rows to the
+    result. Those rows must carry both `text` and `snippet`, like an exact match:
+    a row one column short raised IndexError for any search that reached them."""
+
+    class Compound:
+        NAME = "nl"
+        CAPABILITIES = {"search"}
+        SEARCH_PREFIX = True
+
+        @staticmethod
+        def documents():
+            return ["doc"]
+
+        @staticmethod
+        def provisions(document_id):
+            return [
+                provision("nl", "doc", "a", 'artikel 1, onder "bank"', "bank: een kredietinstelling"),
+                provision("nl", "doc", "b", "artikel 2", "de cryptoactivadienstverlener meldt"),
+                provision("nl", "doc", "c", "artikel 3", "een bank meldt"),
+            ]
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"nl": Compound})
+    for query, first in (("bank", "a"), ("crypto", "b")):
+        result = verbs.search([query])
+        assert result["status"] == "ok"
+        assert result["provisions"][0]["id"] == first
+        for hit in result["provisions"]:
+            assert hit["text"] and hit["snippet"]
+
+
+def test_a_query_sqlite_cannot_parse_is_an_error_not_a_crash():
+    result = verbs.search(["\x00"])
+    assert result["status"] == "error"
