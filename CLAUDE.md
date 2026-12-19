@@ -82,6 +82,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### au
 - `authoritative` is false: the Register authorises the PDF, not the Word file. `has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today; the gateway warns.
 - Multi-volume compilations are one document; a missing volume fails loudly (`MissingVolume`). Simplified outlines are typed non-operative. APRA standards and AUSTRAC AML/CTF Rules are in scope. No fixture is committed (licence terms unconfirmed).
+- `define` entries carry `scope` and `kind` (`signpost` = only points at the real definition); an amendment with `commenced: false` is not in the text (gateway warns); quoted replacement wording is typed `quoted`; `terms_used` is always empty.
 
 ## The gateway
 

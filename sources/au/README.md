@@ -25,6 +25,9 @@ skill: "legislation-parser-loop"
 
 - **Not authoritative.** The Register authorises the PDF, not the Word file, so `authoritative` is false and `pdf_is_authorised` is recorded.
 - **`has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today.** The gateway warns; read `result.warnings`.
+- **Uncommenced amendments look like history but are not in the text.** An amendment-history entry with `commenced: false` (underlined in the endnotes) has not commenced: the compilation text does not reflect it. `document.amendment_history` counts them (`uncommenced_amendments` attached, `uncommenced_not_attached` for provisions not yet in the text) and the gateway warns.
+- **`define` entries say where they apply and which is real.** `scope` ("this Act", "section 556", "Part 5C.1") and `kind`: a `signpost` ("X has the meaning given by section 766C") only points at the real definition (`points_to`, `defined_at`) and is listed after real definitions; a `definition` with `scope` other than "this Act" is a local meaning. The text includes the unnumbered words between the paragraphs ("but does not include the following:"); the gate proves every entry holds all the words of its site.
+- **Quoted replacement wording** ("were replaced by the following section:", "also including the following paragraph:") is `kind: "quoted"`, labelled through the amending provision (`section 601LC (quoted) (1)`), never as the host's own subsection. `terms_used` is always `[]` on AU units: AU does no usage tagging (not computed, not "no terms").
 - **Point in time** via the API's `asat` (`<id>@<date>`). Multi-volume compilations (Corporations Act and Regulations, 7 volumes each) are read as one document; a missing volume fails loudly (`MissingVolume`).
 - **Simplified outlines** are served typed as non-operative; Notes, Examples and Penalties stay on their provision, typed.
 - **Section letter suffixes do not sort alphabetically** (9AA, 9AB, 9A).
@@ -106,6 +109,13 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
   ("(c) <tab>", marker plus spaces before the tab) is always a labelled point, whatever its style; "; and (e)<tab>..."
   typed into one paragraph closes the item above and opens (e). Known gap: numbered form lists ("1.<tab>About ...") are
   not markers and stay as running text.
+* **Penalty lists.** The amounts a `Penalty:` / `Civil penalty:` paragraph lists as "(a) for an individual - ..." are part of the
+  penalty note, not paragraphs of the offence. An unstyled lettered paragraph ("\\t(a)\\t...", s 675(2)) is given the list level its
+  marker and the open items imply; an unnumbered paragraph that still starts with a marker, or a lettered subsection among numbered
+  ones, fails the gate.
+* **Unstyled definitions** (an italic term after an "In this Act:" lead-in without the `Definition` style: ss 416, 994A, 283BHA(4)) are read as
+  definitions; a term the source italicises only in part ("*on* a financial market", "*increase* voting power") takes up to three
+  following plain words; a lead-in "In this X:" with no definition under it is an advisory.
 * **Formulas and other drawings.** A displayed formula is a Word drawing whose alt text carries its words; each is
   served as a `formula` note (text = the alt text) on the unit it follows. Every other drawing (no alt text, cover art,
   anything outside the body) is counted in `document.exclusions.graphics_omitted`; the gate recomputes both counts and
@@ -116,12 +126,16 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
   business guide" Part summarising the Act: label "Part 1.5 guide, section 3", its own ids, never colliding with the
   Act's section 3) or `quoted` (an amending provision's new wording printed inside a provision, e.g. s 1317DATB's
   quoted "(6)": unnumbered, label "section 1317DATB (quoted)", its marker kept as text).
+* **Gateway units.** A subsection's italic heading is the unit's `heading` field, not part of `text`; interstitial and closing units
+  are labelled "<owner label>, continuation" / ", closing words"; a Division or Subdivision is labelled and id'd from its Part
+  ("Part 7.9, Division 3", `part-7-9-division-3`). Guide and simplified-outline bullets still share one label each.
 * **Body headings** (Chapter/Part/Division/Subdivision) are served by the gateway as title units (ids `part-2`, ...) and
   the gate reads their words from what is served, not from `outline`.
 * **Simplified outlines** are `kind: "simplified_outline"` on every unit, so they cannot be cited as the law.
 * **"(Repealed)" stubs** are kept (`repealed: true`) so numbering continuity holds.
 * **Definitions** come from `Definition` paragraphs, one per site, no deduplication.
-* **Amendments.** Endnote 4 (amendment history) is parsed into `Amendment` provenance on the Article
+* **Amendments.** (Matched on the exact provision number, so 323DAAA is not 323DAA; the "Small business guide" pseudo-sections
+  numbered 1..12 are never a target; the gate checks every attached entry names its unit's number.) Endnote 4 (amendment history) is parsed into `Amendment` provenance on the Article
   (`am`/`ad`/`rep`/`rs`/`rn`, amending law named from Endnote 3). Rows for Parts/Divisions/Schedules,
   provision ranges and provisions no longer in the text are counted in `document.amendment_history`,
   not attached. Prudential standards have none.
@@ -138,6 +152,8 @@ Run by every ingest and by regeneration; a failing document is written to `outpu
 subsection, an invented sentence or a paragraph moved across sections fails); notes as a bag of words per
 group; front matter; provision numbers never going backwards and unique; unique ids; and the counted
 exclusions (contents, Header paragraphs, empties, endnotes, "The Schedules" divider, footnotes).
+It also checks that every glossary entry holds all the words of its definition site (including the unnumbered words between
+paragraphs), that every attached amendment names its unit's number, and that no subsection is lettered among numbered ones.
 Its docstring lists what a clean run does not prove (punctuation and case are not compared; both sides share
 `docx.py`). Quirks of the source itself (a repeated "(f)" in rule 9-4 of the Rules) are `document.advisories`.
 Served labels are checked for uniqueness (`duplicate_label_report`, built on `common/invariants.py::label_duplicates`): a container and its own unnumbered words are allowed; a repeated label inside an amending schedule part (`amending_item`) fails the gate; the other repeats are advisories by category (`unnumbered_text`, `repeated_lettering`, `outline_or_guide`, `repeated_definition`, `other`), so remaining ambiguity is counted, not hidden. Counts for the Corporations Regulations 2001: 1,131 labels shared before this check (2,468 extra units), 1,078 after, the 53 removed being the amending-schedule items (803 units relabelled).
