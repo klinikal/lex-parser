@@ -76,7 +76,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### ie
 - S.I.s are `as_made`: no consolidation exists, later amendments are not reflected. Revised Acts carry `updated_to` and `authoritative: false`; the as-enacted text (`@enacted`) is official. The gateway warns.
 - "Data Protection Act 2018" is also a UK Act: a bare title resolves to Ireland, with a warning. "Regulation" is capitalised in S.I. labels.
-- Quoted amending text is served under the amending provision only. S.I. structure is derived from HTML text markers (no XML exists); source typos are repaired from the PDF and logged in `source_repairs`.
+- Quoted amending text is served under the amending provision only, split at its own markers and labelled through it; points in a definition are labelled `definition of “term”, (a)`. S.I. structure is derived from HTML text markers (no XML exists); source typos are repaired from the PDF and declared in `sources/ie/source_defects.py`, logged in `source_repairs`.
 
 ### au
 - `authoritative` is false: the Register authorises the PDF, not the Word file. `has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today; the gateway warns.

@@ -197,6 +197,10 @@ _LOST_LETTER_RE = re.compile(r"\b([^\W\d_]{2,})--([^\W\d_]{2,})\b")
 _MARKER_GLUE_RE = re.compile(r"(\((?:[a-z]{1,4}|[A-Z]{1,4}|\d+[A-Z]{0,3})\))(?=[A-Za-z]{2})")
 _PUNCT_GLUE_RE = re.compile(r"(\S+?)([,;:])(?=[A-Za-z]{2})")
 _HYPHEN_SPACE_RE = re.compile(r"\b([^\W\d_]{2,})- ([^\W\d_]{2,})\b")
+# "companys internal": a word ending in s followed by a word, where the PDF has "company's internal"
+_POSSESSIVE_RE = re.compile(r"\b([A-Za-z]{3,}s)(?= ([A-Za-z]{2,})\b)")
+# "20working": digits glued to a word of four or more letters (ordinals are two letters)
+_GLUED_NUMBER_RE = re.compile(r"\b(\d+)([a-z]{4,})\b")
 
 
 def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
@@ -204,6 +208,7 @@ def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
     if not pdf_text:
         return []
     pdf = re.sub(r"\s+", " ", pdf_text)
+    possessives = {(m.group(1), m.group(2)) for m in re.finditer(r"\b([A-Za-z]{2,})['\u2019]s ([A-Za-z]{2,})\b", pdf)}
     repairs = []
     for block in blocks:
         def ordinal(m, block=block):
@@ -269,7 +274,27 @@ def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
                 return ""
             return re.sub(r"(?<=\w)>(?=\s|$)", drop, text)
 
+        def possessive(m, block=block):
+            """"companys internal" where the PDF prints "company's internal": the HTML lost the
+            apostrophe (S.I. 375/2017, 391/2017). Needs the same two words in the PDF with the
+            apostrophe, and the HTML's pair absent from the PDF."""
+            word, nxt = m.group(1), m.group(2)
+            if (word[:-1], nxt) not in possessives or f"{word} {nxt}" in pdf:
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "possessive_apostrophe", "was": f"{word} {nxt}", "now": f"{word[:-1]}\u2019s {nxt}"})
+            return f"{word[:-1]}\u2019s"
+
+        def glued_number(m, block=block):
+            """"20working days" where the PDF prints "20 working days"."""
+            num, word = m.group(1), m.group(2)
+            if f"{num} {word}" not in pdf or f"{num}{word}" in pdf:
+                return m.group(0)
+            repairs.append({"block": block.index, "rule": "number_space", "was": m.group(0), "now": f"{num} {word}"})
+            return f"{num} {word}"
+
         text = marker_case(stray_gt(block.text))
+        text = _POSSESSIVE_RE.sub(possessive, text)
+        text = _GLUED_NUMBER_RE.sub(glued_number, text)
         text = _ORDINAL_RE.sub(ordinal, text)
         text = _LOST_LETTER_RE.sub(lost, text)
         text = _HYPHEN_SPACE_RE.sub(hyphen_space, text)
@@ -332,11 +357,80 @@ def restore_missing_headings(blocks: list[Block], pdf_text: str | None) -> list[
     ]
 
 
-def read_blocks(html: str, pdf_text: str | None = None):
+def split_declared_rows(blocks: list[Block], slug: str | None, pdf_text: str | None) -> list[dict]:
+    """Split a table row the HTML merged into one (S.I. 10/2023 Schedule Part 4: two report rows in
+    one set of cells). Only rows declared in sources.ie.source_defects, and only where the PDF
+    prints every replacement row; returns what was split, in block order."""
+    from sources.ie import source_defects
+
+    if not pdf_text or not slug:
+        return []
+    pdf = re.sub(r"[^a-z0-9]", "", pdf_text.lower())
+    done = []
+    for defect in source_defects.defects_of(slug, "table_row_split"):
+        at = next((b.index for b in blocks if b.kind == "row" and b.text == defect["was"]), None)
+        if at is None:
+            continue
+        if not all(re.sub(r"[^a-z0-9]", "", row.lower()) in pdf for row in defect["rows"]):
+            continue
+        template = blocks[at]
+        new = []
+        for row in defect["rows"]:
+            block = Block()
+            for name in Block.__slots__:
+                setattr(block, name, getattr(template, name))
+            block.text = row
+            new.append(block)
+        blocks[at:at + 1] = new
+        for n, b in enumerate(blocks):
+            b.index = n
+        done.append({"block": at, "rule": "table_row_split", "was": defect["was"], "now": defect["now"]})
+    return done
+
+
+def repair_split_headings(blocks: list[Block], pdf_text: str | None) -> list[dict]:
+    """Put back the last word of a Part or Chapter title that the HTML printed at the head of the
+    next regulation's heading ("Outsourcing, Record-keeping and Reporting" / "Requirements
+    Outsourcing requirements", S.I. 10/2023 Chapter 3). Needs all three: the publisher's contents
+    list names the Chapter with the word, names the regulation without it, and the PDF prints the
+    two in that order."""
+    if not pdf_text:
+        return []
+    making_at = next(
+        (b.index for b in blocks if b.depth == 1 and len(b.text) > 60 and _MAKING_RE.search(b.text) and b.fn_def is None), None
+    )
+    if making_at is None:
+        return []
+    contents = _read_contents([b for b in blocks[:making_at] if b.text and not (_NOTICE_RE.search(b.text) or _TITLE_LINE_RE.match(b.text))])
+    heads = {squash(e["title"]) for e in contents if e["type"] in ("part", "chapter") and e["title"]}
+    regs = {squash(e["title"]) for e in contents if e["type"] == "regulation"}
+    pdf = re.sub(r"[^a-z0-9]", "", pdf_text.lower())
+    repairs = []
+    for pos in range(making_at + 1, len(blocks) - 1):
+        a, b = blocks[pos], blocks[pos + 1]
+        if not (a.kind == "p" and a.depth == 1 and a.align == "center" and a.text and b.kind == "p" and b.depth == 1
+                and b.italic and b.align != "center" and b.text):
+            continue
+        before = next((x for x in reversed(blocks[making_at + 1:pos]) if x.text), None)
+        if before is None or not (_PART_RE.match(before.text) or _CHAPTER_RE.match(before.text)) or squash(a.text) in heads:
+            continue
+        words = b.text.split()
+        for k in range(1, len(words)):
+            head, rest = " ".join(words[:k]), " ".join(words[k:])
+            if squash(f"{a.text} {head}") in heads and squash(rest) in regs and squash(a.text + head + rest) in pdf:
+                repairs.append({"block": b.index, "rule": "heading_split", "was": f"{a.text} // {b.text}", "now": f"{a.text} {head} // {rest}"})
+                a.text, b.text = f"{a.text} {head}", rest
+                break
+    return repairs
+
+
+def read_blocks(html: str, pdf_text: str | None = None, slug: str | None = None):
     """(blocks, repairs): the instrument's blocks with the PDF-evidenced repairs applied."""
     blocks = extract_blocks(html)
+    split = split_declared_rows(blocks, slug, pdf_text)
     repairs = repair_blocks(blocks, pdf_text)
-    return blocks, repairs + restore_missing_headings(blocks, pdf_text)
+    heading = repair_split_headings(blocks, pdf_text)
+    return blocks, split + repairs + heading + restore_missing_headings(blocks, pdf_text)
 
 
 def pdf_text_for(path, pdf_text=None):
@@ -360,6 +454,8 @@ _PART_RE = re.compile(r"^part\s+(\d+[A-Z]{0,3}|[IVXL]+)$", re.I)
 _CHAPTER_RE = re.compile(r"^chapter\s+(\d+[A-Z]{0,3})$", re.I)
 # "SCHEDULE", "Schedule 2", and the unnumbered "Schedule - Reporting Requirements" (title after a dash)
 _SCHEDULE_RE = re.compile(r"^schedule(?:\s+(\d+[A-Z]{0,3}))?(?:\s*[\u2013\u2014-]\s*(\S.*))?$", re.I)
+# the first cell of a schedule table row that numbers it: "13." or a code such as PR4, TCBPR12
+_ROW_ITEM_RE = re.compile(r"^(\d+[A-Z]{0,3}\.|[A-Z]{2,8}\d+[A-Z]?)\s\|\s(.+)$", re.S)
 _STRICT_SCHEDULE_RE = re.compile(r"^schedule\s+\d+[A-Z]{0,3}$", re.I)
 # a part of a schedule: "PART 2", or "Schedule, Part 2" where the schedule is unnumbered
 _SCHED_PART_RE = re.compile(r"^(?:schedule,\s*)?(part\s+(?:\d+[A-Z]{0,3}|[IVXL]+))$", re.I)
@@ -722,6 +818,22 @@ def _schedule_block(state, annexes, b, centred, following=None):
         # "Regulation 80" printed above "PART 2": the reference that opens the NEXT part.
         state.setdefault("pending_refs", []).append(t)
         return
+    if b.kind == "row" and following is not None:
+        # a nested table's own structure (S.I. 147/2024 Schedules 1 and 1A): "Part 2 | Relevant
+        # Investment Firms" opens a Part, and a one-cell caption above the "Column 1 | Column 2"
+        # header row is the schedule's title
+        cells = t.split(" | ")
+        part_row = _SCHED_PART_RE.match(cells[0]) if len(cells) == 2 else None
+        if part_row:
+            refs = state.pop("pending_refs", [])
+            state["annex_part"] = {"title": [cells[0], cells[1]], "label": part_row.group(1), "items": [], "open": False,
+                                   "refs": refs, "bold": False}
+            annex["parts"].append(state["annex_part"])
+            annex["started"] = True
+            return
+        if len(cells) == 1 and following.kind == "row" and following.text.startswith("Column 1"):
+            annex["title"].append(t)
+            return
     current = state["annex_part"]
     # title lines: centred, plain, straight after the heading (before any item)
     if not annex["parts"] and not annex.get("started") and centred and not b.bold and not _REF_LINE_RE.match(t) and b.kind == "p":
@@ -755,9 +867,21 @@ def _annex(annex, out) -> Annex:
             label = printed
         node = AnnexPart(title=title, label=label)
         flat = []
+        rows = 0
         for block, text in part["items"]:
+            rows += block.kind == "row"
             key = schedule_key(text) if block.kind == "p" else ""
-            flat.append(Point(id="", key=key, text=text, label=label))
+            row = _ROW_ITEM_RE.match(text) if block.kind == "row" else None
+            if row:
+                # a table row that opens with its own item number or code ("13. | PCF-28 ...", "PR4 | ...")
+                point = Point(id="", key=row.group(1).rstrip("."), text=row.group(2), label=label)
+                point.label = f"{label}, item {point.key}"
+                flat.append(point)
+                continue
+            point = Point(id="", key=key, text=text, label=label)
+            if block.kind == "row":
+                point.label = f"{label}, row {rows}"  # a counted place, not a printed number
+            flat.append(point)
         node.items = nest_schedule_items(flat, annex["id"], label, numbering)
         refs = []
         for ref in part.get("refs", []):
@@ -849,7 +973,7 @@ def si_to_json(path, pdf_text=None) -> dict:
     path = Path(path)
     name = source_name(path)
     html = path.read_text(encoding="utf-8", errors="replace")
-    blocks, repairs = read_blocks(html, pdf_text_for(path, pdf_text))
+    blocks, repairs = read_blocks(html, pdf_text_for(path, pdf_text), f"si-{name['year']}-{name['number']}")
     parsed = parse_blocks(blocks)
     definitions = extract_definitions(parsed.articles, parsed.annexes)
     _, articles, annexes = tag_usages([], parsed.articles, parsed.annexes, definitions)

@@ -25,6 +25,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from sources.ie import source_defects
 from sources.ie.invariants import _check_sequence, _diff, _node_words, _order_key, check_shape
 from sources.ie.sihtml import _REF_LINE_RE, pdf_text_for, read_blocks
 from sources.ie.text import squash as _squash
@@ -78,6 +79,24 @@ def _unit_words(unit, data) -> list[str] | None:
         if entry["id"] == kind:
             return tokens(entry["type"]) + tokens(entry["number"]) + tokens(entry.get("title") or "")
     return None
+
+
+def _annex_title_anywhere(tile, data, source, expected) -> bool:
+    """True if `source` and `expected` differ only in WHERE the schedule's title sits. A schedule's
+    title is usually the first line after its heading, but S.I. 147/2024 Schedule 1 prints a lead-in
+    paragraph first and its caption ("Inherent Responsibilities") above the table after it. Every
+    other word must still be in order, and the title must occur whole, once, in the source."""
+    annex = next((a for a in data["annexes"] if a["id"] == tile["unit"]), None)
+    title = tokens(annex.get("title") or "") if annex else []
+    n = len(title)
+    if not n:
+        return False
+    skip = len(tokens(annex["label"]))
+    rest_expected = expected[:skip] + expected[skip + n:]
+    for at in range(skip, len(source) - n + 1):
+        if source[at:at + n] == title and source[:at] + source[at + n:] == rest_expected:
+            return True
+    return False
 
 
 def _check_tiling(blocks, data) -> list[str]:
@@ -138,6 +157,8 @@ def _check_tiling(blocks, data) -> list[str]:
             continue
         source = [w for i in tile["blocks"] for w in tokens(blocks[i].text)]
         problem = _diff(f"{tile['unit']}", source, expected)
+        if problem:
+            problem = None if _annex_title_anywhere(tile, data, source, expected) else problem
         if problem:
             problems.append("text: " + problem)
     return problems
@@ -455,14 +476,50 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
     return problems
 
 
+def _check_label_uniqueness(data, notes) -> list[str]:
+    """Report (never fail) how many provision labels are shared by several units, into `notes`."""
+    from collections import Counter
+
+    seen: Counter = Counter()
+
+    def walk(u):
+        label = u.get("label")
+        if label:
+            seen[label] += 1
+        for k in ("paragraphs", "sub_points", "parts", "points", "children"):
+            for c in u.get(k) or []:
+                if isinstance(c, dict):
+                    walk(c)
+
+    for a in data.get("articles", []) + data.get("annexes", []):
+        for k in ("paragraphs", "sub_points", "parts", "points"):
+            for c in a.get(k) or []:
+                if isinstance(c, dict):
+                    walk(c)
+    dup = {k: v for k, v in seen.items() if v > 1}
+    if dup and notes is not None:
+        notes.append(f"labels: {len(dup)} labels shared by {sum(dup.values())} units (form prose / formula lines)")
+    return []
+
+
 def check_si(path, data, pdf_text=None, notes=None) -> list[str]:
     path = Path(path)
     html = path.read_text(encoding="utf-8", errors="replace")
     pdf_text = pdf_text_for(path, pdf_text)
-    blocks, repairs = read_blocks(html, pdf_text)
+    blocks, repairs = read_blocks(html, pdf_text, path.stem.split('.')[0])
     problems = _check_tiling(blocks, data) + _check_outline(data) + _footnote_checks(blocks, data) + check_shape(data)
     if repairs != data["parse_notes"].get("source_repairs", []):
         problems.append("repairs: the source repairs recorded in parse_notes are not the ones the PDF evidences")
+    slug = path.stem.split(".")[0]
+    declared = source_defects.declared_repairs(slug)
+    got = source_defects.recorded_repairs(repairs)
+    if pdf_text and sorted(got) != sorted(declared):
+        problems.append(
+            "defects: the repairs the PDF evidences differ from the registry in sources/ie/source_defects.py "
+            f"(undeclared {[g for g in got if g not in declared][:3]}, "
+            f"no longer found {[d for d in declared if d not in got][:3]})"
+        )
+    problems += _check_label_uniqueness(data, notes)
     if pdf_text:
         problems += _check_pdf(blocks, data, pdf_text, notes if notes is not None else [])
     else:

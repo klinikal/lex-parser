@@ -27,7 +27,11 @@ skill: "legislation-parser-loop"
 - **Ambiguous titles.** "Data Protection Act 2018" is also a UK Act. A bare title resolves to Ireland (`AMBIGUOUS_TITLES` in `resolve.py`) and every answer from that document carries a warning naming the UK Act.
 - **Quoted amending text** is served under the amending provision, never as this instrument's provisions or glossary entries.
 - **S.I. structure is derived.** eISB serves no XML for S.I.s, only flat HTML with no structural markup, so `sihtml.py` derives structure from text markers; this is the riskier path.
-- **Source repairs.** Where eISB's text has a typo the official PDF does not, the text is corrected from the PDF and recorded in `document.parse_notes.source_repairs`; the gate re-derives the list. Typos with no PDF counterpart are kept.
+- **The official PDF is the ground truth, and every known defect in the official HTML/XML is declared in one place: `sources/ie/source_defects.py`.** Per document it records the location, what the source says, what the PDF says and the repair kind (typos, lost apostrophes and letters, a merged table row, a picture whose text is only in the PDF). The parser and the gate use that registry (the gate fails if the repairs the PDF evidences differ from it, in either direction), and each repair is listed in `document.parse_notes.source_repairs`. Typos that the PDF prints too (the legislation itself is wrong) are kept as printed and listed there as `kept_as_printed`: do not "fix" them. **If a later official amending instrument changes the text, the newer instrument's PDF wins**: re-check the entry and update or remove it.
+- **Pictures.** An Act's `<graphic>` that carries text (act/2023/5 section 79 replaces two Schedule rows with images) is transcribed from the PDF through the registry (`image_text_from_pdf`) and the gate checks the transcription occurs in the PDF. Decorative pictures (the harp) are counted, and any other picture is counted under `parse_notes.graphics.omitted`, with a gateway warning. S.I. HTML has no pictures that carry text.
+- **Labels cite the provision as a reader would.** A point inside a definition is `Regulation 7, definition of “contravene”, (a)` (as for Canada); a keyless definition unit carries its term. A quoted amending block is split at its own top-level markers into separate `-q<n>` units labelled through the amending provision (`Regulation 142(4), inserted section 25H`). Schedule sub-paragraphs nest under their numbered paragraph (`paragraph 3(2)(a)`; a leading "(1)" stays in the parent's text). A lead-in with no marker ("where-", "by making -") is the parent's continuation text, or its `trailing_text` when it follows the children, never a point of its own.
+- **Labels are not unique everywhere.** The gate counts shared labels (advisory, in the run notes). Remaining duplicates are unkeyed form prose and formula lines (S.I. 81/2025 Schedules 4, 6-9; 391/2017 Schedule; 6/2018 regulations 12-14 formula blocks; a few Act schedule lines): cite those by `id`.
+- **The as-made gap.** `in_force_from` for an S.I. is not the commencement date unless the S.I. says so; S.I.s are as made, so amendments and commencement are not reflected.
 - **Label** is capitalised for S.I.s ("Regulation 5(1)(a)") and lower case for Acts ("section 25(1)(a)").
 - **Gate does not prove nesting depth** when the word order is unchanged.
 
@@ -206,6 +210,9 @@ Statutory instruments (HTML):
   `, and` line joins the item above it.
 - Some S.I.s number a sub-list with unbracketed `I.`, `II.`; some lines are unnumbered first paragraphs
   (`gaps` lists "Regulation 167: (2) with no (1) before it", a source quirk, not a parse failure).
+
+- **Declared repairs, not guesses.** Repair rules are mechanical and PDF-evidenced (`sihtml.repair_blocks`): lost possessive apostrophes ("firms annual" for "firm’s annual", 375/2017, 391/2017, 6/2018), a number glued to a word ("20working"), a heading word that leaked into the next heading (10/2023 regulation 90, `heading_split`), and one table row pair merged into one cell set (10/2023 Schedule Part 4, `table_row_split`). Revised Acts have no PDF, so only the enacted Acts could be scanned for the same patterns (none found).
+- **Schedule tables.** A row opening with an item number or code ("28. | PCF-53 ...") is a point keyed by it (`item 28.`); other rows are `row n`. A nested-table row "Part N | Title" opens a titled Part (S.I. 147/2024 Schedule 1) and a one-row heading above a column header is the schedule's title.
 
 ## Licence
 

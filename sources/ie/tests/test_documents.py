@@ -87,3 +87,31 @@ def test_live_ingest_of_an_act_with_no_revision(tmp_path, monkeypatch):
     result = ingest.ingest("act/2021/3")
     assert result["status"] == "ok", result
     assert (tmp_path / "src" / "act-2021-3.enacted.xml").exists()
+
+
+def test_gate_catches_an_unrecorded_or_invented_source_repair(parsed):
+    name, path, data = parsed
+    broken = copy.deepcopy(data)
+    notes = broken["parse_notes"]
+    notes["source_repairs"] = notes.get("source_repairs", []) + [
+        {"rule": "possessive_apostrophe", "was": "invented", "now": "invented", "where": "nowhere"}]
+    assert check_ie_document(path, broken), f"an invented repair went unnoticed in {name}"
+
+
+def test_gate_catches_a_dropped_declared_repair(parsed):
+    name, path, data = parsed
+    if not data["parse_notes"].get("source_repairs"):
+        pytest.skip("this document has no declared repairs")
+    broken = copy.deepcopy(data)
+    broken["parse_notes"]["source_repairs"] = broken["parse_notes"]["source_repairs"][1:]
+    assert check_ie_document(path, broken), f"a dropped repair went unnoticed in {name}"
+
+
+def test_gate_catches_a_wrong_picture_account(parsed):
+    name, path, data = parsed
+    graphics = data["parse_notes"].get("graphics")
+    if graphics is None:
+        pytest.skip("not an Act")
+    broken = copy.deepcopy(data)
+    broken["parse_notes"]["graphics"]["decorative"] += 1
+    assert check_ie_document(path, broken), f"a wrong picture count went unnoticed in {name}"

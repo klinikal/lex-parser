@@ -31,7 +31,7 @@ CHARS = {
     "Afada": "\u00c1", "Efada": "\u00c9", "Ifada": "\u00cd", "Ofada": "\u00d3", "Ufada": "\u00da",
 }
 _TRANSPARENT = {"i", "b", "u", "font", "xref", "su", "sup", "sub", "span", "a", "small", "marker"}
-_IGNORED = {"hr1", "graphic"}
+_IGNORED = {"hr1"}
 
 _PI_TAG = ET.ProcessingInstruction
 _PREFIX_RE = re.compile(r"^\s*{number}\s*\.\s*[\u2014\u2013-]*\s*")
@@ -61,15 +61,16 @@ def updated_to(path):
 class Rendered:
     """A <p>, <title> or similar, rendered to text with its side channels."""
 
-    __slots__ = ("text", "events", "footnotes")
+    __slots__ = ("text", "events", "footnotes", "graphics")
 
     def __init__(self):
+        self.graphics = []   # href of each <graphic> met (filled from the PDF or not)
         self.text = ""
         self.events = []     # [(change id, type, mark)] in source order
         self.footnotes = []  # [(marker, text)]
 
 
-def _render_into(element, out, rendered):
+def _render_into(element, out, rendered, fills=None):
     if element.text:
         out.append(element.text)
     for child in element:
@@ -82,10 +83,16 @@ def _render_into(element, out, rendered):
             out.append(CHARS[tag])
         elif tag == "fn":
             rendered.footnotes.append(_footnote(child))
+        elif tag == "graphic":
+            href = child.get("href") or ""
+            rendered.graphics.append(href)
+            if fills and href in fills:
+                # a picture of table text, filled from the official PDF (sources.ie.source_defects)
+                out.append(f" {fills[href]['text']} ")
         elif tag in _IGNORED or (tag == "div" and "annotations" in (child.get("class") or "")):
             pass
         elif tag in _TRANSPARENT or tag == "p":
-            _render_into(child, out, rendered)
+            _render_into(child, out, rendered, fills)
             if tag == "p":
                 out.append(" ")
         elif tag == "br":
@@ -97,10 +104,10 @@ def _render_into(element, out, rendered):
             out.append(child.tail)
 
 
-def render(element) -> Rendered:
+def render(element, fills=None) -> Rendered:
     rendered = Rendered()
     out = []
-    _render_into(element, out, rendered)
+    _render_into(element, out, rendered, fills)
     rendered.text = strip_stray_gt(tidy("".join(out)))
     return rendered
 
@@ -175,6 +182,12 @@ class Walker:
         self.annexes = []
         self.warnings = []
         self.gaps = []
+        from sources.ie import source_defects
+
+        self.fills = source_defects.image_fills(doc_slug)
+
+    def _render(self, element):
+        return render(element, self.fills)
 
     # --- sections ---------------------------------------------------------
     def sect(self, sect, parent_ref):
@@ -193,7 +206,7 @@ class Walker:
             if tag is _PI_TAG:
                 article_amendments.extend(self.changes.apply(parse_pi(child.text or "")))
             elif tag == "p":
-                rendered = render(child)
+                rendered = self._render(child)
                 amendments = self.changes.cover(rendered.events)
                 text = rendered.text
                 if first and text:
@@ -205,7 +218,7 @@ class Walker:
             elif tag == "table":
                 items.extend(self._table_items(child, sect_id))
             elif tag in ("title", "number"):
-                rendered = render(child)
+                rendered = self._render(child)
                 article_amendments.extend(self.changes.cover(rendered.events))
                 self._footnotes(sect_id, rendered)
             elif tag == "div":
@@ -238,7 +251,7 @@ class Walker:
             cells = []
             amendments = []
             for cell in row.findall("td"):
-                rendered = render(cell)
+                rendered = self._render(cell)
                 self._footnotes(owner_id, rendered)
                 amendments.extend(self.changes.cover(rendered.events))
                 cells.append(rendered.text)
@@ -266,7 +279,7 @@ class Walker:
             elif tag in ("part", "chapter"):
                 self.container(child, ident)
             elif tag == "title":
-                rendered = render(child)
+                rendered = self._render(child)
                 self.changes.apply_all(rendered.events)
                 self._footnotes(ident, rendered)
             elif tag == "div":
@@ -314,7 +327,7 @@ class Walker:
                 if tag is _PI_TAG:
                     self.changes.apply(parse_pi(child.text or ""))
                 elif tag == "p" or tag == "sectionreference":
-                    rendered = render(child)
+                    rendered = self._render(child)
                     self._footnotes(sched_id, rendered)
                     amendments = self.changes.cover(rendered.events)
                     if rendered.text:
@@ -324,7 +337,9 @@ class Walker:
                 elif tag == "table":
                     for item in self._table_items(child, sched_id):
                         if item.text:
-                            part.items.append(self._item(sched_id, part, item.text, item.amendments, counter, plain=True))
+                            point = self._item(sched_id, part, item.text, item.amendments, counter, plain=True)
+                            point.label = f"{part.label}, row {sum(1 for x in part.items if ', row ' in x.label) + 1}"
+                            part.items.append(point)
                 elif tag in ("title", "part"):
                     pass
                 elif tag == "div":
@@ -335,7 +350,7 @@ class Walker:
 
         current = AnnexPart(title=None, label=printed)
         if schedule.find("title") is not None:
-            rendered = render(schedule.find("title"))
+            rendered = self._render(schedule.find("title"))
             current.amendments.extend(self.changes.cover(rendered.events))
             self._footnotes(sched_id, rendered)
         parts.append(current)
@@ -345,7 +360,7 @@ class Walker:
             label = f"{printed}, {line.title()}" if line else printed
             node = AnnexPart(title=" ".join(x for x in (line, part_title) if x) or None, label=label)
             if part.find("title") is not None:
-                rendered = render(part.find("title"))
+                rendered = self._render(part.find("title"))
                 node.amendments.extend(self.changes.cover(rendered.events))
                 self._footnotes(sched_id, rendered)
             add_items(node, part)

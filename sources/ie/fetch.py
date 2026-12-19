@@ -63,6 +63,19 @@ def cache_path(ref: Ref, version: str, fmt: str) -> Path:
     return IE_SOURCE_DIR / f"{ref.kind}-{ref.year}-{ref.number}.{version}.{fmt}"
 
 
+def _fetch_act_pdf_if_declared(ref: Ref, force: bool):
+    """The enacted PDF of an Act whose XML has a declared defect that is filled from it
+    (sources.ie.source_defects: pictures with text), which the gate checks the fill against."""
+    from sources.ie import source_defects
+
+    if not source_defects.defects_of(f"act-{ref.year}-{ref.number}", "image_text_from_pdf"):
+        return
+    pdf = cache_path(ref, "enacted", "pdf")
+    if force or not pdf.exists():
+        IE_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(_get(f"https://www.irishstatutebook.ie/eli/{ref.year}/act/{ref.number}/enacted/en/pdf", "pdf"))
+
+
 def fetch(reference, force: bool = False) -> Path:
     """Fetch (or find cached) the source for a reference; returns the path to parse.
 
@@ -84,10 +97,12 @@ def fetch(reference, force: bool = False) -> Path:
         target = cache_path(ref, "enacted", "xml")
         if force or not target.exists():
             target.write_bytes(_get(urls["enacted"]["xml"], "xml"))
+        _fetch_act_pdf_if_declared(ref, force)
         return target
 
     revised = cache_path(ref, "revised", "xml")
     enacted = cache_path(ref, "enacted", "xml")
+    _fetch_act_pdf_if_declared(ref, force)
     if revised.exists() and not force:
         return revised
     if enacted.exists() and not force and not revised.exists():

@@ -172,7 +172,7 @@ def test_schedule_sub_items_nest_under_their_paragraph():
     from common.schema import Point
     from sources.ie.levels import nest_schedule_items
 
-    flat = [Point(id="", key=k, text=t, label="") for k, t in [
+    flat = [Point(id="", key=k, text=t, label="Schedule") for k, t in [
         ("3", "3. Execution:"), ("a", "(a) direct debits;"), ("b", "(b) cards."), ("4", "4. Other."),
     ]]
     top = nest_schedule_items(flat, "SCHED", "Schedule", [0])

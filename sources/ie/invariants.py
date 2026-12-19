@@ -57,6 +57,9 @@ def _words(element, skip_fn=True) -> list[str]:
     return tokens(_raw(element, skip_fn))
 
 
+_FILLS: dict = {}  # href -> declared defect, for the Act being checked (see check_ie_document)
+
+
 def _raw(element, skip_fn=True) -> str:
     out = []
 
@@ -69,6 +72,9 @@ def _raw(element, skip_fn=True) -> str:
                 pass  # <?change?> / <?source?>
             elif tag in _CHAR:
                 out.append(_CHAR[tag])
+            elif tag == "graphic":
+                if child.get("href") in _FILLS:
+                    out.append(f" {_FILLS[child.get('href')]['text']} ")
             elif tag == "fn" and skip_fn:
                 pass
             elif tag == "div" and "annotations" in (child.get("class") or ""):
@@ -471,6 +477,36 @@ def _check_changes(root, data) -> list[str]:
     return problems
 
 
+def _check_graphics(root, data, slug, pdf_text) -> list[str]:
+    """Pictures are counted, and a picture of text served from the PDF must be declared AND found."""
+    from sources.ie import source_defects
+    from sources.ie.export import graphics_of
+    from sources.ie.sicheck import plain
+
+    problems = []
+    notes = data["parse_notes"]
+    if notes.get("graphics") != graphics_of(root, slug):
+        problems.append(f"graphics: parse_notes.graphics {notes.get('graphics')} is not the source's own count")
+    declared = source_defects.defects_of(slug, "image_text_from_pdf")
+    hrefs = {g.get("href") for g in root.iter("graphic")}
+    for d in declared:
+        if d["href"] not in hrefs:
+            problems.append(f"source_defects: {d['href']} is declared for {slug} but the XML has no such picture")
+    if [(r["rule"], r["was"], r["now"]) for r in notes.get("source_repairs", [])] != [
+        ("image_text_from_pdf", d["was"], d["now"]) for d in declared
+    ]:
+        problems.append("repairs: the source repairs recorded in parse_notes are not the ones declared in sources.ie.source_defects")
+    if declared:
+        if not pdf_text:
+            problems.append(f"pdf: no PDF beside {slug} to check the picture text filled from it")
+        else:
+            body = plain(pdf_text)
+            for d in declared:
+                if plain(d["text"]) not in body:
+                    problems.append(f"pdf: the text declared for {d['href']} ({d['text'][:40]!r}) is not in the PDF")
+    return problems
+
+
 def check_ie_document(source_path, data, pdf_text=None, notes=None) -> list[str]:
     """Problems found in a parsed Irish document; empty means the gate passed.
 
@@ -478,7 +514,17 @@ def check_ie_document(source_path, data, pdf_text=None, notes=None) -> list[str]
     and PDF disagreeing by a few characters)."""
     path = Path(source_path)
     if path.suffix == ".xml":
-        return check_act(xmlact.load(path), data)
+        from sources.ie import source_defects
+        from sources.ie.export import graphics_of
+        from sources.ie.sihtml import pdf_text_for
+
+        slug = f"act-{data['document']['year']}-{data['document']['number']}"
+        _FILLS.clear()
+        _FILLS.update(source_defects.image_fills(slug))
+        root = xmlact.load(path)
+        problems = check_act(root, data)
+        problems += _check_graphics(root, data, slug, pdf_text_for(path, pdf_text))
+        return problems
     from sources.ie.sicheck import check_si
 
     return check_si(path, data, pdf_text, notes)

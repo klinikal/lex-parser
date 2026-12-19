@@ -27,6 +27,8 @@ The same loop for each: ingest, read the gate result as the primary check, fix a
 6. **Record**: add the short title to `ALIASES` in `sources/ie/resolve.py` (and to `AMBIGUOUS_TITLES` if another jurisdiction has an Act of the same name), add it to `scripts/regen_ie_outputs.py` and the README table; per-document checks go in `test_documents.py` (`documents` tier), never the default tier.
 7. **Regenerate** after any parser change: `.venv/bin/python scripts/regen_ie_outputs.py`, twice; output must be byte-identical and every document must pass.
 
+**Source defects:** the official PDF is ground truth. Every defect in the eISB HTML/XML repaired from the PDF (typo, lost apostrophe, merged row, picture-only text) is declared once in `sources/ie/source_defects.py` (location, source says, PDF says, kind); the gate fails if the PDF-evidenced repairs differ from it. A typo the PDF prints too is `kept_as_printed`. A later amending instrument's PDF wins over the entry.
+
 **Traps:** quoted amending text belongs to the other instrument (no provisions, no glossary entries); "Regulation" is capitalised in Irish S.I.s; a bare "and"/"or" line joins the item above; repealed shells are served as "[…]" with their repeal note.
 
 ## au: Australia (`sources/au`)

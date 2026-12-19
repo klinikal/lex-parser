@@ -63,8 +63,32 @@ def act_metadata(root, name, path) -> dict:
     }
 
 
+DECORATIVE_GRAPHICS = {"harp.jpg"}  # the State harp on the cover and first page: a logo, no text
+
+
+def graphics_of(root, slug) -> dict:
+    """Every <graphic> of the source, accounted for: logos, pictures of text filled from the PDF
+    (declared in sources.ie.source_defects) and pictures whose content is not served (omitted)."""
+    from sources.ie import source_defects
+
+    fills = source_defects.image_fills(slug)
+    hrefs = [g.get("href") or "" for g in root.iter("graphic")]
+    return {
+        "decorative": sum(h in DECORATIVE_GRAPHICS for h in hrefs),
+        "filled_from_pdf": [h for h in hrefs if h in fills],
+        "omitted": [h for h in hrefs if h not in fills and h not in DECORATIVE_GRAPHICS],
+    }
+
+
 def _act_notes(root, walker) -> dict:
-    notes = {"warnings": walker.warnings, "gaps": walker.gaps}
+    notes = {"warnings": walker.warnings, "gaps": walker.gaps, "graphics": graphics_of(root, walker.slug)}
+    from sources.ie import source_defects
+
+    if source_defects.image_fills(walker.slug):
+        notes["source_repairs"] = [
+            {"rule": "image_text_from_pdf", "was": d["was"], "now": d["now"], "where": d["where"]}
+            for d in source_defects.defects_of(walker.slug, "image_text_from_pdf")
+        ]
     disagreements = walker.changes.disagreements
     if disagreements:
         # Advisory: the LRC's marker type and its own f-note disagree; the note's verb is used.

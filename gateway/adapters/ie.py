@@ -73,6 +73,10 @@ def warnings(document_id):
             out.append("As made: Ireland publishes no consolidation of statutory instruments, so later amendments are not reflected.")
     if doc.get("authoritative") is False:
         out.append(f"Law Reform Commission administrative consolidation (updated to {doc.get('updated_to')}): not authoritative.")
+    omitted = ((data.get("parse_notes") or {}).get("graphics") or {}).get("omitted") or []
+    if omitted:
+        out.append(f"{len(omitted)} picture(s) with possible text were not transcribed ({', '.join(omitted)}): "
+                   "check the official PDF before relying on this text.")
     return out
 
 
