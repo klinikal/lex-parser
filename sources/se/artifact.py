@@ -42,6 +42,8 @@ documents this was built for. Meeting one raises rather than dropping it
 silently, the same choice sources/uk makes at Body level.
 """
 
+import re
+
 from common.schema import Annex, AnnexPart, Article, Paragraph, Point
 from sources.se.nodes import deep_text, node_text
 
@@ -106,6 +108,23 @@ def provision_label(chapter, beteckning, ordinal):
     return f"{chapter} kap. {printed}" if chapter else printed
 
 
+def _parent_point_id(point_id):
+    """`P7S1N2Na` -> `P7S1N2`; a point at the top level of its list -> None."""
+    match = re.fullmatch(r"(.*N[0-9]+[a-z]*)N[0-9a-z]+", point_id or "")
+    return match.group(1) if match else None
+
+
+def _implied_parent(points, key):
+    last = points[-1] if points else None
+    if last is None or not last.key.isdigit():
+        return None
+    if key.isalpha() and key.islower():
+        return last
+    if key.isdigit() and int(key) <= int(last.key):
+        return last
+    return None
+
+
 def _points(node, parent_label, base_id):
     """`punkt` children -> Point, recursing for nested items.
 
@@ -115,6 +134,8 @@ def _points(node, parent_label, base_id):
     and every child built from it collided as `None.1`).
     """
     points = []
+    by_id = {}
+    used = {}
     for index, child in enumerate(node.get("children") or [], start=1):
         kind = child.get("type")
         if kind not in TEXT_TYPES:
@@ -122,17 +143,39 @@ def _points(node, parent_label, base_id):
                 continue
             raise UnmappedNode(f"{kind!r} inside {node.get('type')!r} (id={node.get('id')})")
         key = str(child.get("ordinal") or index)
-        label = f"{parent_label} {key}"
-        point_id = child.get("id") or f"{base_id}.{key}"
-        points.append(
-            Point(
-                id=point_id,
-                key=key,
-                text=node_text(child),
-                sub_points=_points(child, label, point_id),
-                label=label,
-            )
+        # lagen.nu flattens a point nested under another (P7S1N2Na, "a" under
+        # punkt 2) into a SIBLING of its parent, but the id still names the
+        # parent. Nest it back, so the citation carries the parent's number
+        # ("7 § första stycket 2 a", not "7 § första stycket a") and a letter
+        # list restarting under each punkt cannot repeat a key (issue #22).
+        parent_id = _parent_point_id(child.get("id"))
+        parent = by_id.get(parent_id) if parent_id else None
+        if not child.get("id") and not parent:
+            # A pending-amendment twin has no ids at all, so the nesting has
+            # to be read off the numbering: a letter after a numbered point,
+            # or a number that restarts (1, 2 after 12), belongs to it.
+            parent = _implied_parent(points, key)
+        container, container_label = (
+            (parent.sub_points, parent.label) if parent else (points, parent_label)
         )
+        label = f"{container_label} {key}"
+        point_id = child.get("id") or f"{parent.id if parent else base_id}.{key}"
+        # Two lists under one stycke that both restart at "a" (or at 1) cannot be
+        # told apart by number once lagen.nu has dropped the structure between
+        # them. Keep both, with distinct ids; the label is genuinely ambiguous.
+        used[point_id] = used.get(point_id, 0) + 1
+        if used[point_id] > 1:
+            point_id = f"{point_id}#{used[point_id]}"
+        point = Point(
+            id=point_id,
+            key=key,
+            text=node_text(child),
+            sub_points=_points(child, label, point_id),
+            label=label,
+        )
+        container.append(point)
+        if child.get("id"):
+            by_id[child.get("id")] = point
     return points
 
 
@@ -339,6 +382,64 @@ def _emit_provision(node, chapter, articles, title, state, parent_label=None):
         _emit_provision(child, chapter, articles, "", state, parent_label=label)
 
 
+def _first_text(node):
+    for child in node.get("children") or []:
+        if child.get("type") in TEXT_TYPES:
+            return node_text(child).strip()
+    return ""
+
+
+def _is_list_continuation(node, chapter, articles):
+    """A lagen.nu misparse: the items of a list were read as a new paragraf.
+
+    "Följande bestämmelser ... ska tillämpas:" is followed by items such as
+    "första stycket och 2 § om ...". lagen.nu starts a fresh `paragraf` for
+    them with no id, repeating a number already used (so `get "4 kap. 1 §"`
+    returned the real provision plus a fragment per item). The tell is that a
+    provision never opens with a lowercase letter, and the node has no id,
+    no repeal marker, and takes effect on the same date as the provision it
+    follows. Anything else that merely repeats a number (a real provision
+    with a wrong ordinal, a pending alternative) is NOT folded: it is
+    reported by check_se_document instead.
+    """
+    if node.get("type") != "paragraf" or node.get("id") is not None or node.get("upphor"):
+        return False
+    if not articles or articles[-1].type != "paragraf" or not articles[-1].paragraphs:
+        return False
+    if (node.get("ikrafttrader") or "") != (articles[-1].in_force_from or ""):
+        return False
+    # It must repeat a number already used in THIS chapter; a lowercase first
+    # line under a number not yet seen is left alone.
+    label = provision_label(chapter, node.get("beteckning"), node.get("ordinal"))
+    if not any(a.label == label for a in articles):
+        return False
+    first = _first_text(node)
+    return bool(first) and first[0].islower()
+
+
+def _fold_list_items(node, articles):
+    """Serve the misparsed list's items as points of the preceding provision."""
+    paragraph = articles[-1].paragraphs[-1]
+    for stycke in node.get("children") or []:
+        kind = stycke.get("type")
+        if kind not in TEXT_TYPES:
+            if kind in SKIPPED:
+                continue
+            raise UnmappedNode(f"{kind!r} inside folded list (id={stycke.get('id')})")
+        key = str(len(paragraph.points) + 1)
+        point_id = f"{paragraph.id}.{key}"
+        label = f"{paragraph.label} {key}"
+        paragraph.points.append(
+            Point(
+                id=point_id,
+                key=key,
+                text=node_text(stycke),
+                sub_points=_points(stycke, label, point_id),
+                label=label,
+            )
+        )
+
+
 def _walk(nodes, chapter, articles, annexes, pending_title, state):
     for node in nodes:
         kind = node.get("type")
@@ -375,6 +476,9 @@ def _walk(nodes, chapter, articles, annexes, pending_title, state):
             # table. Attach it to the provision it followed, dropping the
             # heading that titles this one (it is already `pending_title`).
             _flush_tail_to(articles, state)
+            if _is_list_continuation(node, chapter, articles):
+                _fold_list_items(node, articles)
+                continue
             _emit_provision(node, chapter, articles, pending_title, state)
             pending_title = None
             continue

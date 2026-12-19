@@ -267,6 +267,29 @@ would answer "what does 2 § say" with a date-dependent guess, which is exactly
 the failure this repo exists to refuse. In the source the future twin has no
 id of its own, so it is keyed by the date it takes effect.
 
+### A list misread as a new provision is folded back (#23)
+
+lagen.nu sometimes reads the items of a list ("Följande bestämmelser ... ska
+tillämpas: första stycket och 2 § om ...") as a second, id-less `paragraf`
+repeating a number already used, so `get "4 kap. 1 §"` returned the real
+provision plus a fragment per item. `sources/se/artifact.py` folds such a node
+into the preceding provision as points (`4 kap. 1 § 1`, `4 kap. 1 § 2`, ...).
+The test is narrow on purpose: no id, no repeal marker, the same effective date
+as the provision it follows, and a first line that starts with a lowercase
+letter (a provision never does). Seven nodes in three documents (1995:1559
+ch. 2, 3, 4, 6; 1982:713 ch. 6 a, 15 a; 2004:46 ch. 8) qualify. Other id-less
+repeats are real provisions under a repeated or wrong number; they are not
+folded, and `check_se_document` fails any document that serves more undated
+duplicate labels than `SE_KNOWN_DUPLICATE_LABELS` records for it.
+
+### Nested points keep their parent's number (#22)
+
+lagen.nu flattens a point nested under another (`P7S1N2Na`, "a" under punkt 2)
+into a sibling of its parent, but the id still names the parent. The mapper
+nests it back under the parent as a sub-point, so the label is
+`7 § första stycket 2 a` and a letter list that restarts under each punkt can no
+longer repeat a key (the cause of the duplicate ids in `2004:329` 5 kap. 2 §).
+
 ### FFFS have no `bilaga` nodes — the form annex is a trailing run
 
 None of the mirrored FFFS emits a `bilaga`. Their form annexes are a
