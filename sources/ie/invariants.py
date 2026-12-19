@@ -523,7 +523,11 @@ def check_ie_document(source_path, data, pdf_text=None, notes=None) -> list[str]
         _FILLS.update(source_defects.image_fills(slug))
         root = xmlact.load(path)
         problems = check_act(root, data)
-        problems += _check_graphics(root, data, slug, pdf_text_for(path, pdf_text))
+        pdf = pdf_text_for(path, pdf_text)
+        problems += _check_graphics(root, data, slug, pdf)
+        registry_slug = slug if ".enacted." in path.name else f"{slug}@revised"
+        problems += source_defects.check_act_stray_gt(root, registry_slug, pdf)
+        problems += source_defects.check_documented_text(slug, path.read_text(encoding="utf-8"), pdf)
         return problems
     from sources.ie.sicheck import check_si
 

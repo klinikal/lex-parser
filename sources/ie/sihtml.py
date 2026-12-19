@@ -977,12 +977,16 @@ def si_to_json(path, pdf_text=None) -> dict:
     parsed = parse_blocks(blocks)
     definitions = extract_definitions(parsed.articles, parsed.annexes)
     _, articles, annexes = tag_usages([], parsed.articles, parsed.annexes, definitions)
+    from sources.ie.commencement import apply_explicit_commencements
+
+    article_data = [asdict(a) for a in articles]
+    apply_explicit_commencements(article_data)
     return {
         "document": si_metadata(html, name["year"], name["number"]),
         "preliminary": parsed.preliminary,
         "contents": parsed.contents,
         "recitals": [],
-        "articles": [asdict(a) for a in articles],
+        "articles": article_data,
         "annexes": [asdict(a) for a in annexes],
         "definitions": [asdict(d) for d in definitions],
         "closing": parsed.closing,

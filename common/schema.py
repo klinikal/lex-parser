@@ -53,7 +53,7 @@ class Amendment:
     no equivalent markup.
     """
 
-    type: str  # "addition" | "substitution" | "repeal" | "modification" (UK: applied with modifications)
+    type: str  # "addition" | "substitution" | "repeal" | "modification" (UK: applied with modifications) | "amendment" (NL: BWB `wijziging`, how it changed is not said)
     ref: str   # CommentaryRef, e.g. "key-7c643745fdaec35ac80955418bd87d9a"
     note: str  # resolved commentary prose, e.g. "Words in reg. 1(5) substituted..."
 

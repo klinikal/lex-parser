@@ -234,6 +234,11 @@ def _walk_children(node: dict, children: list, fam: str, seq: list, notes: Count
 
 
 def _walk_point(node: dict, fam: str, seq: list, notes: Counter):
+    if node.get("kind") == "table_row":
+        notes.update(tokens(node.get("text", "")))
+        for note in node.get("notes", []):
+            _add_note(note, seq, notes)
+        return
     seq.extend(tokens(node.get("heading", "")))
     if fam == "opc" and not node.get("term") and node.get("key"):
         seq.extend(tokens(node["key"]))
@@ -441,21 +446,19 @@ def _label_units(data: dict):
                 yield from below(item, "annex")
 
 
-def duplicate_label_report(data: dict) -> dict:
-    """{category: [(label, [ids])]} for the served labels that more than one unit carries, after the
-    `label_duplicates` allowances (a container and its own unnumbered words; split containers).
-
-    ``amending_item``: inside an amending schedule part ("Schedule 10BA, Part 3, item 3.12"): the parser labels every
-    unit by its item, so a repeat there is a bug (gate failure). The rest are source layouts that print no number
-    to cite by, kept visible rather than invented:
-    ``unnumbered_text`` (unnumbered lines of a schedule, form or table), ``repeated_lettering`` (a schedule's own
-    lettered lists restarting under one part), ``outline_or_guide`` (a simplified outline or guide repeating its
-    unnumbered paragraphs), ``repeated_definition`` (one defined term defined again under the same provision),
-    ``other`` (a source that repeats a number, e.g. rule 9-4(3)(f) printed twice)."""
+def duplicate_label_report(data: dict, served=()) -> dict:
+    """Repeated citations by category, allowing a container to share its own unnumbered child's label."""
     units = list(_label_units(data))
     by_id = {u["id"]: u for u in units}
+    for unit in served:
+        if unit["id"] not in by_id:
+            generated = {"id": unit["id"], "label": unit["label"], "parent": None, "numbered": False,
+                         "has_text": bool(unit["text"]), "kind": unit.get("kind", ""), "term": False,
+                         "where": "gateway"}
+            units.append(generated)
+            by_id[generated["id"]] = generated
     report: dict = {}
-    for label, ids in label_duplicates(units):
+    for label, ids in label_duplicates(units, allow_split_containers=False):
         members = [by_id[i] for i in ids]
         if ", item " in label and all(m["where"] == "annex" for m in members):
             cat = "amending_item"
@@ -491,10 +494,6 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
         if n > 1:
             problems.append(f"outline id {dup!r} is used {n} times")
 
-    # labels are citations: an amending item's units are told apart by item (see duplicate_label_report)
-    for label, shared in duplicate_label_report(data).get("amending_item", [])[:5]:
-        problems.append(f"labels: {len(shared)} units cannot be told apart by the label {label!r} ({shared[:3]})")
-
     # outline <-> tree
     tree_ids = [a["id"] for a in data["articles"]] + [p["id"] for a in data["annexes"] for p in a["parts"] if p.get("heading")]
     outline_ids = [e["id"] for e in data["outline"] if e["kind"] in ("article", "annex_part")]
@@ -521,11 +520,15 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
     try:
         from gateway.adapters.au import provisions_of  # the gate reads body headings from what is SERVED
 
-        served = {u["id"]: u["text"] for u in provisions_of(data, meta.get("slug", ""))}
+        served_units = provisions_of(data, meta.get("slug", ""))
+        served = {u["id"]: u["text"] for u in served_units}
         groups = output_groups(data, served)
     except (KeyError, ValueError, IndexError) as error:
         problems.append(f"outline: the outline names a unit the document does not serve ({error!r})")
         return problems
+    duplicate_labels = [entry for matches in duplicate_label_report(data, served_units).values() for entry in matches]
+    for label, shared in duplicate_labels[:5]:
+        problems.append(f"labels: {len(shared)} units cannot be told apart by the label {label!r} ({shared[:3]})")
     if fam == "opc":
         src, toc, heads, prelim = source_groups_opc(doc)
         if not toc:

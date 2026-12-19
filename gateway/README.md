@@ -152,6 +152,8 @@ funds") is the caller's job, not this tool's, same convention as
 unless `--source` narrows it — this is the thing `common/query.py`
 cannot do: that tool only indexes the top-level `output/*.json` files,
 missing `output/secondary/`, `output/uk/`, and all of FCA entirely.
+Each hit carries a short excerpt in `text` and the same excerpt with
+matching terms marked in `snippet`. Use `get` for the full provision.
 `result.provisions_indexed`/`result.documents_indexed` report exactly
 how much was searched, so a caller never has to guess at coverage.
 `result.skipped` lists unreadable sources or documents as objects with
