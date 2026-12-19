@@ -179,3 +179,53 @@ def test_quoted_text_is_untagged_and_labelled_once(document):
             assert not node["terms_used"]
         if "label" in node and "[quoted text]" in node["label"]:
             assert node["quoted"] and node["label"].count("[quoted text]") == 1 and "](" not in node["label"]
+
+
+# ---- labels are citations (issue #26) -------------------------------------------------------------------------
+
+def _first_part_with_items(data, at_least=3):
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            if len(part["items"]) >= at_least:
+                return part
+    pytest.skip("no schedule part with items")
+
+
+def test_item_table_rows_are_cited_by_their_printed_item(document):
+    _path, data = document
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            for table in part["tables"]:
+                header = table["header_rows"][-1][0] if table["header_rows"] else ""
+                labels = {i["id"]: i["label"] for i in part["items"]}
+                if header.strip().lower() != "item":
+                    continue
+                for rid, cells in zip(table["row_ids"], table["rows"]):
+                    assert labels[rid].endswith(f"item {cells[0].strip()}")
+    if data["document"]["id"] == "SOR/2007-292":
+        labels = {i["id"]: i["label"] for a in data["annexes"] for p in a["parts"] for i in p["items"]}
+        assert labels["schedule-1-row-49"] == "Schedule, PART 2, item 10"  # was "Schedule, table row 49"
+        assert labels["schedule-1-row-13"] == "Schedule, PART 1, item 10"
+
+
+def test_gate_sees_two_units_sharing_a_label_and_a_positional_row_label(document):
+    import copy
+
+    path, data = document
+    root = load(path)
+    part = _first_part_with_items(data)
+    broken = copy.deepcopy(data)
+    items = next(p for a in broken["annexes"] for p in a["parts"] if p["id"] == part["id"])["items"] \
+        if "id" in part else None
+    if items is None:
+        items = next(p for a in broken["annexes"] for p in a["parts"] if len(p["items"]) >= 3)["items"]
+    items[1]["label"] = items[0]["label"]
+    assert any("cannot be told apart" in p for p in check_ca_document(root, broken))
+    for annex in broken["annexes"]:  # a row labelled by position again, not by its printed item
+        for p in annex["parts"]:
+            for table in p["tables"]:
+                if table["header_rows"] and table["header_rows"][-1][0].strip().lower() == "item":
+                    row = next(i for i in p["items"] if i["id"] == table["row_ids"][0])
+                    row["label"] = f"{annex['label']}, table row 9"
+                    assert any("not by its printed item" in x for x in check_ca_document(root, broken))
+                    return

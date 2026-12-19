@@ -29,6 +29,7 @@ skill: "legislation-parser-loop"
 - **Simplified outlines** are served typed as non-operative; Notes, Examples and Penalties stay on their provision, typed.
 - **Section letter suffixes do not sort alphabetically** (9AA, 9AB, 9A).
 - **Unknown paragraph styles** raise `NotImplementedError` naming the style; map it deliberately, never add it to a skip list.
+- **Labels are citations, but not all are unique.** Amending-schedule items are labelled by item ("Schedule 10BA, Part 3, item 3.12", "..., item 3.12, instruction", "..., item 3.12, inserted section 1017I(1)"): the gate fails on a repeat there. Everything else that still shares a label (a form's unnumbered lines, restarted lettering in a schedule, simplified-outline paragraphs, a definition repeated under one provision) is listed by category in `document.advisories` ("labels: ..."); do not cite those by label alone, use the unit `id`.
 - **Licence:** the Register states Creative Commons but the exact terms could not be confirmed (JavaScript page), so no fixture is committed.
 
 ## What the source is
@@ -139,6 +140,7 @@ group; front matter; provision numbers never going backwards and unique; unique 
 exclusions (contents, Header paragraphs, empties, endnotes, "The Schedules" divider, footnotes).
 Its docstring lists what a clean run does not prove (punctuation and case are not compared; both sides share
 `docx.py`). Quirks of the source itself (a repeated "(f)" in rule 9-4 of the Rules) are `document.advisories`.
+Served labels are checked for uniqueness (`duplicate_label_report`, built on `common/invariants.py::label_duplicates`): a container and its own unnumbered words are allowed; a repeated label inside an amending schedule part (`amending_item`) fails the gate; the other repeats are advisories by category (`unnumbered_text`, `repeated_lettering`, `outline_or_guide`, `repeated_definition`, `other`), so remaining ambiguity is counted, not hidden. Counts for the Corporations Regulations 2001: 1,131 labels shared before this check (2,468 extra units), 1,078 after, the 53 removed being the amending-schedule items (803 units relabelled).
 No PDF cross-check is built: pypdf of the authorised PDF is available through `common/pdf_text.py` but it
 was not wired in.
 

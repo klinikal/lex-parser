@@ -49,6 +49,7 @@ What a clean run does NOT prove
 import re
 from collections import Counter
 
+from common.invariants import label_duplicates
 from sources.au import endnotes
 from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
 
@@ -411,6 +412,65 @@ def _strings(node, path="document"):
             yield from _strings(v, f"{path}[{i}]")
 
 
+def _label_units(data: dict):
+    """Every served unit of an AU document as a `common.invariants.label_duplicates` unit (plus where, kind)."""
+    def unit(node, parent, where):
+        return {"id": node["id"], "label": node.get("label", ""), "parent": parent, "where": where,
+                "numbered": bool(node.get("key") or node.get("number")) or bool(node.get("term")),
+                "has_text": bool(node.get("text")), "kind": node.get("kind", ""), "term": bool(node.get("term"))}
+
+    def below(node, where):
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield unit(child, node["id"], where)
+            yield from below(child, where)
+
+    for article in data["articles"]:
+        yield unit(article, None, "article")
+        for paragraph in article["paragraphs"]:
+            yield unit(paragraph, article["id"], "article")
+            yield from below(paragraph, "article")
+    for annex in data["annexes"]:
+        yield unit(annex, None, "annex")
+        for part in annex["parts"]:
+            part_id = part.get("id") or annex["id"]
+            yield {"id": part_id + "#part" if part_id == annex["id"] else part_id, "label": part.get("label", ""),
+                   "parent": annex["id"], "where": "annex", "numbered": bool(part.get("number")), "has_text": False,
+                   "kind": part.get("kind", ""), "term": False}
+            for item in part["items"]:
+                yield unit(item, part_id, "annex")
+                yield from below(item, "annex")
+
+
+def duplicate_label_report(data: dict) -> dict:
+    """{category: [(label, [ids])]} for the served labels that more than one unit carries, after the
+    `label_duplicates` allowances (a container and its own unnumbered words; split containers).
+
+    ``amending_item``: inside an amending schedule part ("Schedule 10BA, Part 3, item 3.12"): the parser labels every
+    unit by its item, so a repeat there is a bug (gate failure). The rest are source layouts that print no number
+    to cite by, kept visible rather than invented:
+    ``unnumbered_text`` (unnumbered lines of a schedule, form or table), ``repeated_lettering`` (a schedule's own
+    lettered lists restarting under one part), ``outline_or_guide`` (a simplified outline or guide repeating its
+    unnumbered paragraphs), ``repeated_definition`` (one defined term defined again under the same provision),
+    ``other`` (a source that repeats a number, e.g. rule 9-4(3)(f) printed twice)."""
+    units = list(_label_units(data))
+    by_id = {u["id"]: u for u in units}
+    report: dict = {}
+    for label, ids in label_duplicates(units):
+        members = [by_id[i] for i in ids]
+        if ", item " in label and all(m["where"] == "annex" for m in members):
+            cat = "amending_item"
+        elif any(m["kind"] in ("simplified_outline", "guide") for m in members):
+            cat = "outline_or_guide"
+        elif any(m["term"] for m in members):
+            cat = "repeated_definition"
+        elif all(m["where"] == "annex" for m in members):
+            cat = "repeated_lettering" if any(m["numbered"] for m in members) else "unnumbered_text"
+        else:
+            cat = "other"
+        report.setdefault(cat, []).append((label, ids))
+    return report
+
+
 def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> list[str]:
     """`doc` is the (merged) document; `volumes` the individual volume Docx objects, if there are several."""
     problems: list[str] = []
@@ -430,6 +490,10 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
     for dup, n in Counter(structure_ids).items():
         if n > 1:
             problems.append(f"outline id {dup!r} is used {n} times")
+
+    # labels are citations: an amending item's units are told apart by item (see duplicate_label_report)
+    for label, shared in duplicate_label_report(data).get("amending_item", [])[:5]:
+        problems.append(f"labels: {len(shared)} units cannot be told apart by the label {label!r} ({shared[:3]})")
 
     # outline <-> tree
     tree_ids = [a["id"] for a in data["articles"]] + [p["id"] for a in data["annexes"] for p in a["parts"] if p.get("heading")]
@@ -630,6 +694,9 @@ def advisories(data: dict) -> list[str]:
     for annex in data["annexes"]:
         for part in annex["parts"]:
             out += _point_uniqueness(part["label"], part["items"])
+    for category, found in sorted(duplicate_label_report(data).items()):
+        out.append(f"labels: {len(found)} labels shared by {sum(len(i) for _l, i in found)} units that cannot be "
+                   f"cited apart ({category}; first: {found[0][0]!r})")
     return out
 
 

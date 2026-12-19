@@ -737,12 +737,73 @@ def _finish_article(art: AuArticle, group: Group, used: set):
             _set_kind(p, art.kind)
 
 
+# An item of an amending schedule part: "3.12 After subsection 1021C(5)" in "Part 3" (the item number starts
+# with the part's own number). Its instruction ("insert") and the text it inserts follow as separate units.
+_AMENDING_ITEM = re.compile(r"^(\d+[A-Z]{0,3}\.\d+[A-Z]{0,3})\s+\S")
+_PART_NUMBER = re.compile(r"\bPart (\d+[A-Z]{0,3})$")
+_INSTRUCTION = re.compile(r"^(?:insert|omit|substitute|repeal|after|before|add|omit and substitute)\b[^.]{0,60}$", re.I)
+_INSERTED_SECTION = re.compile(r"^(\d+[A-Z]{0,3})\s+[A-Z]")
+
+
+def _amending_labels(part: AuAnnexPart, annex: AuAnnex, top: list) -> list:
+    """The label base for each top-level unit of a part that holds amending items, or None per unit when the part
+    holds none. A unit belongs to the item whose number line ("3.12 After subsection 1021C(5)") precedes it:
+    "Schedule 10BA, Part 3, item 3.12" is the line itself, "... item 3.12, instruction" the "insert",
+    "... item 3.12, text" the words an instruction names, "... item 3.12, inserted text" (or "inserted section
+    1017I" when a section number heads it) what is inserted. A word repeated within one item is numbered."""
+    found = _PART_NUMBER.search(part.label)
+    if not found or part.label[: -len(found.group(0))].strip() != annex.label:
+        return [None] * len(top)
+    prefix = f"{annex.label}, {found.group(0)}"
+    out, item, section, seen = [], None, "", {}
+    for node in top:
+        if node.kind == "text" and not node.key:
+            head = _AMENDING_ITEM.match(node.text)
+            if head and head.group(1).startswith(found.group(1) + "."):
+                item, section, seen = f"{prefix}, item {head.group(1)}", "", {}
+                out.append(item)
+                continue
+        if item is None:
+            out.append(None)
+            continue
+        if node.kind == "text" and not node.key:
+            if _INSTRUCTION.match(node.text.strip()):
+                role = "instruction"
+            else:
+                role = "text"
+                numbered = _INSERTED_SECTION.match(node.text)
+                if numbered:
+                    section = numbered.group(1)
+        else:
+            role = f"inserted section {section}" if section else "inserted text"
+        seen[role] = seen.get(role, 0) + 1
+        out.append((item, role, seen[role]))
+    # a role used more than once in an item is numbered ("instruction 1", "instruction 2")
+    counts = {}
+    for entry in out:
+        if isinstance(entry, tuple):
+            counts[(entry[0], entry[1])] = max(counts.get((entry[0], entry[1]), 0), entry[2])
+    return [f"{e[0]}, {e[1]}" + (f" {e[2]}" if counts[(e[0], e[1])] > 1 and not e[1].startswith("inserted") else "")
+            if isinstance(e, tuple) else e for e in out]
+
+
 def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
     pid = part.id
     label = part.label
     items = []
-    for node in group.top:
-        if node.key:
+    amending = _amending_labels(part, annex, group.top)
+    taken = set()
+    for node, base in zip(group.top, amending):
+        if base is not None:
+            lab = f"{base}({node.key})" if node.key else base
+            if lab in taken:  # two units of one item with nothing to tell them apart: numbered by occurrence
+                n = 2
+                while f"{lab}, occurrence {n}" in taken:
+                    n += 1
+                lab = f"{lab}, occurrence {n}"
+            taken.add(lab)
+            ident = _unique(used, f"{pid}-{slug(node.key)}" if node.key else f"{pid}-p{len(items) + 1}")
+        elif node.key:
             ident, lab = _unique(used, f"{pid}-{slug(node.key)}"), f"{label}({node.key})"
         else:
             ident, lab = _unique(used, f"{pid}-p{len(items) + 1}"), label
