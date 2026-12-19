@@ -64,6 +64,14 @@ def test_every_kind_of_loss_is_named():
     lost_notes = dict(data, explanatory_notes="")
     assert any("träder i kraft" in p for p in check_se_document(ARTIFACT, _served(lost_notes)))
 
+    # Ids, not just text (issue #19): a colliding or None-built id passes every
+    # text check while making an id lookup ambiguous.
+    served = _served(data)
+    clashing = [dict(u, id="NoneS1") for u in served[:2]] + served[2:]
+    problems = check_se_document(ARTIFACT, clashing)
+    assert any("shared by 2 units" in p for p in problems)
+    assert any("missing source id" in p for p in problems)
+
 
 def test_a_document_serving_nothing_is_loud():
     problems = check_se_document(ARTIFACT, [])

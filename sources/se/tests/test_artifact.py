@@ -81,16 +81,42 @@ def test_pending_amendment_twins_are_both_kept_and_distinguishable():
                  "children": [{"type": "stycke", "id": "K1P2S1", "text": ["Nuvarande lydelse."]}]},
                 {"type": "paragraf", "id": None, "ordinal": "2", "beteckning": "2 §",
                  "ikrafttrader": "2026-11-20",
-                 "children": [{"type": "stycke", "id": None, "text": ["Kommande lydelse."]}]},
+                 "children": [
+                     {"type": "stycke", "id": None, "text": ["Kommande lydelse."],
+                      "children": [{"type": "punkt", "id": None, "ordinal": "1", "text": ["En punkt."]}]},
+                     {"type": "stycke", "id": None, "text": ["Andra stycket."]},
+                     # Two id-less guidance blocks under one provision share a label.
+                     {"type": "allmanna_rad", "id": None, "children": [
+                         {"type": "stycke", "id": None, "text": ["Bolaget bör A."]},
+                         {"type": "stycke", "id": None, "text": ["Bolaget bör B."]}]},
+                     {"type": "allmanna_rad", "id": None, "children": [
+                         {"type": "stycke", "id": None, "text": ["Bolaget bör C."]},
+                         {"type": "stycke", "id": None, "text": ["Bolaget bör D."]}]},
+                 ]},
+                {"type": "upphavd", "id": None, "ordinal": "3", "beteckning": "3 §",
+                 "children": [{"type": "stycke", "id": None, "text": ["Upphävd."]},
+                              {"type": "stycke", "id": None, "text": ["Upphävd igen."]}]},
             ]},
         ]
     }
     articles, _annexes, _extras = parse(artifact)
-    assert len(articles) == 2
+    assert len(articles) == 5
     assert articles[0].label == articles[1].label == "1 kap. 2 §"
     assert articles[0].ceases == "2026-11-20" and not articles[0].in_force_from
     assert articles[1].in_force_from == "2026-11-20" and not articles[1].ceases
     assert articles[0].id != articles[1].id, "twins must stay addressable apart"
+    # Issue #19: children of id-less provisions (pending twin, allmänna råd,
+    # upphävd) were keyed off the raw None ("NoneS1", "None.1") and collided.
+    ids = []
+    for article in articles:
+        ids.append(article.id)
+        for paragraph in article.paragraphs:
+            ids.append(paragraph.id)
+            ids.extend(point.id for point in paragraph.points)
+    assert not [i for i in ids if "None" in str(i)], ids
+    assert len(ids) == len(set(ids)), ids
+    assert articles[1].paragraphs[0].id == "1 kap. 2 §@2026-11-20S1"
+    assert articles[1].paragraphs[0].points[0].id == "1 kap. 2 §@2026-11-20S1.1"
 
 
 def test_loose_text_before_a_provision_becomes_preliminary():
