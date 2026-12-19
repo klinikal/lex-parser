@@ -181,6 +181,7 @@ def test_a_declared_artefact_that_explains_nothing_fails():
     assert any("explained no difference" in p for p in problems), problems
 
 
+@pytest.mark.documents
 def test_a_hyphen_difference_in_an_undeclared_word_is_not_explained():
     """poppler's spaced/joined hyphens are tolerated for DECLARED compounds only."""
     from sources.eba.poppler_cases import CASES

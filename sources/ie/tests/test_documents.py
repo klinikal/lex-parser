@@ -34,7 +34,7 @@ DOCUMENTS = {
 }
 
 
-@pytest.fixture(params=DOCUMENTS)
+@pytest.fixture(scope="module", params=DOCUMENTS)
 def parsed(request):
     path = IE_SOURCE_DIR / request.param
     if not path.exists():
@@ -51,13 +51,31 @@ def test_every_document_passes_its_gate_with_the_expected_counts(parsed):
 
 
 def test_every_document_is_served_whole_by_the_gateway_adapter(parsed, tmp_path, monkeypatch):
+    from collections import Counter
     from gateway.adapters import ie
 
     name, _path, data = parsed
     monkeypatch.setattr(ie, "IE_OUTPUT_DIR", tmp_path)
     doc = data["document"]["id"]
     (tmp_path / (doc.replace("/", "-") + ".json")).write_text(json.dumps(data), encoding="utf-8")
-    assert ie.unserved_text(data, ie.provisions(doc)) == []
+    units = ie.provisions(doc)
+    assert ie.unserved_text(data, units) == []
+    # Closing words belong to the labelled provision and are projected separately.
+    labels = Counter(unit["label"] for unit in units if not unit["id"].endswith("-closing"))
+    if name == "act-2010-6.revised.xml":
+        assert all(count == 1 for count in labels.values())
+        assert labels["section 40H(2), expression “personal data”"] == 1
+        assert labels["section 24(1), definition of “member” (in relation to the Irish Taxation Institute)"] == 1
+    elif name == "si-2025-81.made.html":
+        assert all(count == 1 for label, count in labels.items() if label.startswith("Schedule"))
+    elif name == "si-2018-6.made.html":
+        assert labels["Regulation 12, text block 1"] == 1
+        assert all(count == 1 for label, count in labels.items() if label.startswith(("Regulation 12,", "Regulation 13(1),", "Regulation 14(1),")))
+    elif name == "si-2024-147.made.html":
+        by_label = {unit["label"]: unit for unit in units}
+        for label in ("Regulation 5(1)", "Regulation 5(2)", "Regulation 6(3)", "Regulation 6(5)",
+                      "Regulation 10(2)", "Regulation 10(2)(a)"):
+            assert by_label[label]["in_force_from"] == "2025-07-01"
 
 
 def test_every_document_gate_catches_a_drop_a_move_and_a_swap(parsed):
@@ -115,3 +133,67 @@ def test_gate_catches_a_wrong_picture_account(parsed):
     broken = copy.deepcopy(data)
     broken["parse_notes"]["graphics"]["decorative"] += 1
     assert check_ie_document(path, broken), f"a wrong picture count went unnoticed in {name}"
+
+@pytest.mark.documents
+def test_documented_source_defects_are_checked():
+    """Removing either publisher's evidence must make the defect check fail."""
+    from sources.ie import source_defects
+    from common.paths import SOURCE_DIR
+
+    for name, ext in (("si-2024-607.made", "html"), ("si-2023-10.made", "html"),
+                      ("si-2018-6.made", "html"), ("act-2023-5.enacted", "xml")):
+        source = SOURCE_DIR / "ie" / f"{name}.{ext}"
+        pdf = SOURCE_DIR / "ie" / f"{name}.txt"
+        if not source.exists() or not pdf.exists():
+            pytest.skip(f"{name} has not been fetched")
+        raw, text = source.read_text(), pdf.read_text()
+        slug = name.split(".")[0]
+        assert not source_defects.check_documented_text(slug, raw, text)
+        assert source_defects.check_documented_text(slug, "", text)
+        assert source_defects.check_documented_text(slug, raw, "")
+
+
+def test_act_stray_gt_registry_detects_missing_artefact():
+    from sources.ie import source_defects, xmlact
+    from sources.ie.sihtml import pdf_text_for
+
+    path = IE_SOURCE_DIR / "act-2021-3.enacted.xml"
+    if not path.exists() or not path.with_suffix(".pdf").exists():
+        pytest.skip("act/2021/3 has not been fetched")
+    root = xmlact.load(path)
+    pdf = pdf_text_for(path)
+    assert not source_defects.check_act_stray_gt(root, "act-2021-3", pdf)
+    assert source_defects.check_act_stray_gt(root, "act-2021-3", "")
+    for el in root.iter():
+        if el.text and ">Criminal" in el.text:
+            el.text = el.text.replace(">Criminal", "Criminal", 1)
+            break
+    else:
+        pytest.fail("expected source artefact was not found")
+    assert source_defects.check_act_stray_gt(root, "act-2021-3", pdf)
+
+
+def test_explicit_commencement_dates_on_target_units():
+    path = IE_SOURCE_DIR / "si-2024-147.made.html"
+    if not path.exists():
+        pytest.skip("si/2024/147 has not been fetched")
+    data = to_json(path)
+    articles = {a["number"]: a for a in data["articles"]}
+    assert articles["5"]["in_force_from"] == "2025-07-01"
+    for number, sub in (("6", "3"), ("6", "5"), ("10", "2")):
+        target = next(p for p in articles[number]["paragraphs"] if p["number"] == sub)
+        assert target["in_force_from"] == "2025-07-01"
+    assert not articles["6"]["in_force_from"]
+    assert "in_force_from" not in next(p for p in articles["6"]["paragraphs"] if p["number"] == "1")
+
+
+def test_ambiguous_commencement_does_not_set_a_date():
+    from sources.ie.commencement import apply_explicit_commencements
+
+    target = {"number": "5", "in_force_from": "", "paragraphs": []}
+    commencement = {"number": "1", "title": "Citation and commencement", "paragraphs": [
+        {"text": "These Regulations other than Regulation 5 shall come into operation on 1 July 2024.", "points": []},
+        {"text": "Regulation 5 shall come into operation on a day appointed by the Minister.", "points": []},
+    ]}
+    apply_explicit_commencements([commencement, target])
+    assert not target["in_force_from"]

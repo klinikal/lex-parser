@@ -31,8 +31,8 @@ from sources.au.model import AuAmendment, Amendment
 
 _TYPES = {"am": "amendment", "ad": "addition", "rep": "repeal", "rs": "substitution", "rn": "renumbering"}
 _ACTION = re.compile(r"(?:(?<=^)|(?<=\s))(am|ad|rep|rs|rn|ed|exp)(?=\s)")
-_KEY = re.compile(r"^(?:ss?|rr?|regs?|cls?|c|paras?)\s+(.+)$", re.I)
-_NUM = re.compile(r"\d+[A-Z]{0,6}(?:-\d+[A-Z]{0,6})?")
+_KEY = re.compile(r"^(?:ss?|rr?|regs?|cls?|c|paras?)\.?\s+(.+)$", re.I)
+_NUM = re.compile(r"\d+[A-Z]{0,6}(?:\.\d+[A-Z]{0,6})*(?:-\d+[A-Z]{0,6}(?:\.\d+[A-Z]{0,6})*)?", re.I)
 
 
 def _cell(cell) -> str:
@@ -66,7 +66,14 @@ def key_numbers(key: str) -> list[str]:
     m = _KEY.match(key)
     if not m or re.search(r"[–—]|\bto\b", m.group(1)):
         return []
-    return _NUM.findall(re.split(r"\(", m.group(1))[0])
+    numbers = []
+    for item in re.split(r",|;|\band\b", m.group(1), flags=re.I):
+        # Subsection/subregulation markers qualify the provision, not its number.
+        item = re.sub(r"(?:\s*\([^)]*\))+\s*$", "", item.strip())
+        if not _NUM.fullmatch(item):
+            return []
+        numbers.append(item)
+    return numbers
 
 
 def _underlined(cell) -> list[str]:

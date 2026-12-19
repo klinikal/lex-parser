@@ -1,6 +1,21 @@
 """Registry and source detection."""
 
+from functools import cache
+from pathlib import Path
+
 from gateway import registry
+
+
+@cache
+def _guidance_fixture(issuer, slug, pdf):
+    if issuer == 'eba':
+        from sources.eba.documents import DOCUMENTS
+        from sources.eba.export import build
+    else:
+        from sources.esma.documents import DOCUMENTS
+        from sources.esma.export import build
+
+    return build(Path(pdf), DOCUMENTS[slug])[0]
 
 
 def test_sources_registered():
@@ -105,13 +120,9 @@ def test_esma_references_are_recognised_from_the_registry_not_by_shape():
 
 def test_esma_guidance_gateway_against_pdf(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.esma.documents import DOCUMENTS
-    from sources.esma.export import build
-
-    data, _ = build(Path('sources/esma/tests/fixtures/ESMA35-43-3448.pdf'), DOCUMENTS['esma35-43-3448'])
+    data = _guidance_fixture('esma', 'esma35-43-3448', 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf')
     path = tmp_path / 'esma' / 'esma35-43-3448.json'
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')
@@ -146,21 +157,15 @@ def test_esma_guidance_gateway_against_pdf(tmp_path, monkeypatch):
 
 def test_the_two_publishers_are_served_side_by_side(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS as EBA
-    from sources.eba.export import build as build_eba
-    from sources.esma.documents import DOCUMENTS as ESMA
-    from sources.esma.export import build as build_esma
-
-    for issuer, build, doc, pdf in (
-        ('eba', build_eba, EBA['eba-gl-2022-15'], 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
-        ('esma', build_esma, ESMA['esma35-43-3448'], 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf'),
+    for issuer, slug, pdf in (
+        ('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
+        ('esma', 'esma35-43-3448', 'sources/esma/tests/fixtures/ESMA35-43-3448.pdf'),
     ):
-        data, _ = build(Path(pdf), doc)
+        data = _guidance_fixture(issuer, slug, pdf)
         (tmp_path / issuer).mkdir()
-        (tmp_path / issuer / f'{doc.slug}.json').write_text(json.dumps(data), encoding='utf-8')
+        (tmp_path / issuer / f'{slug}.json').write_text(json.dumps(data), encoding='utf-8')
     monkeypatch.setattr(guidance, 'GUIDANCE_DIR', tmp_path)
     assert guidance.documents() == ['eba-gl-2022-15', 'esma35-43-3448']
     # a document is read from its own publisher's directory only
@@ -216,14 +221,9 @@ def test_guidance_reference_detection():
 
 def test_guidance_gateway_against_pdf(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS
-    from sources.eba.export import build
-
-    pdf = Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
-    data, _ = build(pdf, DOCUMENTS['eba-gl-2022-15'])
+    data = _guidance_fixture('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
     path = tmp_path / 'eba' / 'eba-gl-2022-15.json'
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')
@@ -303,13 +303,9 @@ def test_served_reference_counts_from_pdf(tmp_path, monkeypatch):
 
 def test_unregistered_guidance_is_not_searchable(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
     from gateway import verbs
     from gateway.adapters import guidance
-    from sources.eba.documents import DOCUMENTS
-    from sources.eba.export import build
-    data, _ = build(Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
-                    DOCUMENTS['eba-gl-2022-15'])
+    data = _guidance_fixture('eba', 'eba-gl-2022-15', 'sources/eba/tests/fixtures/EBA-GL-2022-15.pdf')
     path = tmp_path / 'eba' / 'eba-gl-2099-99.json'  # a slug the registry does not list
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding='utf-8')

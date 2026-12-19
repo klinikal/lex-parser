@@ -42,6 +42,8 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
     assert result["status"] == "partial"
     assert "incomplete" in result["error"]
     assert [hit["document_id"] for hit in result["provisions"]] == ["good"]
+    assert result["provisions"][0]["text"] == "matching text"
+    assert result["provisions"][0]["snippet"] == "**matching** text"
     assert result["result"]["skipped"] == [
         {"source": "partial", "document_id": "bad", "error": "OSError: broken document"},
         {"source": "broken", "document_id": None, "error": "OSError: source unavailable"},

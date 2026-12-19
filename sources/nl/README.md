@@ -162,6 +162,21 @@ Compares each served article's word sequence with the same article on wetten.ove
 
 **Not covered:** only articles are compared (not bijlagen, aanhef, closing text or footnotes); the page is read at the toestand's start date, so a later amendment the site has not yet merged would show as a difference, and none did.
 
+### Wft sample sense check (2026-12-19)
+
+For the toestand starting 2026-09-29, a fresh parse passed the XML gate. A manual comparison with the
+official BWB XML checked the nesting of article 3:17, second lid, onderdeel b, under 1°, and the status and
+dates of articles 2:62a and 3:267d. Article 3:267d occurs twice in the source: the 2019 repealed stub and
+the provision introduced in 2025 are distinct, so retaining both is intentional. Article 2:62a is marked
+not yet in force until 2027-01-11. Article 1:81, second lid contains a table flattened into rows; the Wft
+toestand has no footnotes to sample. These examples are covered in the documents tier. The ordered-word
+gate checks the whole document, but does not prove that all lists are nested under the right lid.
+
+The separate wetten.overheid.nl page returned HTTP 502 to a scripted request during this run; a visible
+browser reached the site's automatic security check, which reported failure. Therefore the requested fresh
+website read-through, including a broader assessment of citation wording and odd fragments, remains
+outstanding; the earlier article-word comparison above is not a substitute for it.
+
 ## Documents tested against
 
 ### Ingested (validated) instruments

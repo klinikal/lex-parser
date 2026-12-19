@@ -25,14 +25,15 @@ skill: "legislation-parser-loop"
 
 - **Not authoritative.** The Register authorises the PDF, not the Word file, so `authoritative` is false and `pdf_is_authorised` is recorded.
 - **`has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today.** The gateway warns; read `result.warnings`.
+- **Amendment-history keys** include dotted regulation numbers and sub-regulation references; amendments attach to the exact provision number, not a prefix match.
 - **Uncommenced amendments look like history but are not in the text.** An amendment-history entry with `commenced: false` (underlined in the endnotes) has not commenced: the compilation text does not reflect it. `document.amendment_history` counts them (`uncommenced_amendments` attached, `uncommenced_not_attached` for provisions not yet in the text) and the gateway warns.
 - **`define` entries say where they apply and which is real.** `scope` ("this Act", "section 556", "Part 5C.1") and `kind`: a `signpost` ("X has the meaning given by section 766C") only points at the real definition (`points_to`, `defined_at`) and is listed after real definitions; a `definition` with `scope` other than "this Act" is a local meaning. The text includes the unnumbered words between the paragraphs ("but does not include the following:"); the gate proves every entry holds all the words of its site.
-- **Quoted replacement wording** ("were replaced by the following section:", "also including the following paragraph:") is `kind: "quoted"`, labelled through the amending provision (`section 601LC (quoted) (1)`), never as the host's own subsection. `terms_used` is always `[]` on AU units: AU does no usage tagging (not computed, not "no terms").
+- **Quoted replacement wording** ("were replaced by the following section:", "also including the following paragraph:") is `kind: "quoted"`, labelled through the amending provision (`section 601LC (quoted) (1)`), never as the host's own subsection. `terms_used` is always `[]` on AU units: AU does no usage tagging (not computed, not "no terms"); the gateway warns about this on document reads.
 - **Point in time** via the API's `asat` (`<id>@<date>`). Multi-volume compilations (Corporations Act and Regulations, 7 volumes each) are read as one document; a missing volume fails loudly (`MissingVolume`).
-- **Simplified outlines** are served typed as non-operative; Notes, Examples and Penalties stay on their provision, typed.
+- **Simplified outlines** are served typed as non-operative; Notes, Examples and Penalties stay on their provision, typed. Simplified-outline and guide paragraphs have an ordinal, and repeated definition terms carry their printed qualifier when available. Schedule provisions use "section" when their own text consistently calls them sections; otherwise they retain "clause". Free-standing schedule tables are served as citable `table_row` units.
 - **Section letter suffixes do not sort alphabetically** (9AA, 9AB, 9A).
 - **Unknown paragraph styles** raise `NotImplementedError` naming the style; map it deliberately, never add it to a skip list.
-- **Labels are citations, but not all are unique.** Amending-schedule items are labelled by item ("Schedule 10BA, Part 3, item 3.12", "..., item 3.12, instruction", "..., item 3.12, inserted section 1017I(1)"): the gate fails on a repeat there. Everything else that still shares a label (a form's unnumbered lines, restarted lettering in a schedule, simplified-outline paragraphs, a definition repeated under one provision) is listed by category in `document.advisories` ("labels: ..."); do not cite those by label alone, use the unit `id`.
+- **Labels are citations.** Amending-schedule units are labelled by item, and repeated printed markers are qualified by their owner or occurrence. Unnumbered form and outline paragraphs use their position in the owning provision. The gate allows a container to share the label of its own unnumbered paragraph.
 - **Licence:** the Register states Creative Commons but the exact terms could not be confirmed (JavaScript page), so no fixture is committed.
 
 ## What the source is
@@ -128,7 +129,7 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
   quoted "(6)": unnumbered, label "section 1317DATB (quoted)", its marker kept as text).
 * **Gateway units.** A subsection's italic heading is the unit's `heading` field, not part of `text`; interstitial and closing units
   are labelled "<owner label>, continuation" / ", closing words"; a Division or Subdivision is labelled and id'd from its Part
-  ("Part 7.9, Division 3", `part-7-9-division-3`). Guide and simplified-outline bullets still share one label each.
+  ("Part 7.9, Division 3", `part-7-9-division-3`). Multiple continuation units use their order in the provision.
 * **Body headings** (Chapter/Part/Division/Subdivision) are served by the gateway as title units (ids `part-2`, ...) and
   the gate reads their words from what is served, not from `outline`.
 * **Simplified outlines** are `kind: "simplified_outline"` on every unit, so they cannot be cited as the law.
@@ -156,7 +157,7 @@ It also checks that every glossary entry holds all the words of its definition s
 paragraphs), that every attached amendment names its unit's number, and that no subsection is lettered among numbered ones.
 Its docstring lists what a clean run does not prove (punctuation and case are not compared; both sides share
 `docx.py`). Quirks of the source itself (a repeated "(f)" in rule 9-4 of the Rules) are `document.advisories`.
-Served labels are checked for uniqueness (`duplicate_label_report`, built on `common/invariants.py::label_duplicates`): a container and its own unnumbered words are allowed; a repeated label inside an amending schedule part (`amending_item`) fails the gate; the other repeats are advisories by category (`unnumbered_text`, `repeated_lettering`, `outline_or_guide`, `repeated_definition`, `other`), so remaining ambiguity is counted, not hidden. Counts for the Corporations Regulations 2001: 1,131 labels shared before this check (2,468 extra units), 1,078 after, the 53 removed being the amending-schedule items (803 units relabelled).
+The gate checks citation uniqueness across parsed and gateway-generated units. A container and its own unnumbered child may share a citation. Other repeats fail with the label and the unit IDs.
 No PDF cross-check is built: pypdf of the authorised PDF is available through `common/pdf_text.py` but it
 was not wired in.
 
@@ -178,6 +179,8 @@ AML/CTF Act 2006 (`C2006A00169`, comp. 64, and `@2024-06-01`, comp. 56), AML/CTF
 Payment Systems (Regulation) Act 1998 (`C2004A00318`), Banking Act 1959
 (`C1959A00006`), Prudential Standard CPS 230 (`F2026L00475`, the 2026 re-determination; the 2023 one,
 `F2023L01242`, is repealed and uses other styles, not supported).
+
+The #36 spot checks used the current Register Word compilations. The Regulations' Endnote 4 prints dotted regulation numbers, for example `r. 1.0.03`. In the AML/CTF Act, the definitions of goldsmiths’ or silversmiths’ wares and virtual examination technology are local to sections 5A and 172E. The Banking Act PDF confirms the interpretation lists at sections 66(4), 66AA(10) and 66A(2). They explain how references operate, accounting for the glossary lead-in advisories. In the authorised CPS 230 PDF, paragraph 32 gives the 72-hour notice deadline and paragraph 33(a) requires a critical-operations register. The PDF's July 2026 heading and the Register's 29 April 2026 registration date describe different things. The `start` field records the Register metadata.
 
 ## Known limits and not modelled
 

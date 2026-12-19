@@ -96,7 +96,8 @@ def test_no_two_nodes_share_a_citation_in_any_document():
 
 
 def test_fixed_citations_of_the_wft():
-    data = export.to_json(_cached("BWBR0020368"))
+    dated = SOURCE_DIR / "nl" / "BWBR0020368@2026-09-29.xml"
+    data = export.to_json(dated if dated.exists() else _cached("BWBR0020368"))
     units = {u["id"]: u for u in nl_adapter._build(data, "BWBR0020368")}
     labels = {u["label"] for u in units.values()}
     assert 'artikel 1:1, onder "aanbieden", onderdeel a' in labels  # definition + its list
@@ -109,6 +110,25 @@ def test_fixed_citations_of_the_wft():
     assert arts["artikel-3:267d"]["label"] == "artikel 3:267d" and "artikel 3:267d (vervallen per 2019-01-01)" in labels
     assert not any("-dup" in i for i in arts)
     assert "bijlage 2, divisie 1" in labels and not any("divisie, divisie" in label for label in labels)
+
+    # These status and text assertions were checked against the 2026-09-29 source markup.
+    expected = "http://wetten.overheid.nl/id/BWBR0020368/2026-09-29/0"
+    if data["document"]["toestand"]["toestand_id"] != expected:
+        return
+    units = {u["label"]: u for u in units.values()}
+    nested = units["artikel 3:17, tweede lid, onderdeel b, onder 1°"]
+    assert nested["text"] == "belangenverstrengeling;"
+    assert "artikel 3:17, tweede lid, onderdeel b" in nested["ancestor_refs"]
+    assert "artikel 3:17, tweede lid" in nested["ancestor_refs"]
+    pending = units["artikel 2:62a"]
+    assert pending["status"] == "nog_niet_in_werking" and pending["in_force_from"] == "2027-01-11"
+    repealed = units["artikel 3:267d (vervallen per 2019-01-01)"]
+    assert repealed["text"] == "Vervallen" and repealed["status"] == "vervallen"
+    assert repealed["ceases"] == "2019-01-01"
+    table = units["artikel 1:81, tweede lid, tabel 1"]
+    assert table["text"].startswith("Categorie | Basisbedrag | Minimumbedrag | Maximumbedrag\n")
+    assert "artikel 1:81, tweede lid" in table["ancestor_refs"]
+    assert data["footnotes"] == []  # this Wft toestand contains no footnotes to inspect
 
 
 def test_fixed_citations_of_the_besluiten_and_regeling():

@@ -252,6 +252,7 @@ def search(queries, source=None, limit=20):
     match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
     rows = connection.execute(
         "SELECT source, document_id, citation_id, label, url, "
+        "snippet(units, 5, '', '', '...', 12), "
         "snippet(units, 5, '**', '**', '...', 12) "
         "FROM units WHERE units MATCH ? ORDER BY rank LIMIT ?",
         (match_expr, limit),
@@ -264,8 +265,8 @@ def search(queries, source=None, limit=20):
             "id": row[2],
             "label": row[3],
             "url": row[4],
-            "text": "",
-            "snippet": row[5],
+            "text": row[5],
+            "snippet": row[6],
         }
         for row in rows
     ]
