@@ -36,6 +36,11 @@ def cache_files():
     return sorted(IE_OUTPUT_DIR.glob("*.json")) if IE_OUTPUT_DIR.exists() else []
 
 
+def cache_paths():
+    """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
+    return {document_id: _path_for(document_id) for document_id in documents()}
+
+
 def documents():
     if not IE_OUTPUT_DIR.exists():
         return []

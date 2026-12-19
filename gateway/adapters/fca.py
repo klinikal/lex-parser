@@ -47,6 +47,13 @@ def cache_files():
     return sorted(path for root in roots if root.exists() for path in root.glob("*/*.json"))
 
 
+def cache_paths():
+    """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
+    if not FCA_CACHE_DIR.exists():
+        return {}
+    return {path.stem: path for path in FCA_CACHE_DIR.glob("*/*.json")}
+
+
 def documents():
     if not FCA_CACHE_DIR.exists():
         return []

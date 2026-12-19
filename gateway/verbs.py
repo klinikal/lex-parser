@@ -7,11 +7,13 @@ nothing here except gateway/registry.py's dict.
 See docs/specs/prd-v2-gateway.md.
 """
 
+import json
 import os
 import re
 import sqlite3
 import threading
 
+from gateway import index
 from gateway import registry
 from gateway import schema
 from gateway.schema import response
@@ -87,6 +89,40 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         return resolved
     adapter, document_id, provision_label = resolved
 
+    # Answered from the index when it holds this document; the JSON is read otherwise (and the
+    # envelope says so in result.index when the index itself was the problem).
+    with index.LOCK:
+        view, why = _view(adapter, document_id)
+        if view is not None:
+            try:
+                return _get_from(adapter, document_id, view, provision_label, provision, granularity, limit, offset)
+            except Exception as error:
+                why = index.fault(error)
+    envelope = _get_from_json(adapter, document_id, ref, provision_label, provision, granularity, limit, offset)
+    return _note_fallback(envelope, why)
+
+
+def _view(adapter, document_id):
+    """(View, None), or (None, reason): the index cannot answer for this document right now."""
+    if not index.indexed(adapter):
+        return None, None
+    connection = index.ready({adapter.NAME})
+    if connection is None:
+        return None, index.reason()
+    try:
+        return index.view(adapter, document_id, connection), None
+    except Exception as error:
+        return None, index.fault(error)
+
+
+def _note_fallback(envelope, why):
+    """Say in result.index that the JSON was read because the index could not be used."""
+    if why and isinstance(envelope.get("result"), dict):
+        envelope["result"]["index"] = f"not used: {why}"
+    return envelope
+
+
+def _get_from_json(adapter, document_id, ref, provision_label, provision, granularity, limit, offset):
     try:
         units = adapter.provisions(document_id)
     except Exception as error:
@@ -104,14 +140,26 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         )
 
     units, wanted = _select(units, provision_label, provision)
-    if wanted is not None and not units:
+    return _get_envelope(adapter, document_id, units, wanted, len(units), list, granularity, limit, offset, found=None)
+
+
+def _get_from(adapter, document_id, view, provision_label, provision, granularity, limit, offset):
+    wanted = provision if provision is not None else provision_label
+    selected = view.select(wanted, adapter.NAME == "guidance")
+    return _get_envelope(
+        adapter, document_id, selected, wanted, len(selected), view.load, granularity, limit, offset, found=list(view.warnings)
+    )
+
+
+def _get_envelope(adapter, document_id, selected, wanted, total, load, granularity, limit, offset, found):
+    """The `get` answer. `selected` is the units (or their positions in the index), `load` makes them units."""
+    if wanted is not None and not total:
         return response(
             "not_found",
             source=adapter.NAME,
             error=f"no provision {wanted!r} in {document_id!r}",
         )
 
-    total = len(units)
     if limit is None and total > DEFAULT_PROVISION_LIMIT:
         return response(
             "too_large",
@@ -124,13 +172,15 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
             ),
         )
     if limit is not None:
-        units = units[offset:] if limit == 0 else units[offset : offset + limit]
+        selected = selected[offset:] if limit == 0 else selected[offset : offset + limit]
+    units = load(selected)
 
     tree = adapter.document(document_id) if granularity == "document" else None
     result = {"total": total, "returned": len(units)}
     # An adapter may say what a reader must know before treating the text as current.
     notices = getattr(adapter, "warnings", None)
-    found = list(notices(document_id)) if notices is not None else []
+    if found is None:
+        found = list(notices(document_id)) if notices is not None else []
     # ...and about the units it is returning (a repealed article, a number the source prints twice)
     describe = getattr(adapter, "describe_units", None)
     if describe is not None:
@@ -167,7 +217,7 @@ def list_sources():
             "jurisdiction": schema.JURISDICTIONS.get(name, "per publisher (EU or UK)"),
             "documents": document_count,
         }
-    return response("ok", result={"sources": sources})
+    return response("ok", result={"sources": sources, "index": index.describe()})
 
 
 def _status(found, skipped):
@@ -198,7 +248,7 @@ def _iter_all_provisions(source, skipped):
     was left out.
     """
     for name, adapter in registry.ADAPTERS.items():
-        if source is not None and name != source:
+        if source is not None and name not in source:
             continue
         try:
             document_ids = adapter.documents()
@@ -220,7 +270,7 @@ def _iter_all_provisions(source, skipped):
 # The search index for one `source` filter, kept between calls while nothing it was built from
 # has changed: (signature, index). See _index().
 _INDEX_CACHE = {}
-_DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
+_DEFINED_TERM = index.DEFINED_TERM
 _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references")
 
 
@@ -302,7 +352,9 @@ def _build_index(source):
 
 
 def _index(source):
-    """(index, skipped) for a search over `source`. Call with _INDEX_LOCK held.
+    """(index, skipped) for a search over `source`, read from the JSON. Call with _INDEX_LOCK held.
+
+    This is the fallback path: a search normally answers from the persistent index (gateway/index.py).
 
     Building it reads every cached document, so it is kept and reused, but only while the corpus
     signature is exactly what it was when the index was built: a regenerated, added or removed
@@ -361,30 +413,115 @@ def _dutch_search(index, queries, rows, limit):
     return out[:limit]
 
 
+def _names(source):
+    """`source` (one name, several, or None) as a tuple of names, or None for every source."""
+    if source is None:
+        return None
+    return (source,) if isinstance(source, str) else tuple(source)
+
+
 def search(queries, source=None, limit=20):
     """Full-text search across every cached source at once.
 
     `queries` is a list: query expansion is the caller's job (an agent
     expanding "safeguarding" into "safeguarding", "custody",
     "segregation of client funds"), not this tool's. They are ORed.
+    `source` is one source, a list of them, or None for all.
 
-    The FTS5 index lives in memory and is never written to disk. It is
-    reused between calls only while every output file it was built from
-    is unchanged (see _index), so a search can never serve a stale
-    answer against a regenerated output file.
+    Answered from the index (gateway/index.py), which is brought up to date when a process
+    first reads and after an ingest. A source without index hooks, or an index that cannot be
+    used, is read from its JSON as before (see _index).
     """
     if not queries:
         return response("error", error="search needs at least one query string")
-    if source is not None and registry.adapter_for(source) is None:
-        known = ", ".join(sorted(registry.ADAPTERS))
-        return response("error", error=f"unknown source {source!r} (known: {known})")
+    names = _names(source)
+    for name in names or ():
+        if registry.adapter_for(name) is None:
+            known = ", ".join(sorted(registry.ADAPTERS))
+            return response("error", error=f"unknown source {name!r} (known: {known})")
 
+    scope = names or tuple(registry.ADAPTERS)
+    why = None
+    if all(index.indexed(registry.ADAPTERS[name]) for name in scope):
+        with index.LOCK:
+            connection = index.ready(set(scope))
+            if connection is not None:
+                try:
+                    found = _search_indexed(connection, queries, source, scope, names, limit)
+                    if found is not None:
+                        return found
+                except sqlite3.Error as error:
+                    why = index.fault(error)
+            else:
+                why = index.reason()
     with _INDEX_LOCK:
-        return _search_locked(queries, source, limit)
+        return _note_fallback(_search_locked(queries, source, limit), why)
+
+
+def _search_indexed(connection, queries, source, scope, names, limit):
+    """The search answer from the index, or None if it holds no sound answer (the JSON is read)."""
+    if index.unsound(connection, scope):
+        return None
+    # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
+    match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
+    try:
+        rows = index.search_rows(connection, match_expr, names, limit)
+    except sqlite3.OperationalError as error:
+        if "locked" in str(error) or "no such" in str(error):
+            raise
+        # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
+        return response("error", source=source, error=f"search could not run {queries!r}: {error}")
+
+    # Same condition as _dutch_search: with any source that searches by prefix registered, every search
+    # is de-duplicated by (source, document, id), whichever sources it covers.
+    if _prefixed_sources():
+        prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False))
+        rows = _dutch_indexed(connection, queries, rows, limit, prefixed, names)
+    hits = [
+        {"source": r[0], "document_id": r[1], "id": r[2], "label": r[3], "url": r[4], "text": r[5], "snippet": r[6]}
+        for r in rows
+    ]
+    guidance = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == "guidance"]
+    extras = index.unit_extras(connection, guidance, _GUIDANCE_KEYS)
+    for hit in hits:
+        hit.update(extras.get((hit["source"], hit["document_id"], hit["id"]), {}))
+    skipped = index.skipped(connection, scope)
+    documents, provisions = index.counts(connection, scope)
+    return response(
+        _status(bool(hits), skipped),
+        source=source,
+        provisions=hits,
+        result={"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped},
+        error=_incomplete_error("search", bool(hits), skipped),
+    )
+
+
+def _dutch_indexed(connection, queries, rows, limit, prefixed, names):
+    """_dutch_search over the index: same order, same fill, same cut."""
+    seen, out = set(), []
+
+    def add(row):
+        if tuple(row[:3]) not in seen:
+            seen.add(tuple(row[:3]))
+            out.append(tuple(row))
+
+    wanted = sorted({q.strip().casefold() for q in queries})
+    for row in index.defined_rows(connection, wanted, prefixed):
+        add(row)
+    for row in rows:
+        add(row)
+    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+    if words and len(out) < limit:
+        expr = " OR ".join(f'"{w.strip()}"*' for w in words)
+        for row in index.search_rows(connection, expr, names, limit, only=prefixed):
+            add(row)
+    return out[:limit]
 
 
 def _search_locked(queries, source, limit):
-    index, skipped = _index(source)
+    """The JSON path: read every document into an in-memory index (kept while nothing changed)."""
+    names = _names(source)
+    index, skipped = _index(names)
     connection = index["connection"]
 
     # FTS5's own quoting rule: a literal " inside a quoted phrase must be
@@ -449,6 +586,38 @@ def define(term, source=None):
         return response("unsupported", source=source)
 
     wanted = term.lower()
+    found, skipped, why = None, None, None
+    if all(index.indexed(a) for a in usable):
+        with index.LOCK:
+            connection = index.ready({a.NAME for a in usable})
+            if connection is not None:
+                try:
+                    names = tuple(a.NAME for a in usable)
+                    found = [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
+                             for r in index.definition_rows(connection, wanted, names)]
+                    skipped = index.skipped(connection, names, definitions=True)
+                except sqlite3.Error as error:
+                    found, why = None, index.fault(error)
+            else:
+                why = index.reason()
+    if found is None:
+        found, skipped = _definitions_from_json(usable, wanted)
+
+    # An entry that only points elsewhere ("has the meaning given by section 766C": `kind` "signpost", set by
+    # sources/au) goes after the real definitions; every other entry keeps its order (the sort is stable).
+    found.sort(key=lambda entry: entry.get("kind") == "signpost")
+    return _note_fallback(
+        response(
+            _status(bool(found), skipped),
+            source=source,
+            result={"definitions": found, "skipped": skipped},
+            error=_incomplete_error("definition lookup", bool(found), skipped),
+        ),
+        why,
+    )
+
+
+def _definitions_from_json(usable, wanted):
     found = []
     skipped = []
     for adapter in usable:
@@ -469,16 +638,7 @@ def define(term, source=None):
                 aliases = [a.lower() for a in entry.get("aliases", [])]
                 if entry["term"].lower() == wanted or wanted in aliases:
                     found.append({"source": adapter.NAME, "document_id": document_id, **entry})
-
-    # An entry that only points elsewhere ("has the meaning given by section 766C": `kind` "signpost", set by
-    # sources/au) goes after the real definitions; every other entry keeps its order (the sort is stable).
-    found.sort(key=lambda entry: entry.get("kind") == "signpost")
-    return response(
-        _status(bool(found), skipped),
-        source=source,
-        result={"definitions": found, "skipped": skipped},
-        error=_incomplete_error("definition lookup", bool(found), skipped),
-    )
+    return found, skipped
 
 
 def validate(citation, quote=None, source=None, provision=None):
@@ -500,6 +660,20 @@ def validate(citation, quote=None, source=None, provision=None):
         return resolved
     adapter, document_id, provision_label = resolved
 
+    with index.LOCK:
+        view, why = _view(adapter, document_id)
+        if view is not None:
+            try:
+                wanted = provision if provision is not None else provision_label
+                selected = view.select(wanted, adapter.NAME == "guidance")
+                return _validate_envelope(
+                    adapter, document_id, wanted, len(selected), quote,
+                    find=lambda text: _find_quote(view, selected, text),
+                    load=lambda: view.load(selected),
+                    first=lambda: view.load(selected[:1]),
+                )
+            except Exception as error:
+                why = index.fault(error)
     try:
         units = adapter.provisions(document_id)
     except Exception as error:
@@ -518,7 +692,26 @@ def validate(citation, quote=None, source=None, provision=None):
         )
 
     units, wanted = _select(units, provision_label, provision)
+    return _note_fallback(
+        _validate_envelope(
+            adapter, document_id, wanted, len(units), quote,
+            find=lambda text: next((u for u in units if text in " ".join(u["text"].split())), None),
+            load=lambda: units,
+            first=lambda: units[:1],
+        ),
+        why,
+    )
 
+
+def _find_quote(view, selected, text):
+    """The first selected unit (in order) whose text, whitespace-normalised, contains `text`."""
+    for position, body in view.texts(selected):
+        if text in " ".join(body.split()):
+            return view.load([position])[0]
+    return None
+
+
+def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, first):
     # An FCA citation resolves to one provision on its own; an EU/UK
     # reference names a whole document unless the caller adds
     # provision=. Without this distinction a quote was checked against
@@ -528,30 +721,27 @@ def validate(citation, quote=None, source=None, provision=None):
     # the caller is told which question was actually answered.
     scope = "provision" if wanted is not None else "document"
 
-    if not units:
+    if not count:
         return response(
             "ok",
             source=adapter.NAME,
             result={"exists": False, "quote_found": None, "scope": scope},
         )
 
-    quote_found = None
+    quote_found, match = None, None
     if quote is not None:
-        normalized_quote = " ".join(quote.split())
-        match = next((u for u in units if normalized_quote in " ".join(u["text"].split())), None)
+        match = find(" ".join(quote.split()))
         quote_found = match is not None
-        if quote_found:
-            units = [match]
 
     result = {"exists": True, "quote_found": quote_found, "scope": scope}
     # An adapter may say whether what exists is law in force (a repealed article still "exists" as a stub).
     describe = getattr(adapter, "describe_units", None)
     if describe is not None:
-        result.update(describe(document_id, units))
+        result.update(describe(document_id, [match] if quote_found else load()))
     return response(
         "ok",
         source=adapter.NAME,
-        provisions=units[:1],
+        provisions=[match] if quote_found else first(),
         result=result,
     )
 
@@ -592,6 +782,7 @@ def ingest(ref, source=None, force=False):
             source=adapter.NAME,
             error=f"{type(error).__name__}: {error}",
         )
+    index.refresh({adapter.NAME})  # the next read sees what was just written
 
     # EBA refuses to write a failed invariant check; unlike UK, there is no
     # incomplete document available to inspect, so it cannot be reported ok.
