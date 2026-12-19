@@ -387,3 +387,45 @@ def test_gateway_serves_the_folded_list_items_with_the_provision():
     unit = next(u for u in units if u["label"] == "4 kap. 1 §")
     assert "ska tillämpas:" in unit["text"]
     assert "3 § om anskaffningsvärde," in unit["text"] and "4 § om avskrivning." in unit["text"]
+def test_letter_points_nested_under_a_numbered_point_carry_its_number():
+    """#22: sfs/2014:275 7 §. lagen.nu flattens P7S1N2Na into a sibling of
+    P7S1N2 but the id names its parent; the label was "7 § första stycket a"."""
+    artifact = {
+        "uri": "https://lagen.nu/2014:275",
+        "structure": [{"type": "paragraf", "id": "P7", "ordinal": "7", "children": [
+            {"type": "stycke", "id": "P7S1", "text": ["Vid bedömningen:"], "children": [
+                {"type": "punkt", "id": "P7S1N1", "ordinal": "1", "text": ["innehavaren"]},
+                {"type": "punkt", "id": "P7S1N2", "ordinal": "2", "text": ["innehavet"]},
+                {"type": "punkt", "id": "P7S1N2Na", "ordinal": "a", "text": ["penningtvätt"]},
+                {"type": "punkt", "id": "P7S1N2Nb", "ordinal": "b", "text": ["terrorism"]},
+                {"type": "punkt", "id": "P7S1N3", "ordinal": "3", "text": ["tredje"]},
+            ]},
+            {"type": "stycke", "id": "P7S2", "text": ["Andra."]},
+        ]}],
+    }
+    articles, _a, _e = parse(artifact)
+    top = articles[0].paragraphs[0].points
+    assert [p.label for p in top] == ["7 § första stycket 1", "7 § första stycket 2", "7 § första stycket 3"]
+    assert [p.label for p in top[1].sub_points] == ["7 § första stycket 2 a", "7 § första stycket 2 b"]
+    assert [p.text for p in top[1].sub_points] == ["penningtvätt", "terrorism"]
+
+
+def test_id_less_pending_twin_nests_by_numbering_and_keeps_ids_unique():
+    """A pending-amendment twin has no ids, so the nesting is read off the
+    numbering. sfs/2004:329 5 kap. 2 §: items 1, 2 restart under punkt 12, and
+    before the fix every id collided (`...S1.1` twice)."""
+    def punkt(ordinal, text):
+        return {"type": "punkt", "id": None, "ordinal": ordinal, "text": [text]}
+    artifact = {
+        "uri": "https://lagen.nu/2004:329",
+        "structure": [{"type": "paragraf", "id": None, "ordinal": "2", "ikrafttrader": "2030-01-10",
+                       "children": [{"type": "stycke", "id": None, "text": ["Regeringen får meddela:"],
+                                     "children": [punkt("1", "ett"), punkt("12", "tolv"), punkt("1", "tolv ett"),
+                                                  punkt("2", "tolv två"), punkt("13", "tretton")]}]}],
+    }
+    articles, _a, _e = parse(artifact)
+    top = articles[0].paragraphs[0].points
+    assert [p.key for p in top] == ["1", "12", "13"]
+    assert [p.label for p in top[1].sub_points] == ["2 § 12 1", "2 § 12 2"]
+    ids = [p.id for t in top for p in [t, *t.sub_points]]
+    assert len(ids) == len(set(ids))

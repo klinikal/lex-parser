@@ -42,6 +42,8 @@ documents this was built for. Meeting one raises rather than dropping it
 silently, the same choice sources/uk makes at Body level.
 """
 
+import re
+
 from common.schema import Annex, AnnexPart, Article, Paragraph, Point
 from sources.se.nodes import deep_text, node_text
 
@@ -106,6 +108,23 @@ def provision_label(chapter, beteckning, ordinal):
     return f"{chapter} kap. {printed}" if chapter else printed
 
 
+def _parent_point_id(point_id):
+    """`P7S1N2Na` -> `P7S1N2`; a point at the top level of its list -> None."""
+    match = re.fullmatch(r"(.*N[0-9]+[a-z]*)N[0-9a-z]+", point_id or "")
+    return match.group(1) if match else None
+
+
+def _implied_parent(points, key):
+    last = points[-1] if points else None
+    if last is None or not last.key.isdigit():
+        return None
+    if key.isalpha() and key.islower():
+        return last
+    if key.isdigit() and int(key) <= int(last.key):
+        return last
+    return None
+
+
 def _points(node, parent_label, base_id):
     """`punkt` children -> Point, recursing for nested items.
 
@@ -115,6 +134,8 @@ def _points(node, parent_label, base_id):
     and every child built from it collided as `None.1`).
     """
     points = []
+    by_id = {}
+    used = {}
     for index, child in enumerate(node.get("children") or [], start=1):
         kind = child.get("type")
         if kind not in TEXT_TYPES:
@@ -122,17 +143,39 @@ def _points(node, parent_label, base_id):
                 continue
             raise UnmappedNode(f"{kind!r} inside {node.get('type')!r} (id={node.get('id')})")
         key = str(child.get("ordinal") or index)
-        label = f"{parent_label} {key}"
-        point_id = child.get("id") or f"{base_id}.{key}"
-        points.append(
-            Point(
-                id=point_id,
-                key=key,
-                text=node_text(child),
-                sub_points=_points(child, label, point_id),
-                label=label,
-            )
+        # lagen.nu flattens a point nested under another (P7S1N2Na, "a" under
+        # punkt 2) into a SIBLING of its parent, but the id still names the
+        # parent. Nest it back, so the citation carries the parent's number
+        # ("7 § första stycket 2 a", not "7 § första stycket a") and a letter
+        # list restarting under each punkt cannot repeat a key (issue #22).
+        parent_id = _parent_point_id(child.get("id"))
+        parent = by_id.get(parent_id) if parent_id else None
+        if not child.get("id") and not parent:
+            # A pending-amendment twin has no ids at all, so the nesting has
+            # to be read off the numbering: a letter after a numbered point,
+            # or a number that restarts (1, 2 after 12), belongs to it.
+            parent = _implied_parent(points, key)
+        container, container_label = (
+            (parent.sub_points, parent.label) if parent else (points, parent_label)
         )
+        label = f"{container_label} {key}"
+        point_id = child.get("id") or f"{parent.id if parent else base_id}.{key}"
+        # Two lists under one stycke that both restart at "a" (or at 1) cannot be
+        # told apart by number once lagen.nu has dropped the structure between
+        # them. Keep both, with distinct ids; the label is genuinely ambiguous.
+        used[point_id] = used.get(point_id, 0) + 1
+        if used[point_id] > 1:
+            point_id = f"{point_id}#{used[point_id]}"
+        point = Point(
+            id=point_id,
+            key=key,
+            text=node_text(child),
+            sub_points=_points(child, label, point_id),
+            label=label,
+        )
+        container.append(point)
+        if child.get("id"):
+            by_id[child.get("id")] = point
     return points
 
 
