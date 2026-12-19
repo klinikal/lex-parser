@@ -139,6 +139,7 @@ class Group:
     # quoted wording: `lead` is set by a lead-in paragraph; `quote` while the quoted items are being read
     lead: dict | None = None
     quote: dict | None = None
+    penalty: object = None  # the Penalty note whose list ("(a) for an individual - ...") is still being read
 
 
 @dataclass
@@ -454,6 +455,13 @@ class _Walker:
             return
         if style is None:
             style = infer_list_style(para.text, g.stack) or style
+        if g.penalty is not None:
+            if style in _LEVEL and style != "subsection":
+                # the amounts printed under "Penalty:" / "Civil penalty:" as a list are part of the penalty,
+                # not paragraphs of the offence ("for an individual - 2,000 penalty units; and")
+                g.penalty.text = (g.penalty.text + " " + text_norm).strip()
+                return
+            g.penalty = None
         in_quote, base = self._quote_state(g, para, style, text_norm)
         if style in _LEVEL:
             level = max(_LEVEL[style] - base, 0) if in_quote else _LEVEL[style]
@@ -520,6 +528,8 @@ class _Walker:
                 type_ = "note"
             note = self.new_note(type_, label, body)
             self.attach_note(note)
+            if style == "Penalty":
+                g.penalty = note
         elif style in _NOTE_CONT:
             container = None
             for node in reversed(g.stack):

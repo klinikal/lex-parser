@@ -58,6 +58,7 @@ _NOTE_STYLES = {
     "Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", "Tablei2",
 }
 _DIVIDERS = ("The Schedules", "The Schedule")
+_LIST_STYLES = {"paragraph", "paragraphsub", "paragraphsubsub", "paragraphsubsubsub", "paragraphsub-sub", "Paragraphsub-sub-sub"}
 _WORD = re.compile(r"[^\W_]+")
 _NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
@@ -144,6 +145,7 @@ def source_groups_opc(doc: Docx):
     first, end = _regions(doc)
     groups: list[_Group] = []
     cur = None
+    after_penalty = False
     toc, heads = [], []
     for block in doc.blocks[:first]:
         for p in _paras(block):
@@ -182,8 +184,14 @@ def source_groups_opc(doc: Docx):
                     heads.append((m.group(1), m.group(2).strip()))
         elif style in _NOTE_STYLES:
             cur.notes.update(tokens(text))
+            after_penalty = style == "Penalty"
+            continue
+        elif after_penalty and style in _LIST_STYLES:
+            cur.notes.update(tokens(text))  # the amounts listed under "Penalty:" belong to the penalty note
+            continue
         else:
             cur.seq.extend(tokens(text))
+        after_penalty = False
     return groups, toc, heads, preliminary
 
 
