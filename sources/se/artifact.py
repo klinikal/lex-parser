@@ -106,8 +106,14 @@ def provision_label(chapter, beteckning, ordinal):
     return f"{chapter} kap. {printed}" if chapter else printed
 
 
-def _points(node, parent_label):
-    """`punkt` children -> Point, recursing for nested items."""
+def _points(node, parent_label, base_id):
+    """`punkt` children -> Point, recursing for nested items.
+
+    `base_id` is the id of the unit these points belong to, as emitted (never
+    the raw source id: provisions with no id of their own, such as a pending
+    twin, an `upphavd` provision or an `allmanna_rad` block, have `None` there,
+    and every child built from it collided as `None.1`).
+    """
     points = []
     for index, child in enumerate(node.get("children") or [], start=1):
         kind = child.get("type")
@@ -117,19 +123,20 @@ def _points(node, parent_label):
             raise UnmappedNode(f"{kind!r} inside {node.get('type')!r} (id={node.get('id')})")
         key = str(child.get("ordinal") or index)
         label = f"{parent_label} {key}"
+        point_id = child.get("id") or f"{base_id}.{key}"
         points.append(
             Point(
-                id=child.get("id") or f"{node.get('id')}.{key}",
+                id=point_id,
                 key=key,
                 text=node_text(child),
-                sub_points=_points(child, label),
+                sub_points=_points(child, label, point_id),
                 label=label,
             )
         )
     return points
 
 
-def _paragraphs(provision, label):
+def _paragraphs(provision, label, base_id):
     """`stycke` children -> Paragraph, plus nested provisions to emit after.
 
     Returns (paragraphs, nested) because a paragraf can CONTAIN a guidance
@@ -167,7 +174,7 @@ def _paragraphs(provision, label):
 
     if own_text and not styckes:
         paragraph = Paragraph(
-            id=provision.get("id"), number="1", text=own_text, label=label, ordinal=1
+            id=provision.get("id") or base_id, number="1", text=own_text, label=label, ordinal=1
         )
         return [paragraph], nested
 
@@ -182,12 +189,13 @@ def _paragraphs(provision, label):
             # own — a Paragraph "0" would renumber every stycke citation — so
             # it leads the first stycke, which is where the printed page has it.
             text = " ".join(t for t in (own_text, text) if t)
+        paragraph_id = stycke.get("id") or f"{base_id}S{index}"
         paragraphs.append(
             Paragraph(
-                id=stycke.get("id") or f"{provision.get('id')}S{index}",
+                id=paragraph_id,
                 number=str(index),
                 text=text,
-                points=_points(stycke, this_label),
+                points=_points(stycke, this_label, paragraph_id),
                 label=this_label,
                 ordinal=index,
             )
@@ -298,18 +306,27 @@ def _emit_provision(node, chapter, articles, title, state, parent_label=None):
         label = provision_label(chapter, node.get("beteckning"), node.get("ordinal"))
 
     in_force_from = node.get("ikrafttrader") or ""
-    paragraphs, nested = _paragraphs(node, label)
+    # The pending-amendment twin has no id of its own in the source, and
+    # falling back to the label would collide with the in-force version it
+    # duplicates. Keying it by the date it takes effect keeps the pair
+    # distinguishable. Any other id-less provision (`upphavd`, or a second
+    # `allmanna_rad` block under the same provision) that would still collide
+    # gets an ordinal suffix, so ids stay unique within the document.
+    article_id = node.get("id") or (f"{label}@{in_force_from}" if in_force_from else label)
+    seen = state.setdefault("article_ids", {})
+    seen[article_id] = seen.get(article_id, 0) + 1
+    if seen[article_id] > 1:
+        article_id = f"{article_id}#{seen[article_id]}"
+    # Children are keyed by the id emitted here, never the raw source id,
+    # which is None for exactly these provisions (issue #19).
+    paragraphs, nested = _paragraphs(node, label, article_id)
     articles.append(
         Article(
             # Preserves the binding/non-binding distinction: a consumer can
             # tell a föreskrift from an allmänt råd without reparsing.
             type=node.get("type"),
             number=str(node.get("ordinal") or len(articles) + 1),
-            # The pending-amendment twin has no id of its own in the source,
-            # and falling back to the label would collide with the in-force
-            # version it duplicates. Keying it by the date it takes effect
-            # keeps the pair distinguishable.
-            id=node.get("id") or (f"{label}@{in_force_from}" if in_force_from else label),
+            id=article_id,
             title=title or "",
             paragraphs=paragraphs,
             label=label,
@@ -395,6 +412,10 @@ def _annex(node, ordinal, state):
     schedule tables. The text survives; its nesting does not.
     """
     title = node_text(node) or f"Bilaga {ordinal}"
+    # Items are keyed off the annex id as emitted: an id-less bilaga once gave
+    # every one of its items "bilaga.<n>", colliding with any other id-less
+    # bilaga in the document (the same flaw as issue #19).
+    annex_id = node.get("id") or f"bilaga_{ordinal}"
     items = []
     for child, _page in _iter_annex(node, state):
         text = node_text(child)
@@ -403,7 +424,7 @@ def _annex(node, ordinal, state):
         key = str(child.get("beteckning") or child.get("ordinal") or len(items) + 1)
         items.append(
             Point(
-                id=child.get("id") or f"{node.get('id') or 'bilaga'}.{len(items) + 1}",
+                id=child.get("id") or f"{annex_id}.{len(items) + 1}",
                 key=key,
                 text=text,
                 label=f"{title} {key}".strip(),
@@ -413,7 +434,7 @@ def _annex(node, ordinal, state):
         type="bilaga",
         roman=None,
         number=str(node.get("ordinal") or ordinal),
-        id=node.get("id") or f"bilaga_{ordinal}",
+        id=annex_id,
         title=title,
         parts=[AnnexPart(title=None, items=items, label=title)],
         label=title,
