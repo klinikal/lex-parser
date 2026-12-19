@@ -2,7 +2,9 @@
 with no WAF challenge, unlike EUR-Lex which needs a real browser. Network
 tests are marked and skipped by default."""
 
+import http.client
 import urllib.error
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -68,6 +70,31 @@ def test_other_http_error_becomes_FetchFailed(tmp_path, monkeypatch):
     monkeypatch.setattr(f, "_download", server_error)
     with pytest.raises(FetchFailed):
         fetch("uksi/2017/752")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        http.client.IncompleteRead(b"<Legislation>", 100),
+        http.client.HTTPException("invalid response"),
+        ConnectionResetError("connection reset"),
+        TimeoutError("read timed out"),
+    ],
+)
+def test_read_error_becomes_FetchFailed(tmp_path, monkeypatch, error):
+    import sources.uk.fetch as f
+
+    cache_dir = tmp_path / "uk"
+    monkeypatch.setattr(f, "UK_SOURCE_DIR", cache_dir)
+    response = MagicMock()
+    response.__enter__.return_value.read.side_effect = error
+    monkeypatch.setattr(f.urllib.request, "urlopen", lambda *args, **kwargs: response)
+
+    with pytest.raises(FetchFailed, match="could not be read") as failure:
+        fetch("uksi/2017/752")
+
+    assert failure.value.__cause__ is error
+    assert not cache_dir.exists()
 
 
 def test_rejects_a_response_that_is_not_clml(tmp_path, monkeypatch):
