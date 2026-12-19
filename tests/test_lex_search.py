@@ -76,7 +76,7 @@ def _require_full_corpus():
 
 def test_search_returns_the_standard_envelope():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset"])
+    result = verbs.search(["crypto-asset"], source="eu")
     assert set(result) == {
         "status", "source", "provisions", "document", "result", "error", "hint"
     }
@@ -96,7 +96,7 @@ def test_search_covers_secondary_legislation_not_just_top_level_output():
     require_output_json("mica")
     if not (OUTPUT_DIR / "secondary").exists():
         pytest.skip("output/secondary/ not generated")
-    result = verbs.search(["fees"], limit=500)
+    result = verbs.search(["fees"], source="eu", limit=500)
     document_ids = {p["document_id"] for p in result["provisions"]}
     assert any(d.startswith("3") for d in document_ids), "no secondary-legislation hits"
 
@@ -115,7 +115,7 @@ def test_unknown_source_filter_is_an_error():
 
 def test_results_carry_a_snippet_and_a_citation_label():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset white paper"], limit=5)
+    result = verbs.search(["crypto-asset white paper"], source="eu", limit=5)
     hit = result["provisions"][0]
     assert hit["snippet"]
     assert hit["label"]
@@ -124,14 +124,14 @@ def test_results_carry_a_snippet_and_a_citation_label():
 
 def test_limit_is_respected():
     require_output_json("mica")
-    assert len(verbs.search(["the"], limit=3)["provisions"]) <= 3
+    assert len(verbs.search(["the"], source="eu", limit=3)["provisions"]) <= 3
 
 
 def test_a_query_containing_a_double_quote_does_not_raise():
     # FTS5 phrase quoting: an embedded " must be doubled, or the query is
     # malformed syntax and sqlite3 raises. Real bug, fixed once already.
     require_output_json("mica")
-    result = verbs.search(['crypto "asset"'])
+    result = verbs.search(['crypto "asset"'], source="eu")
     assert result["status"] in ("ok", "not_found")
 
 
@@ -161,7 +161,7 @@ def test_empty_query_list_is_an_error_not_a_crash():
 
 def test_result_reports_how_many_documents_were_indexed():
     require_output_json("mica")
-    result = verbs.search(["crypto-asset"])
+    result = verbs.search(["crypto-asset"], source="eu")
     assert result["result"]["documents_indexed"] >= 1
 
 
@@ -197,5 +197,5 @@ def test_a_compound_word_source_returns_the_same_hit_shape_as_every_other(monkey
 
 
 def test_a_query_sqlite_cannot_parse_is_an_error_not_a_crash():
-    result = verbs.search(["\x00"])
+    result = verbs.search(["\x00"], source="fca")
     assert result["status"] == "error"

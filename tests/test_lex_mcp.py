@@ -61,13 +61,13 @@ def test_each_read_only_tool_returns_the_gateway_envelope_byte_for_byte(
     calls = [
         ("get", {"ref": _MISS}, gateway.get(_MISS)),
         ("get", {"ref": _MISS, "source": "sweden"}, gateway.get(_MISS, source="sweden")),
-        ("search", {"queries": ["zzzz-not-a-term"]}, gateway.search(["zzzz-not-a-term"])),
+        ("search", {"queries": ["zzzz-not-a-term"], "source": "fca"}, gateway.search(["zzzz-not-a-term"], source="fca")),
         (
             "search",
-            {"queries": ["a", "b"], "limit": 3},
-            gateway.search(["a", "b"], limit=3),
+            {"queries": ["a", "b"], "source": "eu", "limit": 3},
+            gateway.search(["a", "b"], source="eu", limit=3),
         ),
-        ("define", {"term": "zzzz-not-a-term"}, gateway.define("zzzz-not-a-term")),
+        ("define", {"term": "zzzz-not-a-term", "source": "eu"}, gateway.define("zzzz-not-a-term", source="eu")),
         ("define", {"term": "client", "source": "fca"}, gateway.define("client", source="fca")),
         ("validate", {"citation": _MISS}, gateway.validate(_MISS)),
         (
