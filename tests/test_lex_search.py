@@ -231,6 +231,7 @@ def test_the_index_is_reused_only_while_every_file_it_was_built_from_is_unchange
     path.write_text("safeguarding of client funds", encoding="utf-8")
     monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": _file_backed_adapter(path, calls)})
     monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
 
     assert verbs.search(["safeguarding"])["status"] == "ok"
     assert verbs.search(["client"])["status"] == "ok"
@@ -257,6 +258,7 @@ def test_the_index_is_not_reused_when_staleness_cannot_be_checked(tmp_path, monk
     path.write_text("safeguarding", encoding="utf-8")
     adapter = _file_backed_adapter(path, calls)
     monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
 
     # a source that does not say what it reads: every search reads it again
     del adapter.cache_files
@@ -294,6 +296,7 @@ def test_a_replaced_reader_is_a_different_corpus(tmp_path, monkeypatch):
     adapter = _file_backed_adapter(path, calls)
     monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
     monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
     assert verbs.search(["safeguarding"])["status"] == "ok"
     monkeypatch.setattr(adapter, "provisions", staticmethod(lambda document_id: [provision("filed", "doc", "1", "Article 1", "custody")]))
     assert verbs.search(["safeguarding"])["status"] == "not_found"
