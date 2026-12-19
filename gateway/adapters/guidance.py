@@ -42,6 +42,11 @@ def _paths():
     return paths
 
 
+def cache_files():
+    """Every file documents() and provisions() read, for the search index's staleness check."""
+    return sorted(_paths().values())
+
+
 def documents():
     return sorted(_paths())
 

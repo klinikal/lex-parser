@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - `search` hits carry a plain-text excerpt in `text` as well as the marked `snippet`.
 - A search query SQLite cannot parse returns an `error` envelope instead of raising.
+- `search` keeps its in-memory index between calls in one process and rebuilds it whenever an output file has changed, so repeat searches (an MCP session, for example) no longer re-read every document. `LEX_SEARCH_NO_CACHE=1` rebuilds on every call.
 
 ### Known limits
 

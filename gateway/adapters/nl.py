@@ -52,6 +52,11 @@ def _path_for(document_id):
     return NL_OUTPUT_DIR / f"{document_id}.json"
 
 
+def cache_files():
+    """Every file documents() and provisions() read, for the search index's staleness check."""
+    return sorted(NL_OUTPUT_DIR.glob("*.json")) if NL_OUTPUT_DIR.exists() else []
+
+
 def documents():
     if not NL_OUTPUT_DIR.exists():
         return []

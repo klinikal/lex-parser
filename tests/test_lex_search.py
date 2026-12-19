@@ -199,3 +199,113 @@ def test_a_compound_word_source_returns_the_same_hit_shape_as_every_other(monkey
 def test_a_query_sqlite_cannot_parse_is_an_error_not_a_crash():
     result = verbs.search(["\x00"], source="fca")
     assert result["status"] == "error"
+
+
+def _file_backed_adapter(path, calls):
+    """A source whose one document is `path`; `calls` counts how often it is read."""
+
+    class FileBacked:
+        NAME = "filed"
+        CAPABILITIES = {"search"}
+
+        @staticmethod
+        def cache_files():
+            return [path] if path.exists() else []
+
+        @staticmethod
+        def documents():
+            return ["doc"] if path.exists() else []
+
+        @staticmethod
+        def provisions(document_id):
+            calls.append(document_id)
+            return [provision("filed", "doc", "1", "Article 1", path.read_text(encoding="utf-8"))]
+
+    return FileBacked
+
+
+def test_the_index_is_reused_only_while_every_file_it_was_built_from_is_unchanged(tmp_path, monkeypatch):
+    """The staleness guarantee: a second search may reuse the index, but a rewritten, added
+    or removed output file must be read again before anything is answered."""
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding of client funds", encoding="utf-8")
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": _file_backed_adapter(path, calls)})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    assert verbs.search(["client"])["status"] == "ok"
+    assert len(calls) == 1, "the second search re-read an unchanged corpus"
+
+    path.write_text("segregation of customer money", encoding="utf-8")  # regenerated: new size
+    assert verbs.search(["safeguarding"])["status"] == "not_found", "answered from the old text"
+    assert verbs.search(["segregation"])["status"] == "ok"
+    assert len(calls) == 2
+
+    stat = path.stat()  # same size, only the modification time differs
+    path.write_text("segregation of customer funds", encoding="utf-8")
+    import os
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1))
+    assert verbs.search(["funds"])["status"] == "ok"
+    assert len(calls) == 3
+
+    path.unlink()
+    assert verbs.search(["segregation"])["status"] == "not_found"
+
+
+def test_the_index_is_not_reused_when_staleness_cannot_be_checked(tmp_path, monkeypatch):
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding", encoding="utf-8")
+    adapter = _file_backed_adapter(path, calls)
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+
+    # a source that does not say what it reads: every search reads it again
+    del adapter.cache_files
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    verbs.search(["safeguarding"]), verbs.search(["safeguarding"])
+    assert len(calls) == 2 and not verbs._INDEX_CACHE
+
+    # an index built while a document could not be read is never kept
+    class Broken:
+        NAME, CAPABILITIES = "broken", {"search"}
+        cache_files = staticmethod(lambda: [])
+        documents = staticmethod(lambda: ["x"])
+
+        @staticmethod
+        def provisions(document_id):
+            raise OSError("unreadable")
+
+    adapter.cache_files = staticmethod(lambda: [path])
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter, "broken": Broken})
+    assert verbs.search(["safeguarding"])["status"] == "partial"
+    assert verbs.search(["safeguarding"])["status"] == "partial"
+    assert not verbs._INDEX_CACHE
+
+    # the switch
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    monkeypatch.setenv("LEX_SEARCH_NO_CACHE", "1")
+    before = len(calls)
+    verbs.search(["safeguarding"]), verbs.search(["safeguarding"])
+    assert len(calls) == before + 2
+
+
+def test_a_replaced_reader_is_a_different_corpus(tmp_path, monkeypatch):
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding", encoding="utf-8")
+    adapter = _file_backed_adapter(path, calls)
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    monkeypatch.setattr(adapter, "provisions", staticmethod(lambda document_id: [provision("filed", "doc", "1", "Article 1", "custody")]))
+    assert verbs.search(["safeguarding"])["status"] == "not_found"
+
+
+def test_every_registered_adapter_says_which_files_it_reads():
+    """Without cache_files() on every adapter the index is silently never reused."""
+    from gateway import registry
+
+    for name, adapter in registry.ADAPTERS.items():
+        assert callable(getattr(adapter, "cache_files", None)), name
+        assert all(hasattr(path, "stat") for path in adapter.cache_files()), name
