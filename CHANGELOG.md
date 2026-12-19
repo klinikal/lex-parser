@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Persistent gateway index**: every read verb now answers from one SQLite file, `output/.index/lex.sqlite`, instead of reading JSON. A warm `search` takes milliseconds, a command-line `search` about 0.1s (it was 6.5s), and `get`, `validate` and `define` no longer open the document. The JSON files stay the record of each parse and the index is derived from them through the adapters; delete it and it is rebuilt. Answers are identical to the old path (`tests/test_index.py` compares them byte for byte).
+- `gateway.cli reindex` (`--full` rebuilds from nothing); the index also follows `ingest` and every `scripts/regen_*_outputs.py`. `LEX_INDEX_CHECK=always` checks before every call, `never` skips the first-use check, `LEX_INDEX=off` reads the JSON, `LEX_INDEX_PATH` moves the file.
+- `search` accepts several sources (`--source uk --source nl`; a list over MCP).
+- `sources` reports `result.index`: whether the index is built, its size and when it was last brought up to date.
+- Adapters define `cache_paths()` (document id to its file), and optionally `shared_files()` and `facts()`.
+
+### Changed
+
+- A missing, damaged or locked index never reaches the caller: it is rebuilt, or the call reads the JSON and says why in `result.index`.
+- The Australian `resolve` no longer opens every cached document to match a title or register id (about 0.27s on every unscoped call that reached it).
+- `LEX_SEARCH_NO_CACHE` only affects the JSON fallback now; `LEX_INDEX_CHECK=always` replaces it. The Swedish scope is no longer bounded by search cost (`docs/architecture.md`, `sources/se/README.md`).
+
 ## [1.1.0] - four new jurisdictions
 
 ### Added

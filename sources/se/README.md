@@ -32,7 +32,7 @@ skill: "none"
 - **Citation is two-level:** "1 kap. 2 §" and "1 kap. 2 § andra stycket"; numbering restarts per chapter, and most statutes have no chapters.
 - **Coverage.** About 99% of statutes and all FFFS map. Parallel-language treaty text raises `UnmappedNode` and ingest returns `unsupported`; graphics are counted in `graphics_omitted`.
 - **The PDF cross-check is one direction only:** it sees invented words, not a provision dropped entirely. The mapping invariant also requires unique ids, but cannot see reordering or duplicated text; `redaktionell` (lagen.nu's own notes) is its one named exclusion.
-- **The mirror holds fewer FFFS than FI's own list** (and nothing recent): check FI's list before concluding a regulation does not exist. It is mirrored, not called; scope is bounded by search cost (about 0.3s per query for the converted scope against 13-15s for the whole mirror).
+- **The mirror holds fewer FFFS than FI's own list** (and nothing recent): check FI's list before concluding a regulation does not exist. It is mirrored, not called; the scope is a choice of what to serve (see "What gets converted"), no longer bounded by search cost.
 
 ## What the source is
 
@@ -135,18 +135,14 @@ before concluding a regulation does not exist.
 
 ### What gets converted, and why not everything
 The mirror holds 26,000+ documents. Converting the lot is cheap (seconds,
-a few hundred MB), but it would be a bad trade, and the reason is search, not
-disk. The gateway builds its FTS index **in memory**, never on disk, and rebuilds it
-whenever an output file has changed, so a search can never serve a stale answer.
-Approximate cost of a build (the first search of a process, and the first after a change):
-
-| Scope | Documents | Provisions indexed | Search latency |
-|---|---|---|---|
-| **Converted (default)** | **262** | **40,832** | **0.31s** |
-| Whole mirror | 26,214 | 1,043,456 | 13–15s |
-
-Paying 13 seconds per query to make ~11,000 unrelated statutes searchable is
-not worth it. The scope is
+a few hundred MB), and search cost no longer rules it out: the gateway keeps its
+index on disk (`output/.index/lex.sqlite`, see `gateway/index.py`), a query reads
+the index and not the documents, and only a changed document is re-indexed. What is
+still paid is the one-off indexing of what is converted (about 12s and 360MB for the
+279,000 units now cached; the whole mirror's 1,043,456 provisions would be about
+four times that `[UNVERIFIED: extrapolated, not built]`). The scope is therefore a
+product choice: ~11,000 unrelated statutes would be searchable, and would
+crowd the results of anyone asking about financial regulation. The scope is
 declared in one place, `sources/se/scope.py`, and built three ways:
 
 1. **Every FFFS** — Finansinspektionen's whole regulatory code, 171 documents,

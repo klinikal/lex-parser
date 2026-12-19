@@ -1,9 +1,9 @@
 """What gets converted, and why the whole mirror does not.
 
-The scope exists to keep gateway search fast: the index is rebuilt in memory
-on every call, so the corpus size is paid per query, not once. Measured on
-this machine — 262 documents / ~41k provisions: 0.31s. The full mirror /
-~1.04M provisions: 13-15s. These tests guard the decision, not the numbers.
+The scope is a choice of what to serve, not a search-cost limit (the gateway's
+index is on disk and a query does not read documents; see gateway/index.py). The
+~11,000 unrelated statutes would crowd financial-regulation results. These tests
+guard the decision.
 """
 
 import json
