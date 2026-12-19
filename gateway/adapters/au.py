@@ -78,6 +78,14 @@ def warnings(document_id):
             "An amendment has commenced but is not yet in any compilation: compilation "
             f"{doc['compilation_number']} ({doc['start']}) is NOT the law in force today."
         )
+    history = doc.get("amendment_history") or {}
+    if history.get("uncommenced_amendments") or history.get("uncommenced_not_attached"):
+        out.append(
+            f"{history.get('uncommenced_amendments', 0)} amendment-history entries on these provisions "
+            "(`commenced: false`) are amendments that have NOT yet commenced: the compilation text does not "
+            "reflect them (the Register underlines them in the endnotes). "
+            f"{history.get('uncommenced_not_attached', 0)} more are for provisions not yet in the text."
+        )
     if doc.get("requested_date"):
         out.append(f"Point-in-time version: the compilation in force on {doc['requested_date']}, not the current text.")
     if not doc.get("authoritative"):

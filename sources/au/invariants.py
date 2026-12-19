@@ -49,6 +49,7 @@ What a clean run does NOT prove
 import re
 from collections import Counter
 
+from sources.au import endnotes
 from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
 
 _NOTE_STYLES = {
@@ -512,6 +513,9 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
         for amendment in article.get("amendments", []):
             if not amendment.get("ref") or not amendment.get("note"):
                 problems.append(f"{article['label']}: an amendment has no ref or note")
+            elif article["number"] not in endnotes.key_numbers(amendment["note"].split(":", 1)[0]):
+                # an amendment attached by a looser match (a shorter-lettered neighbour, a guide pseudo-section)
+                problems.append(f"{article['label']}: amendment {amendment['note'][:40]!r} is another provision's")
     return problems
 
 

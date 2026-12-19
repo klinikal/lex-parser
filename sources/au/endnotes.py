@@ -16,17 +16,23 @@ title is resolved from Endnote 3 where it is listed.
 What is NOT attached, and is counted in the document's `amendment_history`
 block rather than guessed: a row for a Part/Division/Schedule/heading, a
 provision range ("ss 5-7"), and a key that names no Article of this document.
+
+A row names its target by the EXACT provision number ("323DAAA" is not "323DAA"; letters run to six). The
+"Small business guide" pseudo-sections numbered 1..N are never a target: the endnote's "s 9" is the Act's s 9.
+
+UNDERLINED entries are amendments that have not yet commenced: the compilation states their effect "is not shown
+in the text" and underlines them in the endnotes. Each such `Amendment` carries `commenced: false`.
 """
 
 import re
 
-from common.schema import Amendment
 from sources.au.docx import Docx, Para, Table, norm
+from sources.au.model import AuAmendment, Amendment
 
 _TYPES = {"am": "amendment", "ad": "addition", "rep": "repeal", "rs": "substitution", "rn": "renumbering"}
 _ACTION = re.compile(r"(?:(?<=^)|(?<=\s))(am|ad|rep|rs|rn|ed|exp)(?=\s)")
 _KEY = re.compile(r"^(?:ss?|rr?|regs?|cls?|c|paras?)\s+(.+)$", re.I)
-_NUM = re.compile(r"\d+[A-Z]{0,3}(?:-\d+[A-Z]{0,3})?")
+_NUM = re.compile(r"\d+[A-Z]{0,6}(?:-\d+[A-Z]{0,6})?")
 
 
 def _cell(cell) -> str:
@@ -55,20 +61,41 @@ def legislation_names(doc: Docx) -> dict:
     return names
 
 
-def history_rows(doc: Docx) -> list[tuple[str, str]]:
-    """[(provision key, how affected)] with blank keys resolved to the row above."""
+def key_numbers(key: str) -> list[str]:
+    """The provision numbers an Endnote 4 key names ("s 5A", "ss 5, 6(2)") or [] for a heading/range row."""
+    m = _KEY.match(key)
+    if not m or re.search(r"[–—]|\bto\b", m.group(1)):
+        return []
+    return _NUM.findall(re.split(r"\(", m.group(1))[0])
+
+
+def _underlined(cell) -> list[str]:
+    return [norm(u) for p in cell for u in p.underlined if norm(u)]
+
+
+def _is_uncommenced(ref: str, underlined: list[str], key_underlined: bool) -> bool:
+    core = norm(re.split(r"\s+\(", ref)[0])  # "No 57, 2026 (sch 2 (item 44))" is underlined from "No 57, 2026"
+    return key_underlined or any(core in u for u in underlined)
+
+
+def uncommenced_refs(how: str, underlined: list[str], key_underlined: bool) -> int:
+    return sum(1 for _, refs in parse_actions(how) for r in refs if _is_uncommenced(r, underlined, key_underlined))
+
+
+def history_rows(doc: Docx) -> list[tuple[str, str, list[str], bool]]:
+    """[(provision key, how affected, underlined text of "how", key underlined)], blank keys resolved to the row above."""
     for table in _endnote_tables(doc):
         head = [_cell(c).lower() for c in table.rows[0]] if table.rows else []
         if head[:2] == ["provision affected", "how affected"]:
-            rows, key = [], ""
+            rows, key, key_ul = [], "", False
             for row in table.rows[1:]:
                 if len(row) < 2:
                     continue
                 k, how = _cell(row[0]), _cell(row[1])
                 if k:
-                    key = k
+                    key, key_ul = k, bool(_underlined(row[0]))
                 if how:
-                    rows.append((key, how))
+                    rows.append((key, how, _underlined(row[1]), key_ul))
             return rows
     return []
 
@@ -88,11 +115,15 @@ def parse_actions(how: str):
 def attach(doc: Docx, articles: list, names: dict | None = None) -> dict:
     """Fill `amendments` on matching Articles; return the counts that go in the document block."""
     names = legislation_names(doc) if names is None else names
-    by_number = {a.number: a for a in articles}
+    # a guide pseudo-section ("Part 1.5 guide, section 9") is not the Act's section of that number
+    by_number = {a.number: a for a in articles if getattr(a, "kind", "operative") != "guide"}
     stats = {"rows": 0, "attached": 0, "amendments": 0, "unattached_structure": 0, "unattached_range": 0,
-             "unattached_unknown": 0, "unattached_examples": []}
-    for key, how in history_rows(doc):
+             "unattached_unknown": 0, "unattached_examples": [], "uncommenced_amendments": 0,
+             "uncommenced_not_attached": 0}
+    uncommenced_total = 0
+    for key, how, underlined, key_underlined in history_rows(doc):
         stats["rows"] += 1
+        uncommenced_total += uncommenced_refs(how, underlined, key_underlined)
         m = _KEY.match(key)
         if not m:
             stats["unattached_structure"] += 1
@@ -101,10 +132,11 @@ def attach(doc: Docx, articles: list, names: dict | None = None) -> dict:
         if re.search(r"[–—]|\bto\b", target):
             stats["unattached_range"] += 1
             continue
-        numbers = [n for n in _NUM.findall(re.split(r"\(", target)[0])]
+        numbers = key_numbers(key)
         hit = [by_number[n] for n in numbers if n in by_number]
         if not numbers or not hit:
             stats["unattached_unknown"] += 1
+
             if len(stats["unattached_examples"]) < 10:
                 stats["unattached_examples"].append(key)
             continue
@@ -118,7 +150,13 @@ def attach(doc: Docx, articles: list, names: dict | None = None) -> dict:
                     ny = re.sub(r"^(?:No\.?\s*)", "", ref).strip()
                     title = names.get(ny) or names.get(ny.replace("\u00a0", " "))
                     note = f"{key}: {action} {ref}" + (f" ({title})" if title else "")
-                    art.amendments.append(Amendment(type=_TYPES.get(action, "other"), ref=ref, note=note))
+                    if _is_uncommenced(ref, underlined, key_underlined):
+                        art.amendments.append(AuAmendment(type=_TYPES.get(action, "other"), ref=ref, note=note, commenced=False))
+                        stats["uncommenced_amendments"] += 1
+
+                    else:
+                        art.amendments.append(Amendment(type=_TYPES.get(action, "other"), ref=ref, note=note))
                     stats["amendments"] += 1
         stats["attached"] += 1
+    stats["uncommenced_not_attached"] = uncommenced_total - stats["uncommenced_amendments"]
     return stats
