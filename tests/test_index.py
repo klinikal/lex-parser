@@ -140,8 +140,7 @@ def test_a_search_over_several_sources_covers_each_of_them(corpus):
     assert verbs.search(["safeguarding"], source=["uk", "nowhere"])["status"] == "error"
 
 
-@pytest.mark.documents
-def test_the_index_answers_exactly_as_the_json_does_on_the_real_cache(tmp_path, monkeypatch):
+def _real_cache_calls(tmp_path, monkeypatch):
     if len(verbs.registry.ADAPTERS["uk"].documents()) < 3:
         pytest.skip("the real cache is not populated")
     monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
@@ -149,7 +148,30 @@ def test_the_index_answers_exactly_as_the_json_does_on_the_real_cache(tmp_path, 
     index._close()
     calls = gateway_calls.build_calls()
     assert len(calls) > 1000
-    _same(calls)
+    return calls
+
+
+@pytest.mark.documents
+def test_the_index_answers_exactly_as_the_json_does_on_the_real_cache(tmp_path, monkeypatch):
+    """A spread of the recorded calls: every search, and about 300 of the rest taken evenly across
+    every source and document. The JSON path re-reads a whole document per call, so replaying all
+    of them takes minutes; that is the `slow` test below, for a change to the index itself.
+    What is left is mostly fixed cost: one full index build and one full read of the JSON."""
+    calls = _real_cache_calls(tmp_path, monkeypatch)
+    # Grouped by source: the JSON path keeps its in-memory index for two source filters only, so
+    # searches that alternate between filters rebuild it (seconds each time) for no extra proof.
+    searches = sorted((call for call in calls if call[0] in ("search", "sources")), key=lambda call: str(call[1].get("source")))
+    others = [call for call in calls if call[0] not in ("search", "sources")]
+    sample = others[:: max(1, len(others) // 300)]
+    # an unscoped define reads every glossary on the JSON path: three of them prove what nine would
+    unscoped = [call for call in sample if call[0] == "define" and call[1].get("source") is None]
+    sample = [call for call in sample if call not in unscoped[3:]]
+    _same(searches + sample)
+
+
+@pytest.mark.slow
+def test_every_recorded_call_is_answered_alike_on_the_real_cache(tmp_path, monkeypatch):
+    _same(_real_cache_calls(tmp_path, monkeypatch))
 
 
 # ---------------------------------------------------------------- what is in the file
