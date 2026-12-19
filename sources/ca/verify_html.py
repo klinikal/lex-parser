@@ -194,8 +194,12 @@ def served_words(article) -> tuple:
     def walk(node):
         # the page prints a subsection's marginal note before its number
         out.extend([node.get("title"), node.get("number") or node.get("key"), node.get("text")])
+        between = {}
+        for item in node.get("interstitial", []):  # printed between two items: served there, not after the list
+            between.setdefault(item["after"], []).append(item["text"])
         for sub in node.get("points", []) + node.get("sub_points", []):
             walk(sub)
+            out.extend(between.get(sub["id"], []))
         out.append(node.get("trailing_text"))
 
     for paragraph in article["paragraphs"]:

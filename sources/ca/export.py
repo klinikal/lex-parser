@@ -24,6 +24,19 @@ ATTRIBUTION = (
 )
 
 
+def _drop_empty_interstitial(tree):
+    """`interstitial` exists only where text interrupts a list; elsewhere the key is left out."""
+    if isinstance(tree, dict):
+        if tree.get("interstitial") == []:
+            del tree["interstitial"]
+        for value in tree.values():
+            _drop_empty_interstitial(value)
+    elif isinstance(tree, list):
+        for value in tree:
+            _drop_empty_interstitial(value)
+    return tree
+
+
 def to_json(xml_path) -> dict:
     xml_path = Path(xml_path)
     root = load(xml_path)
@@ -58,8 +71,8 @@ def to_json(xml_path) -> dict:
         "preliminary": parsed["preliminary"],
         "headings": parsed["headings"],
         "recitals": [],
-        "articles": [asdict(a) for a in articles],
-        "annexes": [asdict(a) for a in annexes],
+        "articles": _drop_empty_interstitial([asdict(a) for a in articles]),
+        "annexes": _drop_empty_interstitial([asdict(a) for a in annexes]),
         "definitions": [asdict(d) for d in parsed["definitions"]],
     }
 
