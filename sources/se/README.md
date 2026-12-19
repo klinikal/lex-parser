@@ -282,6 +282,14 @@ repeats are real provisions under a repeated or wrong number; they are not
 folded, and `check_se_document` fails any document that serves more undated
 duplicate labels than `SE_KNOWN_DUPLICATE_LABELS` records for it.
 
+### Nested points keep their parent's number (#22)
+
+lagen.nu flattens a point nested under another (`P7S1N2Na`, "a" under punkt 2)
+into a sibling of its parent, but the id still names the parent. The mapper
+nests it back under the parent as a sub-point, so the label is
+`7 § första stycket 2 a` and a letter list that restarts under each punkt can no
+longer repeat a key (the cause of the duplicate ids in `2004:329` 5 kap. 2 §).
+
 ### FFFS have no `bilaga` nodes — the form annex is a trailing run
 
 None of the mirrored FFFS emits a `bilaga`. Their form annexes are a
