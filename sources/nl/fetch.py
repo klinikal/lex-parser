@@ -20,6 +20,7 @@ different version than the one asked for.
 import json
 import urllib.error
 import urllib.parse
+import http.client
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date as _date
@@ -56,6 +57,9 @@ def _download(url):
         raise FetchFailed(f"{url} returned HTTP {error.code}: {error.reason}") from error
     except urllib.error.URLError as error:
         raise FetchFailed(f"{url} could not be reached: {error.reason}") from error
+    except (http.client.HTTPException, ConnectionError, TimeoutError) as error:
+        # a connection dropped mid-body (IncompleteRead) or a read timeout: not a URLError
+        raise FetchFailed(f"{url} could not be read: {error!r}") from error
 
 
 def _local(tag):
