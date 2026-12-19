@@ -201,6 +201,18 @@ class Parser:
             parts.append(self.flat(c))
         return _ws(" ".join(parts))
 
+    @staticmethod
+    def place_continued(node, points, element, child, text):
+        """A <Continued...> closes the node's text. When more list items follow it in the source it
+        interrupts the list ("together with", "if the aggregate value of"): it is recorded where it was
+        printed, after the item above it (`interstitial`), never in the single `trailing_text` slot."""
+        siblings = list(element)
+        later = siblings[siblings.index(child) + 1:]
+        if points and any(c.tag in POINT_LEVELS or c.tag == "List" for c in later):
+            node.interstitial.append({"after": points[-1].id, "text": text})
+        else:
+            node.trailing_text = _ws(f"{node.trailing_text} {text}")
+
     def term_texts(self, definition):
         return [c for c in definition if c.tag == "Text"]
 
@@ -257,7 +269,7 @@ class Parser:
                 if element.tag != "Definition" and not quoted:
                     self.site(child, node)
             elif tag.startswith("Continued"):
-                node.trailing_text = _ws(f"{node.trailing_text} {self.continued(child)}")
+                self.place_continued(node, node.sub_points, element, child, self.continued(child))
             elif tag in FORMULA:
                 node.trailing_text = _ws(f"{node.trailing_text} {self.formula(child)}")
             elif tag == "Footnote":
@@ -310,14 +322,18 @@ class Parser:
     def definition_text(self, paragraph):
         parts = [paragraph.text]
 
-        def points(items):
+        def points(owner, items):
+            between = {}
+            for i in owner.interstitial:
+                between.setdefault(i["after"], []).append(i["text"])
             for p in items:
                 parts.append(f"({p.key}) {p.text}" if p.key else p.text)
-                points(p.sub_points)
+                points(p, p.sub_points)
                 if p.trailing_text:
                     parts.append(p.trailing_text)
+                parts.extend(between.get(p.id, []))
 
-        points(paragraph.points)
+        points(paragraph, paragraph.points)
         if paragraph.trailing_text:
             parts.append(paragraph.trailing_text)
         return _ws(" ".join(x for x in parts if x))
@@ -328,7 +344,7 @@ class Parser:
         return CaParagraph(
             id=point.id, number=number, text=point.text, points=point.sub_points,
             trailing_text=point.trailing_text, label=label, amendments=point.amendments,
-            ordinal=ordinal, title=point.title, status=point.status,
+            ordinal=ordinal, title=point.title, status=point.status, interstitial=point.interstitial,
         )
 
     def article(self, section, ordinal):
@@ -377,7 +393,7 @@ class Parser:
                 target = cur or (paras[-1] if paras else None)
                 if target is None:
                     target = cur = new_lead()
-                target.trailing_text = _ws(f"{target.trailing_text} {self.continued(child)}")
+                self.place_continued(target, target.points, section, child, self.continued(child))
             elif tag in FORMULA:
                 if cur is None:
                     cur = new_lead()
@@ -438,7 +454,7 @@ class Parser:
                 cur = None
             elif tag.startswith("Continued"):
                 target = cur or paras[-1]
-                target.trailing_text = _ws(f"{target.trailing_text} {self.continued(child)}")
+                self.place_continued(target, target.points, element, child, self.continued(child))
             elif tag in FORMULA:
                 self.attach_formula(cur or paras[-1], self.formula(child))
             elif tag == "AmendedText":
@@ -479,7 +495,8 @@ class Parser:
                 continue
             terms = inline_terms(text_element)
             para = node if hasattr(node, "points") else CaParagraph(
-                id=node.id, number="", text=node.text, points=node.sub_points, trailing_text=node.trailing_text)
+                id=node.id, number="", text=node.text, points=node.sub_points, trailing_text=node.trailing_text,
+                interstitial=node.interstitial)
             self.definitions.append(
                 CaDefinition(term=terms[0], aliases=terms[1:], text=self.definition_text(para), citation_id=node.id,
                              status="repealed" if is_repealed_text(text_element) else "")

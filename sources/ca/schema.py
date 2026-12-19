@@ -21,12 +21,16 @@ class CaPoint(Point):
     title: str = ""
     status: str = ""
     quoted: bool = False  # inside quoted amending text (another instrument's words): never tagged with terms_used
+    # Text printed BETWEEN two of this node's sub-points: [{"after": <id of the sub-point above>, "text"}].
+    # Omitted from the JSON when empty (sources.ca.export), so a document without any is unchanged.
+    interstitial: list = field(default_factory=list)
 
 
 @dataclass
 class CaParagraph(Paragraph):
     title: str = ""
     status: str = ""
+    interstitial: list = field(default_factory=list)  # as on CaPoint, after one of `points`
 
 
 @dataclass
