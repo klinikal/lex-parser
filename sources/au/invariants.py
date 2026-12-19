@@ -57,6 +57,7 @@ _NOTE_STYLES = {
     "noteToPara", "NoteToSubpara", "Note", "TLPnoteright", "TLPNotebullet", "SOTextNote",
     "Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", "Tablei2",
 }
+_IN_THIS = re.compile(r"^\s*In this [A-Za-z]+(?: [A-Za-z0-9.]+)?\s*:\s*$")
 _DIVIDERS = ("The Schedules", "The Schedule")
 _LIST_STYLES = {"paragraph", "paragraphsub", "paragraphsubsub", "paragraphsubsubsub", "paragraphsub-sub", "Paragraphsub-sub-sub"}
 _WORD = re.compile(r"[^\W_]+")
@@ -618,6 +619,10 @@ def advisories(data: dict) -> list[str]:
             out += _ascending(annex["label"], [p["number"] for p in annex["parts"] if p.get("heading")])
     for article in data["articles"]:
         out += _sibling_checks(article["label"], article["paragraphs"])
+        for p in article["paragraphs"]:
+            if _IN_THIS.match(p.get("text", "")) and not any(q.get("term") for q in p.get("points", [])):
+                out.append(f"{p['label']}: the lead-in \"{p['text']}\" has no definition under it (a definition printed "
+                           "without the Definition style would be missing from the glossary)")
     for annex in data["annexes"]:
         for part in annex["parts"]:
             out += _point_uniqueness(part["label"], part["items"])

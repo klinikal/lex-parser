@@ -51,15 +51,37 @@ class Para:
     underlined: list = field(default_factory=list)
 
     @property
-    def lead_emphasis(self) -> str:
-        """Text of the leading emphasised (bold or italic) runs: a defined term."""
-        out = []
+    def emphasis_spans(self) -> list[str]:
+        """The emphasised (bold or italic) spans in order. A space printed between two emphasised runs
+        ("notified" " " "foreign passport fund") does not end the span: the source splits one term there."""
+        spans, cur, gap = [], None, ""
         for text, emphasised in self.runs:
             if emphasised:
-                out.append(text)
-            elif out or text.strip():
+                cur = (cur + gap + text) if cur is not None else text
+                gap = ""
+            elif cur is not None and not text.strip():
+                gap += text
+            else:
+                if cur is not None:
+                    spans.append(cur)
+                cur, gap = None, ""
+        if cur is not None:
+            spans.append(cur)
+        return spans
+
+    @property
+    def lead_emphasis(self) -> str:
+        """Text of the leading emphasised (bold or italic) run(s): a defined term ("" if the paragraph
+        starts with plain text)."""
+        spans = self.emphasis_spans
+        if not spans:
+            return ""
+        before = ""
+        for text, emphasised in self.runs:
+            if emphasised:
                 break
-        return "".join(out)
+            before += text
+        return spans[0] if not before.strip() else ""
 
 
 @dataclass

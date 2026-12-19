@@ -95,6 +95,52 @@ def infer_list_style(text: str, stack: list) -> str | None:
     return _LEVEL_STYLE[1]
 
 
+_VERB = re.compile(r"\b(?:means|includes?|has|have|does|do|also)\b|:\s*see\b", re.I)
+_NOT_PART_OF_TERM = {"in", "of", "for", "to", "on", "by", "with", "into", "under", "that", "or", "and", "at", "from",
+                     "as", "when", "where", "which", "who", "if"}
+_IN_THIS = re.compile(r"^\s*In this [A-Za-z]+( [A-Za-z0-9.]+)?\s*:\s*$")
+_DEF_VERB = re.compile(r"\b(?:means|includes|has the meaning)\b|:\s*see\b", re.I)
+
+
+def definition_term(para, text_norm: str) -> str:
+    """The defined term of a definition paragraph.
+
+    Normally the leading italic span. The source sometimes italicises only the first word(s) of the term
+    ("*on* a financial market: see ...", "*increase* voting power includes ...", "*Division 3* arrangements has the
+    meaning ..."): then up to three plain words between the span and the verb are the rest of the term, unless
+    they start a qualifier ("in a company", "of a ...", "or banker", "that a person provides").
+    A paragraph that starts in plain text ("A disclosing entity is a *listed disclosing entity* if ...") defines
+    the first italic span.
+    """
+    lead = norm(para.lead_emphasis).strip(":;,. ")
+    if not lead:
+        spans = [norm(x).strip(":;,. ") for x in para.emphasis_spans if norm(x)]
+        if spans:
+            return spans[0]
+        return re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
+    if not text_norm.startswith(lead):
+        return lead
+    rest = text_norm[len(lead):]
+    verb = _VERB.search(rest)
+    if verb and verb.start() > 0:
+        between = rest[:verb.start()]
+        words = between.split()
+        if (between[:1].isspace() and 1 <= len(words) <= 3 and "," not in between and "(" not in between
+                and words[0].lower() not in _NOT_PART_OF_TERM and "." not in between):
+            return f"{lead}{between}".rstrip()
+    return lead
+
+
+def unmarked_definition(g, para, text_norm: str) -> bool:
+    """An unstyled (or unnumbered `subsection`) paragraph that is a definition: it follows an "In this Act:"
+    lead-in, starts with an italic term and says what the term means. The source forgot the `Definition` style."""
+    if para.style not in (None, "subsection") or _MARK.match(para.text) or not g.stack:
+        return False
+    if not _IN_THIS.match(g.stack[0].text) or not norm(para.lead_emphasis):
+        return False
+    return bool(_DEF_VERB.search(text_norm[len(norm(para.lead_emphasis)):][:160]))
+
+
 def split_marker(text: str) -> tuple[str | None, str]:
     m = _MARK.match(text)
     if m:
@@ -463,7 +509,8 @@ class _Walker:
                 return
             g.penalty = None
         in_quote, base = self._quote_state(g, para, style, text_norm)
-        if style in _LEVEL:
+        as_definition = not in_quote and unmarked_definition(g, para, text_norm)
+        if style in _LEVEL and not as_definition:
             level = max(_LEVEL[style] - base, 0) if in_quote else _LEVEL[style]
             m = _RUN_ON.match(para.text)
             if m and level >= 1 and g.stack:
@@ -496,7 +543,7 @@ class _Walker:
                           "amend": bool(_AMEND_LEAD.search(text_norm))}
         elif style == "subsection2":
             self.continue_text(g, 0.5, text_norm)
-        elif style == "Definition" or (
+        elif style == "Definition" or as_definition or (
             style == "SubsectionHead" and any(n.level == 0.5 for n in g.stack) and text_norm.endswith(":")
             and re.search(r"\b(means|includes)\b", text_norm)
         ):
@@ -507,9 +554,7 @@ class _Walker:
                 implicit = Node(0, "", "")
                 g.top.append(implicit)
                 g.stack = [implicit]
-            term = norm(para.lead_emphasis).rstrip(":;,. ")
-            if not term:
-                term = re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
+            term = definition_term(para, text_norm)
             node = Node(0.5, term, text_norm, term=term, heading=g.pending_heading)
             g.pending_heading = ""
             g.stack[0].children.append(node)
