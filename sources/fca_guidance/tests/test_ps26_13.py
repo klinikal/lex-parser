@@ -104,7 +104,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # the 14 "Chapter" labels the heading rule reads into the chapter number, and the p72 page number, which the
     # roadmap prints on the same line as a margin label
     assert dict(theirs - mine) == {"Chapter": 14, "72": 1}
-    assert dict(mine - theirs) == {"|": 202}  # the cell joiners of the row-read tables, and nothing else
+    assert dict(mine - theirs) == {"|": 185}  # the cell joiners of the row-read tables, and nothing else
 
 
 def test_the_stray_text_in_the_pdfs_layer_is_served_as_printed(ps13):

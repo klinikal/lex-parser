@@ -56,3 +56,8 @@ def resolve(reference: str) -> GuidanceDocument:
             + ", ".join(d.reference for d in DOCUMENTS.values())
         )
     return DOCUMENTS[key]
+
+
+def landing_options(slug: str) -> dict:
+    """The document's own `LANDING` declarations for common.landing.check_landing ({} if it has none)."""
+    return getattr(importlib.import_module(f"{__name__}.{slug.replace('-', '_')}"), "LANDING", {})

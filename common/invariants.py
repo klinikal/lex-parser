@@ -1119,8 +1119,13 @@ def check_se_document(artifact, units) -> list[str]:
     adapter never read, which any count of the export would have passed.
 
     `units` is `gateway.adapters.se.provisions(document_id)`. Empty == proved,
-    within what this looks for: it cannot see reordering or duplication, and
-    `grafik` nodes (no text) are counted by the mapper, not here.
+    within what this looks for: it cannot see reordering or duplication of
+    text, and `grafik` nodes (no text) are counted by the mapper, not here.
+
+    It also requires every served id to be unique and built from something:
+    provisions with no source id once gave their children ids such as
+    `NoneS1`, shared by every such unit in the document (issue #19), so an id
+    lookup could return the wrong provision while every text check passed.
     """
     from sources.se.nodes import iter_nodes, node_text
 
@@ -1130,6 +1135,12 @@ def check_se_document(artifact, units) -> list[str]:
         )
     )
     problems = []
+    id_counts = Counter(str(u.get("id")) for u in units or [])
+    for unit_id, count in id_counts.items():
+        if unit_id in ("None", "") or unit_id.startswith("None") or ".None" in unit_id:
+            problems.append(f"id {unit_id!r} is built from a missing source id")
+        if count > 1:
+            problems.append(f"id {unit_id!r} is shared by {count} units")
     # Transitional provisions ride on `amendments`, not `structure` — a walk
     # of the tree alone would never notice them dropped.
     roots = [artifact.get("structure") or []]
