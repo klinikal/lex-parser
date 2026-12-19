@@ -117,6 +117,15 @@ class Node:
     conts: list = field(default_factory=list)
 
 
+# A lead-in that introduces another provision's NEW WORDING ("... were replaced by the following section:").
+# The printed text after it is quoted: it is not a subsection or paragraph of the provision it is printed in.
+_REPLACE_LEAD = re.compile(
+    r"\b(?:(?:replaced|substituted)\s+(?:by|with)\s+the\s+following|read\s+as\s+follows)\b[^:]*:\s*$", re.I)
+_QUOTE_LEAD = re.compile(r"\b(?:the\s+following|follows)\b[^:]*:\s*$", re.I)
+_AMEND_LEAD = re.compile(r"\b(?:replaced|substituted|omitted|inserted|inserting|modified|adding|including|included|read\s+as\s+follows)\b", re.I)
+_OPEN_QUOTE = re.compile(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*“|^[ \t\xa0]*“")
+
+
 @dataclass
 class Group:
     """Provision-bearing body of an Article or one schedule part."""
@@ -127,6 +136,9 @@ class Group:
     pending_heading: str = ""
     table_buffer: list = field(default_factory=list)  # standalone Table* paragraphs
     form_buffer: list = field(default_factory=list)
+    # quoted wording: `lead` is set by a lead-in paragraph; `quote` while the quoted items are being read
+    lead: dict | None = None
+    quote: dict | None = None
 
 
 @dataclass
@@ -377,6 +389,37 @@ class _Walker:
             if alt:
                 self.attach_formula(alt)
 
+    def _quote_state(self, g, para, style, text_norm):
+        """(quoted, base level) for this content item, advancing the quoted-wording state machine.
+
+        A lead-in ("... were replaced by the following section:") opens a region. The quoted region is
+        DELIMITED when its first item opens with a quotation mark (it ends after the item that ends with the
+        closing mark); otherwise, after a "replaced by the following" lead-in, it is the rest of the provision
+        when the lead-in was unnumbered, or runs to the next numbered item at the lead-in's level.
+        """
+        content = style in _LEVEL or style == "subsection2" or style in _TEXT_STYLES
+        if not content:
+            return False, 0
+        if g.lead is not None and g.quote is None:
+            lead, g.lead = g.lead, None
+            level = _LEVEL.get(style, 0)
+            opens = para.text.count("“") - para.text.count("”") > 0 or re.match(r"^[ \t\xa0]*“\(", para.text)
+            if lead["amend"] and opens and _OPEN_QUOTE.match(para.text) and style not in _TEXT_STYLES:
+                g.quote = {"mode": "delim", "base": level, "open": 0}
+            elif lead["replace"] and style != "subsection2":
+                g.quote = {"mode": "keyed" if lead["keyed"] else "rest", "base": level, "lead_level": lead["level"]}
+        q = g.quote
+        if q is None:
+            return False, 0
+        if q["mode"] == "keyed" and style in _LEVEL and _LEVEL[style] <= q["lead_level"] and _MARK.match(para.text):
+            g.quote = None  # the provision's own next numbered item
+            return False, 0
+        if q["mode"] == "delim":
+            q["open"] += para.text.count("“") - para.text.count("”")
+            if q["open"] <= 0:
+                g.quote = None  # the item that closes the quotation is the last quoted one
+        return True, q["base"]
+
     def flush_open(self, g):
         if g is not None:
             self.flush_buffers(g)
@@ -411,8 +454,9 @@ class _Walker:
             return
         if style is None:
             style = infer_list_style(para.text, g.stack) or style
+        in_quote, base = self._quote_state(g, para, style, text_norm)
         if style in _LEVEL:
-            level = _LEVEL[style]
+            level = max(_LEVEL[style] - base, 0) if in_quote else _LEVEL[style]
             m = _RUN_ON.match(para.text)
             if m and level >= 1 and g.stack:
                 # the source typed the previous item's ending and this item's marker into one paragraph
@@ -422,11 +466,14 @@ class _Walker:
                 para_text = f"\t({m.group(2)})\t{m.group(3)}"
                 para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings, para.underlined)
                 text_norm = norm(para_text)
-            if level >= 1 and not _MARK.match(para.text):
+            if _LEVEL[style] >= 1 and not _MARK.match(para.text):
                 self.continue_text(g, level, text_norm)
                 return
             key, text = split_marker(para.text)
-            quoted = style == "subsection" and bool(re.match(r"^[ \t\xa0]*[“‘]", para.text)) and bool(_MARK.match(para.text))
+            quoted = in_quote or (
+                style == "subsection" and bool(re.match(r"^[ \t\xa0]*[“‘]", para.text)) and bool(_MARK.match(para.text)))
+            if quoted and level >= 1:
+                quoted = False  # a sub-item of a quoted item: its parent carries the kind
             if quoted:
                 # text printed inside the provision that is QUOTED from another provision (an amendment's new
                 # wording): not a subsection of this one, so it keeps its marker as plain text, unnumbered
@@ -436,6 +483,9 @@ class _Walker:
             if level == 0:
                 g.pending_heading = ""
             self.place(node)
+            if not in_quote and _QUOTE_LEAD.search(text_norm):
+                g.lead = {"replace": bool(_REPLACE_LEAD.search(text_norm)), "keyed": bool(key), "level": level,
+                          "amend": bool(_AMEND_LEAD.search(text_norm))}
         elif style == "subsection2":
             self.continue_text(g, 0.5, text_norm)
         elif style == "Definition" or (
@@ -481,7 +531,8 @@ class _Walker:
                 raise NotImplementedError("notepara with no note before it")
             notes[-1].text = (notes[-1].text + " " + _bulleted(para, text_norm)).strip()
         elif style in _TEXT_STYLES:
-            self.place(Node(0, "", _bulleted(para, text_norm), kind="text", heading=g.pending_heading))
+            self.place(Node(0, "", _bulleted(para, text_norm), kind="quoted" if in_quote else "text",
+                            heading=g.pending_heading))
             g.pending_heading = ""
         elif style in _SO_STYLES:
             if style in _SO_SUB:
@@ -580,7 +631,11 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
     else:
         n_unnumbered[0] += 1
         pid = _unique(used, f"{art.id}-p{n_unnumbered[0]}")
-        label = f"{art.label} (quoted)" if node.kind == "quoted" else art.label
+        label = art.label
+        if node.kind == "quoted":
+            # the quoted item's own marker tells apart several quoted items of one provision
+            marker = re.match(r"^[“‘\"]?\(([0-9A-Za-z]+)\)", node.text)
+            label = f"{art.label} (quoted)" + (f" ({marker.group(1)})" if marker else "")
     para = AuParagraph(
         id=pid, number=node.key, text=node.text, label=label, trailing_text=node.trailing,
         heading=node.heading, kind=node.kind, ordinal=0,
