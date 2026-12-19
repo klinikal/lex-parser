@@ -4,6 +4,45 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.1.0] - four new jurisdictions
+
+### Added
+
+- **Netherlands**: Wft, Wwft and related instruments in Dutch, from the official BWB XML. Units carry their status (`vervallen`, not yet in force), BWB remarks and pending amending acts. Search puts the definition of the queried term first and matches Dutch compound words by prefix.
+- **Ireland**: Acts (Law Reform Commission revised text where published, otherwise as enacted) and statutory instruments as made, from the Irish Statute Book. Statutory instruments are checked against the publisher's PDF, and a deferred provision carries the date its instrument sets.
+- **Canada**: federal Acts and regulations in English, from Justice Canada's XML. Repealed and not-yet-in-force provisions carry a status; schedule tables are served row by row under the printed item number.
+- **Australia**: Commonwealth Acts and legislative instruments, including APRA prudential standards and AUSTRAC rules, from the Federal Register's Word compilations, with point-in-time versions and amendment history from the endnotes.
+- Gateway: `ca`, `au`, `ie` and `nl` sources for `get`, `search`, `validate` and `ingest`; `define` for `ca`, `au` and `ie`.
+- `docs/sources.md`, a generated table of every source's authority, fetch route, checks, verbs and licence.
+
+### Changed
+
+- `search` hits carry a plain-text excerpt in `text` as well as the marked `snippet`.
+- A search query SQLite cannot parse returns an `error` envelope instead of raising.
+
+### Known limits
+
+- Canada: only 2 of the 9 documents have been compared with the Justice Laws website, and that comparison predates the list-order fix; the site blocks scripted requests.
+- Netherlands: the article-by-article website comparison has not been repeated since the Wft label changes, for the same reason. Per-article pending-amendment flags are not available from the XML; a document-level list is given instead.
+- Australia: the Word compilation is not the authorised version (the PDF is). `terms_used` is not computed. Some non-operative units (form lines, simplified-outline paragraphs) share a label and are listed in `document.advisories`; cite those by `id`.
+- Ireland: statutory instruments are as made, not consolidated.
+- ESMA guidance: unit `s2.3.r4` of one definitions table keeps a column separator inside its text.
+- Sweden: a small set of provisions whose source prints the same label twice is pinned by an explicit list.
+
+## [1.0.1] - fixes
+
+### Fixed
+
+- **Sweden**: provisions with no id of their own get unique ids; list items the source misreads as provisions are folded back into their provision; nested points carry their parent's number in the label.
+- **UK**: Money Laundering Regulations 2017 status, definition scope, regulation 3(1) points and quoted text; drafting labels such as ("A") are no longer read as definitions; `regen_uk_outputs` rewrites every fetched document, Acts and dated versions included; a connection dropped mid-download is reported as a fetch failure.
+- **Guidance**: question boxes are one sentence, not table cells; placement repairs; FCA landing declarations are read at ingest.
+- **Gateway**: citation scope and evidence aligned across sources; EU closing text preserved; UK provision paths validated.
+
+### Changed
+
+- The test suite is split into a per-change tier and a document-verification tier (`-m documents`).
+- A publish check blocks downloaded law, parsed output, restricted PDFs and likely secrets from every push and pull request.
+
 ## [1.0.0] - initial release
 
 ### Supported
