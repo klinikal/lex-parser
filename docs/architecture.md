@@ -107,8 +107,8 @@ fabricated one.
 top-level `output/*.json` files only; it does not index
 `output/secondary/`, `output/uk/`, FCA or any other source.
 `gateway.verbs.search` covers the whole corpus (every cached
-document from every source, built fresh per call over an in-memory
-SQLite FTS5 index — see `gateway/gateway.py`), and is the tool to reach for
+document from every source, over an in-memory SQLite FTS5 index that is
+rebuilt whenever an output file has changed — see `gateway/gateway.py`), and is the tool to reach for
 when "search everything" is the actual need. `common/query.py`'s
 `define`/`usages` commands are useful for EU-specific glossary and usage
 questions scoped to the documents it covers; it is not the
@@ -366,9 +366,11 @@ same gap `sources/eu` records for 32024R1503's formula image.
 
 `output/se/` holds 262 documents, not the mirror's 26,214, and the
 bound is **search latency, not disk**. Converting everything is cheap
-(seconds, a few hundred MB), but `gateway.verbs.search` rebuilds its FTS index in
-memory per call — deliberately, so a search cannot serve a stale answer
-— which means corpus size is paid per *query*: 262 documents
+(seconds, a few hundred MB), but `gateway.verbs.search` builds its FTS index in
+memory and never writes it to disk — deliberately, so a search cannot serve a stale answer.
+The index is reused inside one process only while every output file is unchanged (each
+adapter's `cache_files()`, compared by size and modification time before every search), so
+corpus size is paid by the first search of a process and by the first after any change: 262 documents
 / 40,832 provisions take about 0.3s, the whole mirror / 1,043,456 provisions
 13-15s. The scope lives in `sources/se/scope.py`: every FFFS, plus
 every statute they are made under (derived from each regulation's
@@ -377,8 +379,8 @@ acts — needed because `bemyndigande` names the *förordning* that
 delegates power to FI, never the *lag* above it.
 
 Widening the scope is a one-line change. Full-corpus conversion only becomes sensible if
-the gateway persists its search index, which trades away a deliberate
-staleness guarantee and is its own decision.
+the gateway persists its search index on disk, which is its own decision:
+the in-memory index is still built once per process.
 
 ### Everything here is Swedish
 

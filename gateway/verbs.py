@@ -7,8 +7,10 @@ nothing here except gateway/registry.py's dict.
 See docs/specs/prd-v2-gateway.md.
 """
 
+import os
 import re
 import sqlite3
+import threading
 
 from gateway import registry
 from gateway import schema
@@ -215,6 +217,85 @@ def _iter_all_provisions(source, skipped):
                 yield from units
 
 
+# The search index for one `source` filter, kept between calls while nothing it was built from
+# has changed: (signature, units, connection). See _index().
+_INDEX_CACHE = {}
+_INDEX_CACHE_MAX = 2
+_INDEX_LOCK = threading.Lock()
+
+
+def _corpus_signature():
+    """What every registered source would be read from right now, or None if that cannot be known.
+
+    Each adapter's `cache_files()` lists the files its documents() and provisions() read; the
+    signature is every such path with its size and modification time, plus the adapter's own
+    read functions (so a replaced reader is a different corpus). It covers ALL sources even for
+    a filtered search, because one source's units can depend on another's cache (guidance
+    resolves the acts it cites). An adapter without `cache_files`, or a file that vanishes while
+    being listed, gives None, and then nothing is reused.
+    """
+    parts = []
+    for name, adapter in registry.ADAPTERS.items():
+        files = getattr(adapter, "cache_files", None)
+        if files is None:
+            return None
+        try:
+            stats = []
+            for path in files():
+                stat = os.stat(path)
+                stats.append((str(path), stat.st_size, stat.st_mtime_ns))
+        except Exception:
+            return None
+        parts.append((name, adapter.documents, adapter.provisions, tuple(sorted(stats))))
+    return tuple(parts)
+
+
+def _build_index(source):
+    skipped = []
+    units = list(_iter_all_provisions(source, skipped))
+    connection = sqlite3.connect(":memory:", check_same_thread=False)  # used under _INDEX_LOCK
+    connection.execute(
+        """
+        CREATE VIRTUAL TABLE units USING fts5(
+            source UNINDEXED,
+            document_id UNINDEXED,
+            citation_id UNINDEXED,
+            label UNINDEXED,
+            url UNINDEXED,
+            text
+        )
+        """
+    )
+    connection.executemany(
+        "INSERT INTO units (source, document_id, citation_id, label, url, text) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"]) for u in units],
+    )
+    return units, skipped, connection
+
+
+def _index(source):
+    """(units, skipped, connection) for a search over `source`. Call with _INDEX_LOCK held.
+
+    Building it reads every cached document, so it is kept and reused, but only while the corpus
+    signature is exactly what it was when the index was built: a regenerated, added or removed
+    output file changes the signature and the index is rebuilt, so a search still never answers
+    from a stale index. An index is kept only if every document was read and no file changed
+    while it was being built. LEX_SEARCH_NO_CACHE=1 rebuilds on every call.
+    """
+    signature = None if os.environ.get("LEX_SEARCH_NO_CACHE") else _corpus_signature()
+    kept = _INDEX_CACHE.get(source)
+    if signature is not None and kept is not None and kept[0] == signature:
+        return kept[1], [], kept[2]
+    _INDEX_CACHE.pop(source, None)
+    units, skipped, connection = _build_index(source)
+    if signature is not None and not skipped and _corpus_signature() == signature:
+        if len(_INDEX_CACHE) >= _INDEX_CACHE_MAX:
+            _INDEX_CACHE.clear()
+        _INDEX_CACHE[source] = (signature, units, connection)
+    return units, skipped, connection
+
+
 _DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 
 
@@ -263,10 +344,10 @@ def search(queries, source=None, limit=20):
     expanding "safeguarding" into "safeguarding", "custody",
     "segregation of client funds"), not this tool's. They are ORed.
 
-    The FTS5 index is rebuilt in memory per call and never persisted —
-    the corpus is small, and it means a search can never serve a stale
-    answer against a regenerated output file. Same reasoning as
-    common/query.py.
+    The FTS5 index lives in memory and is never written to disk. It is
+    reused between calls only while every output file it was built from
+    is unchanged (see _index), so a search can never serve a stale
+    answer against a regenerated output file.
     """
     if not queries:
         return response("error", error="search needs at least one query string")
@@ -274,26 +355,12 @@ def search(queries, source=None, limit=20):
         known = ", ".join(sorted(registry.ADAPTERS))
         return response("error", error=f"unknown source {source!r} (known: {known})")
 
-    skipped = []
-    units = list(_iter_all_provisions(source, skipped))
-    connection = sqlite3.connect(":memory:")
-    connection.execute(
-        """
-        CREATE VIRTUAL TABLE units USING fts5(
-            source UNINDEXED,
-            document_id UNINDEXED,
-            citation_id UNINDEXED,
-            label UNINDEXED,
-            url UNINDEXED,
-            text
-        )
-        """
-    )
-    connection.executemany(
-        "INSERT INTO units (source, document_id, citation_id, label, url, text) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"]) for u in units],
-    )
+    with _INDEX_LOCK:
+        return _search_locked(queries, source, limit)
+
+
+def _search_locked(queries, source, limit):
+    units, skipped, connection = _index(source)
 
     # FTS5's own quoting rule: a literal " inside a quoted phrase must be
     # doubled. Without this, a query containing one is malformed syntax

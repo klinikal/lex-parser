@@ -163,6 +163,16 @@ unread documents in `result.skipped`); no matches and anything skipped is
 `error`, because absence cannot be established reliably; no matches and
 nothing skipped is `not_found`.
 
+The index is built in memory (never written to disk) by reading every cached
+document, which takes a few seconds on a large cache. Within one process, an
+MCP session for example, it is reused, but only after checking that every
+output file has the size and modification time it had when the index was
+built; a regenerated, added or removed file means a rebuild before anything
+is answered. An index built while a document could not be read is not kept.
+`LEX_SEARCH_NO_CACHE=1` rebuilds on every call. A new adapter must define
+`cache_files()` (the files its `documents()` and `provisions()` read), or
+nothing is reused.
+
 Unscoped `search`, `define` and the `sources` document count cover each
 source's **current** text only: a UK point-in-time version
 (`ukpga/2007/3@2026-03-01`) is left out so the same provision never comes

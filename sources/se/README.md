@@ -136,8 +136,9 @@ before concluding a regulation does not exist.
 ### What gets converted, and why not everything
 The mirror holds 26,000+ documents. Converting the lot is cheap (seconds,
 a few hundred MB), but it would be a bad trade, and the reason is search, not
-disk. The gateway rebuilds its FTS index **in memory on every call**,
-deliberately, so a search can never serve a stale answer. Approximate cost:
+disk. The gateway builds its FTS index **in memory**, never on disk, and rebuilds it
+whenever an output file has changed, so a search can never serve a stale answer.
+Approximate cost of a build (the first search of a process, and the first after a change):
 
 | Scope | Documents | Provisions indexed | Search latency |
 |---|---|---|---|
