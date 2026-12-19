@@ -329,3 +329,42 @@ def test_a_heading_titling_the_next_provision_is_not_duplicated_into_trailing_te
     articles, _annexes, _extras = parse(artifact)
     assert articles[1].title == "Rubrik för andra paragrafen"
     assert "Rubrik" not in articles[0].trailing_text
+
+
+def _list_artifact(first_item="första stycket och 2 § om värdering,"):
+    """The shape of sfs/1995:1559 4 kap. 1 §: a header ending in a colon, then
+    its list items read by lagen.nu as a second, id-less paragraf repeating 1."""
+    return {
+        "uri": "https://lagen.nu/1995:1559",
+        "structure": [
+            {"type": "kapitel", "ordinal": "4", "children": [
+                {"type": "paragraf", "id": "K4P1", "ordinal": "1", "children": [
+                    {"type": "stycke", "id": "K4P1S1", "beteckning": "1 §",
+                     "text": ["Följande bestämmelser ska tillämpas:"]}]},
+                {"type": "paragraf", "id": None, "ordinal": "1", "children": [
+                    {"type": "stycke", "id": None, "beteckning": "1 §", "text": [first_item]},
+                    {"type": "stycke", "id": None, "text": ["3 § om anskaffningsvärde,"]},
+                    {"type": "stycke", "id": None, "text": ["4 § om avskrivning."]}]},
+                {"type": "paragraf", "id": "K4P2", "ordinal": "2", "children": [
+                    {"type": "stycke", "id": "K4P2S1", "text": ["Ett nytt stycke."]}]},
+            ]}
+        ],
+    }
+
+
+def test_list_items_misparsed_as_a_paragraf_are_folded_into_the_provision():
+    """#23: items served as phantom provisions, each labelled "4 kap. 1 §"."""
+    articles, _annexes, _extras = parse(_list_artifact())
+    assert [a.label for a in articles] == ["4 kap. 1 §", "4 kap. 2 §"]
+    points = articles[0].paragraphs[0].points
+    assert [p.text for p in points] == [
+        "första stycket och 2 § om värdering,", "3 § om anskaffningsvärde,", "4 § om avskrivning."
+    ]
+    assert [p.label for p in points] == ["4 kap. 1 § 1", "4 kap. 1 § 2", "4 kap. 1 § 3"]
+    assert len({p.id for p in points}) == 3
+
+
+def test_a_repeated_number_that_is_a_real_provision_is_not_folded():
+    """Only a fragment is folded; a provision that starts a sentence is kept."""
+    articles, _a, _e = parse(_list_artifact(first_item="Detta är en egen bestämmelse."))
+    assert len(articles) == 3

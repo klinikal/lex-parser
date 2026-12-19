@@ -339,6 +339,59 @@ def _emit_provision(node, chapter, articles, title, state, parent_label=None):
         _emit_provision(child, chapter, articles, "", state, parent_label=label)
 
 
+def _first_text(node):
+    for child in node.get("children") or []:
+        if child.get("type") in TEXT_TYPES:
+            return node_text(child).strip()
+    return ""
+
+
+def _is_list_continuation(node, articles):
+    """A lagen.nu misparse: the items of a list were read as a new paragraf.
+
+    "Följande bestämmelser ... ska tillämpas:" is followed by items such as
+    "första stycket och 2 § om ...". lagen.nu starts a fresh `paragraf` for
+    them with no id, repeating a number already used (so `get "4 kap. 1 §"`
+    returned the real provision plus a fragment per item). The tell is that a
+    provision never opens with a lowercase letter, and the node has no id,
+    no repeal marker, and takes effect on the same date as the provision it
+    follows. Anything else that merely repeats a number (a real provision
+    with a wrong ordinal, a pending alternative) is NOT folded: it is
+    reported by check_se_document instead.
+    """
+    if node.get("type") != "paragraf" or node.get("id") is not None or node.get("upphor"):
+        return False
+    if not articles or articles[-1].type != "paragraf" or not articles[-1].paragraphs:
+        return False
+    if (node.get("ikrafttrader") or "") != (articles[-1].in_force_from or ""):
+        return False
+    first = _first_text(node)
+    return bool(first) and first[0].islower()
+
+
+def _fold_list_items(node, articles):
+    """Serve the misparsed list's items as points of the preceding provision."""
+    paragraph = articles[-1].paragraphs[-1]
+    for stycke in node.get("children") or []:
+        kind = stycke.get("type")
+        if kind not in TEXT_TYPES:
+            if kind in SKIPPED:
+                continue
+            raise UnmappedNode(f"{kind!r} inside folded list (id={stycke.get('id')})")
+        key = str(len(paragraph.points) + 1)
+        point_id = f"{paragraph.id}.{key}"
+        label = f"{paragraph.label} {key}"
+        paragraph.points.append(
+            Point(
+                id=point_id,
+                key=key,
+                text=node_text(stycke),
+                sub_points=_points(stycke, label, point_id),
+                label=label,
+            )
+        )
+
+
 def _walk(nodes, chapter, articles, annexes, pending_title, state):
     for node in nodes:
         kind = node.get("type")
@@ -375,6 +428,9 @@ def _walk(nodes, chapter, articles, annexes, pending_title, state):
             # table. Attach it to the provision it followed, dropping the
             # heading that titles this one (it is already `pending_title`).
             _flush_tail_to(articles, state)
+            if _is_list_continuation(node, articles):
+                _fold_list_items(node, articles)
+                continue
             _emit_provision(node, chapter, articles, pending_title, state)
             pending_title = None
             continue
