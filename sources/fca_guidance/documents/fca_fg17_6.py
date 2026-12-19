@@ -28,3 +28,8 @@ DOCUMENT = GuidanceDocument(
         "Figure 1 (p164): a vector flow chart whose labels are outlined paths; only its title is text",
     ),
 )
+
+# What describes this PDF's printing to the landing check (never what hides a finding); read by the tests and
+# by scripts/ingest_guidance.py alike.
+FG17_LISTS = ("p6.18:1.", "p6.18:7.", "s-271.u18:(a)", "s-271.u18:(e)", "s-272.u19:(a)", "s-273.u20:(a)", "p8.144:(1)", "p17.111:Q1:")
+LANDING = dict(declared_lists=FG17_LISTS)

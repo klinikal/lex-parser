@@ -59,7 +59,7 @@ pypdf stays as the **independent reader** in the tests (it drops the spaces but 
 - footnotes: recognised by type size (about 0.65 of body text), in the block at the foot of the page. Their numbers and texts are separate lines in poppler's order, so a text goes to the nearest number above it. Each footnote's marker in the body must be found exactly once. Served in a top-level `footnotes` map, not in the text. The count is declared in the layout and equals the PDF's own `FCA_Footnote` tags.
 - headings: bold, in the heading colours, at a declared size → level. Counts equal the PDF's tag tree. A lone chapter number is joined to its title. Bold "Q1:" labels and black bold emphasis are not headings.
 - paragraph numbers: poppler prints "1.3" and "1.4" together, then both texts; a margin marker is joined to the text on its row.
-- tables: a page with three or more rows of two or more cells is re-read by ROW and the cells joined by " | " (pages listed in `extraction.table_pages`). Poppler reads a matrix column by column, which detaches every "Yes"/"No" from its row.
+- tables: a page with three or more rows of two or more cells is re-read by ROW and the cells joined by " | " (pages listed in `extraction.table_pages`). A question box (a label such as "Q5:", "Question 3:" or "a." beside its text) is one sentence, not two cells, and is joined by a space. Poppler reads a matrix column by column, which detaches every "Yes"/"No" from its row.
 - a tab comes out of poppler as U+0007: treated as whitespace.
 
 ## Mapping (no new schema fields)
@@ -88,7 +88,7 @@ What a document leaves out (cover and contents, annexes, glossaries, figures) is
 
 ## Adding a document
 
-Add a document module (with its notes as `documents/<slug>.md`, and any test declarations `LANDING`, `NO_INDEPENDENT_SOURCE`, `KNOWN_BLIND`, `SECTION_VARIANTS` in the module itself), its fixture PDF (not committed: add its row to `tests/fixtures/README.md` with URL and sha256), a test file that builds it with `built(slug)`, a scheme module (body pages, running head, footnote count, heading sizes/colours, prose line starts) and pin `numbered_paragraphs`. Run the gate, then the independent tests' checks against the new PDF; root-cause every difference in `extract.py` or the scheme, never in one document.
+Add a document module (with its notes as `documents/<slug>.md`, and any landing/test declarations `LANDING` (read by the tests and by `scripts/ingest_guidance.py`), `NO_INDEPENDENT_SOURCE`, `KNOWN_BLIND`, `SECTION_VARIANTS` in the module itself), its fixture PDF (not committed: add its row to `tests/fixtures/README.md` with URL and sha256), a test file that builds it with `built(slug)`, a scheme module (body pages, running head, footnote count, heading sizes/colours, prose line starts) and pin `numbered_paragraphs`. Run the gate, then the independent tests' checks against the new PDF; root-cause every difference in `extract.py` or the scheme, never in one document.
 
 ## Extractor generalisations for the Word-export template documents (FG26/3, FG26/4, FG25/3)
 

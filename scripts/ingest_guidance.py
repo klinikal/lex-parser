@@ -39,6 +39,7 @@ from common.invariants import check_guidance_document  # noqa: E402
 from common.landing import LandingWarning, align, check_landing, read_reference, served_stream  # noqa: E402
 from common.paths import OUTPUT_DIR  # noqa: E402
 from common.sections import check_document_sections  # noqa: E402
+from sources.fca_guidance import documents as fca_documents  # noqa: E402
 from gateway.adapters.guidance import PUBLISHERS, _publisher  # noqa: E402
 
 PASS, FAIL, WARN, NOT_PROVED = "PASS", "FAIL", "WARN", "NOT PROVED"
@@ -183,7 +184,8 @@ def _landing(issuer, doc, pdf, data):
     markers = lay.block_markers if issuer == "esma" else ()
     ref = read_reference(raw, markers)
     served, units = served_stream(data, bullet_digit_keys=issuer == "esma", drop=("|", *markers) if issuer == "esma" else ())
-    result = check_landing(served, units, ref, block_gaps=issuer == "esma", at=align(served, ref))
+    options = fca_documents.landing_options(doc.slug) if issuer == "fca" else {}
+    result = check_landing(served, units, ref, block_gaps=issuer == "esma", at=align(served, ref), **options)
     n = len(result.problems)
     return Check("landing", WARN if n else PASS,
                  f"{n} warning(s); {result.starts_checked} of {result.units} unit starts located" if n else

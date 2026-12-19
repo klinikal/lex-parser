@@ -27,3 +27,7 @@ DOCUMENT = GuidanceDocument(
         "the cover block at the top of page 1 (document type, title, reference and date): five lines",
     ),
 )
+
+# What describes this PDF's printing to the landing check (never what hides a finding); read by the tests and
+# by scripts/ingest_guidance.py alike.
+LANDING = dict(declared_lists=("s2.u1:i.",))

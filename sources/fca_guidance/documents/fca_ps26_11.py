@@ -31,3 +31,7 @@ DOCUMENT = GuidanceDocument(
         "Appendix 1 Made rules (legal instruments) (pp 103-265)",
     ),
 )
+
+# What describes this PDF's printing to the landing check (never what hides a finding); read by the tests and
+# by scripts/ingest_guidance.py alike.
+LANDING = dict(declared_lists=("s-43.u16:1.",))

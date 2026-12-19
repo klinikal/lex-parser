@@ -31,8 +31,8 @@ def test_question_boxes_are_text_and_a_question_row_keeps_its_label_and_text_tog
     _, data, _ = cp36
     p = _paras(data)
     # the questions are printed again in Annex 1 and numbered across chapters: text, not nodes (as CP26/38)
-    assert "Question 5: | Do you agree with the FCA’s interpretation of the legislative provisions" in p["3.6"]["text"]
-    assert "Question 7: | Do you agree with the FCA’s interpretation" in p["3.8"]["text"]
+    assert "Question 5: Do you agree with the FCA’s interpretation of the legislative provisions" in p["3.6"]["text"]
+    assert "Question 7: Do you agree with the FCA’s interpretation" in p["3.8"]["text"]
     assert 9 in cp36[0].table_pages
 
 
@@ -64,9 +64,9 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_in_ord
             served += [q["number"], q["text"], q["trailing_text"]]
         served.append(a["trailing_text"])
     mine = [t for t in " ".join(served).split() if t != "•"]
-    # the seven "Chapter" labels, and the three cell joiners of the question rows on p9
+    # the seven "Chapter" labels, and no cell joiner on p9: its three question rows are boxes, read as one sentence
     assert dict(collections.Counter(theirs) - collections.Counter(mine)) == {"Chapter": 7}
-    assert dict(collections.Counter(mine) - collections.Counter(theirs)) == {"|": 3}
+    assert dict(collections.Counter(mine) - collections.Counter(theirs)) == {}
     # order: no page other than the table page reads in a different order from poppler
     moved = []
     for page in range(3, 15):
