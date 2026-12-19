@@ -110,10 +110,13 @@ def _node(node, document_id, url, out, extra, closing):
     kind = node.get("kind", "operative")
     label = node.get("label") or node["id"]
     children = node.get("sub_points") or node.get("points") or []
-    text = " ".join(t for t in (node.get("heading", ""), node.get("text", "")) if t)
+    # the italic SubsectionHead printed above a subsection is not part of its text: it is its own field, so a
+    # quote taken from `text` is the Act's words ("Exceptions Subsections (1) and (2) ..." was never printed)
+    text = node.get("text", "")
     if not children:
         text = " ".join(t for t in (text, node.get("trailing_text", "")) if t)
-    out.append(_unit(document_id, node["id"], label, text, url, kind, extra))
+    unit_extra = {**extra, "heading": node["heading"]} if node.get("heading") else extra
+    out.append(_unit(document_id, node["id"], label, text, url, kind, unit_extra))
     start = len(out)
     between = {}
     for k, item in enumerate(node.get("interstitial") or [], 1):
@@ -122,9 +125,9 @@ def _node(node, document_id, url, out, extra, closing):
         _node(child, document_id, url, out, extra, closing)
         # words the node owns that were printed between two of its children ("if:"), where they were printed
         for k, text_between in between.pop(child["id"], []):
-            out.append(_unit(document_id, f"{node['id']}-cont-{k}", label, text_between, url, kind, extra))
+            out.append(_unit(document_id, f"{node['id']}-cont-{k}", f"{label}, continuation", text_between, url, kind, extra))
     if children and node.get("trailing_text"):
-        out.append(_unit(document_id, node["id"] + "-closing", label, node["trailing_text"], url, kind, extra))
+        out.append(_unit(document_id, node["id"] + "-closing", f"{label}, closing words", node["trailing_text"], url, kind, extra))
     _notes(node.get("notes"), label, document_id, url, out, extra)
     mark_descendants(out, start, node)
 
@@ -147,9 +150,11 @@ def provisions_of(data, document_id):
         kind = entry["kind"]
         if kind == "structure" and not in_annex:
             # a Chapter/Part/Division/Subdivision heading in the body: a citable title unit with its own text
-            out.append(_unit(document_id, entry["id"], entry["label"], f"{entry['label']}\u2014{entry['title']}" if entry.get("title") else entry["label"],
+            # a Division's label names its Part ("Part 7.9, Division 3"): the bare number repeats from Part to Part
+            label = entry.get("path") or entry["label"]
+            out.append(_unit(document_id, entry["id"], label, f"{entry['label']}\u2014{entry['title']}" if entry.get("title") else entry["label"],
                              url, "title", extra))
-            _notes(entry.get("notes"), entry["label"], document_id, url, out, extra)
+            _notes(entry.get("notes"), label, document_id, url, out, extra)
         elif kind == "article":
             article = articles[entry["id"]]
             start = len(out)

@@ -60,6 +60,14 @@ _ANNEX_TYPES = {"Schedule", "Appendix", "Attachment", "Annex"}
 _NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
 
+def _from_part(ancestry: list) -> list:
+    """The ancestry from the nearest Part (or Chapter) down: ["Part 7.9"] for a Division of Part 7.9."""
+    for i in range(len(ancestry) - 1, -1, -1):
+        if ancestry[i].startswith(("Part ", "Chapter ")):
+            return ancestry[i:]
+    return []
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "x"
 
@@ -338,10 +346,17 @@ class _Walker:
             self.ancestry_titles.pop(r, None)
         self.ancestry[rank] = label
         self.ancestry_titles[rank] = title
+        # a Division or Subdivision number repeats from Part to Part ("Division 3" 76 times in the Corporations Act):
+        # its id and its label are qualified from its Part down, so neither is a counter that shifts when the
+        # Register inserts text
+        under = _from_part(ancestry) if rank >= _RANK["Division"] else []
+        qualified = "-".join(slug(a) for a in under + [label])
         entry = {
-            "kind": "structure", "id": self.unique(prefix + f"{kind.lower()}-{slug(number)}"),
+            "kind": "structure", "id": self.unique(prefix + (qualified if under else f"{kind.lower()}-{slug(number)}")),
             "type": kind, "number": number, "label": label, "title": title, "ancestry": ancestry,
         }
+        if under:
+            entry["path"] = ", ".join(under + [label])
         self.outline.append(entry)
         self.cur_struct = entry
         self.cur = None
