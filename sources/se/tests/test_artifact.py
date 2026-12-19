@@ -368,3 +368,22 @@ def test_a_repeated_number_that_is_a_real_provision_is_not_folded():
     """Only a fragment is folded; a provision that starts a sentence is kept."""
     articles, _a, _e = parse(_list_artifact(first_item="Detta är en egen bestämmelse."))
     assert len(articles) == 3
+
+
+def test_gateway_serves_the_folded_list_items_with_the_provision():
+    """#23 QA: `get "4 kap. 1 §"` returned only the lead-in; the list items must
+    come back with it."""
+    from gateway.adapters import se as se_adapter
+    from sources.se.export import to_json
+
+    artifact = _list_artifact()
+    data = to_json(artifact, "1995:1559")
+    original = se_adapter.document
+    se_adapter.document = lambda _id: data
+    try:
+        units = se_adapter.provisions("1995:1559")
+    finally:
+        se_adapter.document = original
+    unit = next(u for u in units if u["label"] == "4 kap. 1 §")
+    assert "ska tillämpas:" in unit["text"]
+    assert "3 § om anskaffningsvärde," in unit["text"] and "4 § om avskrivning." in unit["text"]

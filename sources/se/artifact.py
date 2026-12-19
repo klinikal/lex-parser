@@ -346,7 +346,7 @@ def _first_text(node):
     return ""
 
 
-def _is_list_continuation(node, articles):
+def _is_list_continuation(node, chapter, articles):
     """A lagen.nu misparse: the items of a list were read as a new paragraf.
 
     "Följande bestämmelser ... ska tillämpas:" is followed by items such as
@@ -364,6 +364,11 @@ def _is_list_continuation(node, articles):
     if not articles or articles[-1].type != "paragraf" or not articles[-1].paragraphs:
         return False
     if (node.get("ikrafttrader") or "") != (articles[-1].in_force_from or ""):
+        return False
+    # It must repeat a number already used in THIS chapter; a lowercase first
+    # line under a number not yet seen is left alone.
+    label = provision_label(chapter, node.get("beteckning"), node.get("ordinal"))
+    if not any(a.label == label for a in articles):
         return False
     first = _first_text(node)
     return bool(first) and first[0].islower()
@@ -428,7 +433,7 @@ def _walk(nodes, chapter, articles, annexes, pending_title, state):
             # table. Attach it to the provision it followed, dropping the
             # heading that titles this one (it is already `pending_title`).
             _flush_tail_to(articles, state)
-            if _is_list_continuation(node, articles):
+            if _is_list_continuation(node, chapter, articles):
                 _fold_list_items(node, articles)
                 continue
             _emit_provision(node, chapter, articles, pending_title, state)

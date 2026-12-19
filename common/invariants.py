@@ -62,7 +62,9 @@ Returns a list of human-readable problems rather than raising, so a caller
 can report every failure at once instead of one per run.
 """
 
+import json
 import re
+from pathlib import Path
 from bisect import bisect_right
 from collections import Counter
 
@@ -1111,18 +1113,15 @@ def _schedule_body_text_len(schedule_element) -> int:
 SE_UNCHECKED_TYPES = frozenset({"redaktionell"})
 
 
-# Documents that still serve the same provision label twice outside the two
-# legitimate cases (a pending-amendment twin, carrying `in_force_from`/`ceases`).
+# Documents that still serve the same provision label twice outside the one
+# legitimate case (a pending-amendment twin, carrying `in_force_from`/`ceases`).
 # Each is a lagen.nu misparse that is NOT a list-item fragment (those are
-# folded by sources/se/artifact.py, issue #23): real provisions under a wrong
-# or repeated number, or a numbering series that restarts. The value is the
-# number of duplicated labels today; a document may not exceed it, so this
-# pins the known residue and fails on anything new. Shrink it as they are fixed.
-SE_KNOWN_DUPLICATE_LABELS = {
-    "fffs/1993:17": 4, "fffs/2008:25": 39, "fffs/2011:27": 39, "fffs/2011:49": 3,
-    "fffs/2015:12": 43, "fffs/2019:23": 44, "1982:713": 6, "1994:1009": 1,
-    "2004:46": 3, "2005:411": 3, "2013:561": 13, "2016:1024": 31, "2018:1219": 6,
-}
+# folded by sources/se/artifact.py, issue #23). The JSON file pins, per
+# document, each duplicated label and how many times it is served; any new
+# label, or a higher count, fails. Shrink it as they are fixed.
+SE_KNOWN_DUPLICATE_LABELS = json.loads(
+    (Path(__file__).with_name("se_known_duplicate_labels.json")).read_text(encoding="utf-8")
+)
 
 
 def check_se_document(artifact, units) -> list[str]:
@@ -1163,12 +1162,14 @@ def check_se_document(artifact, units) -> list[str]:
         for u in units or []
         if u.get("type") == "paragraf" and not u.get("in_force_from") and not u.get("ceases")
     )
-    repeated = sorted(label for label, n in label_counts.items() if n > 1)
+    repeated = {label: n for label, n in label_counts.items() if n > 1}
     document_id = (artifact.get("uri") or "").replace("https://lagen.nu/", "")
-    if len(repeated) > SE_KNOWN_DUPLICATE_LABELS.get(document_id, 0):
+    known = SE_KNOWN_DUPLICATE_LABELS.get(document_id, {})
+    unknown = {label: n for label, n in repeated.items() if n > known.get(label, 0)}
+    if unknown:
         problems.append(
-            f"{len(repeated)} provision labels are served more than once without a date "
-            f"(known: {SE_KNOWN_DUPLICATE_LABELS.get(document_id, 0)}): {repeated[:5]}"
+            f"{len(unknown)} provision labels are served more often than the known "
+            f"duplicates allow (or are new): {dict(sorted(unknown.items())[:5])}"
         )
     # Transitional provisions ride on `amendments`, not `structure` — a walk
     # of the tree alone would never notice them dropped.

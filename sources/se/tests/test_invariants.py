@@ -108,7 +108,7 @@ def test_the_same_label_served_twice_without_a_date_is_reported():
     """#23: a fragment served as a provision of its own shares its number."""
     artifact = _two_provisions_one_number()
     problems = check_se_document(artifact, _served(to_json(artifact, "2099:1"), "2099:1"))
-    assert any("served more than once" in p for p in problems)
+    assert any("known duplicates allow" in p for p in problems)
 
 
 def test_a_dated_pending_twin_may_repeat_its_label():
