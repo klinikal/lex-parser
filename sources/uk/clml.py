@@ -28,10 +28,14 @@ import re
 import unicodedata
 import xml.etree.ElementTree as ET
 
-from common.schema import Annex, AnnexPart, Article, Paragraph, Point
+from common.schema import AnnexPart
+# The shared dataclasses plus UK-only `status` (see sources/uk/schema.py), under the shared names.
+from sources.uk.schema import UkAnnex as Annex, UkArticle as Article, UkParagraph as Paragraph, UkPoint as Point
 from sources.uk.amendments import (
     build_commentary_index,
     lead_and_trailing_text,
+    merge_amendments,
+    number_amendments,
     number_of,
     text_of,
 )
@@ -331,6 +335,129 @@ def _with_sibling_text(element, container_tag, commentaries, trailing, amendment
     return trailing, amendments + extra_amendments
 
 
+# Dot fill is what CLML prints where text has been omitted: ". . . . ." or "...".
+_DOT_FILL_RE = re.compile(r"[\s.\u2026]+")
+
+# CLML's own Status attribute values, as Point.status words.
+_CLML_STATUS = {"repealed": "repealed", "prospective": "prospective"}
+
+
+def provision_status(element, commentaries, text="", has_content=False, inherited="") -> str:
+    """Point.status for a provision element, from CLML's own markup only.
+
+    In priority order: a Status attribute on the element (or the P1group /
+    Schedule around it, passed as `inherited`); a number wrapped in
+    <Repeal RetainText="true"> ("repeal_pending") or in an <Addition> whose
+    ChangeId is the SubstitutionRef of such a repeal ("insertion_pending"),
+    the two halves of a substitution not yet fully in force; and a unit whose
+    entire text is dot fill with nothing nested under it ("repealed"). Empty
+    when none applies. Nothing is read from the prose of a commentary note.
+    """
+    status = inherited or _CLML_STATUS.get((element.get("Status") or "").lower(), "")
+    if status:
+        return status
+    number = element.find(f"{NS}Pnumber")
+    if number is not None:
+        if any(r.get("RetainText") == "true" for r in number.iter(f"{NS}Repeal")):
+            return "repeal_pending"
+        pending = getattr(commentaries, "pending_substitutions", frozenset())
+        for tag in ("Addition", "Substitution"):
+            if any(w.get("ChangeId") in pending for w in number.iter(f"{NS}{tag}")):
+                return "insertion_pending"
+    if _text_is_all_retained_repeal(element):
+        return "repeal_pending"
+    if text and _DOT_FILL_RE.fullmatch(text) and not has_content:
+        return "repealed"
+    return ""
+
+
+_PARA_TAG_RE = re.compile(r"P[1-5]para$")
+
+
+def _text_is_all_retained_repeal(element) -> bool:
+    """True when every word of the provision's OWN text (nested provisions
+    excluded) sits inside <Repeal RetainText="true">: the repeal is enacted
+    but the text is kept until it is fully in force (reg 77(3)(b))."""
+    total, covered = [], []
+    for para in element:
+        if not _PARA_TAG_RE.search(para.tag):
+            continue
+        for child in para:
+            if child.tag.split("}")[-1] in LEVELS:
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(
+                "".join("".join(r.itertext()).split())
+                for r in child.iter(f"{NS}Repeal")
+                if r.get("RetainText") == "true"
+            )
+    whole = "".join(total)
+    return bool(whole) and whole == "".join(covered)
+
+
+def is_definition_list(element) -> bool:
+    """A glossary list: <UnorderedList Class="Definition"> (reg 3(1) of the MLRs,
+    reg 2(1) of the PSRs). The parser emits each of its items as a Point."""
+    return element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition"
+
+
+def _is_list(element) -> bool:
+    return element.tag in (f"{NS}UnorderedList", f"{NS}OrderedList")
+
+
+def _list_item_points(list_element, commentaries, parent_label, id_for) -> list[Point]:
+    """One Point per <ListItem>. A lettered item keeps its printed marker as
+    `key` (NumberOverride); a definition has none, so its key is empty and its
+    label names the term. Lists nested in the item become its sub_points."""
+    points = []
+    taken = set()
+    for position, item in enumerate(list_element.findall(f"{NS}ListItem"), start=1):
+        key = item.get("NumberOverride") or ""
+        item_id = id_for(key, position)
+        while item_id in taken:
+            item_id += "-2"
+        taken.add(item_id)
+        if key:
+            label = f"{parent_label}({key})"
+        else:
+            term = next((" ".join("".join(t.itertext()).split()) for t in item.iter(f"{NS}Term")), "")
+            label = f"{parent_label}, \u201c{term}\u201d" if term else parent_label
+        lead, trailing, amendments = lead_and_trailing_text(item, commentaries, _is_list)
+        sub_points = []
+        for nested in item:
+            if _is_list(nested):
+                sub_points.extend(
+                    _list_item_points(
+                        nested, commentaries, label,
+                        lambda k, n, base=item_id: f"{base}-{k or 'n' + str(n)}",
+                    )
+                )
+        points.append(
+            Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
+                  trailing_text=trailing, amendments=amendments)
+        )
+    return points
+
+
+def _child_points(para_children, commentaries, parent_id, parent_label, make_point) -> list[Point]:
+    """The points of a provision, in source order: each nested provision (via
+    `make_point`) and each item of a definition list."""
+    points, definitions = [], 0
+    for child in para_children:
+        if child.tag.split("}")[-1] in LEVELS:
+            points.append(make_point(child))
+        elif is_definition_list(child):
+            base = definitions
+            points.extend(
+                _list_item_points(
+                    child, commentaries, parent_label,
+                    lambda k, n, base=base: f"{parent_id}-def{base + n}",
+                )
+            )
+            definitions += len(child.findall(f"{NS}ListItem"))
+    return points
+
+
 def _parse_point(element, commentaries, parent_label) -> Point:
     """A lettered/roman sub-point (P3/P4/P5), recursing into deeper levels."""
     key = number_of(element)
@@ -340,21 +467,26 @@ def _parse_point(element, commentaries, parent_label) -> Point:
     if container_tag is None:
         text, amendments = text_of(element, commentaries)
         return Point(id=element.get("id", ""), key=key, text=text, label=label,
-                     amendments=amendments)
+                     amendments=merge_amendments(amendments, number_amendments(element, commentaries)),
+                     status=provision_status(element, commentaries, text))
 
     para_children = _para_children(element, container_tag)
-    children = _child_provisions(para_children)
-    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries)
+    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries, is_definition_list)
     trailing, amendments = _with_sibling_text(element, container_tag, commentaries, trailing, amendments)
+    sub_points = _child_points(
+        para_children, commentaries, element.get("id", ""), label,
+        lambda c: _parse_point(c, commentaries, label),
+    )
 
     return Point(
         id=element.get("id", ""),
         key=key,
         text=lead,
         label=label,
-        sub_points=[_parse_point(c, commentaries, label) for c in children],
+        sub_points=sub_points,
         trailing_text=trailing,
-        amendments=amendments,
+        amendments=merge_amendments(amendments, number_amendments(element, commentaries)),
+        status=provision_status(element, commentaries, lead, bool(sub_points or trailing)),
     )
 
 
@@ -367,12 +499,17 @@ def _parse_paragraph(element, commentaries, article_label, ordinal) -> Paragraph
     if container_tag is None:
         text, amendments = text_of(element, commentaries)
         return Paragraph(id=element.get("id", ""), number=number, ordinal=ordinal,
-                         text=text, label=label, amendments=amendments)
+                         text=text, label=label,
+                         amendments=merge_amendments(amendments, number_amendments(element, commentaries)),
+                         status=provision_status(element, commentaries, text))
 
     para_children = _para_children(element, container_tag)
-    children = _child_provisions(para_children)
-    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries)
+    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries, is_definition_list)
     trailing, amendments = _with_sibling_text(element, container_tag, commentaries, trailing, amendments)
+    points = _child_points(
+        para_children, commentaries, element.get("id", ""), label,
+        lambda c: _parse_point(c, commentaries, label),
+    )
 
     return Paragraph(
         id=element.get("id", ""),
@@ -380,13 +517,45 @@ def _parse_paragraph(element, commentaries, article_label, ordinal) -> Paragraph
         ordinal=ordinal,
         text=lead,
         label=label,
-        points=[_parse_point(c, commentaries, label) for c in children],
+        points=points,
         trailing_text=trailing,
-        amendments=amendments,
+        amendments=merge_amendments(amendments, number_amendments(element, commentaries)),
+        status=provision_status(element, commentaries, lead, bool(points or trailing)),
     )
 
 
-def parse_provision(element, commentaries, ordinal, title="", noun=None, reserved=frozenset()) -> Article:
+_QUOTED_AMENDMENT_TAGS = (f"{NS}BlockAmendment", f"{NS}InlineAmendment")
+
+
+def quoted_text_ids(root) -> frozenset:
+    """Ids of own provisions whose OWN text quotes another instrument.
+
+    A provision that says 'in section 34 of the Solicitors (Scotland) Act 1980,
+    after subsection (1C), insert— <BlockAmendment>...' carries, inside its own
+    text, the words it inserts into someone else's law. They are kept in the text
+    (nothing is dropped) but are not this instrument speaking, so common.tagging
+    must not read this instrument's defined terms into them: MLR Schedule 7 would
+    otherwise tag 175 terms inside quoted text of other Acts. Nested provisions
+    are not part of "own": each is judged by its own text.
+    """
+    found = set()
+    for element in root.iter():
+        if element.tag.split("}")[-1] not in LEVELS or not element.get("id"):
+            continue
+        for para in element:
+            if not _PARA_TAG_RE.search(para.tag):
+                continue
+            for child in para:
+                if child.tag.split("}")[-1] in LEVELS:
+                    continue
+                if child.tag in _QUOTED_AMENDMENT_TAGS or any(
+                    True for tag in _QUOTED_AMENDMENT_TAGS for _ in child.iter(tag)
+                ):
+                    found.add(element.get("id"))
+    return frozenset(found)
+
+
+def parse_provision(element, commentaries, ordinal, title="", noun=None, reserved=frozenset(), status="") -> Article:
     """A top-level provision (P1) — a regulation, section or article.
 
     Its P1para may contain either numbered subsections (P2, the common case)
@@ -406,6 +575,8 @@ def parse_provision(element, commentaries, ordinal, title="", noun=None, reserve
         id=element.get("id", ""),
         title=title,
         label=label,
+        amendments=number_amendments(element, commentaries),
+        status=provision_status(element, commentaries, inherited=status),
     )
     if container_tag is None:
         return article
@@ -426,8 +597,12 @@ def parse_provision(element, commentaries, ordinal, title="", noun=None, reserve
 
     # No numbered subsections: the provision's own text plus any points
     # hanging directly off it become one unnumbered paragraph.
-    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries)
+    lead, trailing, amendments = lead_and_trailing_text(para_children, commentaries, is_definition_list)
     trailing, amendments = _with_sibling_text(element, container_tag, commentaries, trailing, amendments)
+    points = _child_points(
+        para_children, commentaries, element.get("id", ""), label,
+        lambda c: _parse_point(c, commentaries, label),
+    )
     article.paragraphs = [
         Paragraph(
             id=element.get("id", ""),
@@ -435,11 +610,16 @@ def parse_provision(element, commentaries, ordinal, title="", noun=None, reserve
             ordinal=1,
             text=lead,
             label=label,
-            points=[_parse_point(c, commentaries, label) for c in children],
+            points=points,
             trailing_text=trailing,
             amendments=amendments,
+            status=provision_status(element, commentaries, lead, bool(points or trailing)),
         )
     ]
+    # A provision that is nothing but dot fill is repealed, whatever the markup
+    # around it says (reg 22 carries no Status attribute, only an omission note).
+    if not article.status and article.paragraphs[0].status == "repealed":
+        article.status = "repealed"
     return article
 
 
@@ -580,7 +760,10 @@ def parse_articles(root) -> list[Article]:
                 continue  # a BlockAmendment's quoted P1 — expected, not this instrument's law
             grouped_ids.add(id(provision))
             articles.append(
-                parse_provision(provision, commentaries, len(articles) + 1, title=title, reserved=reserved)
+                parse_provision(
+                    provision, commentaries, len(articles) + 1, title=title, reserved=reserved,
+                    status=_CLML_STATUS.get((group.get("Status") or "").lower(), ""),
+                )
             )
 
     # Provisions not wrapped in a P1group (rare in a body, normal in
@@ -668,8 +851,13 @@ def _schedule_items(container, commentaries, part_label, scope_id, reserved):
     # One document-order pass: a P1 is emitted the same way whether or not a
     # P1group wraps it, so grouping must not decide the order (grouped-first
     # put e.g. uksi/2017/692 Schedule 3A's ungrouped 9A and 17-22 last).
+    group_status = {  # a P1group's Status applies to the paragraphs inside it
+        id(provision): _CLML_STATUS.get((group.get("Status") or "").lower(), "")
+        for group in container.iter(f"{NS}P1group")
+        for provision in group.findall(f"{NS}P1")
+    }
     found = [  # (source element, Point), in source order
-        (provision, _schedule_item(provision, commentaries, part_label))
+        (provision, _schedule_item(provision, commentaries, part_label, group_status.get(id(provision), "")))
         for provision in container.iter(f"{NS}P1")
         if provision.get("id")
     ]
@@ -722,10 +910,11 @@ def _schedule_wrapper(wrapper, commentaries, part_label, fallback_id) -> Point:
     )
 
 
-def _schedule_item(provision, commentaries, part_label) -> Point:
+def _schedule_item(provision, commentaries, part_label, status="") -> Point:
     key = number_of(provision)
     label = f"{part_label}, paragraph {key}" if key else part_label
     point = _parse_point(provision, commentaries, part_label)
+    point.status = point.status or status
     # _parse_point labels sub-points as "(a)" hanging off the parent;
     # a schedule paragraph is cited "paragraph 1", not "(1)", so the
     # label is rewritten here and pushed back down to its children.
@@ -961,6 +1150,9 @@ def parse_annexes(root) -> list[Annex]:
                 )
                 data_table.extend(_direct_tabular_rows(body, commentaries))
 
+        number_notes = number_amendments(schedule, commentaries)
+        if number_notes and parts:  # Annex has no amendments field: the note rides on its first part
+            parts[0].amendments = merge_amendments(parts[0].amendments, number_notes)
         annexes.append(
             Annex(
                 type="annex",
@@ -971,6 +1163,7 @@ def parse_annexes(root) -> list[Annex]:
                 label=printed,
                 parts=parts,
                 data_table=data_table or None,
+                status=_CLML_STATUS.get((schedule.get("Status") or "").lower(), ""),
             )
         )
 

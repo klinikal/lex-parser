@@ -72,9 +72,29 @@ def _clean(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", text).strip()
 
 
-def build_commentary_index(root) -> dict[str, str]:
+class CommentaryIndex(dict):
+    """`{commentary id: prose}` that also remembers which changes the source
+    marks as enacted but not yet fully in force.
+
+    `pending_substitutions` holds the SubstitutionRef of every
+    <Repeal RetainText="true" SubstitutionRef="...">: CLML's way of saying "this
+    text is repealed/substituted, but is retained because the change is not
+    (fully) in force". The replacement text carries that id as the ChangeId of
+    its <Addition>, which is how the two halves of such a pair are recognised
+    (see sources.uk.clml.provision_status).
+    """
+
+    pending_substitutions: frozenset = frozenset()
+
+
+def build_commentary_index(root) -> CommentaryIndex:
     """Map each <Commentary id> to its prose, for CommentaryRef resolution."""
-    index = {}
+    index = CommentaryIndex()
+    index.pending_substitutions = frozenset(
+        repeal.get("SubstitutionRef")
+        for repeal in root.iter(f"{NS}Repeal")
+        if repeal.get("RetainText") == "true" and repeal.get("SubstitutionRef")
+    )
     for commentary in root.iter(f"{NS}Commentary"):
         ref = commentary.get("id")
         if ref:
@@ -82,29 +102,111 @@ def build_commentary_index(root) -> dict[str, str]:
     return index
 
 
+# The kind of change a commentary note itself reports, from the verb that
+# opens it ("Words in reg. 3(1) inserted (10.1.2020) by ...", "Reg. 22 omitted
+# ..."). CLML's wrapper element says how the text is MARKED, not what happened:
+# a <Repeal RetainText="true"> around text that a note says is "substituted"
+# is a substitution (reg 54(1A)), so the note's verb wins where there is one.
+_NOTE_VERB_RE = re.compile(r"\b(inserted|added|substituted|omitted|revoked|repealed)\b", re.IGNORECASE)
+_NOTE_VERB_TYPES = {
+    "inserted": "addition",
+    "added": "addition",
+    "substituted": "substitution",
+    "omitted": "repeal",
+    "revoked": "repeal",
+    "repealed": "repeal",
+}
+
+# A commentary reference that is NOT inside an <Addition>/<Substitution>/
+# <Repeal> wrapper is a bare <CommentaryRef Ref="..."/> marker. Most are
+# footnotes citing a source or an Act (not changes to this text), but two
+# kinds report a change and used to be dropped: an omission ("Reg. 22 omitted
+# (31.12.2020) by virtue of ...", the only trace of why a provision is dot
+# fill) and a modification ("Regs. 74-74C applied (with modifications)").
+# Only a note that opens with a provision reference and carries such a verb
+# counts, so a footnote that merely mentions a repealed Act does not.
+_NOTE_SUBJECT_RE = re.compile(
+    r"^(?:Words?\b|Reg(?:ulation)?s?\.?\b|Sch(?:edule)?s?\.?\b|Pts?\.|Parts?\b|Art(?:icle)?s?\.?\b|"
+    r"Paras?\.|S(?:ection)?s?\.|Ch(?:apter)?s?\.?\b)"
+)
+_NOTE_MODIFICATION_RE = re.compile(r"applied \(with modifications\)|power to modify", re.IGNORECASE)
+
+
+def amendment_type(note: str, wrapper_type: str) -> str:
+    """The type of change `note` reports, falling back to the wrapper's own."""
+    match = _NOTE_VERB_RE.search(note[:160])
+    return _NOTE_VERB_TYPES[match.group(1).lower()] if match else wrapper_type
+
+
+def _bare_note_type(note: str) -> str | None:
+    """The type of a bare-marker note that reports a change to this text, else None."""
+    if not _NOTE_SUBJECT_RE.match(note):
+        return None
+    if _NOTE_MODIFICATION_RE.search(note[:160]):
+        return "modification"
+    match = _NOTE_VERB_RE.search(note[:160])
+    if match and _NOTE_VERB_TYPES[match.group(1).lower()] == "repeal":
+        return "repeal"
+    return None
+
+
 def _collect_amendments(element, commentaries, found):
     """Record every amendment wrapper at or below `element`, deduplicated.
 
     `found` is a dict keyed by (amendment type, CommentaryRef) so one
     commentary covering several wrappers of the same type in the same
-    provision is cited once, not once per wrapper — but a ref shared across
-    *different* wrapper types (e.g. an Addition and a Repeal both pointing
-    at the same commentary) still yields one Amendment per type.
+    provision is cited once, not once per wrapper. The type is the one the
+    note itself reports (see amendment_type), so a commentary attached to both
+    a <Repeal> and an <Addition> wrapper of one substitution is cited once, as
+    a substitution; a ref shared by genuinely different changes still yields
+    one Amendment per type.
+
+    Bare <CommentaryRef Ref=...> markers that report an omission or a
+    modification are recorded too (see _bare_note_type).
     """
-    for wrapper_tag, amendment_type in _WRAPPERS.items():
+    for wrapper_tag, wrapper_type in _WRAPPERS.items():
         for wrapper in element.iter(f"{NS}{wrapper_tag}"):
             ref = wrapper.get("CommentaryRef")
             if not ref:
-                continue
-            key = (amendment_type, ref)
-            if key in found:
                 continue
             if ref not in commentaries:
                 raise KeyError(
                     f"CommentaryRef {ref!r} on a <{wrapper_tag}> does not resolve "
                     "to any <Commentary> in this document"
                 )
-            found[key] = Amendment(type=amendment_type, ref=ref, note=commentaries[ref])
+            kind = amendment_type(commentaries[ref], wrapper_type)
+            if (kind, ref) not in found:
+                found[(kind, ref)] = Amendment(type=kind, ref=ref, note=commentaries[ref])
+    for marker in element.iter(f"{NS}CommentaryRef"):
+        ref = marker.get("Ref")
+        if not ref or ref not in commentaries:
+            continue
+        kind = _bare_note_type(commentaries[ref])
+        if kind and (kind, ref) not in found:
+            found[(kind, ref)] = Amendment(type=kind, ref=ref, note=commentaries[ref])
+
+
+def number_amendments(element, commentaries) -> list[Amendment]:
+    """Amendments marked on a provision's own <Pnumber> (or <Number>): an
+    omission is flagged there, not in the text (reg 22 has only dots in its
+    text; the note "Reg. 22 omitted" sits on its number)."""
+    found: dict[tuple[str, str], Amendment] = {}
+    for tag in ("Pnumber", "Number"):
+        number = element.find(f"{NS}{tag}")
+        if number is not None:
+            _collect_amendments(number, commentaries, found)
+    return list(found.values())
+
+
+def merge_amendments(*groups) -> list[Amendment]:
+    """Concatenate amendment lists, keeping the first of each (type, ref)."""
+    seen, merged = set(), []
+    for group in groups:
+        for amendment in group:
+            if (amendment.type, amendment.ref) not in seen:
+                seen.add((amendment.type, amendment.ref))
+                merged.append(amendment)
+    return merged
 
 
 # The two wrappers that hold quoted/substituted material with no provision
@@ -268,7 +370,7 @@ def text_of(element, commentaries) -> tuple[str, list[Amendment]]:
     return _clean(_render_text(element)), list(found.values())
 
 
-def lead_and_trailing_text(element, commentaries) -> tuple[str, str, list[Amendment]]:
+def lead_and_trailing_text(element, commentaries, is_nested=None) -> tuple[str, str, list[Amendment]]:
     """Split an element's own text around its nested provisions.
 
     A paragraph commonly reads: lead-in sentence, then lettered points, then
@@ -283,6 +385,10 @@ def lead_and_trailing_text(element, commentaries) -> tuple[str, str, list[Amendm
     what the amendment does) and was previously dropped by only collecting
     <Text> children.
 
+    `is_nested`, if given, is a predicate for further child elements that the
+    caller emits as units of their own (the definition list of reg 3(1)): like a
+    nested provision they are skipped here and mark the start of the trailing text.
+
     Returns (lead, trailing, amendments). Text inside nested provisions
     belongs to those provisions, not to this split.
     """
@@ -291,7 +397,7 @@ def lead_and_trailing_text(element, commentaries) -> tuple[str, str, list[Amendm
     found: dict[tuple[str, str], Amendment] = {}
 
     for child in element:
-        if child.tag in _PROVISION_TAGS:
+        if child.tag in _PROVISION_TAGS or (is_nested is not None and is_nested(child)):
             seen_child = True
             continue
         _collect_amendments(child, commentaries, found)
