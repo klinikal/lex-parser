@@ -14,8 +14,10 @@ regulation-10-3-c). Only wording that positively names a scope is read:
 
   * "this regulation / section / article / Part / Chapter / Schedule / paragraph"
   * "for this purpose" / "for these purposes" (the innermost provision)
-  * "for the purposes of / in paragraph (4)", "... paragraphs (5) and (6)"
-  * "for the purposes of / in regulation 35(1)" (same instrument only)
+  * "for the purposes of / in paragraph (4)"; a run such as "paragraphs (5) and
+    (6)", "(2), (3) and (4)" or "(2) to (4)" scopes to every one named
+  * "for the purposes of / in regulation 35(1)", "regulations 35 and 36" (same
+    instrument only; a range or a mixed run is left instrument-wide)
   * "for the purposes of / in Part 9 [of these Regulations]"
   * an inline label, “(the register)” or “(the third party)”, which by drafting
     convention names something for the provision it appears in
@@ -43,12 +45,17 @@ _THIS_RE = re.compile(
     r"|\bfor\s+(?:this|these)\s+purposes?\b",
     re.IGNORECASE,
 )
-_PATH = r"((?:\(\s*\w+\s*\))+)"
+_ITEM = r"(?:\(\s*\w+\s*\))+"
+_SEP = r"(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or|to)\s+)"
+_PATH = rf"((?:\(\s*\w+\s*\))+)"
+_PATHS = rf"({_ITEM}(?:{_SEP}{_ITEM})*)"
+_NUM = r"\d+[A-Z]*"
+_NUMS = rf"({_NUM}(?:{_SEP}{_NUM})*)"
 _PARAGRAPH_RE = re.compile(
-    rf"\b(?:for the purposes? of|in)\s+paragraphs?\s+{_PATH}", re.IGNORECASE
+    rf"\b(?:for the purposes? of|in)\s+paragraphs?\s+{_PATHS}", re.IGNORECASE
 )
 _REGULATION_RE = re.compile(
-    rf"\bfor the purposes? of\s+(regulation|section|article)s?\s+(\d+[A-Z]*)\s*{_PATH}?", re.IGNORECASE
+    rf"\bfor the purposes? of\s+(regulation|section|article)s?\s+{_NUMS}\s*{_PATH}?", re.IGNORECASE
 )
 _PART_RE = re.compile(
     r"\b(?:for the purposes? of|in)\s+Part\s+(\d+[A-Z]*)(\s+of\s+these\s+Regulations)?", re.IGNORECASE
@@ -187,6 +194,38 @@ class ScopeResolver:
                 return (node.get("id"),)
         return ()
 
+    def _from_paths(self, base_id, text):
+        """Every provision named in a run such as "(5) and (6)", "(2), (3) and
+        (4)" or "(2) to (4)". A range is expanded only when its ends are single
+        numbers or letters; anything else, or any member that is not an id of
+        this document, gives () (instrument-wide) rather than a wrong narrowing."""
+        parts = re.split(_SEP, text)
+        seps = re.findall(_SEP, text)
+        out = []
+        for i, part in enumerate(parts):
+            if i and seps[i - 1].strip() == "to":
+                start = re.findall(r"\(\s*(\w+)\s*\)", parts[i - 1])
+                end = re.findall(r"\(\s*(\w+)\s*\)", part)
+                if len(start) != 1 or len(end) != 1:
+                    return ()
+                a, b = start[0], end[0]
+                if a.isdigit() and b.isdigit() and int(a) < int(b):
+                    mids = [str(n) for n in range(int(a) + 1, int(b) + 1)]
+                elif len(a) == len(b) == 1 and a.isalpha() and a < b:
+                    mids = [chr(c) for c in range(ord(a) + 1, ord(b) + 1)]
+                else:
+                    return ()
+                out.extend(f"({m})" for m in mids)
+            else:
+                out.append(part)
+        found = []
+        for item in out:
+            scope = self._from_path(base_id, item)
+            if not scope:
+                return ()
+            found.extend(scope)
+        return tuple(found)
+
     def _from_path(self, base_id, path):
         suffix = "-".join(re.findall(r"\(\s*(\w+)\s*\)", path))
         candidate = f"{base_id}-{suffix}"
@@ -215,15 +254,23 @@ class ScopeResolver:
                 continue
             if _EXCEPT_RE.search(window[: match.start()]):
                 return (p1.get("id"),)  # "except in paragraph (10)": the definition's own regulation
-            scope = self._from_path(p1.get("id"), match.group(1))
+            scope = self._from_paths(p1.get("id"), match.group(1))
             if scope:
                 return scope
         for match in _REGULATION_RE.finditer(window):
             if _FOREIGN_TAIL_RE.match(window[match.end():]) or _EXCEPT_RE.search(window[: match.start()]):
                 continue
-            base = f"{match.group(1).lower()}-{match.group(2)}"
+            nums = re.split(_SEP, match.group(2))
+            if len(nums) > 1:
+                if any(sep.strip() == "to" for sep in re.findall(_SEP, match.group(2))) or match.group(3):
+                    return ()  # a range, or a path on a list: not read reliably
+                bases = [f"{match.group(1).lower()}-{n}" for n in nums]
+                return tuple(bases) if all(b in self.ids for b in bases) else ()
+            base = f"{match.group(1).lower()}-{nums[0]}"
             if base not in self.ids:
                 continue
+            if re.match(rf"\s*{_SEP}\d", window[match.end():]):
+                return ()  # "35(1) and 36": the run is not one reference
             return self._from_path(base, match.group(3)) if match.group(3) else (base,)
         for match in _PART_RE.finditer(window):
             if _EXCEPT_RE.search(window[: match.start()]) or (

@@ -174,3 +174,37 @@ def test_a_schedule_group_status_reaches_its_paragraph():
     )
     item = parse_annexes(root)[0].parts[0].items[0]
     assert item.status == "prospective"
+
+
+def _resolver(ids):
+    from sources.uk.scope import ScopeResolver
+
+    r = ScopeResolver.__new__(ScopeResolver)
+    r.ids = set(ids)
+    r.parts = {}
+    return r
+
+
+_P1 = ET.fromstring(f'<P1 xmlns="{NS}" id="regulation-30"/>')
+_IDS = [f"regulation-30-{n}" for n in range(1, 8)] + ["regulation-30-2-a", "regulation-35", "regulation-36",
+                                                        "regulation-37", "regulation-35-1"]
+
+
+@pytest.mark.parametrize(
+    "window, expected",
+    [
+        ("For the purposes of paragraphs (5) and (6) “x” means", ("regulation-30-5", "regulation-30-6")),
+        ("For the purposes of paragraphs (2), (3) and (4) “x”", ("regulation-30-2", "regulation-30-3", "regulation-30-4")),
+        ("For the purposes of paragraphs (2) to (4) “x”", ("regulation-30-2", "regulation-30-3", "regulation-30-4")),
+        ("For the purposes of paragraph (4) “x”", ("regulation-30-4",)),
+        ("For the purposes of paragraphs (5) and (9) “x”", ()),  # (9) is not an id: instrument-wide
+        ("For the purposes of paragraphs (2)(a) to (2)(c) “x”", ()),  # multi-level range: dropped
+        ("For the purposes of regulations 35 and 36 “x”", ("regulation-35", "regulation-36")),
+        ("For the purposes of regulations 35, 36 and 37 “x”", ("regulation-35", "regulation-36", "regulation-37")),
+        ("For the purposes of regulations 35 to 37 “x”", ()),
+        ("For the purposes of regulation 35(1) and 36 “x”", ()),
+        ("For the purposes of regulation 35(1) “x”", ("regulation-35-1",)),
+    ],
+)
+def test_a_run_of_references_scopes_to_every_provision_named(window, expected):
+    assert (_resolver(_IDS)._search(window, None, _P1) or ()) == expected
