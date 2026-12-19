@@ -126,7 +126,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # the eight "Chapter" labels, and three words wrapped at a hyphen that are joined; the table cell joiners
     assert dict(theirs - mine) == {"Chapter": 8, "issued": 1, "non-UK-": 1, "near-": 1, "instantaneous.": 1,
                                    "wind-": 1, "down.": 1}
-    assert dict(mine - theirs) == {"|": 43, "non-UK-issued": 1, "near-instantaneous.": 1, "wind-down.": 1}
+    assert dict(mine - theirs) == {"|": 32, "non-UK-issued": 1, "near-instantaneous.": 1, "wind-down.": 1}
 
 
 def test_the_new_heading_key_is_off_unless_declared():

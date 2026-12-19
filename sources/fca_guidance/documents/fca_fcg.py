@@ -22,3 +22,8 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 Common terms (pp 138-159): a two-column Term | Meaning table",
     ),
 )
+
+# What describes this PDF's printing to the landing check (never what hides a finding); read by the tests and
+# by scripts/ingest_guidance.py alike.
+LANDING = dict(line_prefix=("FCG",), numeral_then_bullet=True,
+               declared_lists=("p4.1.1:1.", "p5.2.2:2.", "p3.2.7:(a)"))

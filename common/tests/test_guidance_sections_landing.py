@@ -106,19 +106,7 @@ def test_a_near_miss_title_is_a_different_section(case):
 
 # ---- landing ----------------------------------------------------------------------------------------------------
 
-# FCA: what describes the printing, per document (never what hides a finding); a document's own module may add `LANDING`
-FG17_LISTS = ("p6.18:1.", "p6.18:7.", "s-271.u18:(a)", "s-271.u18:(e)", "s-272.u19:(a)", "s-273.u20:(a)", "p8.144:(1)", "p17.111:Q1:")
-FCG_LISTS = ("p4.1.1:1.", "p5.2.2:2.", "p3.2.7:(a)")
-FCA_OPTIONS = {
-    "fca-fg17-6": dict(declared_lists=FG17_LISTS),
-    "fca-fg24-6": dict(declared_lists=("no served unit:Q1:",)),
-    "fca-ps26-10": dict(declared_lists=("p10.12:i.",)),
-    "fca-ps26-11": dict(declared_lists=("s-43.u16:1.",)),
-    "fca-ps26-13": dict(declared_lists=("p13.10:a.",)),
-    "fca-ps26-2": dict(declared_lists=("p2.9:1.", "s-13.u2:1.")),
-    "fca-fg26-7": dict(declared_lists=("s2.u1:i.",)),
-    "fca-fcg": dict(line_prefix=("FCG",), numeral_then_bullet=True, declared_lists=FCG_LISTS),
-}
+# FCA: what describes the printing, per document (never what hides a finding), is the document's own `LANDING`
 # EBA: a located-units floor per document (default 0.85); ESMA's reference is poppler's -layout reading, where a blank line is a paragraph gap
 EBA_MIN_LOCATED = {"eba-gl-2021-02": 0.8, "eba-gl-2024-14": 0.6, "eba-gl-2024-15": 0.6}
 ESMA_TABLES = {"esma35-43-3448": [("ESMA Regulation", "to a client.", False)]}
@@ -145,7 +133,7 @@ def _landing(case, data=None, **override):
                          capture_output=True, text=True, check=True).stdout
     ref = read_reference(raw)
     served, units = served_stream(data)
-    options = {**FCA_OPTIONS.get(slug, {}), **_fca_attr(slug, "LANDING", {})}
+    options = _fca_attr(slug, "LANDING", {})
     return check_landing(served, units, ref, at=align(served, ref), **{**options, **override})
 
 

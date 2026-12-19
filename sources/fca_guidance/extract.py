@@ -334,6 +334,10 @@ def _heading_level(line: Line, runs: list[Run], layout: FcaLayout) -> int | None
     return level
 
 
+# A box that labels a question ("Q5:", "Question 3:", "CP25/15 Question 3:") or a lettered item ("a."):
+# the label and the text beside it are one sentence, not two cells of a table.
+_QUESTION_LABEL = re.compile(r"(?:CP\d+/\d+\s+)?(?:Q|Question)\s*\d+\s*:|[a-z]\.")
+
 ROW_TOLERANCE = 4.0  # pt: two lines whose centres are this close are one printed row
 CELL_GAP = 20.0  # pt: lines on one row closer than this are one cell, not two
 
@@ -346,7 +350,7 @@ def _row_order(lines: list[Line]) -> tuple[list[Line], bool]:
     On a page where at least three printed rows hold two or more separate
     cells, the non-heading lines are re-read top to bottom, left to right,
     and the cells of one row are joined by " | " (the convention sources/uk
-    uses for schedule tables). Pages without such rows are returned as given.
+    uses for schedule tables), except a question label and its box, which read as one sentence. Pages without such rows are returned as given.
     Returns (lines, whether the page was re-read)."""
     plain = [ln for ln in lines if not ln.heading_level]
     rows: list[list[Line]] = []
@@ -364,7 +368,7 @@ def _row_order(lines: list[Line]) -> tuple[list[Line], bool]:
         r.sort(key=lambda l: l.x0)
         words: list[Word] = []
         for i, l in enumerate(r):
-            if i:
+            if i and not (i == 1 and _QUESTION_LABEL.fullmatch(r[0].text)):
                 words.append(Word(l.words[0].x0, l.y0, l.words[0].x0, l.y1, "|"))
             words.extend(l.words)
         row = Line(words)
