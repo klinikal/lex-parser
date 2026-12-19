@@ -26,6 +26,15 @@ REFERENCES = {
     "Wwft artikel 23": ("BWBR0024282", "artikel 23"),
     "jci1.3:c:BWBR0020368&artikel=3:17a&lid=2&g=2025-01-01": ("BWBR0020368@2025-01-01", "artikel 3:17a, tweede lid"),
     "https://wetten.overheid.nl/BWBR0020368/2025-01-01/0/Titeldeel3/Artikel3:17a": ("BWBR0020368@2025-01-01", "artikel 3:17a"),
+    # the numbers the old pattern refused (a digit after a letter, "." then a letter, more than three letters)
+    "Wft 3:288i1": ("BWBR0020368", "artikel 3:288i1"),
+    "Wft 4:62o.a, tweede lid": ("BWBR0020368", "artikel 4:62o.a, tweede lid"),
+    "Wft artikel 5:25kbis": ("BWBR0020368", "artikel 5:25kbis"),
+    "BGfo artikel 38n*": ("BWBR0020421", "artikel 38n*"),
+    # shapes that are not article citations are carried to the adapter, which looks them up among the document's labels
+    "Wft Hoofdstuk 3.2": ("BWBR0020368", "Hoofdstuk 3.2"),
+    "Wft § 3.3.7.4": ("BWBR0020368", "§ 3.3.7.4"),
+    "BWBR0020537 artikel 1": ("BWBR0020537", "artikel 1"),
 }
 
 
@@ -154,3 +163,45 @@ def test_ingest_end_to_end_offline_records_which_toestand_was_served(tmp_path, m
     toestand = json.loads((tmp_path / "out" / "BWBR0020368@2026-10-01.json").read_text(encoding="utf-8"))["document"]["toestand"]
     assert toestand["geldigheidsdatum"] == "2026-10-01" and toestand["geldigheid_start"] == "2026-09-29" and toestand["zichtdatum"]
     assert ingest.ingest("Wft", date="2026-10-01")["status"] == "ok" and len(asked) == 2  # cached: no second download
+
+
+def test_a_citation_is_folded_the_way_the_labels_are():
+    from sources.nl.labels import fold
+
+    # one citation however it is typed: case (the act cites 3A:93, BWB numbers 3a:93), ordinal or number, onderdeel or onder,
+    # quoted or bare term, with or without commas
+    assert fold("artikel 3A:93") == fold("artikel 3a:93") == fold("Art. 3a:93")
+    assert fold("artikel 1:75a, eerste lid, onderdeel a") == fold("artikel 1:75a lid 1 onder a") == fold("Artikel 1:75a eerste lid onderdelen a")
+    assert fold('artikel 1:1, onder "bank"') == fold("artikel 1:1, onder bank") == fold("artikel 1:1, onder \u201cbank\u201d")
+    assert fold("artikel 1:1, onder bank") != fold("artikel 1:1, onder bankier")
+    assert fold(fold("artikel 4:8, zevende lid (herhaald nummer, 2e)")) == fold("artikel 4:8, zevende lid (herhaald nummer, 2e)")
+
+
+LISTS = """<toestand bwb-id="BWBR1"><wetgeving><wet-besluit><wettekst>
+<artikel><kop><nr>1</nr></kop>
+<al>In deze wet wordt verstaan onder:</al>
+<al><nadruk type="cur">aanbieden:</nadruk> handelen in:</al>
+<lijst><li><li.nr>a.</li.nr><al>x;</al></li><li><li.nr>b.</li.nr><al>y;</al></li></lijst>
+<al>waarbij een aanbieder ook een dochter is;</al>
+<al><nadruk type="cur">tweede:</nadruk> iets.</al>
+</artikel>
+<artikel><kop><nr>2</nr></kop>
+<lid><lidnr>1</lidnr><al>Lead:</al><lijst><li><li.nr>–</li.nr><al>streep;</al></li></lijst><al>tussen</al><lijst><li><li.nr>a.</li.nr><al>eerste;</al></li><li><li.nr>b.</li.nr><al>tweede.</al></li></lijst></lid>
+<lid><lidnr>2</lidnr><al>Lead:</al><lijst><li><li.nr>1°.</li.nr><al>een;</al></li></lijst><al>tussen</al><lijst><li><li.nr>1°.</li.nr><al>weer een.</al></li></lijst></lid>
+<lid><lidnr>3</lidnr><al>eerste</al></lid><lid><lidnr>3</lidnr><al>tweede</al></lid>
+</artikel></wettekst></wet-besluit></wetgeving></toestand>"""
+
+
+def test_closing_words_stay_with_their_definition_and_lists_are_cited_by_their_own_marker():
+    walker = bwb.Walker(ET.fromstring(LISTS))
+    one, two = (walker.article(a) for a in walker.root.iter("artikel"))
+    # the clause after a definition's list is that definition's trailing text, not a paragraph "alinea 3" of its own
+    assert [p.label for p in one.paragraphs] == ["artikel 1", 'artikel 1, onder "aanbieden"', 'artikel 1, onder "tweede"']
+    assert one.paragraphs[1].trailing_text == "waarbij een aanbieder ook een dochter is;" and one.paragraphs[1].points
+    # a second list whose markers do not repeat the first's is cited as "onderdeel a" of the lid; one whose markers do keeps its way in
+    first, second, twin, dup = two.paragraphs[0], two.paragraphs[1], two.paragraphs[2], two.paragraphs[3]
+    assert [p.label for p in first.points if p.key.isalpha()] == ["artikel 2, eerste lid, onderdeel a", "artikel 2, eerste lid, onderdeel b"]
+    assert [p.label for p in second.points if p.key] == ["artikel 2, tweede lid, onder 1°", "artikel 2, tweede lid, tweede alinea, onder 1°"]
+    # a lid number printed twice: both stay, the second is reachable by the plain citation too, and the ids are ASCII
+    assert (twin.label, twin.alias, dup.label, dup.alias) == ("artikel 2, derde lid", "", "artikel 2, derde lid (herhaald nummer, 2e)", "artikel 2, derde lid")
+    assert all(p.id.isascii() for p in first.points)

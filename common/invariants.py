@@ -62,7 +62,9 @@ Returns a list of human-readable problems rather than raising, so a caller
 can report every failure at once instead of one per run.
 """
 
+import json
 import re
+from pathlib import Path
 from bisect import bisect_right
 from collections import Counter
 
@@ -75,6 +77,7 @@ from sources.ca.definitions import inline_terms, is_repealed_text
 from sources.uk.amendments import build_commentary_index
 from sources.uk.clml import (  # _para_children is the parser's own container splice, reused so both read a provision the same way
     UNRESOLVED_CHARACTER_ATTR,
+    is_definition_list,
     _child_provisions,
     _para_children,
     _para_container_tag,
@@ -122,6 +125,7 @@ _PROVISION_LOCALNAMES = {"P1", "P2", "P3", "P4", "P5"}
 # parser correctly keeps as separate "number" and "text" but a naive
 # render would show as source token "2In").
 _SKIP_LOCALNAMES = {"Pnumber"}
+_PARA_LOCALNAME_RE = re.compile(r"P[1-5]para$")
 
 # sources.uk.amendments._render_text always inserts a dedicated separator
 # character after a table cell (" |") — never present in source. _WORD_RE
@@ -274,7 +278,7 @@ def _expected_markers(element) -> set[str]:
     return markers
 
 
-def _own_reference_render(element) -> str:
+def _own_reference_render(element, owned=True) -> str:
     """Reference text for what `element`'s OWN output (text +
     trailing_text) should account for — the coverage half of invariant 6.
 
@@ -302,24 +306,36 @@ def _own_reference_render(element) -> str:
       marker-tolerance step at all (contrast _reference_render, which
       can't do this because it has no way to know in which direction a
       real regression might drop the marker).
+
+    `owned` is True for a provision the parser emitted as a unit (the top-level
+    call) and for its own <PNpara>, and only there: the items of a definition
+    list sitting directly in such a paragraph are emitted as Points of their own
+    (sources.uk.clml._child_points) and so, like a nested provision, are not
+    this node's own text. A definition list quoted inside a BlockAmendment is not
+    split by the parser and stays in the text.
     """
     parts = []
     if element.text:
         _emit_ref(parts, element.text)
+    here = element.tag.split("}")[-1]
+    in_own_para = owned and bool(_PARA_LOCALNAME_RE.match(here))
     for child in element:
         local = child.tag.split("}")[-1]
+        child_owned = owned and here in _PROVISION_LOCALNAMES and bool(_PARA_LOCALNAME_RE.match(local))
         if local in _SKIP_LOCALNAMES:
             pass
         elif local in _PROVISION_LOCALNAMES and child.get("id"):
             _emit_ref(parts, " ")  # content excluded, but the boundary is real
+        elif in_own_para and is_definition_list(child):
+            _emit_ref(parts, " ")  # its items are Points of their own: see _invariant_definition_lists
         elif local in _PROVISION_LOCALNAMES:
             marker = _quoted_marker(child)
-            _emit_ref(parts, marker + _own_reference_render(child))
+            _emit_ref(parts, marker + _own_reference_render(child, False))
         elif local in _SEPARATED_LOCALNAMES:
-            _emit_ref(parts, _own_reference_render(child))
+            _emit_ref(parts, _own_reference_render(child, False))
             _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _own_reference_render(child))
+            _emit_ref(parts, _own_reference_render(child, child_owned))
         if child.tail:
             _emit_ref(parts, child.tail)
     return "".join(parts)
@@ -452,7 +468,9 @@ def check_uk_document(root, data) -> list[str]:
     #    its own to gate on, so ancestry is checked instead. Terms repeat
     #    across a document, so compare distinct terms.
     parents = {id(child): parent for parent in root.iter() for child in parent}
-    _non_law_tags = {f"{NS}{tag}" for tag in ("BlockAmendment", "ExplanatoryNotes", "Commentary")}
+    _non_law_tags = {
+        f"{NS}{tag}" for tag in ("BlockAmendment", "InlineAmendment", "ExplanatoryNotes", "Commentary")
+    }
 
     def _is_own_term(element):
         node = element
@@ -549,6 +567,10 @@ def check_uk_document(root, data) -> list[str]:
     #    6c: a provision's own text among its subsections is neither invented
     #    nor dropped.
     problems.extend(_invariant_6_provision_text(root, data))
+
+    #    6d: a glossary list emitted as Points says exactly what the source's
+    #    list says, in order.
+    problems.extend(_invariant_definition_lists(root, data))
 
     # 7. Nothing silently empty.
     problems.extend(_invariant_7(root, data))
@@ -670,17 +692,16 @@ def _subpoint_order(element, point, key, known, where, problems):
         tag = _para_container_tag(element)
         children = _child_provisions(_para_children(element, tag)) if tag else []
     expected = [key(c) if c.get("id") else "<unkeyed>" for c in children]
-    emitted = [
-        sub["id"] if source_id_of(sub["id"], known) in known else "<unkeyed>"
-        for sub in point.get("sub_points", [])
-    ]
+    # a glossary list's items are Points of their own (see _invariant_definition_lists), not nested provisions
+    subs = [s for s in point.get("sub_points", []) if not s["id"].startswith(point["id"] + "-def")]
+    emitted = [sub["id"] if source_id_of(sub["id"], known) in known else "<unkeyed>" for sub in subs]
     if emitted != expected:
         problems.append(
             f"{where}: sub-points of {point.get('id')} are not in source order "
             f"(source {expected[:6]}..., output {emitted[:6]}...)"
         )
         return
-    for child, sub in zip(children, point.get("sub_points", [])):
+    for child, sub in zip(children, subs):
         _subpoint_order(child, sub, key, known, where, problems)
 
 
@@ -886,6 +907,68 @@ def _invariant_ids(data) -> list[str]:
             f"e.g. {sorted(duplicated)[:5]}"
         )
     return problems
+
+
+def _point_words(point):
+    """Words of a Point's own text, its sub_points in order, then its trailing text."""
+    words = _WORD_RE.findall(point.get("text", ""))
+    for sub in point.get("sub_points", []):
+        words.extend(_point_words(sub))
+    words.extend(_WORD_RE.findall(point.get("trailing_text", "")))
+    return words
+
+
+def _undotted(words):
+    return [w for w in (w.strip(".") for w in words) if w]
+
+
+def _definition_lists_of(element):
+    return [
+        child
+        for para in element
+        if _PARA_LOCALNAME_RE.match(para.tag.split("}")[-1])
+        for child in para
+        if is_definition_list(child)
+    ]
+
+
+def _invariant_definition_lists(root, data) -> list[str]:
+    """A <UnorderedList Class="Definition"> directly inside a provision is emitted
+    as one Point per item, ids "<provision id>-def<n>" (sources.uk.clml), and its
+    words leave the provision's own text (_own_reference_render). Those Points
+    have no source element of their own, so the per-element checks cannot see
+    them. This one compares, per provision, the words of all its definition
+    Points (text, nested sub_points, trailing text, in order) with the words of
+    the source lists: they must be the same sequence, so nothing is dropped,
+    invented, moved or reordered, and a provision without such a list has no
+    such Points."""
+    ids = _id_map(root)
+    bad = []
+    for node in _iter_text_nodes(data):
+        key = source_id_of(node.get("source_id") or node.get("id") or "", ids)
+        elements = [e for e in ids.get(key, []) if e.tag in _PROVISION_TAGS]
+        if not elements:
+            continue
+        prefix = node["id"] + "-def"
+        children = node.get("points", []) + node.get("sub_points", [])
+        actual = [w for p in children if p["id"].startswith(prefix) for w in _point_words(p)]
+
+        def fits(element, actual=actual):
+            expected = [
+                w for lst in _definition_lists_of(element) for w in _WORD_RE.findall(_reference_render(lst))
+            ]
+            # Dot fill (". . ." left where words were repealed) is compared as nothing:
+            # the reference glues a lone "." to the word before it, separate Points cannot.
+            return _undotted(expected) == _undotted(actual)
+
+        if not any(fits(e) for e in elements):
+            bad.append(node["id"])
+    if bad:
+        return [
+            f"{len(bad)} provision(s) have a definition list whose emitted Points do not "
+            f"match the source list's words, e.g. {bad[:10]}"
+        ]
+    return []
 
 
 def _provision_text_segments(element):
@@ -1112,6 +1195,17 @@ def _schedule_body_text_len(schedule_element) -> int:
 SE_UNCHECKED_TYPES = frozenset({"redaktionell"})
 
 
+# Documents that still serve the same provision label twice outside the one
+# legitimate case (a pending-amendment twin, carrying `in_force_from`/`ceases`).
+# Each is a lagen.nu misparse that is NOT a list-item fragment (those are
+# folded by sources/se/artifact.py, issue #23). The JSON file pins, per
+# document, each duplicated label and how many times it is served; any new
+# label, or a higher count, fails. Shrink it as they are fixed.
+SE_KNOWN_DUPLICATE_LABELS = json.loads(
+    (Path(__file__).with_name("se_known_duplicate_labels.json")).read_text(encoding="utf-8")
+)
+
+
 def check_se_document(artifact, units) -> list[str]:
     """Every text-bearing node in the lagen.nu tree must appear in what the
     gateway serves for the document. Containment, not counts: the second
@@ -1119,8 +1213,13 @@ def check_se_document(artifact, units) -> list[str]:
     adapter never read, which any count of the export would have passed.
 
     `units` is `gateway.adapters.se.provisions(document_id)`. Empty == proved,
-    within what this looks for: it cannot see reordering or duplication, and
-    `grafik` nodes (no text) are counted by the mapper, not here.
+    within what this looks for: it cannot see reordering or duplication of
+    text, and `grafik` nodes (no text) are counted by the mapper, not here.
+
+    It also requires every served id to be unique and built from something:
+    provisions with no source id once gave their children ids such as
+    `NoneS1`, shared by every such unit in the document (issue #19), so an id
+    lookup could return the wrong provision while every text check passed.
     """
     from sources.se.nodes import iter_nodes, node_text
 
@@ -1130,6 +1229,30 @@ def check_se_document(artifact, units) -> list[str]:
         )
     )
     problems = []
+    id_counts = Counter(str(u.get("id")) for u in units or [])
+    for unit_id, count in id_counts.items():
+        if unit_id in ("None", "") or unit_id.startswith("None") or ".None" in unit_id:
+            problems.append(f"id {unit_id!r} is built from a missing source id")
+        if count > 1:
+            problems.append(f"id {unit_id!r} is shared by {count} units")
+    # One label, one provision. A repeat is a misparse that serves a fragment
+    # as a provision of its own (issue #23: list items read as a new paragraf).
+    # A pending-amendment twin legitimately repeats its label and carries the
+    # date that tells the two apart, so units with a date are exempt.
+    label_counts = Counter(
+        u.get("label")
+        for u in units or []
+        if u.get("type") == "paragraf" and not u.get("in_force_from") and not u.get("ceases")
+    )
+    repeated = {label: n for label, n in label_counts.items() if n > 1}
+    document_id = (artifact.get("uri") or "").replace("https://lagen.nu/", "")
+    known = SE_KNOWN_DUPLICATE_LABELS.get(document_id, {})
+    unknown = {label: n for label, n in repeated.items() if n > known.get(label, 0)}
+    if unknown:
+        problems.append(
+            f"{len(unknown)} provision labels are served more often than the known "
+            f"duplicates allow (or are new): {dict(sorted(unknown.items())[:5])}"
+        )
     # Transitional provisions ride on `amendments`, not `structure` — a walk
     # of the tree alone would never notice them dropped.
     roots = [artifact.get("structure") or []]
@@ -2709,6 +2832,175 @@ def _nl_served_numbers(data):
     return out
 
 
+_NL_KINDS = ("heading", "text", "table", "continuation", "entry", "footnote")
+
+
+def _nl_citation_problems(units):
+    """Every label the gateway serves must be a citation a caller can type back: two different labels must not fold to
+    the same citation (`sources/nl/labels.py::fold`: case, `tweede lid` / `lid 2`, `onderdeel` / `onder`, quotes), else
+    typing one of them selects the other. The round trip itself (through `adapter.resolve` and `get`) is tested per
+    document in sources/nl/tests/test_nl_documents.py."""
+    from sources.nl import labels
+
+    folded = {}
+    for u in units:
+        folded.setdefault(labels.fold(u["label"]), set()).add(u["label"])
+    clash = sorted(sorted(group) for group in folded.values() if len(group) > 1)
+    return [f"labels {group} are the same citation once case, ordinals and quotes are folded" for group in clash[:10]]
+
+
+def _nl_remark_texts(root):
+    """The BWB editorial remarks (`opmerkingen-inhoud`) of a toestand, counted straight from the XML."""
+    return sorted(" ".join(" ".join(o.itertext()).split()) for o in root.iter("opmerkingen-inhoud"))
+
+
+def _nl_remark_problems(root, data, units):
+    """Every BWB remark is served (`notes`, on the node it belongs to) or the gate says so: the served texts must equal the
+    source's, and every unit of an article must carry that article's remarks."""
+    served = list(data.get("notes") or [])
+    for a in data.get("articles", []):
+        served += a.get("notes", [])
+    annexes = data.get("annexes", [])
+    for a in annexes:
+        served += a.get("notes", [])
+
+    def nodes(items):
+        for n in items:
+            if "article" not in n:
+                yield n
+                yield from nodes(n["children"])
+
+    for n in nodes(data.get("structure", [])):
+        served += n.get("notes", [])
+    problems = []
+    wanted = _nl_remark_texts(root)
+    if sorted(served) != wanted:
+        problems.append(f"BWB remarks: source has {len(wanted)}, output serves {len(served)} (or their words differ)")
+    for a in data.get("articles", []):
+        mine = [u for u in units if u["id"] == a["id"] or u["id"].startswith(a["id"] + "/")]
+        if any(list(u.get("notes") or []) != a.get("notes", []) for u in mine):
+            problems.append(f"article {a['id']}: its units do not all carry the article's BWB remarks")
+    # the amending acts behind the not-yet-in-force articles (the only pending-amendment flag the toestand has) are all counted
+    pending = Counter((el.get("bron", ""), el.get("inwerking", "")) for el in root.iter("artikel") if el.get("status") == "nogniet")
+    recorded = Counter({(p["bron"], p["in_force_from"]): p["articles"] for p in data.get("pending_amendments", [])})
+    if pending != recorded:
+        problems.append(f"pending amending acts: source has {dict(pending)}, output records {dict(recorded)}")
+    return problems
+
+
+def _nl_leaf_problems(root, data):
+    """A lid / li that is only an editorial "vervallen" note is marked `status` "vervallen", counted from the source."""
+    def repealed(el):
+        body = [c for c in el if c.tag not in ("meta-data", "li.nr", "lidnr")]
+        if len(body) != 1 or body[0].tag != "al":
+            return False
+        reds = [c for c in body[0] if c.tag == "redactie"]
+        return (len(reds) == 1 and len(body[0]) == 1 and not (body[0].text or "").strip()
+                and "vervallen" in " ".join("".join(reds[0].itertext()).split()).lower()
+                and (reds[0].tail or "").strip() in ("", ".", ";", ","))
+
+    wanted = sum(1 for el in root.iter() if el.tag in ("lid", "li") and repealed(el))
+
+    def served(points):
+        return sum((p.get("status") == "vervallen") + served(p.get("sub_points", [])) for p in points)
+
+    got = 0
+    for a in data.get("articles", []):
+        for p in a["paragraphs"]:
+            got += (p.get("status") == "vervallen") + served(p.get("points", []))
+    for annex in data.get("annexes", []):
+        for part in annex["parts"]:
+            got += served(part["items"])
+    return [] if wanted == got else [f"repealed leden/items: source has {wanted}, output marks {got} as vervallen"]
+
+
+def _nl_definition_problems(root, data, units):
+    """A definition is cited by its term and must be served whole: for each definition site in the source (a lid-less
+    article's `al` led by an emphasised term, with the lists and the closing words that follow it up to the next
+    definition; or a keyless list item of a lid led by one), the words of the units cited by that term equal the words of
+    the whole site. Catches a closing clause orphaned from its definition (Wft 1:1 "dochteronderneming")."""
+    from sources.nl import bwb, labels
+
+    problems = []
+
+    def words(*els):
+        pieces = []
+        for el in els:
+            _nl_words(el, pieces, "definition")
+        return [w for w, _ in _nl_tokens(pieces)]
+
+    def served(label):
+        return [w for u in units if u["label"] == label or label in u.get("ancestor_refs", ())
+                for w in " ".join(str(u.get("text") or "").split("|")).split()]
+
+    twins = Counter(a.findtext("kop/nr") for a in root.iter("artikel"))
+    for art in root.iter("artikel"):
+        number = (art.findtext("kop/nr") or "").strip()
+        if twins[number] > 1 or any(c.tag == "lid" for c in art):
+            continue
+        label = labels.article_label(number)
+        kids = [c for c in art if c.tag not in ("kop", "meta-data")]
+        site = None
+        sites = []
+        for kid in kids:
+            term = bwb.Walker.term_of(kid) if kid.tag == "al" else ""
+            if term:
+                site = [term, [kid]]
+                sites.append(site)
+            elif site is not None and kid.tag in ("lijst", "al", "table"):
+                site[1].append(kid)
+            else:
+                site = None
+        for term, els in sites:
+            want, got = words(*els), served(labels.definition_label(label, term))
+            if want != got:
+                problems.append(f"definition {term!r} of {label}: the units cited by its term do not hold the whole definition "
+                                f"({len(want)} source words, {len(got)} served; first source word not served: "
+                                f"{next((w for w in want if w not in got), None)!r})")
+    return problems[:20]
+
+
+def _nl_defect_problems(root, data, structure_tags):
+    """The known defects of the BWB text (sources/nl/source_defects.py) equal the ones found in the toestand, both ways,
+    for the current consolidation of a document (a dated toestand has the defects of its own date, not claimed)."""
+    from sources.nl import bwb, source_defects
+
+    doc = data["document"]["id"]
+    if (data["document"].get("toestand") or {}).get("dated_request"):
+        return []
+    wetgeving = root.find("wetgeving")
+    body = next((c for c in wetgeving if c.tag in ("wet-besluit", "regeling")), None)
+    numbers = {(a.findtext("kop/nr") or "").strip().lower() for a in root.iter("artikel")}
+    found = set()
+    for annex in body.iter("bijlage"):
+        nr = (annex.findtext("kop/nr") or "").strip() or bwb.Walker.derived_number(annex)
+        name = f"bijlage {nr}" if nr else "bijlage"
+        for al in annex.iter("al"):
+            match = bwb._ENTRY.match(" ".join("".join(al.itertext()).split()))
+            if match:
+                number = re.sub(r"^artikel\s+", "", match.group(0), flags=re.I).strip().lower()
+                if number not in numbers:
+                    found.add(("bijlage_names_missing_article", f"{name}: {number}"))
+
+    def empty(el):
+        for child in el:
+            if child.tag in structure_tags:
+                if child.get("status", "goed") == "goed" and not any(True for _ in child.iter("artikel")):
+                    kop = child.find("kop")
+                    yield f"{bwb.HEADING_LABEL[child.tag]} {(kop.findtext('nr') or '').strip()}".strip()
+                yield from empty(child)
+
+    for part in body:
+        if part.tag in ("wettekst", "regeling-tekst"):
+            found |= {("empty_heading", s) for s in empty(part)}
+    declared = source_defects.declared(doc)
+    problems = [f"source defect not declared in sources/nl/source_defects.py: {kind} {subject!r}" for kind, subject in sorted(found - declared)]
+    # a document with no recorded toestand (an in-memory slice in a test) is not a whole consolidation: it cannot be missing a defect
+    if (data["document"].get("toestand") or {}).get("toestand_id"):
+        problems += [f"declared source defect no longer in the source (delete it): {kind} {subject!r}" for kind, subject in sorted(declared - found)]
+    return problems
+
+
 def check_nl_document(root, data, units) -> list[str]:
     """Every word of a BWB toestand must be served, in order, and nothing else.
 
@@ -2736,8 +3028,14 @@ def check_nl_document(root, data, units) -> list[str]:
     # A label is a citation: one label, one node. A node served in pieces (lead text, then its
     # closing words) and an article's own heading unit share the node's label by design.
     article_ids = {a["id"] for a in data.get("articles", [])}
-    labelled = Counter(u["label"] for u in units if u.get("label") and not u["id"].endswith("/closing") and u["id"] not in article_ids)
+    # Two categories of unit may carry the label of the node they belong to, and no others: the closing words of a node
+    # served in pieces (`kind` "continuation"), and an article's own heading unit (id == article id). Both are declared
+    # by `kind`; any other repeated label is two citations for two nodes.
+    problems += [f"unit {u['id']!r} has no known kind ({u.get('kind')!r})" for u in units if u.get("kind") not in _NL_KINDS]
+    labelled = Counter(u["label"] for u in units if u.get("label") and u.get("kind") != "continuation" and u["id"] not in article_ids)
     problems += [f"label {label!r} is shared by {n} units" for label, n in sorted(labelled.items()) if n > 1]
+    problems += [f"unit {u['id']!r} is a closing piece but not a /closing unit" for u in units if (u.get("kind") == "continuation") != u["id"].endswith("/closing")]
+    problems += _nl_citation_problems(units)
     problems += [f"unit without id: {u.get('label')!r}" for u in units if not u.get("id")]
 
     wetgeving = root.find("wetgeving")
@@ -2804,4 +3102,8 @@ def check_nl_document(root, data, units) -> list[str]:
         "graphics": (sum(1 for _ in root.iter("plaatje")), len(data.get("graphics_omitted", []))),
     }
     problems += [f"{what}: source has {a}, output has {b}" for what, (a, b) in checks.items() if a != b]
+    problems += _nl_remark_problems(root, data, units)
+    problems += _nl_leaf_problems(root, data)
+    problems += _nl_definition_problems(root, data, units)
+    problems += _nl_defect_problems(root, data, structure_tags)
     return problems

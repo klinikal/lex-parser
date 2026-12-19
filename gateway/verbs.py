@@ -7,6 +7,7 @@ nothing here except gateway/registry.py's dict.
 See docs/specs/prd-v2-gateway.md.
 """
 
+import re
 import sqlite3
 
 from gateway import registry
@@ -127,7 +128,14 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     result = {"total": total, "returned": len(units)}
     # An adapter may say what a reader must know before treating the text as current.
     notices = getattr(adapter, "warnings", None)
-    if notices is not None and (found := notices(document_id)):
+    found = list(notices(document_id)) if notices is not None else []
+    # ...and about the units it is returning (a repealed article, a number the source prints twice)
+    describe = getattr(adapter, "describe_units", None)
+    if describe is not None:
+        extra = dict(describe(document_id, units))
+        found += extra.pop("warnings", [])
+        result.update(extra)
+    if found:
         result["warnings"] = found
     return response(
         "ok",
@@ -207,6 +215,45 @@ def _iter_all_provisions(source, skipped):
                 yield from units
 
 
+_DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
+
+
+def _dutch_search(connection, queries, rows, units, limit):
+    """Search adapted for a source whose words are compounds (adapter attribute SEARCH_PREFIX, Dutch): units whose
+    label is the definition of a term the query names come first, and words that begin with a one-word query
+    (`crypto` -> `cryptoactiva`, `cryptoactivadienstverlener`) fill what the exact match left. Other sources are untouched."""
+    prefixed = {name for name, adapter in registry.ADAPTERS.items() if getattr(adapter, "SEARCH_PREFIX", False)}
+    if not prefixed:
+        return rows
+    wanted = {q.strip().casefold() for q in queries}
+    seen = set()
+    out = []
+
+    def add(row):
+        key = row[:3]
+        if key not in seen:
+            seen.add(key)
+            out.append(row)
+
+    for unit in units:
+        found = _DEFINED_TERM.search(unit["label"]) if unit["source"] in prefixed else None
+        if found and found.group(1).casefold() in wanted:
+            add((unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], unit["text"][:120]))
+    for row in rows:
+        add(row)
+    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+    if words and len(out) < limit:
+        marks = ",".join("?" * len(prefixed))
+        expr = " OR ".join(f'"{w.strip()}"*' for w in words)
+        for row in connection.execute(
+            "SELECT source, document_id, citation_id, label, url, snippet(units, 5, '**', '**', '...', 12) "
+            f"FROM units WHERE units MATCH ? AND source IN ({marks}) ORDER BY rank LIMIT ?",
+            (expr, *sorted(prefixed), limit),
+        ):
+            add(row)
+    return out[:limit]
+
+
 def search(queries, source=None, limit=20):
     """Full-text search across every cached source at once.
 
@@ -258,6 +305,8 @@ def search(queries, source=None, limit=20):
         (match_expr, limit),
     ).fetchall()
 
+    indexed = {(u["source"], u["document_id"], u["id"]): u for u in units}
+    rows = _dutch_search(connection, queries, rows, units, limit)
     hits = [
         {
             "source": row[0],
@@ -270,7 +319,6 @@ def search(queries, source=None, limit=20):
         }
         for row in rows
     ]
-    indexed = {(u["source"], u["document_id"], u["id"]): u for u in units}
     for hit in hits:
         unit = indexed[(hit["source"], hit["document_id"], hit["id"])]
         if hit["source"] == "guidance":
@@ -402,11 +450,16 @@ def validate(citation, quote=None, source=None, provision=None):
         if quote_found:
             units = [match]
 
+    result = {"exists": True, "quote_found": quote_found, "scope": scope}
+    # An adapter may say whether what exists is law in force (a repealed article still "exists" as a stub).
+    describe = getattr(adapter, "describe_units", None)
+    if describe is not None:
+        result.update(describe(document_id, units))
     return response(
         "ok",
         source=adapter.NAME,
         provisions=units[:1],
-        result={"exists": True, "quote_found": quote_found, "scope": scope},
+        result=result,
     )
 
 

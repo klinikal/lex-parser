@@ -62,6 +62,16 @@ def _full_text(node):
     return " ".join(t for t in (node.get("text", ""), node.get("trailing_text", "")) if t)
 
 
+def _text_with_points(node):
+    """A stycke's own text followed by its list items, so citing the provision
+    returns the list it introduces ("...ska tillämpas:" and the items), not
+    just the lead-in. Items stay separately citable as their own units too."""
+    parts = [_full_text(node)]
+    for point in node.get("points", []) or node.get("sub_points", []):
+        parts.append(_text_with_points(point))
+    return " ".join(t for t in parts if t)
+
+
 def _add_points(points, document_id, url, out):
     for point in points:
         out.append(
@@ -122,14 +132,14 @@ def provisions(document_id):
                     document_id,
                     article["id"],
                     article.get("label") or article["id"],
-                    " ".join(_full_text(p) for p in paragraphs),
+                    " ".join(_text_with_points(p) for p in paragraphs),
                     url,
                     **status,
                 )
             )
         last = len(paragraphs) - 1
         for position, paragraph in enumerate(paragraphs):
-            text = _full_text(paragraph)
+            text = _text_with_points(paragraph)
             # Text sitting on the provision itself rather than in a stycke —
             # a stray table between two provisions. Carried on the last
             # sub-paragraph because it has no unit of its own; without this it

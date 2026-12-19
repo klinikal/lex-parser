@@ -69,7 +69,7 @@ def test_the_served_words_equal_poppler_token_for_token_and_every_page_has_pypdf
     # quote mark where a closing one is meant, wrapped at the line end, and the shared tidy rule (every "‘ " becomes
     # "‘") glues it to the next word: "Agencies‘will" (paragraph s-16.u3). All the words are present, in order.
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_theirs["Chapter"] == 5 and only_mine["|"] == 25
+    assert only_theirs["Chapter"] == 5 and only_mine["|"] == 24
     assert only_theirs["Agencies‘"] == 1 and only_theirs["will"] == 1 and only_mine["Agencies‘will"] == 1
     rest_t = collections.Counter({k: v for k, v in only_theirs.items() if k not in ("Chapter", "Agencies‘", "will")})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k not in ("|", "Agencies‘will")})

@@ -31,7 +31,7 @@ skill: "none"
 - **FFFS annexes** become a synthetic `Annex` (each `rubrik` an `AnnexPart`); text between provisions is `trailing_text`. Provision-less FFFS (65 of 171) are served as the document's own body (`Annex.type == "text"`).
 - **Citation is two-level:** "1 kap. 2 §" and "1 kap. 2 § andra stycket"; numbering restarts per chapter, and most statutes have no chapters.
 - **Coverage.** About 99% of statutes and all FFFS map. Parallel-language treaty text raises `UnmappedNode` and ingest returns `unsupported`; graphics are counted in `graphics_omitted`.
-- **The PDF cross-check is one direction only:** it sees invented words, not a provision dropped entirely. The mapping invariant cannot see reordering or duplication; `redaktionell` (lagen.nu's own notes) is its one named exclusion.
+- **The PDF cross-check is one direction only:** it sees invented words, not a provision dropped entirely. The mapping invariant also requires unique ids, but cannot see reordering or duplicated text; `redaktionell` (lagen.nu's own notes) is its one named exclusion.
 - **The mirror holds fewer FFFS than FI's own list** (and nothing recent): check FI's list before concluding a regulation does not exist. It is mirrored, not called; scope is bounded by search cost (about 0.3s per query for the converted scope against 13-15s for the whole mirror).
 
 ## What the source is
@@ -225,6 +225,14 @@ would answer "what does 2 § say" with a date-dependent guess, which is exactly
 the failure this repo exists to refuse. In the source the future twin has no
 id of its own, so it is keyed by the date it takes effect.
 
+The twin is not the only id-less node: repealed (`upphavd`) provisions and
+`allmanna_rad` blocks can lack an id too. Every child id is built from the id
+its parent was actually given (`1 kap. 2 §@2026-11-20S1.1`, never `NoneS1`); an
+article id that still repeats gets a `#2`, `#3` suffix, and an id-less `bilaga`
+is numbered `bilaga_<n>`. `check_se_document` fails any duplicate id and any id
+built from a missing one (issue #19: before this, colliding ids passed the
+containment check and the gateway served one provision's text for another's).
+
 #### FFFS have no `bilaga` nodes — the form annex is a trailing run
 
 None of the mirrored FFFS emits a `bilaga`. Their form annexes are a
@@ -274,6 +282,29 @@ provisions of its own, typed `allmanna_rad` in `Article.type` and cited
 through their parent (`Allmänna råd till 1 kap. 2 §`), so a consumer can tell
 a binding rule from guidance without reparsing. Treating guidance as a binding
 rule is a legal error, not a cosmetic one.
+
+#### A list misread as a new provision is folded back (#23)
+
+lagen.nu sometimes reads the items of a list ("Följande bestämmelser ... ska
+tillämpas: första stycket och 2 § om ...") as a second, id-less `paragraf`
+repeating a number already used, so `get "4 kap. 1 §"` returned the real
+provision plus a fragment per item. `sources/se/artifact.py` folds such a node
+into the preceding provision as points (`4 kap. 1 § 1`, `4 kap. 1 § 2`, ...).
+The test is narrow on purpose: no id, no repeal marker, the same effective date
+as the provision it follows, and a first line that starts with a lowercase
+letter (a provision never does). Seven nodes in three documents (1995:1559
+ch. 2, 3, 4, 6; 1982:713 ch. 6 a, 15 a; 2004:46 ch. 8) qualify. Other id-less
+repeats are real provisions under a repeated or wrong number; they are not
+folded, and `check_se_document` fails any document that serves more undated
+duplicate labels than `SE_KNOWN_DUPLICATE_LABELS` records for it.
+
+#### Nested points keep their parent's number (#22)
+
+lagen.nu flattens a point nested under another (`P7S1N2Na`, "a" under punkt 2)
+into a sibling of its parent, but the id still names the parent. The mapper
+nests it back under the parent as a sub-point, so the label is
+`7 § första stycket 2 a` and a letter list that restarts under each punkt can no
+longer repeat a key (the cause of the duplicate ids in `2004:329` 5 kap. 2 §).
 
 ### Why `define` is unsupported
 Swedish statutes do define terms ("I denna lag avses med ..."), but lagen.nu
@@ -368,11 +399,6 @@ The set is computed, not listed: all FFFS in the mirror, every statute they are 
 **Optional: query Swedish law directly from an agent.** lagen.nu runs a public MCP server, independent of this repo (`claude mcp add --transport http lagen-nu https://lagen.nu/mcp`; read-only, no key). The same third-party caveats apply: it is a research aid, not an authority.
 
 ### Known limitations
-- **Nested points are flattened.** lagen.nu presents a point and its
-  sub-points as siblings, so `1 kap. 2 § andra stycket 2 a` is labelled
-  `... andra stycket a`. The nesting is recoverable from lagen.nu's internal
-  id (`K3P2S2N2Na`), but reverse-engineering their id scheme would be brittle,
-  so the flat form is kept.
 - **Annex internal structure is flattened** to one level of parts and items.
   Headings survive as part titles; deeper nesting does not. Same
   scope-limiting choice `sources/uk` makes for schedule tables.

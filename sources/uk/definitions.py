@@ -37,6 +37,7 @@ import warnings
 
 from common.schema import Definition
 from sources.uk.amendments import build_commentary_index, text_of
+from sources.uk.scope import ScopeResolver
 
 NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
 
@@ -69,7 +70,12 @@ def _ancestor(element, parents):
 # definition of THIS instrument. Found via the loud fallback warning below
 # firing on Terms with no enclosing ListItem/provision — both regions sit
 # outside Body/Schedule entirely, so no provision ancestor exists for them.
-_NON_LAW_TAGS = {f"{NS}{tag}" for tag in ("BlockAmendment", "ExplanatoryNotes", "Commentary")}
+# InlineAmendment is BlockAmendment's in-sentence form: words quoted into
+# ANOTHER instrument ('after "investment company" insert "... (“the relevant
+# date”)"', MLR Schedule 7 para 18(b)), which is an instruction, not a definition.
+_NON_LAW_TAGS = {
+    f"{NS}{tag}" for tag in ("BlockAmendment", "InlineAmendment", "ExplanatoryNotes", "Commentary")
+}
 
 
 def _is_own_definition_site(term_element, parents) -> bool:
@@ -188,26 +194,99 @@ def definition_body(term_element, parents, commentaries) -> str | None:
     return None
 
 
-def extract_definitions(root, skipped: list | None = None) -> list[Definition]:
+# A defined term the source did NOT mark with <Term>: amendment-inserted
+# definitions are often plain quoted text, '“money” means—', 'a “type A trust”
+# is a UK trust ...', 'In paragraph (4) “land” includes ...'. Recognised only
+# where a quoted expression is directly followed by a definitional verb.
+_UNMARKED_RE = re.compile(
+    r"[“‘]([^“”‘’]{2,80})[”’]\s*(?:\([^)]{0,60}\)\s*)?,?\s*"
+    r"(?:means|mean|is|are|includes|include|has the meaning|have the meaning|"
+    r"has the same meaning|have the same meaning)\b"
+)
+_ACRONYM_RE = re.compile(r"[A-Z]{2,6}")
+
+
+def _acronym_aliases(term: str) -> list[str]:
+    """`the FCA` is also looked up (and tagged) as `FCA`; likewise `the NCA`."""
+    for article in ("the ", "The "):
+        if term.startswith(article) and _ACRONYM_RE.fullmatch(term[len(article):]):
+            return [term[len(article):]]
+    return []
+
+
+def _trailing_text_body(term_element, parents, commentaries):
+    """A Term in the closing words after a list or sub-provisions
+    ('... (a) high risk; (b) ...; and for these purposes, “risk” refers to ...')
+    is defined by those closing words, not by the list above them."""
+    for node in _ancestor(term_element, parents):
+        if node.tag == f"{NS}ListItem" or node.tag in _PROVISION_TAGS:
+            return None
+        if node.tag == f"{NS}Text":
+            container = parents.get(id(node))
+            if container is None:
+                return None
+            siblings = list(container)
+            before = siblings[: next(k for k, c in enumerate(siblings) if c is node)]
+            if any(c.tag in _PROVISION_TAGS or c.tag.endswith("List") for c in before):
+                return text_of(node, commentaries)[0]
+            return None
+    return None
+
+
+def extract_definitions(root, skipped: list | None = None, scopes: dict | None = None) -> list[Definition]:
     """Every defined term of THIS instrument, in document order.
 
-    Excludes Terms quoted inside a BlockAmendment (another instrument's
-    definitions). Deduplicates only genuine exact repeats of the same
-    definition (same id/slug AND same text); an id collision with different
-    text is a scoped redefinition and is kept, with its id disambiguated by
-    the enclosing provision's id.
+    Excludes Terms quoted inside a BlockAmendment or InlineAmendment (another
+    instrument's definitions). Deduplicates only genuine exact repeats of the
+    same definition (same id/slug AND same text); an id collision with
+    different text is a scoped redefinition and is kept, with its id
+    disambiguated by the enclosing provision's id.
 
     Placeholder drafting labels (is_placeholder_label) are excluded; if
     `skipped` is a list, each excluded term's text is appended to it so the
     exclusion is counted rather than silent.
+
+    If `scopes` is a dict it is filled with `citation_id -> ids of the
+    provisions the definition is restricted to` for every definition whose own
+    wording restricts it (see sources.uk.scope); an absent id is instrument-wide.
+    Definitions marked up without a <Term> are found too (_UNMARKED_RE).
     """
     commentaries = build_commentary_index(root)
     parents = {id(child): parent for parent in root.iter() for child in parent}
+    resolver = ScopeResolver(root, parents, commentaries)
 
     definitions = []
     used: dict[str, str] = {}  # citation_id -> the definition text stored under it
 
-    for term_element in root.iter(f"{NS}Term"):
+    def add(term, body, base_id, element, scope):
+        citation_id = base_id
+        if citation_id in used:
+            if used[citation_id] == body:
+                return  # exact repeat of the same definition — collapse
+            provision_id = _enclosing_id(element, parents) or "site"
+            candidate = f"{base_id}-{provision_id}"
+            suffix = 2
+            while candidate in used and used[candidate] != body:
+                candidate = f"{base_id}-{provision_id}-{suffix}"
+                suffix += 1
+            if candidate in used and used[candidate] == body:
+                return  # exact repeat under the disambiguated id too
+            citation_id = candidate
+
+        used[citation_id] = body
+        definitions.append(
+            Definition(term=term, aliases=_acronym_aliases(term), text=body, citation_id=citation_id)
+        )
+        if scopes is not None and scope:
+            scopes[citation_id] = scope
+
+    for element in root.iter():
+        if element.tag == f"{NS}Text":
+            _add_unmarked(element, parents, commentaries, resolver, add)
+            continue
+        if element.tag != f"{NS}Term":
+            continue
+        term_element = element
         if not _is_own_definition_site(term_element, parents):
             continue
         term = " ".join("".join(term_element.itertext()).split())
@@ -228,25 +307,26 @@ def extract_definitions(root, skipped: list | None = None) -> list[Definition]:
             continue
         if not is_real_definition(body, term):
             continue  # a mention (a name in an amending list, a repealed section), not a definition
-        base_id = term_element.get("id") or _slug(term)
-
-        citation_id = base_id
-        if citation_id in used:
-            if used[citation_id] == body:
-                continue  # exact repeat of the same definition — collapse
-            provision_id = _enclosing_id(term_element, parents) or "site"
-            candidate = f"{base_id}-{provision_id}"
-            suffix = 2
-            while candidate in used and used[candidate] != body:
-                candidate = f"{base_id}-{provision_id}-{suffix}"
-                suffix += 1
-            if candidate in used and used[candidate] == body:
-                continue  # exact repeat under the disambiguated id too
-            citation_id = candidate
-
-        used[citation_id] = body
-        definitions.append(
-            Definition(term=term, aliases=[], text=body, citation_id=citation_id)
-        )
+        body = _trailing_text_body(term_element, parents, commentaries) or body
+        add(term, body, term_element.get("id") or _slug(term), term_element, resolver.resolve(term_element))
 
     return definitions
+
+
+def _add_unmarked(text_element, parents, commentaries, resolver, add):
+    """Definitions in a <Text> whose quoted term carries no <Term> markup."""
+    if not _is_own_definition_site(text_element, parents):
+        return
+    marked = {" ".join("".join(t.itertext()).split()) for t in text_element.iter(f"{NS}Term")}
+    text, _ = text_of(text_element, commentaries)
+    for match in _UNMARKED_RE.finditer(text):
+        term = " ".join(match.group(1).split())
+        if term in marked or _LABEL_SINGLE_RE.fullmatch(term) or _LABEL_CAPS_RE.fullmatch(term):
+            continue
+        body = definition_body(text_element, parents, commentaries)
+        if body is None or not is_real_definition(body, term):
+            continue
+        # a sentence that merely quotes a word ("the word “is” means ...") is not a definition site
+        if not any(c.isalpha() for c in term):
+            continue
+        add(term, body, _slug(term), text_element, resolver.resolve(text_element, term=term, label=False))

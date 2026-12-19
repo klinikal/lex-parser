@@ -64,6 +64,14 @@ def test_every_kind_of_loss_is_named():
     lost_notes = dict(data, explanatory_notes="")
     assert any("träder i kraft" in p for p in check_se_document(ARTIFACT, _served(lost_notes)))
 
+    # Ids, not just text (issue #19): a colliding or None-built id passes every
+    # text check while making an id lookup ambiguous.
+    served = _served(data)
+    clashing = [dict(u, id="NoneS1") for u in served[:2]] + served[2:]
+    problems = check_se_document(ARTIFACT, clashing)
+    assert any("shared by 2 units" in p for p in problems)
+    assert any("missing source id" in p for p in problems)
+
 
 def test_a_document_serving_nothing_is_loud():
     problems = check_se_document(ARTIFACT, [])
@@ -79,3 +87,30 @@ def test_editorial_notes_are_an_explicit_named_exclusion():
     served = _served(data)
     assert not any("Har upphävts" in u["text"] for u in served)
     assert check_se_document(ARTIFACT, served) == []
+
+
+def _two_provisions_one_number(date=None):
+    twin = {"type": "paragraf", "id": None, "ordinal": "1", "children": [
+        {"type": "stycke", "id": None, "text": ["En annan bestämmelse."]}]}
+    if date:
+        twin["ikrafttrader"] = date
+    return {
+        "uri": "https://lagen.nu/2099:1",
+        "structure": [
+            {"type": "paragraf", "id": "P1", "ordinal": "1", "children": [
+                {"type": "stycke", "id": "P1S1", "text": ["Första bestämmelsen."]}]},
+            twin,
+        ],
+    }
+
+
+def test_the_same_label_served_twice_without_a_date_is_reported():
+    """#23: a fragment served as a provision of its own shares its number."""
+    artifact = _two_provisions_one_number()
+    problems = check_se_document(artifact, _served(to_json(artifact, "2099:1"), "2099:1"))
+    assert any("known duplicates allow" in p for p in problems)
+
+
+def test_a_dated_pending_twin_may_repeat_its_label():
+    artifact = _two_provisions_one_number(date="2099-01-01")
+    assert check_se_document(artifact, _served(to_json(artifact, "2099:1"), "2099:1")) == []

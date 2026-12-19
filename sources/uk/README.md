@@ -25,7 +25,8 @@ skill: "uk-legislation-parser-loop"
 
 - **Read `label`, never the class name.** What the schema calls an `Article` is a *regulation* in a statutory instrument and a *section* in an Act.
 - **Quoted amending text is excluded** from provisions and glossary: CLML wraps text amending another instrument in `<BlockAmendment>`, and those provisions belong to that other instrument.
-- **A term can have several definition sites.** UK instruments legitimately redefine a term per Part; every site is kept, never deduplicated by term text, and `define` surfaces them all.
+- **A term can have several definition sites.** UK instruments legitimately redefine a term per Part; every site is kept, never deduplicated by term text, and `define` surfaces them all. A definition limited by its own words ("for the purposes of paragraph (4)") tags only inside that provision.
+- **Check `status` before quoting a unit as current:** `repealed`, `prospective`, `repeal_pending`/`insertion_pending` (a substitution not yet in force: both texts are served). CLML gives no commencement date, so `in_force_from` is never set.
 - **Point in time:** `--date YYYY-MM-DD`, whole instrument, stored as `<slug>@<date>`.
 - **Tables are flattened** to `" | "`-separated text, not structured rows (reversible decision).
 - **Id collisions** exist (for example `uksi/2011/99`) and are documented in `common/invariants.py`.
@@ -88,6 +89,15 @@ request — `fetch.py` is stdlib `urllib` only.
 ## Mapping to the shared schema
 
 n/a as a separate section: the mapping is the shared one in `common/schema.py` plus UK `Amendment` provenance; see Files.
+
+### Status, scope and definition lists
+
+- **Status.** `Article`, `Paragraph`, `Point` and `Annex` carry `status` (UK subclasses in `schema.py`, empty when in force): `repealed` (CLML `Status="Repealed"`, or a provision that is only dot-fill with an omission note, such as MLR reg 22), `prospective`, and for a `RetainText` repeal pair `repeal_pending` (old text) and `insertion_pending` (replacement), e.g. MLR reg 54(1A). The gateway returns it as `status`. CLML gives no commencement date, so `in_force_from` is not set.
+- **Amendment type** follows the note's verb (inserted, substituted, omitted/revoked) rather than the wrapper element. Notes on a bare number (`Reg. 22 omitted`, `applied (with modifications)`) are kept as `repeal`/`modification` provenance.
+- **Definition scope.** A definition limited by its own words ("for the purposes of paragraph (4)", "in this regulation", "in Part 3") tags only inside that provision; `scope.py` holds the rules. Unmarked definitions (`a “type A trust” is ...`, no `<Term>`) are found, and `the FCA` gets the alias `FCA`.
+- **Quoted amending text** (`BlockAmendment`/`InlineAmendment`, e.g. MLR Schedule 7) is neither defined nor tagged.
+- **Definition lists** (`Class="Definition"`) become one Point per definition, ids `<id>-def<n>`, label `regulation 3(1), “term”`; invariant 6d checks their words equal the source's.
+- Official-text defect, not ours: MLR reg 39(4) "high-risk third country" points to reg 33(3), which no longer defines it.
 
 ## Verification gate
 

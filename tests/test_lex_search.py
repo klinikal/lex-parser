@@ -146,7 +146,9 @@ def test_a_corrupted_document_does_not_blank_out_the_rest_of_the_corpus(monkeypa
 
     monkeypatch.setattr(eu, "provisions", boom)
     result = verbs.search(["client", "clients"], limit=500)
-    assert result["status"] == "ok"
+    # Hits with a skipped document are `partial`, never a clean `ok`
+    # (gateway/verbs.py::_status): the answer may be missing that document.
+    assert result["status"] == "partial"
     hit_sources = {p["source"] for p in result["provisions"]}
     assert "eu" not in hit_sources
     assert hit_sources & {"uk", "fca"}

@@ -7,6 +7,7 @@ EUR-Lex, which needs a real browser to clear an AWS WAF challenge. If you
 find yourself reaching for playwright or requests here, re-read this.
 """
 
+import http.client
 import re
 import urllib.error
 import urllib.request
@@ -55,6 +56,8 @@ def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
         raise FetchFailed(f"{url} returned HTTP {error.code}: {error.reason}") from error
     except urllib.error.URLError as error:
         raise FetchFailed(f"{url} could not be reached: {error.reason}") from error
+    except (http.client.HTTPException, ConnectionError, TimeoutError) as error:
+        raise FetchFailed(f"{url} could not be read: {error!r}") from error
 
     # A 200 carrying an HTML error page must not be cached as legislation:
     # it would parse to an empty document and look like a parser bug later.

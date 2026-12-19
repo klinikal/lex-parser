@@ -179,8 +179,10 @@ def test_real_psr_glossary_is_complete():
     definitions = extract_definitions(root)
     assert len(definitions) == len({d.citation_id for d in definitions})
     # own-term count is 127; a handful collapse as genuine exact duplicates,
-    # never more than fall out of BlockAmendment exclusion.
-    assert 115 <= len(definitions) <= 127
+    # never more than fall out of BlockAmendment exclusion. Twelve further
+    # definitions carry no <Term> markup at all (amendment-inserted plain
+    # quoted text, '“relevant funds” means ...') and are found by their wording.
+    assert 115 <= len(definitions) <= 127 + 12
 
 
 def test_definition_body_falls_back_to_enclosing_provision_without_listitem():
