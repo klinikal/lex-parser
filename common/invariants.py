@@ -1422,8 +1422,11 @@ def _ca_check_tables(schedule, annex):
         return [f"{annex['label']}: {len(want)} tables in the source but {len(got)} served structured"]
     item_text = {}
 
+    item_label = {}
+
     def collect(point):
         item_text[point["id"]] = _ca_tokens(point.get("text"))
+        item_label[point["id"]] = point.get("label", "")
         for sub in point.get("sub_points", []):
             collect(sub)
 
@@ -1455,6 +1458,15 @@ def _ca_check_tables(schedule, annex):
             for rid, cells in zip(ids, rows):
                 if item_text.get(rid) != _ca_tokens(*[" ".join(c) for c in cells]):
                     problems.append(f"{annex['label']} table {n}: flattened row {rid} does not match its cells")
+        # a table with an "Item" column is cited by the printed item number, not by position
+        headed = table.get("header_rows") and re.fullmatch(r"(?i)\s*(items?|no\.?|item no\.?)\s*",
+                                                           table["header_rows"][-1][0] or "")
+        if headed:
+            for rid, cells in zip(table.get("row_ids", []), table.get("rows", [])):
+                item = (cells[0] if cells else "").strip()
+                if item and not item_label.get(rid, "").endswith(f"item {item}") and f"item {item} (" not in item_label.get(rid, ""):
+                    problems.append(f"{annex['label']} table {n}: row {rid} is labelled {item_label.get(rid)!r}, "
+                                    f"not by its printed item {item!r}")
     return problems
 
 
@@ -1466,6 +1478,50 @@ def _ca_expected_status(element, pit):
     if texts and is_repealed_text(texts[0]):
         return "repealed"
     return ""
+
+
+def label_duplicates(units):
+    """Served labels that more than one unit carries, minus the cases where sharing is the design.
+
+    `units`: dicts with `id`, `label`, `parent` (id or None), `numbered` (the unit has its own printed number)
+    and `has_text`. A label is a citation, so two units answering to one is a unit a reader cannot name. Allowed,
+    by category (each only where stated):
+
+    - ``own_words``: a container and its ONE unnumbered child, which is the container's own words ("section 5"
+      and its lead paragraph, a schedule and its single unnamed part, a quoted block and the block inside it).
+      A second unnumbered child of the same container is not allowed: it is a duplicate.
+    - ``split_container``: text-less containers that repeat one label because the source splits one provision's
+      children between two blocks (Bank Act, quoted amendments of section 316): every child carries its own label.
+
+    Returns [(label, [ids of the units that cannot be told apart])], in served order, empty if every label is
+    unique or allowed.
+    """
+    units = list(units)
+    by_label = {}
+    for unit in units:
+        by_label.setdefault(unit["label"], []).append(unit)
+    children = {}
+    for unit in units:
+        children.setdefault(unit["parent"], []).append(unit)
+    out = []
+    for label, group in by_label.items():
+        if len(group) < 2 or not label:
+            continue
+        ids = {u["id"] for u in group}
+        allowed, claimed = set(), set()
+        for unit in group:
+            parent = unit["parent"]
+            if parent in ids and not unit["numbered"] and parent not in claimed:
+                claimed.add(parent)  # the parent's own words: one per parent
+                allowed.add(unit["id"])
+        rest = [u for u in group if u["id"] not in allowed]
+        if len(rest) > 1 and all(not u["has_text"] and children.get(u["id"]) for u in rest):
+            child_labels = [c["label"] for u in rest for c in children[u["id"]]]
+            if len(child_labels) == len(set(child_labels)):
+                continue  # split_container
+        if len(rest) > 1:
+            out.append((label, [u["id"] for u in rest]))
+    return out
 
 
 def _ca_walk_ids(data):
@@ -1487,6 +1543,33 @@ def _ca_walk_ids(data):
         yield heading["id"]
 
 
+def _ca_label_units(data):
+    """Every served node of a Canadian document as a `label_duplicates` unit."""
+    def unit(node, parent):
+        return {"id": node["id"], "label": node.get("label", ""), "parent": parent,
+                "numbered": bool(node.get("number") or node.get("key")), "has_text": bool(node.get("text"))}
+
+    def below(node, parent):
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield unit(child, parent)
+            yield from below(child, child["id"])
+
+    for article in data["articles"]:
+        yield unit(article, None)
+        for paragraph in article["paragraphs"]:
+            yield unit(paragraph, article["id"])
+            yield from below(paragraph, paragraph["id"])
+    for annex in data["annexes"]:
+        yield unit(annex, None)
+        for part in annex["parts"]:
+            part_id = part.get("id") or annex["id"] + "-part-" + str(annex["parts"].index(part))
+            yield {"id": part_id, "label": part.get("label", ""), "parent": annex["id"], "numbered": False,
+                   "has_text": False}
+            for item in part["items"]:
+                yield unit(item, part_id)
+                yield from below(item, item["id"])
+
+
 def check_ca_document(root, data) -> list[str]:
     """Problems found comparing a parsed Canadian document with its source tree.
     Empty means "no dropped, invented or moved words per node, unique non-empty
@@ -1505,6 +1588,10 @@ def check_ca_document(root, data) -> list[str]:
         problems.append(f"{len(schedules)} schedules in the source but {len(data['annexes'])} annexes served")
     if len(headings) != len(data["headings"]):
         problems.append(f"{len(headings)} headings in the source but {len(data['headings'])} served")
+
+    for label, shared in label_duplicates(_ca_label_units(data))[:5]:
+        problems.append(f"served label {label!r} is carried by {len(shared)} units that cannot be told apart "
+                        f"({shared[:3]}): a label is a citation and must be unique within the document")
 
     ids = list(_ca_walk_ids(data))
     blank = [i for i in ids if not i]

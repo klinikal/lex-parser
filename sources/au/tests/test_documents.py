@@ -70,3 +70,35 @@ def test_glossary_gate_sees_a_dropped_exclusion_lead_in(corps_act):
     d = next(d for d in broken["definitions"] if d["citation_id"] == mis["citation_id"])
     d["text"] = d["text"].replace("but does not include the following:", "")
     assert any("managed-investment-scheme" in p for p in check_definitions(broken))
+
+
+# ---- labels are citations (issue #26) -------------------------------------------------------------------------
+
+REGS = "F2001B00274"
+
+
+def test_amending_items_are_cited_by_item_and_a_repeat_is_caught():
+    import copy
+
+    from sources.au.invariants import advisories, duplicate_label_report
+
+    meta_path = fetch.AU_SOURCE_DIR / f"{REGS}.meta.json"
+    if not meta_path.exists():
+        pytest.skip("Corporations Regulations not fetched")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    paths = docx_paths(meta)
+    if not all(p.exists() for p in paths):
+        pytest.skip("Corporations Regulations not fetched")
+    data = to_json(paths, meta)
+    part = next(p for a in data["annexes"] for p in a["parts"] if p["label"] == "Schedule 10BA Part 3")
+    labels = [i["label"] for i in part["items"]]
+    assert "Schedule 10BA, Part 3, item 3.12" in labels  # "3.12 After subsection 1021C(5)"
+    assert "Schedule 10BA, Part 3, item 3.12, instruction" in labels
+    assert any(x.startswith("Schedule 10BA, Part 3, item 3.12, inserted text") for x in labels)
+    assert "Schedule 10BA Part 3" not in labels
+    assert "amending_item" not in duplicate_label_report(data)
+    assert not any("amending_item" in a for a in advisories(data))
+    broken = copy.deepcopy(data)
+    items = next(p for a in broken["annexes"] for p in a["parts"] if p["label"] == "Schedule 10BA Part 3")["items"]
+    items[5]["label"] = items[1]["label"]  # two units of different items answering to one label
+    assert duplicate_label_report(broken)["amending_item"]
