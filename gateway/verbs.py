@@ -218,8 +218,14 @@ def _iter_all_provisions(source, skipped):
 
 
 # The search index for one `source` filter, kept between calls while nothing it was built from
-# has changed: (signature, units, connection). See _index().
+# has changed: (signature, index). See _index().
 _INDEX_CACHE = {}
+_DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
+_GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references")
+
+
+def _prefixed_sources():
+    return {name for name, adapter in registry.ADAPTERS.items() if getattr(adapter, "SEARCH_PREFIX", False)}
 _INDEX_CACHE_MAX = 2
 _INDEX_LOCK = threading.Lock()
 
@@ -271,11 +277,32 @@ def _build_index(source):
         "VALUES (?, ?, ?, ?, ?, ?)",
         [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"]) for u in units],
     )
-    return units, skipped, connection
+    # Only what a search reads afterwards is kept, never the units themselves: the index already
+    # holds their text once, and a kept index is held for the life of the process.
+    prefixed = _prefixed_sources()
+    defined, extra = {}, {}
+    for position, unit in enumerate(units):
+        if unit["source"] in prefixed:
+            found = _DEFINED_TERM.search(unit["label"])
+            if found:
+                excerpt = unit["text"][:120]
+                defined.setdefault(found.group(1).casefold(), []).append(
+                    (position, (unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
+                )
+        if unit["source"] == "guidance":
+            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: unit[key] for key in _GUIDANCE_KEYS}
+    index = {
+        "connection": connection,
+        "provisions": len(units),
+        "documents": len({(u["source"], u["document_id"]) for u in units}),
+        "defined": defined,
+        "extra": extra,
+    }
+    return index, skipped
 
 
 def _index(source):
-    """(units, skipped, connection) for a search over `source`. Call with _INDEX_LOCK held.
+    """(index, skipped) for a search over `source`. Call with _INDEX_LOCK held.
 
     Building it reads every cached document, so it is kept and reused, but only while the corpus
     signature is exactly what it was when the index was built: a regenerated, added or removed
@@ -286,27 +313,26 @@ def _index(source):
     signature = None if os.environ.get("LEX_SEARCH_NO_CACHE") else _corpus_signature()
     kept = _INDEX_CACHE.get(source)
     if signature is not None and kept is not None and kept[0] == signature:
-        return kept[1], [], kept[2]
+        return kept[1], []
     _INDEX_CACHE.pop(source, None)
-    units, skipped, connection = _build_index(source)
+    index, skipped = _build_index(source)
     if signature is not None and not skipped and _corpus_signature() == signature:
         if len(_INDEX_CACHE) >= _INDEX_CACHE_MAX:
             _INDEX_CACHE.clear()
-        _INDEX_CACHE[source] = (signature, units, connection)
-    return units, skipped, connection
+        _INDEX_CACHE[source] = (signature, index)
+    return index, skipped
 
 
-_DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 
 
-def _dutch_search(connection, queries, rows, units, limit):
+def _dutch_search(index, queries, rows, limit):
     """Search adapted for a source whose words are compounds (adapter attribute SEARCH_PREFIX, Dutch): units whose
     label is the definition of a term the query names come first, and words that begin with a one-word query
     (`crypto` -> `cryptoactiva`, `cryptoactivadienstverlener`) fill what the exact match left. Other sources are untouched."""
-    prefixed = {name for name, adapter in registry.ADAPTERS.items() if getattr(adapter, "SEARCH_PREFIX", False)}
+    prefixed = _prefixed_sources()
     if not prefixed:
         return rows
-    wanted = {q.strip().casefold() for q in queries}
+    connection = index["connection"]
     seen = set()
     out = []
 
@@ -316,11 +342,9 @@ def _dutch_search(connection, queries, rows, units, limit):
             seen.add(key)
             out.append(row)
 
-    for unit in units:
-        found = _DEFINED_TERM.search(unit["label"]) if unit["source"] in prefixed else None
-        if found and found.group(1).casefold() in wanted:
-            excerpt = unit["text"][:120]
-            add((unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
+    wanted = {q.strip().casefold() for q in queries}
+    for _position, row in sorted(entry for term in wanted for entry in index["defined"].get(term, ())):
+        add(row)  # in corpus order, whichever query named the term
     for row in rows:
         add(row)
     words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
@@ -360,7 +384,8 @@ def search(queries, source=None, limit=20):
 
 
 def _search_locked(queries, source, limit):
-    units, skipped, connection = _index(source)
+    index, skipped = _index(source)
+    connection = index["connection"]
 
     # FTS5's own quoting rule: a literal " inside a quoted phrase must be
     # doubled. Without this, a query containing one is malformed syntax
@@ -378,8 +403,7 @@ def _search_locked(queries, source, limit):
         # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
         return response("error", source=source, error=f"search could not run {queries!r}: {error}")
 
-    indexed = {(u["source"], u["document_id"], u["id"]): u for u in units}
-    rows = _dutch_search(connection, queries, rows, units, limit)
+    rows = _dutch_search(index, queries, rows, limit)
     hits = [
         {
             "source": row[0],
@@ -393,16 +417,12 @@ def _search_locked(queries, source, limit):
         for row in rows
     ]
     for hit in hits:
-        unit = indexed[(hit["source"], hit["document_id"], hit["id"])]
-        if hit["source"] == "guidance":
-            for key in ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references"):
-                hit[key] = unit[key]
-    documents_indexed = len({(u["source"], u["document_id"]) for u in units})
+        hit.update(index["extra"].get((hit["source"], hit["document_id"], hit["id"]), {}))
     return response(
         _status(bool(hits), skipped),
         source=source,
         provisions=hits,
-        result={"documents_indexed": documents_indexed, "provisions_indexed": len(units),
+        result={"documents_indexed": index["documents"], "provisions_indexed": index["provisions"],
                 "skipped": skipped},
         error=_incomplete_error("search", bool(hits), skipped),
     )
