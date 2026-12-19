@@ -188,9 +188,9 @@ Which documents opt in, and why, is written beside each document's layout in its
 
 The gate is the shared `check_guidance_document` (`common/invariants.py`; see `common/README.md`), run before anything is written, plus the poppler word-order comparison and the sections-against-the-PDF check. ESMA-specific settings the gate relies on (tagged tables, geometry, closing blocks) are declared per document and described under Mapping.
 
-## Documents ingested
+## Documents tested against
 
-Documents ingested (one module each under `documents/`, auto-discovered; this table is kept in step with the registry). Notes on why a document declares what it does are comments beside its `LAYOUT` and `SCHEME` in `scheme_<n>.py`:
+Documents tested against (one module each under `documents/`, auto-discovered; this table is kept in step with the registry). Notes on why a document declares what it does are comments beside its `LAYOUT` and `SCHEME` in `scheme_<n>.py`:
 
 | reference | title | status |
 |---|---|---|
@@ -272,3 +272,8 @@ n/a as a separate section: the loop is the same as for EBA: add a `documents/` m
 - `scheme_6099.py`: How ESMA75-223375936-6099 (public statement on non-MiCA-compliant ARTs and EMTs, 17 January 2025) prints its s
 - `scheme_6132.py`: How ESMA75-223375936-6132 (systems and security access protocols under MiCA) prints its structure.
 - `section_variants.py`: Titles an ESMA document's contents page words differently from its printed heading (independent title -> print
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

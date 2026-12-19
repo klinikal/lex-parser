@@ -249,7 +249,7 @@ n/a as a separate section: the API returns a flat per-chapter provision list tha
 
 n/a as a separate section: no parser output to verify; `validate` checks agent citations and quotes against the cache and API.
 
-## Documents ingested
+## Documents tested against
 
 n/a as a separate section: chapters are cached on demand under `output/fca/`; the scope is in `scope.py`.
 
@@ -309,3 +309,8 @@ validation, and when to reach for each.
 - `validate.py` — existence + quote-match check for agent-produced citations
 - `scripts/ingest.py`, `scripts/lookup.py`, `scripts/sync.py` — CLI entry points
 - `tests/` — unit, real-fixture and regression tests
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

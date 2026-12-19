@@ -113,7 +113,7 @@ comparison (the HTML tile check still sees it); that unquoted amending text that
 numbered text was recognised as quoted. Read it as "no invented words, no dropped or moved unit,
 numbering continuous", not "verified correct".
 
-## Documents ingested
+## Documents tested against
 
 Validated instruments (first wave, financial services and anti-money-laundering):
 
@@ -245,3 +245,8 @@ n/a as a separate section: the procedure is in the generic `legislation-parser-l
 Entry points: `scripts/ingest_ie_cli.py <ref>` (fetch, parse, gate, write `output/ie/<slug>.json`),
 `scripts/regen_ie_outputs.py` (unconditional rewrite of every cached instrument; two runs are
 byte-identical). Cached sources are `source_documents/ie/{act|si}-<Y>-<N>.{revised|enacted|made}.{xml|html|pdf}`.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

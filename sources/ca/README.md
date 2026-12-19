@@ -97,7 +97,7 @@ Compares each served section's word sequence with the same section of the offici
 
 **Status: not run against any real page.** From this environment laws-lois.justice.gc.ca answers scripted clients with a Cloudflare managed challenge (HTTP 403, "Security Check"), also after a 60-second retry. Solving that challenge with a headless browser (as `sources/eu/fetch.py` does for EUR-Lex's WAF) was not done: the site has not invited it. So `fetch_html` raises `HtmlBlocked`; a page saved from a normal browser can be cached with `verify_html.place_html(document_id, kind, file)`. `html_sections` reads the site's `id="s-<number>"` anchors from memory of the markup, not from a page, so the first real run must be reviewed: the report lists sections found on only one side, which is how a wrong anchor assumption shows. No section has been compared and no mismatch classified.
 
-## Documents ingested
+## Documents tested against
 
 Source commit `37bd482b1bbcff2da542853f6b14c7cf5b6f836f`; all pass `check_ca_document`.
 
@@ -139,3 +139,8 @@ n/a as a separate section: add the title to `scripts/regen_ca_outputs.py` and th
 - `export.py`, `ingest.py` — assemble and write `output/ca/<stem>.json`; `ingest` writes the JSON even when the invariant finds problems (status `incomplete`), like UK.
 - Entry points: `scripts/ingest_ca_cli.py <ref> [--force]`, `scripts/regen_ca_outputs.py` (re-parses the cached XML, unconditionally).
 - Gateway: `gateway/adapters/ca.py` (`get`, `search`, `define`, `validate`, `ingest`).
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

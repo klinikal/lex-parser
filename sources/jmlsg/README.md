@@ -73,7 +73,7 @@ The gate is the shared `check_guidance_document` (`common/invariants.py`), run b
 - Spacing: where a printed hyphen is spaced (" - ") it is declared in the scheme and the gate requires the body's list to equal it.
 - Prose lines that open like a paragraph number (wrapped cross-references) and cross-references inside a paragraph are declared in the scheme, each read against the PDF.
 
-## Documents ingested
+## Documents tested against
 
 Joint Money Laundering Steering Group guidance for the UK financial sector, PDF only. Parts I, II and III are ingested.
 
@@ -120,3 +120,8 @@ Add a document module, a scheme module (body pages, which are chapter pages and 
 - `scheme_part_2.py`: How JMLSG Guidance Part II (Sectoral guidance, June 2023, updated December 2025) prints its structure.
 - `scheme_part_3.py`: How JMLSG Guidance Part III (Specialist guidance, June 2020) prints its structure.
 - `section_variants.py`: Where the PDF's outline words a top-level section differently from its printed heading, or does not list it.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

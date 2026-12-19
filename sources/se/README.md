@@ -359,7 +359,7 @@ for schedules. It is a known limitation, not fixed.
 Do not read "1,272 checked" as "the Swedish corpus is verified": it covers six
 regulations out of 171 mirrored.
 
-## Documents ingested
+## Documents tested against
 
 The set is computed, not listed: all FFFS in the mirror, every statute they are made under (derived from `bemyndigande`), and a seed of verified framework acts, in `sources/se/scope.py`. n/a as a table because the list changes with the mirror; out-of-scope documents still ingest on demand.
 
@@ -422,3 +422,8 @@ n/a as a separate section: documents outside the scope ingest on demand through 
 - `verify_pdf.py` — the provision-level word-coverage check against a source PDF
 - `scripts/spotcheck.py` — batch driver: dump → fi.se PDF → check, one line per regulation
 - `tests/test_verify_pdf.py` — negative controls proving the check can still fail
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

@@ -32,7 +32,7 @@ skill: legislation-parser-loop  # a directory under .claude/skills/, or none
 ## Fetch and versions       (route, auth, point in time, how a version is keyed)
 ## Mapping to the shared schema   (class to local term, label forms, extra fields)
 ## Verification gate        (what it checks, what a clean run does not prove, blind spots)
-## Documents ingested       (a table, one row per document: the index counts its rows)
+## Documents tested against       (a table, one row per document: the index counts its rows)
 ## Known limits and not modelled
 ## Licence                  (terms, what may be committed)
 ## Tests                    (default / documents / slow / network tiers, fixtures, how to un-skip)

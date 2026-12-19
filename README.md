@@ -85,3 +85,5 @@ Tests use real fetched text; a test needing a document you have not fetched skip
 ## Disclaimer
 
 lex-parser is software, not legal advice. Its output is machine-derived from published texts and may be incomplete, out of date or wrong, and the checks described above do not guarantee otherwise. Always confirm anything that matters against the authentic text from its publisher, and take professional advice where you need it. The MIT licence covers the code only; the data keeps its publisher's terms and you are responsible for complying with them. None of the publishers endorse this project. The code is provided "as is", without warranty; see [LICENSE.md](LICENSE.md).
+
+Each source has been tested against the laws listed in its README, not against every law. Laws are drafted differently, and older ones (from the 1950s to the 1980s, say) or ones in an unusual format may parse strangely. Have your agent run the checks and tests on any law you rely on, and if you find a bug or oddity with a particular law, please open a GitHub issue so the code can be fixed.

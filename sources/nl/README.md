@@ -142,7 +142,7 @@ headings, bijlage, vervallen, nog niet in werking, graphics) and unique non-empt
 belongs to the lid the source puts it in rather than to a plausible neighbour with the same words in the same order,
 divisie numbers (only in labels), or BWB's own consolidation. Unknown elements raise `NotImplementedError` naming the tag and nearest `bwb-ng-variabel-deel`.
 
-## Documents ingested
+## Documents tested against
 
 ### Ingested (validated) instruments
 | Abbreviation | BWBR | Title |
@@ -188,3 +188,8 @@ n/a as a separate section: the procedure is in the generic `legislation-parser-l
 - `labels.py`: Dutch citation labels. Pure; shared by the walker and the reference resolver
 - `resolve.py`: Resolve a reference to a Dutch regulation (BWBR id), a date and a pinpoint.
 - `scope.py`: The Dutch financial-services instruments this source is validated against.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

@@ -104,7 +104,7 @@ n/a as a separate section: the shared schema is defined in `common/schema.py`; E
 
 n/a as a separate section: the verification method is described in the sections below.
 
-## Documents ingested
+## Documents tested against
 
 | Instrument | Reference | Notes |
 |---|---|---|
@@ -152,3 +152,8 @@ n/a as a separate section: the loop is the skill named above.
 - `export.py` — dumps full parsed output (recitals/articles/annexes/definitions) to JSON
 - `resolve.py`/`fetch.py`/`ingest.py` — on-demand ingest entry point (reference/URL/CELEX → CELEX → fetch via Playwright → parse)
 - `tests/` — real-text fixtures verified against the actual Official Journal PDF (not synthetic HTML) — `test_guards.py` is the one deliberate exception (small hand-built synthetic snippets for error-path and guard-rail behaviour). `test_generic_invariants.py` runs generic structural sanity checks against whatever's in `source_documents/` — collects zero tests and passes trivially until you fetch something.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

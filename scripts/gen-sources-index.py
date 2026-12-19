@@ -44,7 +44,7 @@ WORD_BUDGET = 2200
 
 HEADINGS = [
     "Read this first", "What the source is", "Fetch and versions",
-    "Mapping to the shared schema", "Verification gate", "Documents ingested",
+    "Mapping to the shared schema", "Verification gate", "Documents tested against",
     "Known limits and not modelled", "Licence", "Tests", "Adding a document", "Files",
 ]
 REQUIRED = [
@@ -284,7 +284,7 @@ def render(items, caps, jurisdictions, guidance_jurisdictions):
         src = fm["source"]
         name = f"{src}/{fm['issuer']}" if src == "guidance" else src
         jur = (guidance_jurisdictions if src == "guidance" else jurisdictions)[fm["jurisdiction_key"]]
-        docs = next((table_rows(lines_) for h, lines_ in it["sections"] if h == "Documents ingested"), None)
+        docs = next((table_rows(lines_) for h, lines_ in it["sections"] if h == "Documents tested against"), None)
         lines.append("| " + " | ".join(cell(x) for x in (
             f"[`{name}`](../sources/{it['folder']}/README.md)", jur, fm["title"], fm["language"], fm["authority"],
             fm["fetch"], ", ".join(caps[src]), "n/a" if docs is None else docs, ", ".join(tiers(it["folder"])),

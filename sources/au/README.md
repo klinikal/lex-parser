@@ -142,7 +142,7 @@ Its docstring lists what a clean run does not prove (punctuation and case are no
 No PDF cross-check is built: pypdf of the authorised PDF is available through `common/pdf_text.py` but it
 was not wired in.
 
-## Documents ingested
+## Documents tested against
 
 | Document | Register id | Notes |
 |---|---|---|
@@ -192,3 +192,8 @@ n/a as a separate section: the procedure is in the generic `legislation-parser-l
 - `opc.py`: Walker for Acts and instruments drafted by the Office of Parliamentary Counsel.
 - `resolve.py`: Resolve a Federal Register reference to a title and one version of it.
 - `volumes.py`: Multi-volume compilations read as ONE document.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

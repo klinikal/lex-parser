@@ -69,9 +69,9 @@ A heading that is followed at once by a deeper one holds no paragraph of its own
 
 n/a as a separate section: see the shared gate in the front matter and `common/README.md`.
 
-## Documents ingested
+## Documents tested against
 
-Documents ingested (one module each under `documents/<slug_with_underscores>.py`, auto-discovered; this table is kept in step with the registry). Notes on why a document declares what it does sit beside the declaration, in its `documents/` module or its `scheme_*.py`:
+Documents tested against (one module each under `documents/<slug_with_underscores>.py`, auto-discovered; this table is kept in step with the registry). Notes on why a document declares what it does sit beside the declaration, in its `documents/` module or its `scheme_*.py`:
 
 | reference | title | status |
 |---|---|---|
@@ -127,3 +127,8 @@ Default tier: one representative document per publisher (`REPRESENTATIVE` in `co
 - `fetch.py` — urllib download (timeouts and truncated bodies are `FetchFailed` too), **refuses a response that is not a PDF** (`%PDF` header and `%%EOF` trailer) rather than caching it.
 - `export.py` — PDF to JSON. Pure: no network and no clock, so a rebuild is byte-identical.
 - `ingest.py` — fetch, build, run `check_guidance_document`, write. Two different writes: the **source PDF** (and its `.meta.json`) is cached as soon as it passes the PDF check, before any parsing; the **JSON** is written only if the gate and the pinned paragraph count are clean. Any failure after the reference resolves, including an unexpected exception at any stage (the whole pipeline is inside one `try`), **removes the previous JSON**, so nothing stale is ever served; the cached PDF is kept. `read_meta` ignores a sidecar whose sha256 is not the PDF's. The CLI always prints JSON; `error` is a string.
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

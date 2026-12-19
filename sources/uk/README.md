@@ -93,7 +93,7 @@ n/a as a separate section: the mapping is the shared one in `common/schema.py` p
 
 n/a as a separate section: see the sections below.
 
-## Documents ingested
+## Documents tested against
 
 | Instrument | Reference |
 |---|---|
@@ -169,3 +169,8 @@ n/a as a separate section: the loop is the skill named above.
 - `definitions.py` — glossary extraction from `<Term>` elements, own-instrument-only, preserving every distinct definition *site* rather than deduplicating by term text (UK instruments legitimately redefine a term per-Part). **Drafting labels are not definitions:** CLML marks intra-clause labels such as `A person (“A”) must…`, `amounts (“X1” and “X2”)`, `referred to as “R”` with `<Term>` too. `is_placeholder_label` excludes them from the glossary (so neither `define` nor tagging sees them): a Term that is one capital letter plus optional digits/prime (A, B, X1, R2, P′), or 2-3 capitals written as a parenthesised quoted label (“CL”), and is not followed by `means`/`has the meaning`/`includes`. Real abbreviations (“VCT”, “PEP”, “ICTA”) are introduced with `means`, not in parentheses, and are kept. `extract_definitions(root, skipped)` records each excluded term; `check_uk_document` excludes labels from the expected-glossary set and fails if one leaks into the output
 - `export.py`, `resolve.py`/`fetch.py`/`ingest.py` — mirrors the EU shape; fetch needs no browser (plain `urllib`, see below)
 - `tests/` — covers `clml.py`/`amendments.py`/`definitions.py`/`fetch.py`/`resolve.py`/`export.py`, plus the UK-specific mechanical-invariants regression suite (`test_invariants.py`, exercising `common/invariants.py`'s `check_uk_document`)
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.

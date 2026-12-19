@@ -95,9 +95,9 @@ Each is off, or a no-op, unless a document declares it:
 - **Table cell order is approximate.** Rows are re-read top to bottom, but a cell that wraps over several lines interleaves with its neighbours. Every word is present; the pairing is not guaranteed. Read cell values with the PDF open.
 - The gate's in-text marker scan is on for every unit. A marker-shaped span that is not a marker is excused as an exact span with a written reason (`scan_ignore`); an inert line that is exactly the next marker is declared (`inert_marker_ok`); a wrapped cross-reference is declared prose (`prose_line_starts`). Each declaration carries its reason beside it in the scheme.
 
-## Documents ingested
+## Documents tested against
 
-Documents ingested (one module each under `documents/`, auto-discovered; this table is kept in step with the registry):
+Documents tested against (one module each under `documents/`, auto-discovered; this table is kept in step with the registry):
 
 | reference | title | status |
 |---|---|---|
@@ -176,3 +176,8 @@ Add a document module (with its notes as `documents/<slug>.md`, and any test dec
 - `scheme_ps26_6.py`: How PS26/6 (Senior Managers & Certification Regime Review, April 2026) prints its structure.
 - `scheme_ps26_9.py`: How PS26/9 (Crypto Regime: Admissions & Disclosures and Market Abuse Regime for Cryptoassets, June 2026) print
 - `section_variants.py`: Titles an FCA document's contents page words differently from its printed heading (independent title -> printe
+
+## Testing coverage
+
+> [!warning] Tested on a sample, not on every law
+> The documents above are the ones this source has been tested against; the repo ships no parsed output, so you parse your own. Every law is drafted a little differently, and older laws (from the 1950s to the 1980s, say) or ones in an unusual format may be structured in ways the parser has never met. Before relying on the output for a law not listed above, have your agent run the per-source checks and the test suite against it. If you find a bug or an oddity with a particular law, please open a GitHub issue naming the law and what looked wrong, so the code can be fixed.
