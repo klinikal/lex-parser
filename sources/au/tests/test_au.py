@@ -73,9 +73,20 @@ def test_synthetic_document_parses_and_passes_the_gate(synthetic):
     assert s2["points"][0]["term"] == "widget" and len(s2["points"][0]["sub_points"]) == 2
     assert s2["points"][0]["notes"][0]["type"] == "note"  # typed content on its definition, not glued onto the text
     assert data["definitions"][0]["term"] == "widget"
+    from sources.au.opc import Node, _to_points
+    entries = [Node(1, "", f"investment in {place} means:", term="investment",
+                    children=[Node(2, "a", "an interest")]) for place in ("a company", "a scheme")]
+    points = _to_points(entries, "section-9", "section 9", set())
+    assert [p.label for p in points] == ['section 9, definition of "investment" in a company',
+                                         'section 9, definition of "investment" in a scheme']
+    assert points[0].sub_points[0].label.endswith('in a company (a)')
+    repeated = _to_points([entries[0], entries[0]], "section-9", "section 9", set())
+    assert repeated[0].label.endswith("(occurrence 1)")
+    assert repeated[1].label.endswith("(occurrence 2)")
 
 
 def test_dropping_a_subsection_fails_the_gate(synthetic):
+    _gate_rejects_regulation_amendment_on_wrong_unit(synthetic)
     path, _meta, data = synthetic
     bad = copy.deepcopy(data)
     del bad["articles"][1]["paragraphs"][1]
@@ -97,7 +108,8 @@ def test_dropping_a_note_fails_the_gate(synthetic):
     assert any(p.startswith("notes:") for p in check_au_document(au_docx.read(path), bad))
 
 
-def test_reference_parsing_and_version_selection():
+def test_reference_parsing_and_version_selection(monkeypatch):
+    _regulation_endnote_keys_and_attachment(monkeypatch)
     assert parse_reference("C2006A00169").kind == "title_id"
     assert parse_reference("C2026C00520").kind == "register_id"
     assert parse_reference("https://www.legislation.gov.au/C2006A00169/2024-06-01/text").date == "2024-06-01"
@@ -124,6 +136,8 @@ def test_reference_parsing_and_version_selection():
 
 
 def test_adapter_serves_typed_units_and_warns(synthetic, tmp_path, monkeypatch):
+    _schedule_uses_its_own_provision_noun(tmp_path)
+    _schedule_table_rows_are_citable_and_gate_catches_loss(tmp_path)
     from gateway.adapters import au
 
     monkeypatch.setattr(au, "AU_OUTPUT_DIR", tmp_path)
@@ -290,3 +304,72 @@ def test_a_formula_drawing_is_served_by_its_alt_text_and_dropping_it_fails_the_g
     bad = copy.deepcopy(data)
     bad["document"]["exclusions"]["graphics_omitted"] = 0
     assert any(p.startswith("exclusions:") for p in check_au_document(au_docx.read(path), bad))
+
+
+def _regulation_endnote_keys_and_attachment(monkeypatch):
+    from types import SimpleNamespace
+    from sources.au import endnotes
+
+    assert endnotes.key_numbers('r 1.0.02') == ['1.0.02']
+    assert endnotes.key_numbers('r. 1.0.03') == ['1.0.03']
+    assert endnotes.key_numbers('reg 7.1.12A(2)(a)') == ['7.1.12A']
+    assert endnotes.key_numbers('r 7.1A.01') == ['7.1A.01']
+    assert endnotes.key_numbers('regs 1.0.02(1), 1.0.03B(2)') == ['1.0.02', '1.0.03B']
+    assert endnotes.key_numbers('rr 1.0.02–1.0.05') == []
+    assert endnotes.key_numbers('r 1.0.02 heading') == []
+    first = SimpleNamespace(number='1.0.02', amendments=[])
+    other = SimpleNamespace(number='1.0.03', amendments=[])
+    monkeypatch.setattr(endnotes, 'history_rows', lambda doc: [('r 1.0.02(1)', 'am No 8, 2010', [], False)])
+    stats = endnotes.attach(None, [first, other], names={})
+    assert stats['attached'] == 1 and len(first.amendments) == 1
+    assert not other.amendments
+
+
+def _gate_rejects_regulation_amendment_on_wrong_unit(synthetic):
+    path, _meta, data = synthetic
+    bad = copy.deepcopy(data)
+    bad['articles'][0]['amendments'] = [{'ref': 'No 8, 2010', 'note': 'reg 2(1): am No 8, 2010'}]
+    assert any("another provision's" in p for p in check_au_document(au_docx.read(path), bad))
+    bad['articles'][1]['label'] = bad['articles'][0]['label']
+    assert any(p.startswith("labels:") for p in check_au_document(au_docx.read(path), bad))
+
+
+def _schedule_uses_its_own_provision_noun(tmp_path):
+    body = [
+        ('ShortT', 'Test Act 2001'), ('TOC5', '1\tEffect\t1'),
+        ('ActHead5', '1  Effect'), ('subsection', 'This Act applies.'),
+        ('ActHead1', 'Schedule 2—Rules'), ('ActHead5', '1-1  Operation'),
+        ('subsection', '(1) This section applies.'), ('subsection', '(2) This section continues.'),
+        ('SOText', 'First outline.'), ('SOText', 'Second outline.'),
+        ('ActHead3', 'Division 1—First'), ('ActHead4', 'Subdivision A—First'),
+        ('FreeForm', 'First words'), ('ActHead3', 'Division 2—Second'),
+        ('ActHead4', 'Subdivision A—Second'), ('FreeForm', 'Second words'),
+        ('ENotesHeading1', 'Endnotes'),
+    ]
+    data = to_json(_write(tmp_path / 'schedule.docx', body), _meta())
+    part = next(p for a in data['annexes'] for p in a['parts'] if p.get('heading'))
+    assert part['label'] == 'Schedule 2 section 1-1'
+    assert [i['label'] for i in part['items'] if i['kind'] == 'simplified_outline'] == [
+        'Schedule 2 section 1-1, paragraph 3', 'Schedule 2 section 1-1, paragraph 4']
+    subdivisions = [p['label'] for a in data['annexes'] for p in a['parts'] if 'Subdivision A' in p['label']]
+    assert len(subdivisions) == 2 and len(set(subdivisions)) == 2
+
+
+def _schedule_table_rows_are_citable_and_gate_catches_loss(tmp_path):
+    body = [('ShortT', 'Test Act 2001'), ('TOC5', '1\tEffect\t1'),
+            ('ActHead5', '1  Effect'), ('subsection', 'This Act applies.'),
+            ('ActHead1', 'Schedule 3—Penalties'), (None, 'Note: See section 1.')]
+    table = '<w:tbl>' + ''.join('<w:tr>' + ''.join('<w:tc>' + _para(None, c) + '</w:tc>' for c in row)
+                                 + '</w:tr>' for row in [('Provision', 'Penalty'), ('1', 'Fine')]) + '</w:tbl>'
+    xml = f'<w:document {_NS}><w:body>' + ''.join(_para(s, t) for s, t in body) + table + _para('ENotesHeading1', 'Endnotes') + '</w:body></w:document>'
+    path = tmp_path / 'table.docx'
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('word/document.xml', xml)
+    data = to_json(path, _meta())
+    rows = [i for a in data['annexes'] for p in a['parts'] for i in p['items'] if i['kind'] == 'table_row']
+    assert [(r['label'], r['text']) for r in rows] == [('Schedule 3, table row 1', 'Provision | Penalty'),
+                                                        ('Schedule 3, table row 2', '1 | Fine')]
+    assert check_au_document(au_docx.read(path), data) == []
+    broken = copy.deepcopy(data)
+    broken['annexes'][0]['parts'][0]['items'].pop()
+    assert any(p.startswith('notes:') for p in check_au_document(au_docx.read(path), broken))

@@ -12,6 +12,7 @@ know before treating the text as current (see below).
 """
 
 import json
+from collections import Counter
 
 from common.paths import OUTPUT_DIR
 from gateway.schema import mark_descendants, provision
@@ -72,7 +73,8 @@ def warnings(document_id):
     data = document(document_id)
     if data is None:
         return []
-    doc, out = data["document"], []
+    doc = data["document"]
+    out = ["AU does not compute terms_used. Defined terms may appear even when the list is empty."]
     if doc.get("has_commenced_unincorporated_amendments"):
         out.append(
             "An amendment has commenced but is not yet in any compilation: compilation "
@@ -101,8 +103,15 @@ def _unit(document_id, node_id, label, text, url, kind, extra):
 
 
 def _notes(notes, owner_label, document_id, url, out, extra):
-    for note in notes or []:
-        label = f"{owner_label}, {note.get('label') or note['type']}"
+    notes = notes or []
+    names = [note.get("label") or note["type"] for note in notes]
+    counts = Counter(names)
+    occurrences = Counter()
+    for note, name in zip(notes, names):
+        label = f"{owner_label}, {name}"
+        if counts[name] > 1:
+            occurrences[name] += 1
+            label += f", occurrence {occurrences[name]}"
         out.append(_unit(document_id, note["id"], label, note["text"], url, note["type"], extra))
 
 
@@ -119,13 +128,15 @@ def _node(node, document_id, url, out, extra, closing):
     out.append(_unit(document_id, node["id"], label, text, url, kind, unit_extra))
     start = len(out)
     between = {}
-    for k, item in enumerate(node.get("interstitial") or [], 1):
+    interstitial = node.get("interstitial") or []
+    for k, item in enumerate(interstitial, 1):
         between.setdefault(item["after"], []).append((k, item["text"]))
     for child in children:
         _node(child, document_id, url, out, extra, closing)
         # words the node owns that were printed between two of its children ("if:"), where they were printed
         for k, text_between in between.pop(child["id"], []):
-            out.append(_unit(document_id, f"{node['id']}-cont-{k}", f"{label}, continuation", text_between, url, kind, extra))
+            citation = f"{label}, continuation" + (f" {k}" if len(interstitial) > 1 else "")
+            out.append(_unit(document_id, f"{node['id']}-cont-{k}", citation, text_between, url, kind, extra))
     if children and node.get("trailing_text"):
         out.append(_unit(document_id, node["id"] + "-closing", f"{label}, closing words", node["trailing_text"], url, kind, extra))
     _notes(node.get("notes"), label, document_id, url, out, extra)
@@ -170,14 +181,17 @@ def provisions_of(data, document_id):
             out.append(_unit(document_id, annex["id"], annex["label"], annex["title"], url, "title", extra))
             _notes(annex.get("notes"), annex["label"], document_id, url, out, extra)
             for row_no, row in enumerate(annex.get("data_table") or [], 1):
-                out.append(_unit(document_id, f"{annex['id']}-row-{row_no}", annex["label"], " | ".join(row), url, "table", extra))
+                label = f"{annex['label']}, table row {row_no}"
+                out.append(_unit(document_id, f"{annex['id']}-row-{row_no}", label, " | ".join(row), url, "table_row", extra))
             for part in annex["parts"]:
                 if part.get("heading") or part.get("title"):
                     # a schedule item's heading ("1  Definitions") or the Part/Form heading a part sits under
                     out.append(_unit(document_id, part["id"], part["label"], part.get("heading") or part["title"], url, "title", extra))
+                start = len(out)
                 for item in part["items"]:
                     _node(item, document_id, url, out, extra, None)
                 _notes(part.get("notes"), part["label"], document_id, url, out, extra)
+                mark_descendants(out, start, part)
     return out
 
 

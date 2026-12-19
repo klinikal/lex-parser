@@ -68,7 +68,8 @@ def _fetch_act_pdf_if_declared(ref: Ref, force: bool):
     (sources.ie.source_defects: pictures with text), which the gate checks the fill against."""
     from sources.ie import source_defects
 
-    if not source_defects.defects_of(f"act-{ref.year}-{ref.number}", "image_text_from_pdf"):
+    if not any(source_defects.defects_of(f"act-{ref.year}-{ref.number}", kind)
+               for kind in ("image_text_from_pdf", "stray_gt_removed")):
         return
     pdf = cache_path(ref, "enacted", "pdf")
     if force or not pdf.exists():

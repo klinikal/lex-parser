@@ -56,7 +56,7 @@ RULES = {
 # parse_notes.source_repairs (the gate compares them).
 DEFECTS: list[dict] = []
 # Kinds that are declared here but are not text repairs the S.I. walker records in source_repairs.
-_NOT_RECORDED = {"image_text_from_pdf", "kept_as_printed"}
+_NOT_RECORDED = {"image_text_from_pdf", "kept_as_printed", "pdf_difference", "stray_gt_removed"}
 
 
 def _d(doc, kind, where, was, now, source_says="", pdf_says="", **extra):
@@ -103,6 +103,41 @@ _d(
     href="en.act.2023.0005.0002.jpg", text="38 | No. 23 of 2010 | Central Bank Reform Act 2010 | Parts 2A, 3, 3A and 4",
     pdf_page=72,
 )
+
+# Enacted Act XML has a lost cross-reference tag represented by a stray ">".
+# Each context is recorded separately, including repeated contexts.
+_ACT_STRAY_GT_CONTEXTS = [
+    "to amend the >Criminal Justice (Money Laundering",
+    "means the >Criminal Justice (Money Laundering",
+    "means the >Criminal Justice (Money Laundering",
+    "Regulations 2019 ( >S.I. No. 578 of",
+    "meaning of the >Property Services (Regulation) Act",
+    "Regulations 2012 ( >S.I. No. 549 of",
+    "Regulations 2019 ( >S.I. No. 16 of",
+    "Regulations 2019 ( >S.I. No. 110 of",
+    "Regulations 2020) ( >S.I. No. 233 of",
+    "60 (amended by >section 15 of the",
+    "15 of the >Central Bank Reform Act",
+    "(da) (inserted by >section 214 of the",
+    "214 of the >Legal Services Regulation Act",
+    "Schedule to the >European Parliament Elections Act",
+    "means the >Central Bank Act 1942;",
+    "4 of the >Central Bank Reform Act",
+    "9 of the >Central Bank (Supervision and",
+    "provision of the >Partnership Act 1890 or",
+    "provision of the >Partnership Act 1890 or",
+    ", under >section 3 of the",
+    "3 of the >European Communities Act 1972,",
+    "means the >Taxes Consolidation Act 1997;",
+    "Regulations 2020 ( >S.I. No. 233 of",
+    "Regulations 2019 ( >S.I. No. 110 of",
+    "the meaning of >section 2 of the",
+    "2 of the >Charities Act 2009, means",
+    "33AK of the >Central Bank Act 1942",
+]
+for _context in _ACT_STRAY_GT_CONTEXTS:
+    _d("act-2021-3", "stray_gt_removed", _context, _context, _context.replace(">", ""))
+
 
 # --------------------------------------------------------------------------- text defects
 # Each is found by a mechanical rule (RULES) AND must have the PDF printing the corrected form: the
@@ -163,17 +198,91 @@ _d(
 )
 
 
+# PDF retains a placeholder where the HTML links to this instrument's final number.
+_d("si-2018-6", "pdf_difference", "Regulation 142(a)(iii), definition of Payment Services Regulations",
+   "S.I. No. 6 of 2018", "S.I. No. XX of 2018",
+   source_evidence="(Payment Services) Regulations 2018 ( S.I. No. 6 of 2018",
+   pdf_evidence="(Payment Services) Regulations 2018 (S.I. No. XX of 2018")
+
 # --------------------------------------------------------------------------- kept as printed
 # The legislation itself is wrong or odd and the PDF prints it the same way. We do NOT repair these:
 # the text is reproduced as printed so that it matches the official PDF. Listed so nobody "fixes" them.
-_d("si-2024-607", "kept_as_printed", "preliminary: date of making", "of May 2023", "of May 2023",
+_d("si-2024-607", "kept_as_printed", "Regulation 21(d), inserted subsection (21)", "of May 2023", "of May 2023",
    source_says="day of the month missing", pdf_says="the PDF prints the same gap")
-_d("si-2024-607", "kept_as_printed", "recital: Council Directive date", "Council of 20 June 2019", "Council of 20 June 2019",
-   source_says="as printed", pdf_says="as printed (the Directive is dated 20 June 2019)")
+_d("si-2024-607", "kept_as_printed", "Regulation 21(a), inserted paragraph (bg)", "Council of 20 June 2019", "Council of 20 June 2019",
+   source_says="as printed", pdf_says="as printed (the Regulation is dated 20 June 2019)")
 _d("si-2023-10", "kept_as_printed", "Regulation 106(a)", "Section 48(1))", "Section 48(1))",
    source_says="unbalanced closing bracket", pdf_says="printed the same way")
-_d("si-2023-10", "kept_as_printed", "Regulation 106(a)", "57(4) 57(5)", "57(4) 57(5)",
+_d("si-2023-10", "kept_as_printed", "Regulation 76(1)(a)", "57(4) 57(5)", "57(4) 57(5)",
    source_says="no separator between the two references", pdf_says="printed the same way")
 _d("act-2023-5", "kept_as_printed", "section 79(b): end of the quoted substitution", "<odq/>", "”",
    source_says="the XML closes the quote with an empty <odq/> element, which carries no character",
    pdf_says="a closing quotation mark; only the quote character differs, no word is affected")
+
+
+def check_documented_text(doc: str, source_text: str, pdf_text: str | None) -> list[str]:
+    """Check documented unchanged text and differences against both publisher renderings.
+
+    Whitespace may vary across typesetting, but punctuation and characters are significant.
+    """
+    import re
+    from bs4 import BeautifulSoup
+
+    entries = [d for d in defects_of(doc) if d["kind"] in {"kept_as_printed", "pdf_difference"}]
+    if not entries:
+        return []
+    if not pdf_text:
+        return [f"defects: no PDF text to verify documented text for {doc}"]
+    rendered = BeautifulSoup(source_text, "html.parser").get_text(" ") if doc.startswith("si-") else source_text
+
+    def contains(haystack, needle):
+        pattern = r"\s+".join(re.escape(part) for part in needle.split())
+        return bool(re.search(pattern, haystack, re.IGNORECASE))
+
+    problems = []
+    for d in entries:
+        if d["was"] == "<odq/>":
+            # The empty closing marker immediately follows the second table picture.
+            found_source = bool(re.search(r'en\.act\.2023\.0005\.0002\.jpg[^>]*>\s*</p>\s*<p[^>]*>\s*<odq\s*/>', source_text))
+            found_pdf = bool(re.search(r'Parts\s+2A,\s*3,\s*3A\s+and\s+4\s*[”"].', pdf_text))
+        else:
+            found_source = contains(rendered, d.get("source_evidence", d["was"]))
+            found_pdf = contains(pdf_text, d.get("pdf_evidence", d["now"]))
+        if not found_source or not found_pdf:
+            problems.append(f"defects: {d['where']} not found in {'source' if not found_source else 'PDF'} as declared")
+    return problems
+
+
+def check_act_stray_gt(root, doc: str, pdf_text: str | None) -> list[str]:
+    """Compare the XML artefacts with the registry and check their contexts in the PDF."""
+    import re
+    from collections import Counter
+    from sources.ie.sicheck import plain
+    from sources.ie.text import STRAY_GT_RE
+
+    found = []
+    for element in root.iter():
+        for text in (element.text, element.tail):
+            if not text:
+                continue
+            for match in STRAY_GT_RE.finditer(text):
+                before = " ".join(text[:match.start()].split()[-3:])
+                after = " ".join(text[match.end():].split()[:4])
+                found.append(before + " >" + after)
+    declared = defects_of(doc, "stray_gt_removed")
+    if Counter(found) != Counter(d["was"] for d in declared):
+        return ["defects: Act stray > repairs differ from the registry"]
+    if declared and not pdf_text:
+        return ["defects: no PDF to verify Act stray > repairs"]
+    body = plain(pdf_text or "")
+    def evidenced(d):
+        # Keep the punctuation adjacent to the removed marker significant. The broader
+        # alphanumeric context tolerates line wraps and extraction quirks elsewhere.
+        left, right = d["was"].split(">", 1)
+        preceding = left.split()[-1] if left.split() else ""
+        following = right.split()[0]
+        adjacent = re.escape(preceding) + r"\s*" + re.escape(following)
+        return plain(d["now"]) in body and bool(re.search(adjacent, pdf_text, re.I))
+
+    missing = [d["where"] for d in declared if not evidenced(d)]
+    return [f"defects: Act repaired context not found in PDF: {missing[:3]}"] if missing else []

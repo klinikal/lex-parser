@@ -66,6 +66,11 @@ def test_glossary_gate_sees_a_dropped_exclusion_lead_in(corps_act):
     assert check_definitions(corps_act) == []
     mis = next(d for d in corps_act["definitions"] if d["citation_id"] == "section-9-p1-def-managed-investment-scheme")
     assert "but does not include the following" in mis["text"]
+    section9 = next(a for a in corps_act['articles'] if a['number'] == '9')
+    investments = [p for par in section9['paragraphs'] for p in par['points'] if p.get('term') == 'investment']
+    assert len(investments) == 3 and len({p['label'] for p in investments}) == 3
+    outline = next(a for a in corps_act['articles'] if a['number'] == '5J')
+    assert len({p['label'] for p in outline['paragraphs']}) == len(outline['paragraphs'])
     broken = copy.deepcopy(corps_act)
     d = next(d for d in broken["definitions"] if d["citation_id"] == mis["citation_id"])
     d["text"] = d["text"].replace("but does not include the following:", "")
@@ -77,11 +82,8 @@ def test_glossary_gate_sees_a_dropped_exclusion_lead_in(corps_act):
 REGS = "F2001B00274"
 
 
-def test_amending_items_are_cited_by_item_and_a_repeat_is_caught():
-    import copy
-
-    from sources.au.invariants import advisories, duplicate_label_report
-
+@pytest.fixture(scope="module")
+def corporations_regulations():
     meta_path = fetch.AU_SOURCE_DIR / f"{REGS}.meta.json"
     if not meta_path.exists():
         pytest.skip("Corporations Regulations not fetched")
@@ -89,7 +91,15 @@ def test_amending_items_are_cited_by_item_and_a_repeat_is_caught():
     paths = docx_paths(meta)
     if not all(p.exists() for p in paths):
         pytest.skip("Corporations Regulations not fetched")
-    data = to_json(paths, meta)
+    return to_json(paths, meta)
+
+
+def test_amending_items_are_cited_by_item_and_a_repeat_is_caught(corporations_regulations):
+    import copy
+
+    from sources.au.invariants import advisories, duplicate_label_report
+
+    data = corporations_regulations
     part = next(p for a in data["annexes"] for p in a["parts"] if p["label"] == "Schedule 10BA Part 3")
     labels = [i["label"] for i in part["items"]]
     assert "Schedule 10BA, Part 3, item 3.12" in labels  # "3.12 After subsection 1021C(5)"
@@ -102,3 +112,25 @@ def test_amending_items_are_cited_by_item_and_a_repeat_is_caught():
     items = next(p for a in broken["annexes"] for p in a["parts"] if p["label"] == "Schedule 10BA Part 3")["items"]
     items[5]["label"] = items[1]["label"]  # two units of different items answering to one label
     assert duplicate_label_report(broken)["amending_item"]
+
+
+def test_corporations_regulations_amendments_attach_to_exact_regulation(corporations_regulations):
+    from sources.au.endnotes import key_numbers
+
+    amendments = [(a, m) for a in corporations_regulations["articles"] for m in a.get("amendments", [])
+                  if m.get("note", "").lower().startswith(("r ", "r. ", "reg ", "reg. "))]
+    assert amendments
+    assert all(a['number'] in key_numbers(m['note'].split(':', 1)[0]) for a, m in amendments)
+
+
+def test_corporations_act_schedule_2_uses_section(corps_act):
+    schedule = next(a for a in corps_act['annexes'] if a['label'] == 'Schedule 2')
+    parts = [p for p in schedule['parts'] if p.get('heading')]
+    assert parts
+    assert all(p['label'] == f"Schedule 2 section {p['number']}" for p in parts)
+    from sources.au.invariants import duplicate_label_report
+    labels = duplicate_label_report(corps_act)
+    assert not any(label.startswith('Schedule 2') for groups in labels.values() for label, _ in groups)
+    penalties = next(a for a in corps_act['annexes'] if a['label'] == 'Schedule 3')
+    rows = [i for p in penalties['parts'] for i in p['items'] if i['kind'] == 'table_row']
+    assert len(rows) > 800 and rows[0]['label'] == 'Schedule 3, table row 1'

@@ -23,15 +23,24 @@ from sources.nl import labels, scope
 
 HOSTS = {"wetten.overheid.nl", "repository.officiele-overheidspublicaties.nl"}
 _BWBR = re.compile(r"BWBR\d{7}", re.IGNORECASE)
-_BARE = re.compile(r"^(BWBR\d{7})(?:@(\S+))?$", re.IGNORECASE)
+_BARE = re.compile(r"^(BWBR\d{7})(?:@([^\s,]+))?(?:[\s,]+(?P<pin>\S.*))?$", re.IGNORECASE)
 _JCI = re.compile(r"^jci1\.\d:c:(BWBR\d{7})((?:&[^&\s]+)*)$", re.IGNORECASE)
-_ARTICLE = r"\d+[a-z]{0,3}(?:[:.]\d+[a-z]{0,3})*"
+# An article number as BWB prints it: digits, then letters and digits, with ":" or "." joining parts
+# ("3:17a", "2:3.0b", "3a:93", "5:25kbis", "3:288i1", "4:62o.a"). Derived from every number in the five documents,
+# not from a count of letters; the cached document decides whether the number exists.
+_ARTICLE = r"\d+[a-z0-9]*(?:[:.][a-z0-9]+)*\*?"  # a trailing * is BWB's own mark (BGfo 38n*)
 _ORD = "|".join(labels.ORDINAL_WORDS)
 _PINPOINT = re.compile(
     rf"^(?:art(?:ikel|\.)?\s*)?(?P<art>{_ARTICLE})"
     rf"(?:\s*,?\s*(?:(?P<lidw>{_ORD})\s+lid|lid\s+(?P<lidn>\d+[a-z]*)))?"
-    r"(?:\s*,?\s*onderdeel\s+(?P<od>[a-z0-9°]+))?"
+    r"(?:\s*,?\s*onderde(?:el|len)\s+(?P<od>[a-z0-9°]+))?"
     r"(?:\s*,?\s*onder\s+(?P<on>[a-z0-9°]+))?$",
+    re.IGNORECASE,
+)
+# What else a citation can start with: the labels the parser emits for headings, bijlagen, footnotes and the
+# unnumbered regions (`sources/nl/labels.py`, `bwb.py`). The text after it is looked up among the document's labels.
+_OTHER_HEAD = re.compile(
+    r"^(?:(?:titeldeel|hoofdstuk|afdeling|paragraaf|sub-paragraaf|deel|bijlage|noot|intitul[ée]|aanhef|slotformulering)\b|§(?=\s|\d|$))",
     re.IGNORECASE,
 )
 
@@ -55,19 +64,28 @@ def slug_for(bwbr, date=None):
 
 
 def pinpoint_label(text):
-    """The label (as sources/nl/bwb.py builds it) for 'artikel 3:17a, tweede lid, onderdeel b'."""
-    match = _PINPOINT.match(" ".join(text.strip().rstrip(".").split()))
-    if not match:
-        raise UnresolvableReference(f"cannot read {text!r} as artikel/lid/onderdeel")
-    label = labels.article_label(match.group("art"))
-    lid = match.group("lidn") or (str(labels.ORDINAL_WORDS[match.group("lidw").lower()]) if match.group("lidw") else None)
-    if lid:
-        label = labels.lid_label(label, lid)
-    if match.group("od"):
-        label = labels.point_label(label, match.group("od"), 0, 0)
-    if match.group("on"):
-        label = labels.point_label(label, match.group("on"), 1, 0)
-    return label
+    """The label (as sources/nl/bwb.py builds it) for 'artikel 3:17a, tweede lid, onderdeel b'. A citation of any
+    other shape that starts like a label ('artikel 4:8, zevende lid (herhaald nummer, 2e)', 'Hoofdstuk 3.2',
+    'bijlage 2, Deel ...') is returned as typed, whitespace-normalised: the adapter resolves it against the labels of the
+    cached document (`labels.fold`). Anything that starts like neither is not a Dutch citation."""
+    clean = " ".join(text.strip().rstrip(".").split())
+    match = _PINPOINT.match(clean)
+    if match:
+        label = labels.article_label(match.group("art"))
+        lid = match.group("lidn") or (str(labels.ORDINAL_WORDS[match.group("lidw").lower()]) if match.group("lidw") else None)
+        if lid:
+            label = labels.lid_label(label, lid)
+        if match.group("od"):
+            label = labels.point_label(label, match.group("od"), 0, 0)
+        if match.group("on"):
+            label = labels.point_label(label, match.group("on"), 1, 0)
+        return label
+    head = re.match(rf"^(?:art(?:ikel|\.)?\s*)?{_ARTICLE}(?=$|[\s,])", clean, re.IGNORECASE)
+    if head:
+        return clean if clean.lower().startswith("art") else f"artikel {clean}"
+    if _OTHER_HEAD.match(clean):
+        return clean
+    raise UnresolvableReference(f"cannot read {text!r} as a citation of a Dutch provision")
 
 
 def resolve(reference, date=None):
@@ -81,6 +99,8 @@ def resolve(reference, date=None):
     jci = _JCI.match(ref)
     if bare:
         bwbr, ref_date = bare.group(1), bare.group(2)
+        if bare.group("pin"):  # "BWBR0020537 artikel 1" : an instrument with no abbreviation, cited by id
+            pin = pinpoint_label(bare.group("pin"))
     elif jci:
         bwbr = jci.group(1)
         params = parse_qs(jci.group(2).lstrip("&"))

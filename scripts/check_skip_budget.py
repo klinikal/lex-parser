@@ -130,9 +130,8 @@ def _run_suite() -> str:
         [
             sys.executable, "-m", "pytest", "tests/", "sources/", "common/", "-q",
             "--ignore=tests/test_skip_budget.py",
-            # The nested run was the single longest test (~half the serial
-            # suite). xdist spreads it over the cores; counts are unchanged.
-            "-n", "auto",
+            # Match CI's scheduling so expensive module-scoped fixtures are built once.
+            "-n", "auto", "--dist", "loadfile",
         ],
         cwd=ROOT,
         capture_output=True,

@@ -304,10 +304,18 @@ def definition_label(text: str) -> str | None:
     from sources.ie.definitions import _LEAD_RE, _MEANS_RE, _TERM_RE
 
     lead = _LEAD_RE.match(text)
-    if not lead or not _MEANS_RE.match(text[lead.end():]):
+    if not lead:
         return None
     terms = [t.strip() for t in _TERM_RE.findall(lead.group(0))]
-    return "definition of " + " and ".join(f"\u201c{t}\u201d" for t in terms) if terms else None
+    quoted = " and ".join(f"\u201c{term}\u201d" for term in terms)
+    rest = text[lead.end():].strip()
+    if len(terms) == 1 and rest in {";", "."}:
+        return f"expression {quoted}"
+    if not terms or not (_MEANS_RE.match(rest) or rest in {"\u2014", "\u2013", ":"}):
+        return None
+    label = f"definition of {quoted}"
+    scope = re.match(r"in relation to ([^,]+),", rest, re.IGNORECASE)
+    return f"{label} (in relation to {scope[1]})" if scope else label
 
 
 class Builder:
@@ -369,7 +377,8 @@ class Builder:
             if term:
                 label, sep = f"{parent.label}, {term}", ", "
             elif label is None:
-                label = parent.label
+                ordinal = self._counter[f"{parent.node_id}|u"]
+                label, sep = f"{parent.label}, text block {ordinal}", ", "
         point = Point(id=node_id, key=key, text=text, label=label, amendments=list(amendments))
         self._children(parent.node).append(point)
         self._tail = (point, "text")
@@ -705,6 +714,7 @@ def nest_schedule_items(points: list, id_prefix: str, label: str, counter: list)
                 and last.text.rstrip().endswith(":"):
             quotes += 1
             point.id = f"{last.id}-q{quotes}"
+            point.label = f"{last.label}, quoted text {quotes}"
             last.sub_points.append(point)
             newest = point
             continue
@@ -712,7 +722,7 @@ def nest_schedule_items(points: list, id_prefix: str, label: str, counter: list)
             counter[0] += 1
             point.id = f"{id_prefix}-i{counter[0]}"
             if point.label == label:  # a row that was labelled by the caller keeps its label
-                point.label = f"{label}, paragraph {point.key}" if point.key else label
+                point.label = f"{label}, paragraph {point.key}" if point.key else f"{label}, text block {counter[0]}"
                 if (
                     not point.key and " | " not in point.text and len(point.text) <= 100
                     and not point.text.rstrip().endswith((".", ";", ":", ",", "\u2014"))
@@ -729,7 +739,8 @@ def nest_schedule_items(points: list, id_prefix: str, label: str, counter: list)
             implicit = "(1)" if (parent.key and kind != "num" and parent.text.startswith("(1)")
                                  and not any(c.key == "1" for c in parent.sub_points)
                                  and SCHEDULE_MARKER_RE.match(parent.text)) else ""
-            point.label = f"{parent.label}{implicit}({point.key})" if parent.key else f"{label}, paragraph ({point.key})"
+            point.label = (f"{parent.label}{implicit}({point.key})" if parent.key
+                           else f"{parent.label}, paragraph ({point.key})")
             parent.sub_points.append(point)
             newest = point
             stack.append((kind, point.key, point))
