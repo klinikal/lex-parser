@@ -26,6 +26,7 @@ import json
 import time
 import urllib.error
 import urllib.parse
+import http.client
 import urllib.request
 from pathlib import Path
 
@@ -101,7 +102,7 @@ def _request(url: str, retries: int = 3, backoff: float = 1.0) -> tuple[bytes, d
                     _sleep(backoff * (2**attempt))
                 continue
             raise AuApiError(f"{url} returned HTTP {error.code}: {error.reason}") from error
-        except (urllib.error.URLError, TimeoutError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as error:
             reason = getattr(error, "reason", error)
             last = AuServerError(f"{url} could not be reached: {reason}")
             if attempt < retries:

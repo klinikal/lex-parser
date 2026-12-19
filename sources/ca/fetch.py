@@ -13,6 +13,7 @@ import re
 import subprocess
 import urllib.error
 import urllib.parse
+import http.client
 import urllib.request
 from pathlib import Path
 
@@ -53,7 +54,7 @@ def head_commit():
     try:
         payload = json.loads(_download(f"https://api.github.com/repos/{REPO}/commits/HEAD"))
         sha = payload["sha"]
-    except (urllib.error.URLError, KeyError, ValueError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, KeyError, ValueError) as error:
         raise FetchFailed(f"could not resolve the {REPO} head commit: {error}") from error
     if not _SHA_RE.match(sha):
         raise FetchFailed(f"unexpected commit id {sha!r}")
@@ -90,6 +91,9 @@ def fetch(reference, force=False):
         raise FetchFailed(f"{url} returned HTTP {error.code}: {error.reason}") from error
     except urllib.error.URLError as error:
         raise FetchFailed(f"{url} could not be reached: {error.reason}") from error
+    except (http.client.HTTPException, ConnectionError, TimeoutError) as error:
+        # a connection dropped mid-body (IncompleteRead) or a read timeout: not a URLError
+        raise FetchFailed(f"{url} could not be read: {error!r}") from error
 
     head = payload[:2000].decode("utf-8-sig", "replace")
     if "<Statute" not in head and "<Regulation" not in head:

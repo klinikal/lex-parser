@@ -283,3 +283,22 @@ def test_a_formula_drawing_is_served_by_its_alt_text_and_dropping_it_fails_the_g
     bad = copy.deepcopy(data)
     bad["document"]["exclusions"]["graphics_omitted"] = 0
     assert any(p.startswith("exclusions:") for p in check_au_document(au_docx.read(path), bad))
+
+
+def test_request_retries_incomplete_read_then_reports_typed_error(monkeypatch):
+    """A body cut off mid-stream (#24) is a transient failure, not a raw traceback."""
+    import http.client
+
+    from sources.au import fetch as au_fetch
+
+    calls = []
+
+    def truncated(request, timeout=None):
+        calls.append(request)
+        raise http.client.IncompleteRead(b"x" * 10)
+
+    monkeypatch.setattr(au_fetch.urllib.request, "urlopen", truncated)
+    monkeypatch.setattr(au_fetch, "_sleep", lambda seconds: None)
+    with pytest.raises(au_fetch.AuServerError):
+        au_fetch._request("https://example.invalid/x", retries=2)
+    assert len(calls) == 3
