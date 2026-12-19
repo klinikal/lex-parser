@@ -7,6 +7,7 @@ choose the version.
 Accepted references:
 
 * a title id, "C2006A00169" (Act), "F2025L01026" (instrument), "C1959A00006";
+* a title id with a date, "C2006A00169@2024-06-01" (the slug of a dated version);
 * a compilation register id, "C2026C00520", which PINS that compilation;
 * a legislation.gov.au URL (".../C2006A00169/latest/text",
   ".../C2006A00169/2024-06-01/text", ".../Details/C2026C00520");
@@ -83,6 +84,12 @@ def parse_reference(reference: str, date: str | None = None) -> Reference:
     if not reference or not reference.strip():
         raise UnresolvableReference("empty reference")
     ref = reference.strip()
+    # "<titleId>@<date>" is the slug a dated version is stored and served under
+    slug = re.match(r"^([A-Z]\d{4}[A-Z]\d{5})@(\S+)$", ref)
+    if slug:
+        if date and date != slug.group(2):
+            raise UnresolvableReference(f"{reference!r} names {slug.group(2)} but date={date!r} was also given")
+        ref, date = slug.group(1), slug.group(2)
     url_date = None
     if "/" in ref or ref.lower().startswith(("http:", "https:")) or "legislation.gov" in ref:
         candidate = ref if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", ref) else f"https://{ref.lstrip('/')}"

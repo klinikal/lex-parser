@@ -113,6 +113,13 @@ def test_reference_parsing_and_version_selection(monkeypatch):
     assert parse_reference("C2006A00169").kind == "title_id"
     assert parse_reference("C2026C00520").kind == "register_id"
     assert parse_reference("https://www.legislation.gov.au/C2006A00169/2024-06-01/text").date == "2024-06-01"
+    dated = parse_reference("C2006A00169@2024-06-01")  # the slug a dated version is served under (#44)
+    assert (dated.kind, dated.value, dated.date) == ("title_id", "C2006A00169", "2024-06-01")
+    for bad_slug in ("C2006A00169@yesterday", "C2026C00520@2024-06-01"):
+        with pytest.raises(UnresolvableReference):
+            parse_reference(bad_slug)
+    with pytest.raises(UnresolvableReference):
+        parse_reference("C2006A00169@2024-06-01", date="2023-01-01")
     for bad in ("uksi/2017/752", "https://www.legislation.gov.uk/ukpga/2000/8", "C2006A00169/asmade", ""):
         with pytest.raises(UnresolvableReference):
             parse_reference(bad)
