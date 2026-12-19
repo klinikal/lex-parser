@@ -95,14 +95,18 @@ def fetch_html_browser(documents, force=False):
     """Fetch the full-text pages in a visible Chrome (common/headed_fetch.py), one at a time, cached.
     `documents` is [(document_id, kind)]. Returns {document_id: path}; a page a person must click through
     on first load is waited for."""
-    from common.headed_fetch import HeadedBrowser
+    from common.headed_fetch import HeadedBrowser, StillBlocked
 
     todo = [(d, k) for d, k in documents if force or not (html_path(d).exists() and meta_path(d).exists())]
     if todo:
         with HeadedBrowser("laws-lois") as browser:
             for document_id, kind in todo:
                 url = full_text_url(document_id, kind)
-                html = browser.get(url, lambda h: _looks_like_document(h.encode("utf-8")))
+                try:
+                    html = browser.get(url, lambda h: _looks_like_document(h.encode("utf-8")))
+                except StillBlocked as error:  # nobody clicked the check: report it, carry on with the next page
+                    print(f"BLOCKED  {document_id}: {error}")
+                    continue
                 _record(document_id, url, html.encode("utf-8"), "fetched in a visible Chrome")
     return {d: html_path(d) for d, _k in documents}
 
