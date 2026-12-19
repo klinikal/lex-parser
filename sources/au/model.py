@@ -24,7 +24,7 @@ subsection text and are not dropped:
 
 from dataclasses import dataclass, field
 
-from common.schema import Annex, AnnexPart, Article, Paragraph, Point
+from common.schema import Amendment, Annex, AnnexPart, Article, Definition, Paragraph, Point
 
 
 @dataclass
@@ -35,6 +35,27 @@ class Note:
     text: str
     after: str = ""  # id of the innermost unit this note followed in the source
     rows: list | None = None  # tables only: rows -> cells -> text
+
+
+@dataclass
+class AuAmendment(Amendment):
+    """An amendment-history entry that has NOT commenced: the compilation text does not reflect it.
+
+    Entries that have commenced stay plain `Amendment`s (no `commenced` key), so absence means "in the text".
+    """
+
+    commenced: bool = False
+
+
+@dataclass
+class AuDefinition(Definition):
+    """A glossary entry that says where it applies and whether it only points at the real definition."""
+
+    scope: str = ""  # "this Act", "section 556", "Part 5C.1": where the definition applies
+    scope_id: str = ""  # id of the lead-in unit ("In this Part:") it sits under
+    kind: str = "definition"  # "definition" | "signpost" ("has the meaning given by section 766C")
+    points_to: list = field(default_factory=list)  # signpost: ids of the sections it names (in this document)
+    defined_at: list = field(default_factory=list)  # signpost: citation_ids of the same term defined in those sections
 
 
 @dataclass
@@ -81,4 +102,4 @@ class AuAnnex(Annex):
     ancestry: list = field(default_factory=list)
 
 
-__all__ = ["Note", "AuPoint", "AuParagraph", "AuArticle", "AuAnnexPart", "AuAnnex", "AnnexPart"]
+__all__ = ["AuDefinition", "AuAmendment", "Amendment", "Note", "AuPoint", "AuParagraph", "AuArticle", "AuAnnexPart", "AuAnnex", "AnnexPart"]

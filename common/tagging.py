@@ -117,6 +117,10 @@ def _tag_point(point, stem_index):
         for tu in _find_usages(point.trailing_text, stem_index, point.id):
             if tu not in terms_used:
                 terms_used.append(tu)
+    for between in getattr(point, "interstitial", None) or []:  # text printed between two sub-points (Canada)
+        for tu in _find_usages(between["text"], stem_index, point.id):
+            if tu not in terms_used:
+                terms_used.append(tu)
     sub_points = [_tag_point(sp, stem_index) for sp in point.sub_points]
     return replace(point, terms_used=terms_used, sub_points=sub_points)
 
@@ -125,6 +129,10 @@ def _tag_paragraph(paragraph, stem_index):
     terms_used = _find_usages(paragraph.text, stem_index, paragraph.id)
     if paragraph.trailing_text:
         for tu in _find_usages(paragraph.trailing_text, stem_index, paragraph.id):
+            if tu not in terms_used:
+                terms_used.append(tu)
+    for between in getattr(paragraph, "interstitial", None) or []:  # text printed between two sub-points (Canada)
+        for tu in _find_usages(between["text"], stem_index, paragraph.id):
             if tu not in terms_used:
                 terms_used.append(tu)
     points = [_tag_point(pt, stem_index) for pt in paragraph.points]

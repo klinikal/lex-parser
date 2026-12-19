@@ -46,17 +46,42 @@ class Para:
     in_table: bool = False
     # one entry per w:drawing / w:object / w:pict in the paragraph, in order: its alt text ("" if it has none)
     drawings: list = field(default_factory=list)
+    # the text of the underlined runs, in order. An endnote's underlined entry is an amendment that has not
+    # yet commenced ("its effect is not shown in the text"); nothing else reads it.
+    underlined: list = field(default_factory=list)
+
+    @property
+    def emphasis_spans(self) -> list[str]:
+        """The emphasised (bold or italic) spans in order. A space printed between two emphasised runs
+        ("notified" " " "foreign passport fund") does not end the span: the source splits one term there."""
+        spans, cur, gap = [], None, ""
+        for text, emphasised in self.runs:
+            if emphasised:
+                cur = (cur + gap + text) if cur is not None else text
+                gap = ""
+            elif cur is not None and not text.strip():
+                gap += text
+            else:
+                if cur is not None:
+                    spans.append(cur)
+                cur, gap = None, ""
+        if cur is not None:
+            spans.append(cur)
+        return spans
 
     @property
     def lead_emphasis(self) -> str:
-        """Text of the leading emphasised (bold or italic) runs: a defined term."""
-        out = []
+        """Text of the leading emphasised (bold or italic) run(s): a defined term ("" if the paragraph
+        starts with plain text)."""
+        spans = self.emphasis_spans
+        if not spans:
+            return ""
+        before = ""
         for text, emphasised in self.runs:
             if emphasised:
-                out.append(text)
-            elif out or text.strip():
                 break
-        return "".join(out)
+            before += text
+        return spans[0] if not before.strip() else ""
 
 
 @dataclass
@@ -307,7 +332,7 @@ def _alt_text(item):
     return ""
 
 
-def _paragraph_parts(p, drawings=None):
+def _paragraph_parts(p, drawings=None, underlined=None):
     """(text, runs) of one w:p in document order; runs are (text, emphasised)."""
     pairs = []
 
@@ -340,6 +365,9 @@ def _paragraph_parts(p, drawings=None):
                             drawings.append(_alt_text(item))
                 if chunk:
                     pairs.append(("".join(chunk), emph))
+                    u = rpr.find(W + "u") if rpr is not None else None
+                    if underlined is not None and u is not None and u.get(W + "val") not in ("none", "0", "false"):
+                        underlined.append("".join(chunk))
             elif tag in (W + "hyperlink", W + "ins", W + "smartTag", W + "fldSimple", W + "sdt", W + "sdtContent"):
                 collect(child)
 
@@ -369,7 +397,8 @@ def read(path) -> Docx:
         ppr = p.find(W + "pPr")
         style = _val(ppr.find(W + "pStyle")) if ppr is not None else None
         drawings = []
-        text, runs = _paragraph_parts(p, drawings)
+        underlined = []
+        text, runs = _paragraph_parts(p, drawings, underlined)
         numbered = numbering_engine.number_for(style, ppr)
         number, ilvl = numbered if numbered else (None, None)
         outline = None
@@ -377,7 +406,7 @@ def read(path) -> Docx:
             outline = int(_val(ppr.find(W + "outlineLvl")))
         elif number is None:
             outline = numbering_engine.outline_for_style(style)
-        para = Para(counter[0], style, text, number, ilvl, outline, runs, in_table, drawings)
+        para = Para(counter[0], style, text, number, ilvl, outline, runs, in_table, drawings, underlined)
         counter[0] += 1
         return para
 

@@ -49,6 +49,8 @@ What a clean run does NOT prove
 import re
 from collections import Counter
 
+from common.invariants import label_duplicates
+from sources.au import endnotes
 from sources.au.docx import Docx, Para, Table, body_formulas, norm, total_drawings
 
 _NOTE_STYLES = {
@@ -56,7 +58,9 @@ _NOTE_STYLES = {
     "noteToPara", "NoteToSubpara", "Note", "TLPnoteright", "TLPNotebullet", "SOTextNote",
     "Tabletext", "Tablea", "Tablei", "TableHeading", "TableHeadi", "Tablei2",
 }
+_IN_THIS = re.compile(r"^\s*In this [A-Za-z]+(?: [A-Za-z0-9.]+)?\s*:\s*$")
 _DIVIDERS = ("The Schedules", "The Schedule")
+_LIST_STYLES = {"paragraph", "paragraphsub", "paragraphsubsub", "paragraphsubsubsub", "paragraphsub-sub", "Paragraphsub-sub-sub"}
 _WORD = re.compile(r"[^\W_]+")
 _NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
@@ -143,6 +147,7 @@ def source_groups_opc(doc: Docx):
     first, end = _regions(doc)
     groups: list[_Group] = []
     cur = None
+    after_penalty = False
     toc, heads = [], []
     for block in doc.blocks[:first]:
         for p in _paras(block):
@@ -181,8 +186,14 @@ def source_groups_opc(doc: Docx):
                     heads.append((m.group(1), m.group(2).strip()))
         elif style in _NOTE_STYLES:
             cur.notes.update(tokens(text))
+            after_penalty = style == "Penalty"
+            continue
+        elif after_penalty and style in _LIST_STYLES:
+            cur.notes.update(tokens(text))  # the amounts listed under "Penalty:" belong to the penalty note
+            continue
         else:
             cur.seq.extend(tokens(text))
+        after_penalty = False
     return groups, toc, heads, preliminary
 
 
@@ -401,6 +412,65 @@ def _strings(node, path="document"):
             yield from _strings(v, f"{path}[{i}]")
 
 
+def _label_units(data: dict):
+    """Every served unit of an AU document as a `common.invariants.label_duplicates` unit (plus where, kind)."""
+    def unit(node, parent, where):
+        return {"id": node["id"], "label": node.get("label", ""), "parent": parent, "where": where,
+                "numbered": bool(node.get("key") or node.get("number")) or bool(node.get("term")),
+                "has_text": bool(node.get("text")), "kind": node.get("kind", ""), "term": bool(node.get("term"))}
+
+    def below(node, where):
+        for child in node.get("points", []) + node.get("sub_points", []):
+            yield unit(child, node["id"], where)
+            yield from below(child, where)
+
+    for article in data["articles"]:
+        yield unit(article, None, "article")
+        for paragraph in article["paragraphs"]:
+            yield unit(paragraph, article["id"], "article")
+            yield from below(paragraph, "article")
+    for annex in data["annexes"]:
+        yield unit(annex, None, "annex")
+        for part in annex["parts"]:
+            part_id = part.get("id") or annex["id"]
+            yield {"id": part_id + "#part" if part_id == annex["id"] else part_id, "label": part.get("label", ""),
+                   "parent": annex["id"], "where": "annex", "numbered": bool(part.get("number")), "has_text": False,
+                   "kind": part.get("kind", ""), "term": False}
+            for item in part["items"]:
+                yield unit(item, part_id, "annex")
+                yield from below(item, "annex")
+
+
+def duplicate_label_report(data: dict) -> dict:
+    """{category: [(label, [ids])]} for the served labels that more than one unit carries, after the
+    `label_duplicates` allowances (a container and its own unnumbered words; split containers).
+
+    ``amending_item``: inside an amending schedule part ("Schedule 10BA, Part 3, item 3.12"): the parser labels every
+    unit by its item, so a repeat there is a bug (gate failure). The rest are source layouts that print no number
+    to cite by, kept visible rather than invented:
+    ``unnumbered_text`` (unnumbered lines of a schedule, form or table), ``repeated_lettering`` (a schedule's own
+    lettered lists restarting under one part), ``outline_or_guide`` (a simplified outline or guide repeating its
+    unnumbered paragraphs), ``repeated_definition`` (one defined term defined again under the same provision),
+    ``other`` (a source that repeats a number, e.g. rule 9-4(3)(f) printed twice)."""
+    units = list(_label_units(data))
+    by_id = {u["id"]: u for u in units}
+    report: dict = {}
+    for label, ids in label_duplicates(units):
+        members = [by_id[i] for i in ids]
+        if ", item " in label and all(m["where"] == "annex" for m in members):
+            cat = "amending_item"
+        elif any(m["kind"] in ("simplified_outline", "guide") for m in members):
+            cat = "outline_or_guide"
+        elif any(m["term"] for m in members):
+            cat = "repeated_definition"
+        elif all(m["where"] == "annex" for m in members):
+            cat = "repeated_lettering" if any(m["numbered"] for m in members) else "unnumbered_text"
+        else:
+            cat = "other"
+        report.setdefault(cat, []).append((label, ids))
+    return report
+
+
 def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> list[str]:
     """`doc` is the (merged) document; `volumes` the individual volume Docx objects, if there are several."""
     problems: list[str] = []
@@ -420,6 +490,10 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
     for dup, n in Counter(structure_ids).items():
         if n > 1:
             problems.append(f"outline id {dup!r} is used {n} times")
+
+    # labels are citations: an amending item's units are told apart by item (see duplicate_label_report)
+    for label, shared in duplicate_label_report(data).get("amending_item", [])[:5]:
+        problems.append(f"labels: {len(shared)} units cannot be told apart by the label {label!r} ({shared[:3]})")
 
     # outline <-> tree
     tree_ids = [a["id"] for a in data["articles"]] + [p["id"] for a in data["annexes"] for p in a["parts"] if p.get("heading")]
@@ -507,10 +581,96 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
         if numbers != [str(i) for i in range(1, len(numbers) + 1)]:
             problems.append("numbers: paragraph numbers do not run 1..N without a gap")
 
+    problems += check_definitions(data)
+    problems += check_subsection_labels(data)
     for article in data["articles"]:
         for amendment in article.get("amendments", []):
             if not amendment.get("ref") or not amendment.get("note"):
                 problems.append(f"{article['label']}: an amendment has no ref or note")
+            elif article["number"] not in endnotes.key_numbers(amendment["note"].split(":", 1)[0]):
+                # an amendment attached by a looser match (a shorter-lettered neighbour, a guide pseudo-section)
+                problems.append(f"{article['label']}: amendment {amendment['note'][:40]!r} is another provision's")
+    return problems
+
+
+def _site_tokens(node: dict) -> list[str]:
+    """Every word of one definition site as the tree holds it: text, each sub-point (its key, then its own words),
+    the words printed between two sub-points, then the closing words. Notes and headings are not definition text."""
+    seq = tokens(node.get("text", ""))
+    between = {}
+    for item in node.get("interstitial", []):
+        between.setdefault(item["after"], []).append(item["text"])
+    for sub in node.get("sub_points", []):
+        if sub.get("key"):
+            seq.extend(tokens(sub["key"]))
+        seq.extend(_site_tokens(sub))
+        for text in between.pop(sub["id"], []):
+            seq.extend(tokens(text))
+    if between:
+        seq.append(f"<<interstitial text after unknown unit {sorted(between)}>>")
+    seq.extend(tokens(node.get("trailing_text", "")))
+    return seq
+
+
+def _definition_sites(data: dict):
+    def walk(points):
+        for p in points:
+            if p.get("term"):
+                yield p
+            yield from walk(p.get("sub_points", []))
+
+    for a in data["articles"]:
+        for par in a["paragraphs"]:
+            yield from walk(par.get("points", []))
+    for an in data["annexes"]:
+        for part in an["parts"]:
+            yield from walk(part["items"])
+
+
+def check_definitions(data: dict) -> list[str]:
+    """Every Definition site is served as exactly one glossary entry, and the entry holds ALL the words of its site.
+
+    `define` flattens a site (lead-in, numbered paragraphs, the unnumbered words printed between them, closing
+    words); a dropped run such as "but does not include the following:" turns an exclusion list into an inclusion
+    list without changing a single word of the body, so the body gate cannot see it.
+    """
+    problems = []
+    sites = {p["id"]: p for p in _definition_sites(data)}
+    entries = {}
+    for d in data.get("definitions", []):
+        if d["citation_id"] in entries:
+            problems.append(f"definitions: {d['citation_id']} is served twice")
+        entries[d["citation_id"]] = d
+    for missing in sorted(set(sites) - set(entries))[:5]:
+        problems.append(f"definitions: the definition site {missing} has no glossary entry")
+    for extra in sorted(set(entries) - set(sites))[:5]:
+        problems.append(f"definitions: glossary entry {extra} names no definition site")
+    for cid, entry in entries.items():
+        site = sites.get(cid)
+        if site is not None and tokens(entry["text"]) != _site_tokens(site):
+            problems.append(f"definitions: {cid}: the glossary text differs from its definition site: "
+                            f"{_first_diff(_site_tokens(site), tokens(entry['text']))}")
+    return problems
+
+
+def check_subsection_labels(data: dict) -> list[str]:
+    """No operative subsection is lettered ("section 675(c)") in a provision whose other subsections are numbered.
+
+    That is a paragraph (c) that lost its list level (an unstyled paragraph in the source), cited as a
+    subsection of a section that has none: the word order is unchanged, so the body gate cannot see it.
+    """
+    problems = []
+    for article in data["articles"]:
+        pars = [p for p in article["paragraphs"] if p.get("kind", "operative") == "operative"]
+        numbered = any(p.get("number", "")[:1].isdigit() for p in pars)
+        for p in pars:
+            if numbered and p.get("number", "").isalpha():
+                problems.append(f"{article['label']}: {p['label']} is a lettered subsection among numbered ones "
+                                f"(a list paragraph that lost its level)")
+        for p in article["paragraphs"]:
+            if p.get("kind") == "text" and re.match(r"^\(\w+\)\s", p.get("text", "")):
+                problems.append(f"{article['label']}: an unnumbered text paragraph starts with the list marker "
+                                f"{p['text'][:12]!r} (a list paragraph that lost its style)")
     return problems
 
 
@@ -527,9 +687,16 @@ def advisories(data: dict) -> list[str]:
             out += _ascending(annex["label"], [p["number"] for p in annex["parts"] if p.get("heading")])
     for article in data["articles"]:
         out += _sibling_checks(article["label"], article["paragraphs"])
+        for p in article["paragraphs"]:
+            if _IN_THIS.match(p.get("text", "")) and not any(q.get("term") for q in p.get("points", [])):
+                out.append(f"{p['label']}: the lead-in \"{p['text']}\" has no definition under it (a definition printed "
+                           "without the Definition style would be missing from the glossary)")
     for annex in data["annexes"]:
         for part in annex["parts"]:
             out += _point_uniqueness(part["label"], part["items"])
+    for category, found in sorted(duplicate_label_report(data).items()):
+        out.append(f"labels: {len(found)} labels shared by {sum(len(i) for _l, i in found)} units that cannot be "
+                   f"cited apart ({category}; first: {found[0][0]!r})")
     return out
 
 

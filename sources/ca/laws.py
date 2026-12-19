@@ -34,6 +34,7 @@ FORMULA = {
     "FormulaTerm", "FormulaParagraph",
 }
 # A level of the legal hierarchy that can nest inside a section (point-level).
+_ITEM_HEADER = re.compile(r"(?i)\s*(item|items|no\.?|item no\.?)\s*")
 POINT_LEVELS = ("Paragraph", "Subparagraph", "Clause", "Subclause")
 _NEXT_LEVEL = {"Paragraph": "Subparagraph", "Subparagraph": "Clause", "Clause": "Subclause", "Subclause": None}
 
@@ -59,6 +60,8 @@ class Parser:
         self.pit = root.get(LIMS + "pit-date") or ""
         self.parents = {child: parent for parent in root.iter() for child in parent}
         self.used = set()
+        self.definition_labels = {}  # definition label -> times issued
+        self.row_labels = set()  # labels given to schedule table rows (kept unique within the document)
         self.definitions = []
         self.sites = []  # (Text element, node) for inline definitions: "In this Act, X means ..."
         self.consumed = set()  # Text elements whose term is carried by a following <Definition>
@@ -201,6 +204,18 @@ class Parser:
             parts.append(self.flat(c))
         return _ws(" ".join(parts))
 
+    @staticmethod
+    def place_continued(node, points, element, child, text):
+        """A <Continued...> closes the node's text. When more list items follow it in the source it
+        interrupts the list ("together with", "if the aggregate value of"): it is recorded where it was
+        printed, after the item above it (`interstitial`), never in the single `trailing_text` slot."""
+        siblings = list(element)
+        later = siblings[siblings.index(child) + 1:]
+        if points and any(c.tag in POINT_LEVELS or c.tag == "List" for c in later):
+            node.interstitial.append({"after": points[-1].id, "text": text})
+        else:
+            node.trailing_text = _ws(f"{node.trailing_text} {text}")
+
     def term_texts(self, definition):
         return [c for c in definition if c.tag == "Text"]
 
@@ -217,6 +232,12 @@ class Parser:
             key = ""
             lab_cite = f"{parent_label}, definition of “{term[0]}”" if term else f"{parent_label}, definition"
             base = f"{parent_id}-def-{slug(term[0])}" if term else f"{parent_id}-def"
+            # two definitions of one term under one provision (a live one and a repealed twin, SOR/2001-317
+            # s. 1(2) "cash") would share a citation: the later one is "(2)"
+            seen = self.definition_labels.get(lab_cite, 0) + 1
+            self.definition_labels[lab_cite] = seen
+            if seen > 1:
+                lab_cite = f"{lab_cite} ({seen})"
         elif tag in ("SectionPiece", "AmendedText"):
             # one marker per quoted block: a block nested in another is cited as its parent is
             lab_cite = parent_label if in_quote else f"{parent_label} [quoted text]"
@@ -257,7 +278,7 @@ class Parser:
                 if element.tag != "Definition" and not quoted:
                     self.site(child, node)
             elif tag.startswith("Continued"):
-                node.trailing_text = _ws(f"{node.trailing_text} {self.continued(child)}")
+                self.place_continued(node, node.sub_points, element, child, self.continued(child))
             elif tag in FORMULA:
                 node.trailing_text = _ws(f"{node.trailing_text} {self.formula(child)}")
             elif tag == "Footnote":
@@ -310,14 +331,18 @@ class Parser:
     def definition_text(self, paragraph):
         parts = [paragraph.text]
 
-        def points(items):
+        def points(owner, items):
+            between = {}
+            for i in owner.interstitial:
+                between.setdefault(i["after"], []).append(i["text"])
             for p in items:
                 parts.append(f"({p.key}) {p.text}" if p.key else p.text)
-                points(p.sub_points)
+                points(p, p.sub_points)
                 if p.trailing_text:
                     parts.append(p.trailing_text)
+                parts.extend(between.get(p.id, []))
 
-        points(paragraph.points)
+        points(paragraph, paragraph.points)
         if paragraph.trailing_text:
             parts.append(paragraph.trailing_text)
         return _ws(" ".join(x for x in parts if x))
@@ -328,7 +353,7 @@ class Parser:
         return CaParagraph(
             id=point.id, number=number, text=point.text, points=point.sub_points,
             trailing_text=point.trailing_text, label=label, amendments=point.amendments,
-            ordinal=ordinal, title=point.title, status=point.status,
+            ordinal=ordinal, title=point.title, status=point.status, interstitial=point.interstitial,
         )
 
     def article(self, section, ordinal):
@@ -377,7 +402,7 @@ class Parser:
                 target = cur or (paras[-1] if paras else None)
                 if target is None:
                     target = cur = new_lead()
-                target.trailing_text = _ws(f"{target.trailing_text} {self.continued(child)}")
+                self.place_continued(target, target.points, section, child, self.continued(child))
             elif tag in FORMULA:
                 if cur is None:
                     cur = new_lead()
@@ -438,7 +463,7 @@ class Parser:
                 cur = None
             elif tag.startswith("Continued"):
                 target = cur or paras[-1]
-                target.trailing_text = _ws(f"{target.trailing_text} {self.continued(child)}")
+                self.place_continued(target, target.points, element, child, self.continued(child))
             elif tag in FORMULA:
                 self.attach_formula(cur or paras[-1], self.formula(child))
             elif tag == "AmendedText":
@@ -479,7 +504,8 @@ class Parser:
                 continue
             terms = inline_terms(text_element)
             para = node if hasattr(node, "points") else CaParagraph(
-                id=node.id, number="", text=node.text, points=node.sub_points, trailing_text=node.trailing_text)
+                id=node.id, number="", text=node.text, points=node.sub_points, trailing_text=node.trailing_text,
+                interstitial=node.interstitial)
             self.definitions.append(
                 CaDefinition(term=terms[0], aliases=terms[1:], text=self.definition_text(para), citation_id=node.id,
                              status="repealed" if is_repealed_text(text_element) else "")
@@ -563,9 +589,9 @@ class Parser:
                 for item in child:
                     if item.tag != "Item":
                         self.fail(item, "unhandled element inside <List>")
-                    cur.items.append(self.point(item, cite, aid))
+                    cur.items.append(self.point(item, self.part_cite(cite, cur), aid))
             elif tag == "Provision":
-                cur.items.append(self.point(child, cite, aid))
+                cur.items.append(self.point(child, self.part_cite(cite, cur), aid))
             elif tag == "TableGroup":
                 self.table(child, cur, cite, aid, counter)
             elif tag == "HistoricalNote":
@@ -582,6 +608,16 @@ class Parser:
         parts[0].amendments.extend(self.amendments(sch))
         annex.parts = parts
         return annex
+
+    @staticmethod
+    def part_cite(cite, part):
+        """What a schedule item's label is built on: the schedule, plus its part when the schedule has headed
+        parts ("Schedule 1, PART B"), because item numbers restart in each part. Only the part's own number
+        ("PART B"), not the long title printed after it."""
+        if not part.title:
+            return cite
+        short = re.match(r"(?i:part|division|subdivision|chapter|form)\s+\S+", part.title)
+        return f"{cite}, {short.group(0) if short else part.title}"
 
     def related(self, element, parts, cite, aid):
         heading = self.child(element, "Heading")
@@ -636,7 +672,8 @@ class Parser:
                                     cells.append(self.flat(entry))
                                 n = counter["row"]
                                 item = CaPoint(id=self.uid(f"{aid}-row-{n}"), key="", text=" | ".join(cells),
-                                               label=f"{cite}, table row {n}")
+                                               label=self.row_label(part, cite, structured, kind, cells, n,
+                                                                    len(rows)))
                                 part.items.append(item)
                                 rows.append(cells)
                                 structured["header_row_ids" if kind == "header" else "row_ids"].append(item.id)
@@ -654,6 +691,26 @@ class Parser:
                 self.fail(child, "unhandled child of <TableGroup>")
         if pending_caption:
             self.fail(group, "<Caption> with no <table> after it in a <TableGroup>")
+
+    def row_label(self, part, cite, table, kind, cells, n, row):
+        """A table row's citation: the schedule, the table's caption ("PART 2") and the row's own printed
+        item number, "Schedule, PART 2, item 10"; "header row k" for a header row. The id keeps the position
+        across the schedule (`-row-n`). A table with no item column ("Name of Bank | Head Office") has
+        nothing printed to cite by, so its rows fall back to "table row n" (n counted across the schedule,
+        unchanged). A label already used by an earlier row (a repeated item, or two tables without a caption)
+        gets ", table k" / ", row n" so that no two rows share one."""
+        prefix = f"{cite}, {table['caption']}" if table["caption"] else cite
+        item_column = bool(table["header_rows"]) and _ITEM_HEADER.fullmatch(table["header_rows"][-1][0] or "")
+        if kind == "header":
+            label = f"{prefix}, header row {row + 1}"
+        elif item_column and cells and cells[0].strip():
+            label = f"{prefix}, item {cells[0].strip()}"
+        else:
+            label = f"{prefix}, table row {n}"
+        if label in self.row_labels:
+            label = f"{label} (table {len(part.tables) + 1}, row {n})"
+        self.row_labels.add(label)
+        return label
 
     def span(self, entry, columns, kind, row, col):
         """The span record of an <entry> that spans columns (namest/nameend) or rows (morerows), else None."""

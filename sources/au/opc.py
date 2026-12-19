@@ -60,6 +60,14 @@ _ANNEX_TYPES = {"Schedule", "Appendix", "Attachment", "Annex"}
 _NUMBER = re.compile(r"^(\d+(?:[A-Z]{1,6}\d+)?[A-Z]{0,6}(?:[-.]\d+[A-Z]{0,6})*)\s+(.*)$")
 
 
+def _from_part(ancestry: list) -> list:
+    """The ancestry from the nearest Part (or Chapter) down: ["Part 7.9"] for a Division of Part 7.9."""
+    for i in range(len(ancestry) - 1, -1, -1):
+        if ancestry[i].startswith(("Part ", "Chapter ")):
+            return ancestry[i:]
+    return []
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "x"
 
@@ -67,6 +75,78 @@ def slug(text: str) -> str:
 def _bulleted(para, text):
     """The paragraph text with its bullet kept (typed "•" or automatic list numbering)."""
     return text if text.startswith("•") or para.number != "•" else f"• {text}"
+
+
+_LEVEL_STYLE = {1: "paragraph", 2: "paragraphsub", 3: "paragraphsubsub", 4: "paragraphsubsubsub"}
+_ROMAN = re.compile(r"[ivxlcdm]+|[IVXLCDM]+")
+_AMBIGUOUS = {"i": "h", "v": "u", "x": "w", "I": "H", "V": "U", "X": "W"}  # a roman numeral or the next letter
+
+
+def infer_list_style(text: str, stack: list) -> str | None:
+    """The paragraph style an UNSTYLED list item should have had, read from its marker and the open items.
+
+    The source sometimes leaves the style off a list paragraph ("\\t(a)\\t..." with no `w:pStyle`, as in s 675(2)
+    of the Corporations Act). A digit marker is left alone (it could be a form's footnote); a letter marker is
+    paragraph (a), a roman numeral paragraphsub (i), a capital paragraphsubsub (A). An "(i)" is the letter after
+    "(h)" when the open list is at "(h)", else a roman numeral.
+    """
+    m = _MARK.match(text)
+    if not m or not stack or not m.group(1).isalpha():
+        return None
+    key = m.group(1)
+    open_items = [n for n in stack if n.level >= 1]
+    last_sibling = next((n.key for n in reversed(stack) if n.level == 1), "")
+    if key.isupper():
+        return _LEVEL_STYLE[3] if open_items else None
+    if _ROMAN.fullmatch(key) and not (key in _AMBIGUOUS and last_sibling == _AMBIGUOUS[key]):
+        return _LEVEL_STYLE[2] if open_items else _LEVEL_STYLE[1]
+    return _LEVEL_STYLE[1]
+
+
+_VERB = re.compile(r"\b(?:means|includes?|has|have|does|do|also)\b|:\s*see\b", re.I)
+_NOT_PART_OF_TERM = {"in", "of", "for", "to", "on", "by", "with", "into", "under", "that", "or", "and", "at", "from",
+                     "as", "when", "where", "which", "who", "if"}
+_IN_THIS = re.compile(r"^\s*In this [A-Za-z]+( [A-Za-z0-9.]+)?\s*:\s*$")
+_DEF_VERB = re.compile(r"\b(?:means|includes|has the meaning)\b|:\s*see\b", re.I)
+
+
+def definition_term(para, text_norm: str) -> str:
+    """The defined term of a definition paragraph.
+
+    Normally the leading italic span. The source sometimes italicises only the first word(s) of the term
+    ("*on* a financial market: see ...", "*increase* voting power includes ...", "*Division 3* arrangements has the
+    meaning ..."): then up to three plain words between the span and the verb are the rest of the term, unless
+    they start a qualifier ("in a company", "of a ...", "or banker", "that a person provides").
+    A paragraph that starts in plain text ("A disclosing entity is a *listed disclosing entity* if ...") defines
+    the first italic span.
+    """
+    lead = norm(para.lead_emphasis).strip(":;,. ")
+    if not lead:
+        spans = [norm(x).strip(":;,. ") for x in para.emphasis_spans if norm(x)]
+        if spans:
+            return spans[0]
+        return re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
+    if not text_norm.startswith(lead):
+        return lead
+    rest = text_norm[len(lead):]
+    verb = _VERB.search(rest)
+    if verb and verb.start() > 0:
+        between = rest[:verb.start()]
+        words = between.split()
+        if (between[:1].isspace() and 1 <= len(words) <= 3 and "," not in between and "(" not in between
+                and words[0].lower() not in _NOT_PART_OF_TERM and "." not in between):
+            return f"{lead}{between}".rstrip()
+    return lead
+
+
+def unmarked_definition(g, para, text_norm: str) -> bool:
+    """An unstyled (or unnumbered `subsection`) paragraph that is a definition: it follows an "In this Act:"
+    lead-in, starts with an italic term and says what the term means. The source forgot the `Definition` style."""
+    if para.style not in (None, "subsection") or _MARK.match(para.text) or not g.stack:
+        return False
+    if not _IN_THIS.match(g.stack[0].text) or not norm(para.lead_emphasis):
+        return False
+    return bool(_DEF_VERB.search(text_norm[len(norm(para.lead_emphasis)):][:160]))
 
 
 def split_marker(text: str) -> tuple[str | None, str]:
@@ -91,6 +171,15 @@ class Node:
     conts: list = field(default_factory=list)
 
 
+# A lead-in that introduces another provision's NEW WORDING ("... were replaced by the following section:").
+# The printed text after it is quoted: it is not a subsection or paragraph of the provision it is printed in.
+_REPLACE_LEAD = re.compile(
+    r"\b(?:(?:replaced|substituted)\s+(?:by|with)\s+the\s+following|read\s+as\s+follows)\b[^:]*:\s*$", re.I)
+_QUOTE_LEAD = re.compile(r"\b(?:the\s+following|follows)\b[^:]*:\s*$", re.I)
+_AMEND_LEAD = re.compile(r"\b(?:replaced|substituted|omitted|inserted|inserting|modified|adding|including|included|read\s+as\s+follows)\b", re.I)
+_OPEN_QUOTE = re.compile(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*[“‘]")
+
+
 @dataclass
 class Group:
     """Provision-bearing body of an Article or one schedule part."""
@@ -101,6 +190,10 @@ class Group:
     pending_heading: str = ""
     table_buffer: list = field(default_factory=list)  # standalone Table* paragraphs
     form_buffer: list = field(default_factory=list)
+    # quoted wording: `lead` is set by a lead-in paragraph; `quote` while the quoted items are being read
+    lead: dict | None = None
+    quote: dict | None = None
+    penalty: object = None  # the Penalty note whose list ("(a) for an individual - ...") is still being read
 
 
 @dataclass
@@ -253,10 +346,17 @@ class _Walker:
             self.ancestry_titles.pop(r, None)
         self.ancestry[rank] = label
         self.ancestry_titles[rank] = title
+        # a Division or Subdivision number repeats from Part to Part ("Division 3" 76 times in the Corporations Act):
+        # its id and its label are qualified from its Part down, so neither is a counter that shifts when the
+        # Register inserts text
+        under = _from_part(ancestry) if rank >= _RANK["Division"] else []
+        qualified = "-".join(slug(a) for a in under + [label])
         entry = {
-            "kind": "structure", "id": self.unique(prefix + f"{kind.lower()}-{slug(number)}"),
+            "kind": "structure", "id": self.unique(prefix + (qualified if under else f"{kind.lower()}-{slug(number)}")),
             "type": kind, "number": number, "label": label, "title": title, "ancestry": ancestry,
         }
+        if under:
+            entry["path"] = ", ".join(under + [label])
         self.outline.append(entry)
         self.cur_struct = entry
         self.cur = None
@@ -351,6 +451,41 @@ class _Walker:
             if alt:
                 self.attach_formula(alt)
 
+    def _quote_state(self, g, para, style, text_norm):
+        """(quoted, base level) for this content item, advancing the quoted-wording state machine.
+
+        A lead-in ("... were replaced by the following section:") opens a region. The quoted region is
+        DELIMITED when its first item opens with a quotation mark (it ends after the item that ends with the
+        closing mark); otherwise, after a "replaced by the following" lead-in, it is the rest of the provision
+        when the lead-in was unnumbered, or runs to the next numbered item at the lead-in's level.
+        """
+        content = style in _LEVEL or style == "subsection2" or style in _TEXT_STYLES
+        if not content:
+            return False, 0
+        if g.lead is not None and g.quote is None:
+            lead, g.lead = g.lead, None
+            level = _LEVEL.get(style, 0)
+            opens = para.text.count("“") - para.text.count("”") > 0 or re.match(r"^[ \t\xa0]*[“‘]\(?", para.text)
+            if lead["amend"] and opens and _OPEN_QUOTE.match(para.text):
+                single = bool(re.match(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*‘", para.text))
+                g.quote = {"mode": "delim", "base": level, "open": 0, "single": single}
+            elif lead["replace"] and style != "subsection2":
+                g.quote = {"mode": "keyed" if lead["keyed"] else "rest", "base": level, "lead_level": lead["level"]}
+        q = g.quote
+        if q is None:
+            return False, 0
+        if q["mode"] == "keyed" and style in _LEVEL and _LEVEL[style] <= q["lead_level"] and _MARK.match(para.text):
+            g.quote = None  # the provision's own next numbered item
+            return False, 0
+        if q["mode"] == "delim":
+            if q["single"]:  # ‘...’: the closing mark ends the last quoted item (’ is also the apostrophe)
+                q["open"] = 0 if re.search(r"’\.?\s*$", para.text) else 1
+            else:
+                q["open"] += para.text.count("“") - para.text.count("”")
+            if q["open"] <= 0:
+                g.quote = None  # the item that closes the quotation is the last quoted one
+        return True, q["base"]
+
     def flush_open(self, g):
         if g is not None:
             self.flush_buffers(g)
@@ -383,8 +518,19 @@ class _Walker:
         if not text_norm:
             self.counts["empty"] += 1
             return
-        if style in _LEVEL:
-            level = _LEVEL[style]
+        if style is None:
+            style = infer_list_style(para.text, g.stack) or style
+        if g.penalty is not None:
+            if style in _LEVEL and style != "subsection":
+                # the amounts printed under "Penalty:" / "Civil penalty:" as a list are part of the penalty,
+                # not paragraphs of the offence ("for an individual - 2,000 penalty units; and")
+                g.penalty.text = (g.penalty.text + " " + text_norm).strip()
+                return
+            g.penalty = None
+        in_quote, base = self._quote_state(g, para, style, text_norm)
+        as_definition = not in_quote and unmarked_definition(g, para, text_norm)
+        if style in _LEVEL and not as_definition:
+            level = max(_LEVEL[style] - base, 0) if in_quote else _LEVEL[style]
             m = _RUN_ON.match(para.text)
             if m and level >= 1 and g.stack:
                 # the source typed the previous item's ending and this item's marker into one paragraph
@@ -392,13 +538,16 @@ class _Walker:
                 above = next((n for n in reversed(g.stack) if n.level == level), g.stack[-1])
                 above.text = (above.text + m.group(1)).strip()  # noqa
                 para_text = f"\t({m.group(2)})\t{m.group(3)}"
-                para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings)
+                para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings, para.underlined)
                 text_norm = norm(para_text)
-            if level >= 1 and not _MARK.match(para.text):
+            if _LEVEL[style] >= 1 and not _MARK.match(para.text):
                 self.continue_text(g, level, text_norm)
                 return
             key, text = split_marker(para.text)
-            quoted = style == "subsection" and bool(re.match(r"^[ \t\xa0]*[“‘]", para.text)) and bool(_MARK.match(para.text))
+            quoted = in_quote or (
+                style == "subsection" and bool(re.match(r"^[ \t\xa0]*[“‘]", para.text)) and bool(_MARK.match(para.text)))
+            if quoted and level >= 1:
+                quoted = False  # a sub-item of a quoted item: its parent carries the kind
             if quoted:
                 # text printed inside the provision that is QUOTED from another provision (an amendment's new
                 # wording): not a subsection of this one, so it keeps its marker as plain text, unnumbered
@@ -408,9 +557,12 @@ class _Walker:
             if level == 0:
                 g.pending_heading = ""
             self.place(node)
+            if not in_quote and _QUOTE_LEAD.search(text_norm):
+                g.lead = {"replace": bool(_REPLACE_LEAD.search(text_norm)), "keyed": bool(key), "level": level,
+                          "amend": bool(_AMEND_LEAD.search(text_norm))}
         elif style == "subsection2":
             self.continue_text(g, 0.5, text_norm)
-        elif style == "Definition" or (
+        elif style == "Definition" or as_definition or (
             style == "SubsectionHead" and any(n.level == 0.5 for n in g.stack) and text_norm.endswith(":")
             and re.search(r"\b(means|includes)\b", text_norm)
         ):
@@ -421,9 +573,7 @@ class _Walker:
                 implicit = Node(0, "", "")
                 g.top.append(implicit)
                 g.stack = [implicit]
-            term = norm(para.lead_emphasis).rstrip(":;,. ")
-            if not term:
-                term = re.split(r"\s+(?:means|includes)\b", text_norm)[0].strip()
+            term = definition_term(para, text_norm)
             node = Node(0.5, term, text_norm, term=term, heading=g.pending_heading)
             g.pending_heading = ""
             g.stack[0].children.append(node)
@@ -442,6 +592,8 @@ class _Walker:
                 type_ = "note"
             note = self.new_note(type_, label, body)
             self.attach_note(note)
+            if style == "Penalty":
+                g.penalty = note
         elif style in _NOTE_CONT:
             container = None
             for node in reversed(g.stack):
@@ -453,7 +605,8 @@ class _Walker:
                 raise NotImplementedError("notepara with no note before it")
             notes[-1].text = (notes[-1].text + " " + _bulleted(para, text_norm)).strip()
         elif style in _TEXT_STYLES:
-            self.place(Node(0, "", _bulleted(para, text_norm), kind="text", heading=g.pending_heading))
+            self.place(Node(0, "", _bulleted(para, text_norm), kind="quoted" if in_quote else "text",
+                            heading=g.pending_heading))
             g.pending_heading = ""
         elif style in _SO_STYLES:
             if style in _SO_SUB:
@@ -552,7 +705,11 @@ def _to_paragraph(node: Node, art: AuArticle, used: set, n_unnumbered: list) -> 
     else:
         n_unnumbered[0] += 1
         pid = _unique(used, f"{art.id}-p{n_unnumbered[0]}")
-        label = f"{art.label} (quoted)" if node.kind == "quoted" else art.label
+        label = art.label
+        if node.kind == "quoted":
+            # the quoted item's own marker tells apart several quoted items of one provision
+            marker = re.match(r"^[“‘\"]?\(([0-9A-Za-z]+)\)", node.text)
+            label = f"{art.label} (quoted)" + (f" ({marker.group(1)})" if marker else "")
     para = AuParagraph(
         id=pid, number=node.key, text=node.text, label=label, trailing_text=node.trailing,
         heading=node.heading, kind=node.kind, ordinal=0,
@@ -595,12 +752,73 @@ def _finish_article(art: AuArticle, group: Group, used: set):
             _set_kind(p, art.kind)
 
 
+# An item of an amending schedule part: "3.12 After subsection 1021C(5)" in "Part 3" (the item number starts
+# with the part's own number). Its instruction ("insert") and the text it inserts follow as separate units.
+_AMENDING_ITEM = re.compile(r"^(\d+[A-Z]{0,3}\.\d+[A-Z]{0,3})\s+\S")
+_PART_NUMBER = re.compile(r"\bPart (\d+[A-Z]{0,3})$")
+_INSTRUCTION = re.compile(r"^(?:insert|omit|substitute|repeal|after|before|add|omit and substitute)\b[^.]{0,60}$", re.I)
+_INSERTED_SECTION = re.compile(r"^(\d+[A-Z]{0,3})\s+[A-Z]")
+
+
+def _amending_labels(part: AuAnnexPart, annex: AuAnnex, top: list) -> list:
+    """The label base for each top-level unit of a part that holds amending items, or None per unit when the part
+    holds none. A unit belongs to the item whose number line ("3.12 After subsection 1021C(5)") precedes it:
+    "Schedule 10BA, Part 3, item 3.12" is the line itself, "... item 3.12, instruction" the "insert",
+    "... item 3.12, text" the words an instruction names, "... item 3.12, inserted text" (or "inserted section
+    1017I" when a section number heads it) what is inserted. A word repeated within one item is numbered."""
+    found = _PART_NUMBER.search(part.label)
+    if not found or part.label[: -len(found.group(0))].strip() != annex.label:
+        return [None] * len(top)
+    prefix = f"{annex.label}, {found.group(0)}"
+    out, item, section, seen = [], None, "", {}
+    for node in top:
+        if node.kind == "text" and not node.key:
+            head = _AMENDING_ITEM.match(node.text)
+            if head and head.group(1).startswith(found.group(1) + "."):
+                item, section, seen = f"{prefix}, item {head.group(1)}", "", {}
+                out.append(item)
+                continue
+        if item is None:
+            out.append(None)
+            continue
+        if node.kind == "text" and not node.key:
+            if _INSTRUCTION.match(node.text.strip()):
+                role = "instruction"
+            else:
+                role = "text"
+                numbered = _INSERTED_SECTION.match(node.text)
+                if numbered:
+                    section = numbered.group(1)
+        else:
+            role = f"inserted section {section}" if section else "inserted text"
+        seen[role] = seen.get(role, 0) + 1
+        out.append((item, role, seen[role]))
+    # a role used more than once in an item is numbered ("instruction 1", "instruction 2")
+    counts = {}
+    for entry in out:
+        if isinstance(entry, tuple):
+            counts[(entry[0], entry[1])] = max(counts.get((entry[0], entry[1]), 0), entry[2])
+    return [f"{e[0]}, {e[1]}" + (f" {e[2]}" if counts[(e[0], e[1])] > 1 and not e[1].startswith("inserted") else "")
+            if isinstance(e, tuple) else e for e in out]
+
+
 def _finish_part(part: AuAnnexPart, annex: AuAnnex, group: Group, used: set):
     pid = part.id
     label = part.label
     items = []
-    for node in group.top:
-        if node.key:
+    amending = _amending_labels(part, annex, group.top)
+    taken = set()
+    for node, base in zip(group.top, amending):
+        if base is not None:
+            lab = f"{base}({node.key})" if node.key else base
+            if lab in taken:  # two units of one item with nothing to tell them apart: numbered by occurrence
+                n = 2
+                while f"{lab}, occurrence {n}" in taken:
+                    n += 1
+                lab = f"{lab}, occurrence {n}"
+            taken.add(lab)
+            ident = _unique(used, f"{pid}-{slug(node.key)}" if node.key else f"{pid}-p{len(items) + 1}")
+        elif node.key:
             ident, lab = _unique(used, f"{pid}-{slug(node.key)}"), f"{label}({node.key})"
         else:
             ident, lab = _unique(used, f"{pid}-p{len(items) + 1}"), label

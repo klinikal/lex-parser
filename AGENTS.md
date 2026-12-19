@@ -68,7 +68,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 
 ### ca
 - English only (`language` `"en"`; French equally authoritative, not ingested). Check `status` (`repealed`, `not_in_force`) and `in_force_from` before quoting a unit as current; such provisions are kept, never dropped.
-- Quoted amending text (`<AmendedText>`) is a labelled "[quoted text]" point in the not-in-force schedule, never tagged. Glossary entries are real definition sites only. Tables are served as `table_row`.
+- Quoted amending text (`<AmendedText>`) is a labelled "[quoted text]" point in the not-in-force schedule, never tagged. Glossary entries are real definition sites only. Tables are served as `table_row`. Text printed between list items is its own `-cont-` unit (`kind` `continuation`), in order.
 - Only the current consolidation, federal only. `verify_html.py` (needs a visible Chrome and a person clicking Cloudflare's box once per page) matches the website for the Bank Act and PCMLTFA; nine Bank Act sections differ only in word position (a list interrupted by "together with"); the other seven documents are not yet compared.
 
 ### nl
@@ -84,6 +84,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### au
 - `authoritative` is false: the Register authorises the PDF, not the Word file. `has_commenced_unincorporated_amendments` means the latest compilation is NOT the law today; the gateway warns.
 - Multi-volume compilations are one document; a missing volume fails loudly (`MissingVolume`). Simplified outlines are typed non-operative. APRA standards and AUSTRAC AML/CTF Rules are in scope. No fixture is committed (licence terms unconfirmed).
+- `define` entries carry `scope` and `kind` (`signpost` = only points at the real definition); an amendment with `commenced: false` is not in the text (gateway warns); quoted replacement wording is typed `quoted`; `terms_used` is always empty.
 
 ## The gateway
 

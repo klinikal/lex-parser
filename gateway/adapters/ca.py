@@ -10,8 +10,9 @@ Units carry extra keys beyond the shared shape: `title` (the marginal note),
 yet in force with a known date, `in_force_from`, and, on a schedule table row,
 `table_row` (`table_id`, `section` header|body, `row`, `cells` in column order,
 `spans` of the spanning cells in the row, and the table's `header_rows`,
-`caption` and `title`); `text` stays the cells joined with " | ". A caller MUST look at
-`status` before quoting a unit as current law.
+`caption` and `title`); `text` stays the cells joined with " | ". Text printed between two items of a list
+("together with") is its own unit `<owner id>-cont-<n>` with `kind` "continuation", labelled through its owner
+and placed after the item it follows. A caller MUST look at `status` before quoting a unit as current law.
 """
 
 import json
@@ -161,8 +162,16 @@ def _add_node(node, children, document_id, url, out, taken, owners, article, row
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
     start = len(out)
+    between = {}
+    for k, item in enumerate(node.get("interstitial") or [], 1):
+        between.setdefault(item["after"], []).append((k, item["text"]))
     for child in children:
         _add_node(child, child.get("sub_points", []), document_id, url, out, taken, owners, article)
+        # words of this node printed between two of its items ("together with"), served where they were printed
+        for k, text_between in between.pop(child["id"], []):
+            cont = _fresh(f"{node['id']}-cont-{k}", taken)
+            _own(owners, f"{node['id']}.interstitial{k}", cont)
+            out.append(provision(NAME, document_id, cont, label, text_between, url, kind="continuation", **extra))
     if node.get("trailing_text"):
         closing = _fresh(node["id"] + "-closing", taken)
         _own(owners, node["id"] + ".trailing_text", closing)
@@ -222,6 +231,8 @@ def _fields(data):
     def node_fields(node):
         for key in ("text", "trailing_text"):
             yield node["id"] + "." + key, node.get(key)
+        for k, item in enumerate(node.get("interstitial") or [], 1):
+            yield f"{node['id']}.interstitial{k}", item["text"]
         for child in node.get("points", []) + node.get("sub_points", []):
             yield from node_fields(child)
 

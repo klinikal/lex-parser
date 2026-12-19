@@ -328,6 +328,9 @@ def define(term, source=None):
                 if entry["term"].lower() == wanted or wanted in aliases:
                     found.append({"source": adapter.NAME, "document_id": document_id, **entry})
 
+    # An entry that only points elsewhere ("has the meaning given by section 766C": `kind` "signpost", set by
+    # sources/au) goes after the real definitions; every other entry keeps its order (the sort is stable).
+    found.sort(key=lambda entry: entry.get("kind") == "signpost")
     return response(
         _status(bool(found), skipped),
         source=source,

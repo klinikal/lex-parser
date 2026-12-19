@@ -47,13 +47,34 @@ def test_provenance_is_recorded(document):
     assert meta["source_commit"] and len(meta["source_commit"]) == 40 and meta["language"] == "en"
 
 
-# Sections whose words are all served but in another order than the page prints them: the XML interrupts a
-# point list with <ContinuedSectionSubsection> text ("together with", "if the aggregate value of") and the
-# schema has one `trailing_text` slot per node, so that text is served after the list (sources/ca/README.md).
-KNOWN_REORDERED = {
-    "B-1.01": {"section 96", "section 426", "section 427", "section 428", "section 477", "section 478",
-               "section 497", "section 939", "section 940"},
-}
+def test_interrupting_text_is_served_in_place():
+    """Bank Act ss. 96, 426-428, 477, 478, 497, 939, 940: continued text printed between two list items
+    ("together with", "if the aggregate value of") is a `-cont-` unit right after the item above it, typed
+    "continuation", labelled through its owner; the gate fails if it is pushed back into `trailing_text`."""
+    import copy
+
+    path = CA_SOURCE_DIR / "B-1.01.xml"
+    if not path.exists():
+        pytest.skip("Bank Act XML not cached")
+    data = to_json(path)
+    units = adapter._build(data, "B-1.01")[0]
+    cont = [u for u in units if "-cont-" in u["id"]]
+    owners = {u["id"].split("-cont-")[0] for u in cont}
+    assert owners == {"section-96-1", "section-426-8", "section-427-2", "section-428-3", "section-477-text",
+                      "section-478-text", "section-497-1", "section-497-2", "section-939-text", "section-940-text"}
+    by_id = {u["id"]: n for n, u in enumerate(units)}
+    for u in cont:
+        owner = u["id"].split("-cont-")[0]
+        assert u["kind"] == "continuation" and u["label"] == units[by_id[owner]]["label"]
+        before, after = units[by_id[u["id"]] - 1], units[by_id[u["id"]] + 1]
+        assert before["id"].startswith(owner + "-") and after["id"].startswith(owner + "-")  # between two items
+    broken = copy.deepcopy(data)
+    for article in broken["articles"]:
+        for paragraph in article["paragraphs"]:
+            if paragraph.get("interstitial"):
+                paragraph["trailing_text"] = " ".join([i["text"] for i in paragraph.pop("interstitial")]
+                                                      + [paragraph["trailing_text"]])
+    assert check_ca_document(load(path), broken)
 
 
 def test_matches_the_official_html(document):
@@ -66,9 +87,7 @@ def test_matches_the_official_html(document):
     if not cached.exists():
         pytest.skip(f"no Justice Laws HTML cached for {data['document']['id']} (see sources/ca/verify_html.py)")
     report = verify_html.compare(data, cached.read_text(encoding="utf-8", errors="replace"))
-    known = KNOWN_REORDERED.get(data["document"]["id"], set())
-    unexpected = [m for m in report["mismatches"] if m[4] != "reordered" or m[0] not in known]
-    assert report["compared"] and not unexpected, unexpected[:5]
+    assert report["compared"] and not report["mismatches"], report["mismatches"][:5]
     assert not report["not_in_html"], report["not_in_html"][:5]
 
 
@@ -160,3 +179,53 @@ def test_quoted_text_is_untagged_and_labelled_once(document):
             assert not node["terms_used"]
         if "label" in node and "[quoted text]" in node["label"]:
             assert node["quoted"] and node["label"].count("[quoted text]") == 1 and "](" not in node["label"]
+
+
+# ---- labels are citations (issue #26) -------------------------------------------------------------------------
+
+def _first_part_with_items(data, at_least=3):
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            if len(part["items"]) >= at_least:
+                return part
+    pytest.skip("no schedule part with items")
+
+
+def test_item_table_rows_are_cited_by_their_printed_item(document):
+    _path, data = document
+    for annex in data["annexes"]:
+        for part in annex["parts"]:
+            for table in part["tables"]:
+                header = table["header_rows"][-1][0] if table["header_rows"] else ""
+                labels = {i["id"]: i["label"] for i in part["items"]}
+                if header.strip().lower() != "item":
+                    continue
+                for rid, cells in zip(table["row_ids"], table["rows"]):
+                    assert labels[rid].endswith(f"item {cells[0].strip()}")
+    if data["document"]["id"] == "SOR/2007-292":
+        labels = {i["id"]: i["label"] for a in data["annexes"] for p in a["parts"] for i in p["items"]}
+        assert labels["schedule-1-row-49"] == "Schedule, PART 2, item 10"  # was "Schedule, table row 49"
+        assert labels["schedule-1-row-13"] == "Schedule, PART 1, item 10"
+
+
+def test_gate_sees_two_units_sharing_a_label_and_a_positional_row_label(document):
+    import copy
+
+    path, data = document
+    root = load(path)
+    part = _first_part_with_items(data)
+    broken = copy.deepcopy(data)
+    items = next(p for a in broken["annexes"] for p in a["parts"] if p["id"] == part["id"])["items"] \
+        if "id" in part else None
+    if items is None:
+        items = next(p for a in broken["annexes"] for p in a["parts"] if len(p["items"]) >= 3)["items"]
+    items[1]["label"] = items[0]["label"]
+    assert any("cannot be told apart" in p for p in check_ca_document(root, broken))
+    for annex in broken["annexes"]:  # a row labelled by position again, not by its printed item
+        for p in annex["parts"]:
+            for table in p["tables"]:
+                if table["header_rows"] and table["header_rows"][-1][0].strip().lower() == "item":
+                    row = next(i for i in p["items"] if i["id"] == table["row_ids"][0])
+                    row["label"] = f"{annex['label']}, table row 9"
+                    assert any("not by its printed item" in x for x in check_ca_document(root, broken))
+                    return
