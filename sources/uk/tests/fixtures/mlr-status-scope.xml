@@ -1,0 +1,1011 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:ns5="http://www.w3.org/2005/Atom" xmlns:ns6="http://www.legislation.gov.uk/namespaces/error" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/uksi/2017/692" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692" xsi:schemaLocation="http://www.legislation.gov.uk/namespaces/legislation http://www.legislation.gov.uk/schema/legislation.xsd" SchemaVersion="1.0" RestrictExtent="E+W+S+N.I." RestrictStartDate="2026-06-30" NumberOfProvisions="9">
+  <ukm:Metadata>
+    <dc:identifier>http://www.legislation.gov.uk/uksi/2017/692</dc:identifier>
+    <dc:title>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</dc:title>
+    <dc:type>text</dc:type>
+    <dc:format>text/xml</dc:format>
+    <dc:language>en</dc:language>
+    <dc:publisher>Statute Law Database</dc:publisher>
+    <dc:subject scheme="SIheading">FINANCIAL SERVICES</dc:subject>
+    <dc:modified>2026-07-03</dc:modified>
+    <dc:contributor>Expert Participation</dc:contributor>
+    <dct:valid>2026-06-30</dct:valid>
+    <dc:description>These Regulations replace the Money Laundering Regulations 2007 (S.I. 2007/2157) and the Transfer of Funds (Information on the Payer) Regulations 2007 (S.I. 2007/3298) with updated provisions that implement in part the Fourth Money Laundering Directive 2015/849/EU (“fourth money laundering directive”) of the European Parliament and of the Council of 20th May 2015 on the prevention of the use of the financial system for the purpose of money laundering or terrorist financing (OJ L 141, 05.06.2015, p.73) and the Funds Transfer Regulation 2015/847/EU (“funds transfer regulation”) of the European Parliament and of the Council of 20th May 2015 on information accompanying transfers of funds (OJ L 141, 05.06.2015, p.1).</dc:description>
+    <ns5:link rel="self" href="http://www.legislation.gov.uk/uksi/2017/692/data.xml" type="application/xml" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/resources" href="http://www.legislation.gov.uk/uksi/2017/692/resources" title="More Resources" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/impacts" href="http://www.legislation.gov.uk/uksi/2017/692/impacts" title="Impact Assessments" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/memorandum" href="http://www.legislation.gov.uk/uksi/2017/692/memorandum" title="Explanatory Memorandum" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/memorandum/toc" href="http://www.legislation.gov.uk/uksi/2017/692/memorandum/contents" title="Explanatory Memorandum Table of Contents" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/act" href="http://www.legislation.gov.uk/uksi/2017/692" title="whole act" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/introduction" href="http://www.legislation.gov.uk/uksi/2017/692/introduction" title="introduction" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/signature" href="http://www.legislation.gov.uk/uksi/2017/692/signature" title="signature" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/note" href="http://www.legislation.gov.uk/uksi/2017/692/note" title="note" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/body" href="http://www.legislation.gov.uk/uksi/2017/692/body" title="body" />
+    <ns5:link rel="http://www.legislation.gov.uk/def/navigation/schedules" href="http://www.legislation.gov.uk/uksi/2017/692/schedules" title="schedules" />
+    <ns5:link rel="alternate" type="application/rdf+xml" href="http://www.legislation.gov.uk/uksi/2017/692/data.rdf" title="RDF/XML" />
+    <ns5:link rel="alternate" type="application/akn+xml" href="http://www.legislation.gov.uk/uksi/2017/692/data.akn" title="AKN" />
+    <ns5:link rel="alternate" type="application/xhtml+xml" href="http://www.legislation.gov.uk/uksi/2017/692/data.xht" title="HTML snippet" />
+    <ns5:link rel="alternate" type="text/html" href="http://www.legislation.gov.uk/uksi/2017/692/data.htm" title="Website (XHTML) Default View" />
+    <ns5:link rel="alternate" type="text/csv" href="http://www.legislation.gov.uk/uksi/2017/692/data.csv" title="CSV" />
+    <ns5:link rel="alternate" type="application/pdf" href="http://www.legislation.gov.uk/uksi/2017/692/data.pdf" title="PDF" />
+    <ns5:link rel="alternate" type="application/akn+xhtml" href="http://www.legislation.gov.uk/uksi/2017/692/data.html" title="HTML5 snippet" />
+    <ns5:link rel="alternate" href="http://www.legislation.gov.uk/uksi/2017/692/pdfs/uksi_20170692_en.pdf" type="application/pdf" title="Original PDF" />
+    <ns5:link rel="http://purl.org/dc/terms/tableOfContents" hreflang="en" href="http://www.legislation.gov.uk/uksi/2017/692/contents" title="Table of Contents" />
+    <ns5:link rel="http://purl.org/dc/terms/replaces" href="http://www.legislation.gov.uk/uksi/2017/692/2026-02-25" title="2026-02-25" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/made" title="made" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2017-06-26" title="2017-06-26" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2017-11-28" title="2017-11-28" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2018-01-13" title="2018-01-13" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2018-05-25" title="2018-05-25" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2018-11-22" title="2018-11-22" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2019-01-10" title="2019-01-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2020-01-10" title="2020-01-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2020-07-10" title="2020-07-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2020-09-10" title="2020-09-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2020-10-06" title="2020-10-06" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2020-12-31" title="2020-12-31" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2021-03-26" title="2021-03-26" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2021-04-06" title="2021-04-06" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2021-04-22" title="2021-04-22" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2021-07-13" title="2021-07-13" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2021-11-02" title="2021-11-02" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-01-01" title="2022-01-01" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-03-09" title="2022-03-09" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-03-10" title="2022-03-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-03-29" title="2022-03-29" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-07-12" title="2022-07-12" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-08-11" title="2022-08-11" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-08-17" title="2022-08-17" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-09-01" title="2022-09-01" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2022-11-15" title="2022-11-15" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2023-04-01" title="2023-04-01" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2023-06-27" title="2023-06-27" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2023-09-01" title="2023-09-01" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2023-12-05" title="2023-12-05" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2024-01-10" title="2024-01-10" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2024-01-23" title="2024-01-23" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2024-12-17" title="2024-12-17" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2025-01-01" title="2025-01-01" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2025-02-24" title="2025-02-24" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2025-03-03" title="2025-03-03" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2025-03-20" title="2025-03-20" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2025-11-18" title="2025-11-18" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2026-01-19" title="2026-01-19" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2026-02-25" title="2026-02-25" />
+    <ns5:link rel="http://purl.org/dc/terms/hasVersion" href="http://www.legislation.gov.uk/uksi/2017/692/2026-06-30" title="2026-06-30" />
+    <ukm:SecondaryMetadata>
+      <ukm:DocumentClassification>
+        <ukm:DocumentCategory Value="secondary" />
+        <ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument" />
+        <ukm:DocumentStatus Value="revised" />
+        <ukm:DocumentMinorType Value="regulation" />
+      </ukm:DocumentClassification>
+      <ukm:Year Value="2017" />
+      <ukm:Number Value="692" />
+      <ukm:ComingIntoForce>
+        <ukm:DateTime Date="2017-06-26" />
+      </ukm:ComingIntoForce>
+      <ukm:ISBN Value="9780111158500" />
+      <ukm:UnappliedEffects>
+        <ukm:UnappliedEffect AffectingProvisions="reg. 3(b)" AffectedNumber="692" Comments="IP completion day" AffectingURI="http://www.legislation.gov.uk/id/uksi/2019/253" AffectedClass="UnitedKingdomStatutoryInstrument" AffectingClass="UnitedKingdomStatutoryInstrument" URI="http://www.legislation.gov.uk/id/effect/eff-0b1f781bb2928419b5c5d54ae73ec4a4" AffectingEffectsExtent="E+W+S+N.I." AffectedYear="2017" AffectingYear="2019" RequiresApplied="false" Row="5" Notes="This amendment not applied to legislation.gov.uk. Reg. 3(b) omitted immediately before IP completion day by virtue of S.I. 2020/628, regs. 1(3), 8(2)(a)" Type="words inserted" AffectedExtent="E+W+S+N.I." AffectingNumber="253" AppendedCommentary="(with savings in S.I. 2019/680, reg. 11); 2020 c. 1, Sch. 5 para. 1(1)" EffectId="eff-0b1f781bb2928419b5c5d54ae73ec4a4" AffectedProvisions="reg. 3(1)" Modified="2021-11-09T08:23:24Z" AffectedURI="http://www.legislation.gov.uk/id/uksi/2017/692">
+          <ukm:AffectedTitle>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</ukm:AffectedTitle>
+          <ukm:AffectedProvisions>
+            <ukm:Section Ref="regulation-3-1" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/3/1">reg. 3(1)</ukm:Section>
+          </ukm:AffectedProvisions>
+          <ukm:AffectingTitle>The Money Laundering and Transfer of Funds (Information) (Amendment) (EU Exit) Regulations 2019</ukm:AffectingTitle>
+          <ukm:AffectingProvisions>
+            <ukm:Section Ref="regulation-3-b" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/3/b">reg. 3(b)</ukm:Section>
+          </ukm:AffectingProvisions>
+          <ukm:CommencementAuthority>
+            <ukm:Section Ref="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/1/2">reg. 1(2)</ukm:Section>
+          </ukm:CommencementAuthority>
+          <ukm:InForceDates>
+            <ukm:InForce Date="2020-12-31" Qualification="wholly in force" />
+          </ukm:InForceDates>
+        </ukm:UnappliedEffect>
+        <ukm:UnappliedEffect RequiresApplied="true" AffectingNumber="621" AffectingEffectsExtent="E+W+S+N.I." URI="http://www.legislation.gov.uk/id/effect/uksi-2026-621-8mvndou6-45" EffectId="eff-77671b878079e9ba5148eb100eec8a42" AffectingClass="UnitedKingdomStatutoryInstrument" Created="2026-06-30T12:05:04Z" AffectedURI="http://www.legislation.gov.uk/id/uksi/2017/692" AffectingYear="2026" AffectingProvisions="reg. 20" Type="inserted" AffectedNumber="692" AffectedYear="2017" AffectedProvisions="reg. 34A" AffectedClass="UnitedKingdomStatutoryInstrument" AffectingURI="http://www.legislation.gov.uk/id/uksi/2026/621" Row="45">
+          <ukm:AffectedTitle>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</ukm:AffectedTitle>
+          <ukm:AffectedProvisions>
+            <ukm:Section Ref="regulation-34A" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/34A" ns6:Ref="Section missing in legislation" Missing="true">reg. 34A</ukm:Section>
+          </ukm:AffectedProvisions>
+          <ukm:AffectingTitle>The Money Laundering and Terrorist Financing (Amendment) Regulations 2026</ukm:AffectingTitle>
+          <ukm:AffectingProvisions>
+            <ukm:Section Ref="regulation-20" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/20">reg. 20</ukm:Section>
+          </ukm:AffectingProvisions>
+          <ukm:CommencementAuthority>
+            <ukm:Section Ref="regulation-1-4" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/4">reg. 1(4)</ukm:Section>
+          </ukm:CommencementAuthority>
+          <ukm:InForceDates>
+            <ukm:InForce Applied="false" Date="2027-02-01" Qualification="wholly in force" />
+          </ukm:InForceDates>
+        </ukm:UnappliedEffect>
+        <ukm:UnappliedEffect AffectedNumber="692" Row="97" Created="2026-06-30T12:05:04Z" AffectedYear="2017" AffectedClass="UnitedKingdomStatutoryInstrument" RequiresApplied="true" AffectingProvisions="reg. 36(b)" AffectingClass="UnitedKingdomStatutoryInstrument" AffectedProvisions="Sch. 6 para. 7(ga)" AffectingNumber="621" AffectingURI="http://www.legislation.gov.uk/id/uksi/2026/621" Type="inserted" AffectingEffectsExtent="E+W+S+N.I." AffectedURI="http://www.legislation.gov.uk/id/uksi/2017/692" URI="http://www.legislation.gov.uk/id/effect/uksi-2026-621-8mvndou6-97" AffectingYear="2026" EffectId="eff-b6b065adea2e9b2a6c4ea75ff036e291">
+          <ukm:AffectedTitle>The Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017</ukm:AffectedTitle>
+          <ukm:AffectedProvisions>
+            <ukm:Section Ref="schedule-6" URI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/6">Sch. 6 </ukm:Section>
+            <ukm:Section Ref="schedule-6-paragraph-7-ga" URI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/6/paragraph/7/ga" FoundRef="schedule-6-paragraph-7">para. 7(ga)</ukm:Section>
+          </ukm:AffectedProvisions>
+          <ukm:AffectingTitle>The Money Laundering and Terrorist Financing (Amendment) Regulations 2026</ukm:AffectingTitle>
+          <ukm:AffectingProvisions>
+            <ukm:Section Ref="regulation-36-b" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/36/b">reg. 36(b)</ukm:Section>
+          </ukm:AffectingProvisions>
+          <ukm:CommencementAuthority>
+            <ukm:Section Ref="regulation-1-4" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/4">reg. 1(4)</ukm:Section>
+          </ukm:CommencementAuthority>
+          <ukm:InForceDates>
+            <ukm:InForce Applied="false" Date="2027-02-01" Qualification="wholly in force" />
+          </ukm:InForceDates>
+        </ukm:UnappliedEffect>
+      </ukm:UnappliedEffects>
+    </ukm:SecondaryMetadata>
+    <ukm:Notes>
+      <ukm:Note IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/notes" />
+      <ukm:Alternatives>
+        <ukm:Alternative URI="http://www.legislation.gov.uk/uksi/2017/692/pdfs/uksiem_20170692_en.pdf" Date="2017-06-22" Title="UK Explanatory Memorandum" Size="77654" />
+      </ukm:Alternatives>
+    </ukm:Notes>
+    <ukm:OtherDocuments>
+      <ukm:OtherDocument URI="http://www.legislation.gov.uk/uksi/2017/692/pdfs/uksiod_20170692_en.pdf" Date="2022-07-22" Title="Post Implementation Review" Size="238326" />
+    </ukm:OtherDocuments>
+    <ukm:Alternatives>
+      <ukm:Alternative URI="http://www.legislation.gov.uk/uksi/2017/692/pdfs/uksi_20170692_en.pdf" Date="2017-06-23" Size="672981" />
+    </ukm:Alternatives>
+    <ukm:TranspositionNotes>
+      <ukm:TranspositionNote URI="http://www.legislation.gov.uk/uksi/2017/692/pdfs/uksitn_20170692_en.pdf" Date="2017-06-22" Title="Transposition Note" Size="386097" />
+    </ukm:TranspositionNotes>
+    <ukm:ImpactAssessments>
+      <ukm:ImpactAssessment URI="http://www.legislation.gov.uk/ukia/2017/118/pdfs/ukia_20170118_en.pdf" Date="2017-07-07" Title="Money Laundering Regulations 2017" Stage="Final" Department="HM Treasury" Year="2017" Number="118" Size="216698" />
+    </ukm:ImpactAssessments>
+    <ukm:Statistics>
+      <ukm:TotalParagraphs Value="335" />
+      <ukm:BodyParagraphs Value="147" />
+      <ukm:ScheduleParagraphs Value="188" />
+      <ukm:AttachmentParagraphs Value="0" />
+      <ukm:TotalImages Value="0" />
+    </ukm:Statistics>
+  </ukm:Metadata>
+  <Secondary>
+    <Body>
+      <Part>
+        <P1group RestrictExtent="E+W+S+N.I." RestrictStartDate="2026-06-30">
+          <Title>General interpretation</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/3" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/3" id="regulation-3">
+            <Pnumber>3</Pnumber>
+            <P1para>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/3/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/3/1" id="regulation-3-1">
+                <Pnumber>1</Pnumber>
+                <P2para>
+                  <Text>In these Regulations—</Text>
+                  <UnorderedList Decoration="none" Class="Definition">
+                    <ListItem>
+                      <Para>
+                        <Text>“<Term id="term-appropriate-body">appropriate body</Term>” means any body which regulates or is representative of any trade, profession, business or employment carried on by a relevant person;</Text>
+                      </Para>
+                    </ListItem>
+                    <ListItem>
+                      <Para>
+                        <Text>
+                          <Addition ChangeId="eff-c7396567d767b17667837f99e1822338-1583436052375" CommentaryRef="eff-c7396567d767b17667837f99e1822338">“</Addition>
+                          <Term>
+                            <Addition ChangeId="eff-c7396567d767b17667837f99e1822338-1583436052375" CommentaryRef="eff-c7396567d767b17667837f99e1822338">art market participant</Addition>
+                          </Term>
+                          <Addition ChangeId="eff-c7396567d767b17667837f99e1822338-1583436052375" CommentaryRef="eff-c7396567d767b17667837f99e1822338">” has the meaning given by regulation 14(1)(d);</Addition>
+                        </Text>
+                      </Para>
+                    </ListItem>
+                    <ListItem>
+                      <Para>
+                        <Text>“<Term>auditor</Term>” (except in regulation 31(4)) has the meaning given by regulation 11(a);</Text>
+                      </Para>
+                    </ListItem>
+                    <ListItem>
+                      <Para>
+                        <Text>“<Term id="term-the-fca">the FCA</Term>” means the Financial Conduct Authority;</Text>
+                      </Para>
+                    </ListItem>
+                    <ListItem>
+                      <Para>
+                        <Text>“<Term>beneficial owner</Term>”—</Text>
+                      </Para>
+                      <OrderedList Type="alpha" Decoration="parens">
+                        <ListItem NumberOverride="a">
+                          <Para>
+                            <Text>in the case of a body corporate or partnership, has the meaning given by regulation 5;</Text>
+                          </Para>
+                        </ListItem>
+                        <ListItem NumberOverride="b">
+                          <Para>
+                            <Text>in the case of a trust or similar arrangement, or the estate of a deceased person in the course of administration, has the meaning given by regulation 6;</Text>
+                          </Para>
+                        </ListItem>
+                        <ListItem NumberOverride="c">
+                          <Para>
+                            <Text>in any other case, has the meaning given by regulation 6(9);</Text>
+                          </Para>
+                        </ListItem>
+                      </OrderedList>
+                    </ListItem>
+                    <ListItem>
+                      <Para>
+                        <Text>“<Term>body corporate</Term>”—</Text>
+                      </Para>
+                      <OrderedList Type="alpha" Decoration="parens">
+                        <ListItem NumberOverride="a">
+                          <Para>
+                            <Text>includes—</Text>
+                          </Para>
+                          <OrderedList Type="roman" Decoration="parens">
+                            <ListItem NumberOverride="i">
+                              <Para>
+                                <Text>a body corporate incorporated under the laws of the United Kingdom or any part of the United Kingdom, and</Text>
+                              </Para>
+                            </ListItem>
+                            <ListItem NumberOverride="ii">
+                              <Para>
+                                <Text>a body corporate constituted under the law of a country or territory outside the United Kingdom;</Text>
+                              </Para>
+                            </ListItem>
+                          </OrderedList>
+                        </ListItem>
+                        <ListItem NumberOverride="b">
+                          <Para>
+                            <Text>but does not include—</Text>
+                          </Para>
+                          <OrderedList Type="roman" Decoration="parens">
+                            <ListItem NumberOverride="i">
+                              <Para>
+                                <Text>a corporation sole, or</Text>
+                              </Para>
+                            </ListItem>
+                            <ListItem NumberOverride="ii">
+                              <Para>
+                                <Text>a partnership that, whether or not a legal person, is not regarded as a body corporate under the law by which it is governed;</Text>
+                              </Para>
+                            </ListItem>
+                          </OrderedList>
+                        </ListItem>
+                      </OrderedList>
+                    </ListItem>
+                  </UnorderedList>
+                </P2para>
+              </P2>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictStartDate="2026-06-30">
+          <Title>Credit institutions and financial institutions</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10" id="regulation-10">
+            <Pnumber>10</Pnumber>
+            <P1para>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3" id="regulation-10-3">
+                <Pnumber>3</Pnumber>
+                <P2para>
+                  <Text>For the purposes of paragraph (2)(a), the institutions referred to are—</Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/a" id="regulation-10-3-a">
+                    <Pnumber>a</Pnumber>
+                    <P3para>
+                      <Text>a credit institution;</Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/b" id="regulation-10-3-b">
+                    <Pnumber>b</Pnumber>
+                    <P3para>
+                      <Text>an undertaking whose only listed activity is as a creditor under an agreement which—</Text>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/b/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/b/i" id="regulation-10-3-b-i">
+                        <Pnumber>i</Pnumber>
+                        <P4para>
+                          <Text>falls within section 12(a) of the Consumer Credit Act 1974 <CommentaryRef Ref="c23047811" /> (debtor-creditor-supplier agreements);</Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/b/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/b/ii" id="regulation-10-3-b-ii">
+                        <Pnumber>ii</Pnumber>
+                        <P4para>
+                          <Text>provides fixed sum credit (within the meaning given in section 10(1)(b) of the Consumer Credit Act 1974 (running-account credit and fixed-sum credit)) in relation to the provision of services; and</Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/b/iii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/b/iii" id="regulation-10-3-b-iii">
+                        <Pnumber>iii</Pnumber>
+                        <P4para>
+                          <Text>provides financial accommodation by way of deferred payment or payment by instalments over a period not exceeding 12 months;</Text>
+                        </P4para>
+                      </P4>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/10/3/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/c" id="regulation-10-3-c">
+                    <Pnumber>c</Pnumber>
+                    <P3para>
+                      <Text>an undertaking whose only listed activity is trading for its own account in one or more of the products listed in point 7 of <CommentaryRef Ref="eff-5f14fe610733fb8b14b7003bc6d99e49" />... <Addition ChangeId="eff-3674bf5d6406c8817b7726895a313cd6-1633511579739" CommentaryRef="eff-3674bf5d6406c8817b7726895a313cd6">Schedule 2</Addition>  where the undertaking does not have a customer (and, for this purpose,  “<Term id="term-customer">customer</Term>” means a person other than the undertaking which is not a member of the same group as the undertaking).</Text>
+                    </P3para>
+                  </P3>
+                </P2para>
+              </P2>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictStartDate="2020-12-31">
+          <Title>Central contact points: electronic money issuers and payment service providers</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/22" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/22" id="regulation-22">
+            <Pnumber>
+              <CommentaryRef Ref="eff-2d0fb4740c83ccce8f74f52e44547b8a" />22</Pnumber>
+            <P1para>
+              <Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictStartDate="2022-09-01" Status="Repealed" Match="false">
+          <Title>Duty to establish mechanism for requests</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45A" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45A" id="regulation-45A">
+            <Pnumber PuncAfter=".">
+              <CommentaryRef Ref="eff-6b410f9c09b9016ec03394e81848bae3" />45A</Pnumber>
+            <P1para>
+              <Text>. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictExtent="E+W+S+N.I." RestrictStartDate="2026-02-25">
+          <Title>Duty to maintain registers of certain relevant persons</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54" id="regulation-54">
+            <Pnumber>54</Pnumber>
+            <P1para>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1" id="regulation-54-1">
+                <Pnumber>1</Pnumber>
+                <P2para>
+                  <Text>The FCA must maintain a register of those relevant persons who—</Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1/a" id="regulation-54-1-a">
+                    <Pnumber>a</Pnumber>
+                    <P3para>
+                      <Text>are authorised persons, and</Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1/b" id="regulation-54-1-b">
+                    <Pnumber>b</Pnumber>
+                    <P3para>
+                      <Text>have notified the FCA under regulation 23 that they are acting, or intend to act, as a money service business or a trust or company service provider.</Text>
+                    </P3para>
+                  </P3>
+                </P2para>
+              </P2>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A" id="regulation-54-1A">
+                <Pnumber>
+                  <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                    <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">1A</Addition>
+                  </Repeal>
+                </Pnumber>
+                <P2para>
+                  <Text>
+                    <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                      <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">The FCA must maintain a register of—</Addition>
+                    </Repeal>
+                  </Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/a" id="regulation-54-1A-a">
+                    <Pnumber>
+                      <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                        <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">a</Addition>
+                      </Repeal>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                          <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">cryptoasset exchange providers; and</Addition>
+                        </Repeal>
+                      </Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/b" id="regulation-54-1A-b">
+                    <Pnumber>
+                      <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                        <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">b</Addition>
+                      </Repeal>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Repeal ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979260" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438" RetainText="true" SubstitutionRef="eff-e1f129f6893fb9be1a11969749958438-1772027979261">
+                          <Addition ChangeId="eff-c95e47ed9a314e699607dcc95162e196-1583455246437" CommentaryRef="eff-c95e47ed9a314e699607dcc95162e196">custodian wallet providers.</Addition>
+                        </Repeal>
+                      </Text>
+                    </P3para>
+                  </P3>
+                </P2para>
+              </P2>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1An1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1An1" id="regulation-54-1An1">
+                <Pnumber>
+                  <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">1A</Addition>
+                </Pnumber>
+                <P2para>
+                  <Text>
+                    <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">The FCA must maintain a register of those relevant persons who—</Addition>
+                  </Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/an1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/an1" id="regulation-54-1A-an1">
+                    <Pnumber>
+                      <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">a</Addition>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">are—</Addition>
+                      </Text>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/a/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/a/i" id="regulation-54-1A-a-i">
+                        <Pnumber>
+                          <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">i</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">cryptoasset exchange providers, or</Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/a/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/a/ii" id="regulation-54-1A-a-ii">
+                        <Pnumber>
+                          <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">ii</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">custodian wallet providers, but</Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/bn1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/bn1" id="regulation-54-1A-bn1">
+                    <Pnumber>
+                      <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">b</Addition>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">are not—</Addition>
+                      </Text>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/b/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/b/i" id="regulation-54-1A-b-i">
+                        <Pnumber>
+                          <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">i</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">authorised cryptoasset firms, or</Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/54/1A/b/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A/b/ii" id="regulation-54-1A-b-ii">
+                        <Pnumber>
+                          <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">ii</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-e1f129f6893fb9be1a11969749958438-1772027979261" CommentaryRef="eff-e1f129f6893fb9be1a11969749958438">specified investment cryptoasset firms.</Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                    </P3para>
+                  </P3>
+                </P2para>
+              </P2>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictStartDate="2026-06-30">
+          <Title>Timing of verification</Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/30" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/30" id="regulation-30">
+            <Pnumber>30</Pnumber>
+            <P1para>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/30/4" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/30/4" id="regulation-30-4">
+                <Pnumber>4</Pnumber>
+                <P2para>
+                  <Text>The verification by a credit institution or a financial institution of the identity of a customer opening an account, any person purporting to act on behalf of the customer and any beneficial owner of the customer, may take place after the account has been opened provided that there are adequate safeguards in place to ensure that no transactions are carried out by or on behalf of the customer before verification has been completed.</Text>
+                </P2para>
+              </P2>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/30/5" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/30/5" id="regulation-30-5">
+                <Pnumber>5</Pnumber>
+                <P2para>
+                  <Text>For the purposes of paragraph (4)  “<Term id="term-account">account</Term>” includes an account which permits transactions in transferable securities.</Text>
+                </P2para>
+              </P2>
+            </P1para>
+          </P1>
+        </P1group>
+        <P1group RestrictStartDate="2026-06-30">
+          <Title>
+            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">Register of beneficial ownership: additional types of trust</Addition>
+          </Title>
+          <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA" id="regulation-45ZA">
+            <Pnumber PuncAfter=".">
+              <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">45ZA</Addition>
+            </Pnumber>
+            <P1para>
+              <P2 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2" id="regulation-45ZA-2">
+                <Pnumber>
+                  <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">2</Addition>
+                </Pnumber>
+                <P2para>
+                  <Text>
+                    <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">For the purposes of this regulation—</Addition>
+                  </Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/a" id="regulation-45ZA-2-a">
+                    <Pnumber>
+                      <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">a</Addition>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">a “type A trust” is a UK trust which is an express trust and is not an EEA registered trust or a trust listed in Schedule 3A;</Addition>
+                      </Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b" id="regulation-45ZA-2-b">
+                    <Pnumber>
+                      <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">b</Addition>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">a “type B trust” is a non-UK trust which has at least one trustee resident in the United Kingdom, is an express trust and is not an EEA registered trust or a trust listed in Schedule 3A, where the trustees of that trust, in their capacity as such—</Addition>
+                      </Text>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/b/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/i" id="regulation-45ZA-2-b-i">
+                        <Pnumber>
+                          <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">i</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">enter into a business relationship with a relevant person; </Addition>
+                            <CommentaryRef Ref="eff-ce3b59288413185d564dc91cd2068f51" />
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">...</Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/b/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/ii" id="regulation-45ZA-2-b-ii">
+                        <Pnumber>
+                          <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">ii</Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">acquire an interest in land in the United Kingdom; </Addition>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                              <Addition ChangeId="eff-081de83242e0d7e2337d90c01ad8d711-1782988797661" CommentaryRef="eff-081de83242e0d7e2337d90c01ad8d711">or</Addition>
+                            </Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/b/iii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/iii" id="regulation-45ZA-2-b-iii">
+                        <Pnumber>
+                          <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                            <Addition ChangeId="eff-d12fb82c46c466687a9aa1570b85c57a-1782989502924" CommentaryRef="eff-d12fb82c46c466687a9aa1570b85c57a">iii</Addition>
+                          </Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                              <Addition ChangeId="eff-d12fb82c46c466687a9aa1570b85c57a-1782989502924" CommentaryRef="eff-d12fb82c46c466687a9aa1570b85c57a">acquired an interest in land in the United Kingdom before 6th October 2020 and continued to hold that interest up to and including the date on which this paragraph comes into force;</Addition>
+                            </Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/c" id="regulation-45ZA-2-c">
+                    <Pnumber>
+                      <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">c</Addition>
+                    </Pnumber>
+                    <P3para>
+                      <Text>
+                        <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">a “type C trust” is a non-UK trust which is an express trust and is not a trust listed in Schedule 3A, where none of the trustees are resident in the United Kingdom and those trustees, in their capacity as such—</Addition>
+                      </Text>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/c/i" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/c/i" id="regulation-45ZA-2-c-i">
+                        <Pnumber>
+                          <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                            <Addition ChangeId="eff-b927be24c0c582a71d2ad683cc362ade-1782992811878" CommentaryRef="eff-b927be24c0c582a71d2ad683cc362ade">i</Addition>
+                          </Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">acquire an interest in land in the United Kingdom, </Addition>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                              <Addition ChangeId="eff-ec8a34cc393a6fc1e6a4b9efeb50c72f-1782996445556" CommentaryRef="eff-ec8a34cc393a6fc1e6a4b9efeb50c72f">or</Addition>
+                            </Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                      <P4 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/regulation/45ZA/2/c/ii" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/c/ii" id="regulation-45ZA-2-c-ii">
+                        <Pnumber>
+                          <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                            <Addition ChangeId="eff-d1b2b975ff3e66b5244862da3ad10dab-1782996654529" CommentaryRef="eff-d1b2b975ff3e66b5244862da3ad10dab">ii</Addition>
+                          </Addition>
+                        </Pnumber>
+                        <P4para>
+                          <Text>
+                            <Addition ChangeId="eff-100357d70a0b21eeca33c9a79e83e5b6-1607696758471" CommentaryRef="eff-100357d70a0b21eeca33c9a79e83e5b6">
+                              <Addition ChangeId="eff-d1b2b975ff3e66b5244862da3ad10dab-1782996654529" CommentaryRef="eff-d1b2b975ff3e66b5244862da3ad10dab">acquired an interest in land in the United Kingdom before 6th October 2020 and continued to hold that interest up to and including the date on which this paragraph comes into force.</Addition>
+                            </Addition>
+                          </Text>
+                        </P4para>
+                      </P4>
+                    </P3para>
+                  </P3>
+                </P2para>
+              </P2>
+            </P1para>
+          </P1>
+        </P1group>
+      </Part>
+    </Body>
+    <Schedules>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/3ZA" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/3ZA" id="schedule-3ZA" RestrictStartDate="2024-01-23" Status="Repealed">
+        <Number>
+          <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />SCHEDULE 3ZA</Number>
+        <TitleBlock>
+          <Title>High-Risk Third Countries</Title>
+        </TitleBlock>
+        <Reference>Regulation 33(3)</Reference>
+        <ScheduleBody>
+          <P>
+            <OrderedList Type="arabic" Decoration="period">
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+              <ListItem>
+                <Para>
+                  <Text>
+                    <CommentaryRef Ref="eff-40c7bab5f3280ea061d622ee31060a4b" />. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .</Text>
+                </Para>
+              </ListItem>
+            </OrderedList>
+          </P>
+        </ScheduleBody>
+      </Schedule>
+      <Schedule DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7" NumberOfProvisions="36" id="schedule-7" RestrictStartDate="2025-02-24">
+        <Number>SCHEDULE 7</Number>
+        <TitleBlock>
+          <Title>Consequential Amendments</Title>
+        </TitleBlock>
+        <Reference>
+Regulation 109</Reference>
+        <ScheduleBody>
+          <Part DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/part/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/part/1" NumberOfProvisions="11" id="schedule-7-part-1" RestrictStartDate="2017-06-26">
+            <Number>
+              <Strong>PART 1</Strong>
+            </Number>
+            <Title>Consequential Amendments to Primary Legislation</Title>
+            <P1group RestrictStartDate="2017-06-26">
+              <Title>Solicitors (Scotland) Act 1980</Title>
+              <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/paragraph/1" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/paragraph/1" id="schedule-7-paragraph-1">
+                <Pnumber>1</Pnumber>
+                <P1para>
+                  <Text>In section 34 of the Solicitors (Scotland) Act 1980 <CommentaryRef Ref="c23049441" />, after subsection (1C), insert—</Text>
+                  <BlockAmendment TargetClass="primary" TargetSubClass="unknown" Context="main" Format="default">
+                    <P2>
+                      <Pnumber>1D</Pnumber>
+                      <P2para>
+                        <Text>Rules made under this section may make provision as to the way in which solicitors and incorporated practices are to comply with the Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017.</Text>
+                      </P2para>
+                    </P2>
+                  </BlockAmendment>
+                  <AppendText>.</AppendText>
+                </P1para>
+              </P1>
+            </P1group>
+          </Part>
+          <Part DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/part/2" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/part/2" NumberOfProvisions="25" id="schedule-7-part-2" RestrictExtent="E+W+S+N.I." RestrictStartDate="2025-02-24">
+            <Number>
+              <Strong>PART 2</Strong>
+            </Number>
+            <Title>Consequential Amendments to Secondary Legislation</Title>
+            <P1group RestrictStartDate="2017-06-26">
+              <Title>Open-Ended Investment Companies Regulations 2001</Title>
+              <P1 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/paragraph/18" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/paragraph/18" id="schedule-7-paragraph-18">
+                <Pnumber>18</Pnumber>
+                <P1para>
+                  <Text>Regulation 48 (bearer shares) of the Open-Ended Investment Companies Regulations 2001 <CommentaryRef Ref="c23049891" /> is amended as follows—</Text>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/paragraph/18/a" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/paragraph/18/a" id="schedule-7-paragraph-18-a">
+                    <Pnumber>a</Pnumber>
+                    <P3para>
+                      <Text>the existing text is renumbered as paragraph (1);</Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/paragraph/18/b" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/paragraph/18/b" id="schedule-7-paragraph-18-b">
+                    <Pnumber>b</Pnumber>
+                    <P3para>
+                      <Text>in that paragraph (1), after  “investment company” insert <InlineAmendment>“
+                    authorised before the day on which the Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017 came into force (“<Term id="term-the-relevant-date">the relevant date</Term>”)
+                  ”</InlineAmendment>;</Text>
+                    </P3para>
+                  </P3>
+                  <P3 DocumentURI="http://www.legislation.gov.uk/uksi/2017/692/schedule/7/paragraph/18/c" IdURI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/7/paragraph/18/c" id="schedule-7-paragraph-18-c">
+                    <Pnumber>c</Pnumber>
+                    <P3para>
+                      <Text>after paragraph (1) insert—</Text>
+                      <BlockAmendment TargetClass="unknown" TargetSubClass="unknown" Context="unknown" Format="default">
+                        <P2>
+                          <Pnumber>2</Pnumber>
+                          <P2para>
+                            <Text>An open-ended investment company authorised on or after the relevant date may not issue any bearer shares under paragraph (1), and any provision in the instrument of incorporation of such an open-ended investment company purporting to authorise it to do so is void.</Text>
+                          </P2para>
+                        </P2>
+                        <P2>
+                          <Pnumber>3</Pnumber>
+                          <P2para>
+                            <Text>Paragraph (2) does not apply to an open-ended investment company if—</Text>
+                            <P3>
+                              <Pnumber>a</Pnumber>
+                              <P3para>
+                                <Text>an application for an authorisation order was made in relation to that open-ended investment company before the relevant date; and</Text>
+                              </P3para>
+                            </P3>
+                            <P3>
+                              <Pnumber>b</Pnumber>
+                              <P3para>
+                                <Text>that application was not determined until a date on or after the relevant date.</Text>
+                              </P3para>
+                            </P3>
+                          </P2para>
+                        </P2>
+                      </BlockAmendment>
+                      <AppendText>.</AppendText>
+                    </P3para>
+                  </P3>
+                </P1para>
+              </P1>
+            </P1group>
+          </Part>
+        </ScheduleBody>
+      </Schedule>
+    </Schedules>
+  </Secondary>
+  <Commentaries>
+    <Commentary id="c23047811" Type="M">
+      <Para>
+        <Text>
+          <Citation URI="http://www.legislation.gov.uk/id/ukpga/1974/39" id="c00091" Year="1974" Class="UnitedKingdomPublicGeneralAct" Number="39">1974 c.39</Citation>.</Text>
+      </Para>
+    </Commentary>
+    <Commentary id="c23049441" Type="M">
+      <Para>
+        <Text>
+          <Citation URI="http://www.legislation.gov.uk/id/ukpga/1980/46" id="c00436" Year="1980" Class="UnitedKingdomPublicGeneralAct" Number="46">1980 c.46</Citation>. Subsection (1A) was inserted by paragraph 12 of Schedule 1 to the <Citation URI="http://www.legislation.gov.uk/id/ukpga/1985/73" id="c00437" Year="1985" Class="UnitedKingdomPublicGeneralAct" Number="73" Title="Law Reform (Miscellaneous Provisions) (Scotland) Act 1985">Law Reform (Miscellaneous Provisions) (Scotland) Act 1985 (c.73)</Citation>. Subsections (1B) and (1C) were inserted by <Citation URI="http://www.legislation.gov.uk/id/ssi/2004/383" id="c00438" Class="ScottishStatutoryInstrument" Year="2004" Number="383">S.S.I. 2004/383</Citation>, and amended by section 31(3)(a) of the <Citation URI="http://www.legislation.gov.uk/id/ukpga/1990/40" id="c00439" Year="1990" Class="UnitedKingdomPublicGeneralAct" Number="40" Title="Law Reform (Miscellaneous Provisions) (Scotland) Act 1990">Law Reform (Miscellaneous Provisions) (Scotland) Act 1990 (c.40)</Citation>, and section 124(2) of the <Citation URI="http://www.legislation.gov.uk/id/asp/2010/16" id="c00440" Class="ScottishAct" Year="2010" Number="16" Title="Legal Services (Scotland) Act 2010">Legal Services (Scotland) Act 2010 (asp 16)</Citation>.</Text>
+      </Para>
+    </Commentary>
+    <Commentary id="c23049891" Type="M">
+      <Para>
+        <Text>
+          <Citation URI="http://www.legislation.gov.uk/id/uksi/2001/1228" id="c00496" Class="UnitedKingdomStatutoryInstrument" Year="2001" Number="1228">S.I. 2001/1228</Citation>.</Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-100357d70a0b21eeca33c9a79e83e5b6" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="c06m74qq4-00006" SectionRef="regulation-45ZA" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA">Reg. 45ZA</CitationSubRef> inserted (6.10.2020) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2020/991" id="c06m74qq4-00007" Class="UnitedKingdomStatutoryInstrument" Year="2020" Number="991" Title="The Money Laundering and Terrorist Financing (Amendment) (EU Exit) Regulations 2020">The Money Laundering and Terrorist Financing (Amendment) (EU Exit) Regulations 2020 (S.I. 2020/991)</Citation>, <CitationSubRef CitationRef="c06m74qq4-00007" id="c06m74qq4-00008" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2020/991/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c06m74qq4-00007" id="c06m74qq4-00009" SectionRef="regulation-7-3" URI="http://www.legislation.gov.uk/id/uksi/2020/991/regulation/7/3" Operative="true">7(3)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-2d0fb4740c83ccce8f74f52e44547b8a" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="cc1mef8x4-00004" SectionRef="regulation-22" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/22">Reg. 22</CitationSubRef> omitted (31.12.2020) by virtue of <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/253" id="cc1mef8x4-00005" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="253" Title="The Money Laundering and Transfer of Funds (Information) (Amendment) (EU Exit) Regulations 2019">The Money Laundering and Transfer of Funds (Information) (Amendment) (EU Exit) Regulations 2019 (S.I. 2019/253)</Citation>, <CitationSubRef CitationRef="cc1mef8x4-00005" id="cc1mef8x4-00006" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="cc1mef8x4-00005" id="cc1mef8x4-00007" SectionRef="regulation-5-4" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/5/4" Operative="true">5(4)</CitationSubRef> (with savings in <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/680" id="cc1mef8x4-00008" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="680">S.I. 2019/680</Citation>, <CitationSubRef CitationRef="cc1mef8x4-00008" id="cc1mef8x4-00009" SectionRef="regulation-11" URI="http://www.legislation.gov.uk/id/uksi/2019/680/regulation/11">reg. 11</CitationSubRef>); <Citation URI="http://www.legislation.gov.uk/id/ukpga/2020/1" id="cc1mef8x4-00010" Year="2020" Class="UnitedKingdomPublicGeneralAct" Number="1">2020 c. 1</Citation>, <CitationSubRef CitationRef="cc1mef8x4-00010" id="cc1mef8x4-00011" SectionRef="schedule-5-paragraph-1-1" URI="http://www.legislation.gov.uk/id/ukpga/2020/1/schedule/5/paragraph/1/1">Sch. 5 para. 1(1)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-3674bf5d6406c8817b7726895a313cd6" Type="F">
+      <Para>
+        <Text>Words in reg. 10(3)(c) inserted (31.12.2020) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/253" id="cc1lh3w74-00086" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="253" Title="The Money Laundering and Transfer of Funds (Information) (Amendment) (EU Exit) Regulations 2019">The Money Laundering and Transfer of Funds (Information) (Amendment) (EU Exit) Regulations 2019 (S.I. 2019/253)</Citation>, <CitationSubRef CitationRef="cc1lh3w74-00086" id="cc1lh3w74-00087" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/1/2" SectionRef="regulation-1-2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="cc1lh3w74-00086" id="cc1lh3w74-00088" URI="http://www.legislation.gov.uk/id/uksi/2019/253/regulation/4/2/f" SectionRef="regulation-4-2-f" Operative="true">4(2)(f)</CitationSubRef> (with savings in <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/680" id="cc1lh3w74-00089" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="680">S.I. 2019/680</Citation>, <CitationSubRef CitationRef="cc1lh3w74-00089" id="cc1lh3w74-00090" URI="http://www.legislation.gov.uk/id/uksi/2019/680/regulation/11" SectionRef="regulation-11">reg. 11</CitationSubRef>); <Citation URI="http://www.legislation.gov.uk/id/ukpga/2020/1" id="cc1lh3w74-00091" Year="2020" Class="UnitedKingdomPublicGeneralAct" Number="1">2020 c. 1</Citation>, <CitationSubRef CitationRef="cc1lh3w74-00091" id="cc1lh3w74-00092" URI="http://www.legislation.gov.uk/id/ukpga/2020/1/schedule/5/paragraph/1/1" SectionRef="schedule-5-paragraph-1-1">Sch. 5 para. 1(1)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-40c7bab5f3280ea061d622ee31060a4b" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="c9p7xt4e5-00005" SectionRef="schedule-3ZA" URI="http://www.legislation.gov.uk/id/uksi/2017/692/schedule/3ZA">Sch. 3ZA</CitationSubRef> omitted (23.1.2024) by virtue of <Citation URI="http://www.legislation.gov.uk/id/uksi/2024/69" id="c9p7xt4e5-00006" Class="UnitedKingdomStatutoryInstrument" Year="2024" Number="69" Title="The Money Laundering and Terrorist Financing (High-Risk Countries) (Amendment) Regulations 2024">The Money Laundering and Terrorist Financing (High-Risk Countries) (Amendment) Regulations 2024 (S.I. 2024/69)</Citation>, <CitationSubRef CitationRef="c9p7xt4e5-00006" id="c9p7xt4e5-00007" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2024/69/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c9p7xt4e5-00006" id="c9p7xt4e5-00008" SectionRef="regulation-2-3" URI="http://www.legislation.gov.uk/id/uksi/2024/69/regulation/2/3" Operative="true">2(3)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-5f14fe610733fb8b14b7003bc6d99e49" Type="F">
+      <Para>
+        <Text>Words in <CitationSubRef id="cojvo06e4-00006" SectionRef="regulation-10-3-c" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/10/3/c">reg. 10(3)(c)</CitationSubRef> omitted (17.8.2022) by virtue of <Citation URI="http://www.legislation.gov.uk/id/uksi/2022/838" id="cojvo06e4-00007" Class="UnitedKingdomStatutoryInstrument" Year="2022" Number="838" Title="The Financial Services Act 2021 (Prudential Regulation of Credit Institutions and Investment Firms) (Consequential Amendments and Miscellaneous Provisions) Regulations 2022">The Financial Services Act 2021 (Prudential Regulation of Credit Institutions and Investment Firms) (Consequential Amendments and Miscellaneous Provisions) Regulations 2022 (S.I. 2022/838)</Citation>, <CitationSubRef CitationRef="cojvo06e4-00007" id="cojvo06e4-00008" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2022/838/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="cojvo06e4-00007" id="cojvo06e4-00009" SectionRef="regulation-12-3-a" URI="http://www.legislation.gov.uk/id/uksi/2022/838/regulation/12/3/a" Operative="true">12(3)(a)</CitationSubRef> (with <CitationSubRef CitationRef="cojvo06e4-00007" id="cojvo06e4-00010" StartSectionRef="regulation-24" EndSectionRef="regulation-26" URI="http://www.legislation.gov.uk/id/uksi/2022/838/regulation/24" UpTo="http://www.legislation.gov.uk/id/uksi/2022/838/regulation/26">regs. 24-26</CitationSubRef>)</Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-6b410f9c09b9016ec03394e81848bae3" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="cp6jun4j4-00041" SectionRef="part-5A" URI="http://www.legislation.gov.uk/id/uksi/2017/692/part/5A">Pt. 5A</CitationSubRef> omitted (1.9.2022) by virtue of <Citation URI="http://www.legislation.gov.uk/id/uksi/2022/860" id="cp6jun4j4-00042" Class="UnitedKingdomStatutoryInstrument" Year="2022" Number="860" Title="The Money Laundering and Terrorist Financing (Amendment) (No. 2) Regulations 2022">The Money Laundering and Terrorist Financing (Amendment) (No. 2) Regulations 2022 (S.I. 2022/860)</Citation>, <CitationSubRef CitationRef="cp6jun4j4-00042" id="cp6jun4j4-00043" SectionRef="regulation-1-5" URI="http://www.legislation.gov.uk/id/uksi/2022/860/regulation/1/5">regs. 1(5)</CitationSubRef>, <CitationSubRef CitationRef="cp6jun4j4-00042" id="cp6jun4j4-00044" SectionRef="regulation-10" URI="http://www.legislation.gov.uk/id/uksi/2022/860/regulation/10" Operative="true">10</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-c7396567d767b17667837f99e1822338" Type="F">
+      <Para>
+        <Text>Words in reg. 3(1) inserted (10.1.2020) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/1511" id="cp1du2873-00007" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="1511" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2019">The Money Laundering and Terrorist Financing (Amendment) Regulations 2019 (S.I. 2019/1511)</Citation>, <CitationSubRef CitationRef="cp1du2873-00007" id="cp1du2873-00008" URI="http://www.legislation.gov.uk/id/uksi/2019/1511/regulation/1/2" SectionRef="regulation-1-2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="cp1du2873-00007" id="cp1du2873-00009" URI="http://www.legislation.gov.uk/id/uksi/2019/1511/regulation/3/1/a" SectionRef="regulation-3-1-a" Operative="true">3(1)(a)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-c95e47ed9a314e699607dcc95162e196" Type="F">
+      <Para>
+        <Text>Reg. 54(1A) inserted (10.1.2020) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2019/1511" id="cp1pffcg3-00007" Class="UnitedKingdomStatutoryInstrument" Year="2019" Number="1511" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2019">The Money Laundering and Terrorist Financing (Amendment) Regulations 2019 (S.I. 2019/1511)</Citation>, <CitationSubRef CitationRef="cp1pffcg3-00007" id="cp1pffcg3-00008" URI="http://www.legislation.gov.uk/id/uksi/2019/1511/regulation/1/2" SectionRef="regulation-1-2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="cp1pffcg3-00007" id="cp1pffcg3-00009" URI="http://www.legislation.gov.uk/id/uksi/2019/1511/regulation/7/9" SectionRef="regulation-7-9" Operative="true">7(9)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-e1f129f6893fb9be1a11969749958438" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="c3ocpg136-00007" SectionRef="regulation-54-1A" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/54/1A">Reg. 54(1A)</CitationSubRef>  substituted (25.2.2026 for specified purposes) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/102" id="c3ocpg136-00008" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="102" Title="The Financial Services and Markets Act 2000 (Cryptoassets) Regulations 2026">The Financial Services and Markets Act 2000 (Cryptoassets) Regulations 2026 (S.I. 2026/102)</Citation>, <CitationSubRef CitationRef="c3ocpg136-00008" id="c3ocpg136-00009" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/102/regulation/1/2">regs. 1(2)</CitationSubRef>
+          <CitationSubRef CitationRef="c3ocpg136-00008" id="c3ocpg136-00010" SectionRef="regulation-1-3" URI="http://www.legislation.gov.uk/id/uksi/2026/102/regulation/1/3">(3)</CitationSubRef>, <CitationSubRef CitationRef="c3ocpg136-00008" id="c3ocpg136-00011" SectionRef="regulation-48-3" URI="http://www.legislation.gov.uk/id/uksi/2026/102/regulation/48/3" Operative="true">48(3)</CitationSubRef> (with <CitationSubRef CitationRef="c3ocpg136-00008" id="c3ocpg136-00012" StartSectionRef="regulation-53" EndSectionRef="regulation-56" URI="http://www.legislation.gov.uk/id/uksi/2026/102/regulation/53" UpTo="http://www.legislation.gov.uk/id/uksi/2026/102/regulation/56">regs. 53-56</CitationSubRef>)</Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-ce3b59288413185d564dc91cd2068f51" Type="F">
+      <Para>
+        <Text>Word in <CitationSubRef id="c8poj8km6-00042" SectionRef="regulation-45ZA-2-b-i" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/i">reg. 45ZA(2)(b)(i)</CitationSubRef> omitted (30.6.2026) by virtue of <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8poj8km6-00043" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8poj8km6-00043" id="c8poj8km6-00044" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8poj8km6-00043" id="c8poj8km6-00045" SectionRef="regulation-26-2-a-i" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/a/i" Operative="true">26(2)(a)(i)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-081de83242e0d7e2337d90c01ad8d711" Type="F">
+      <Para>
+        <Text>Word in <CitationSubRef id="c8poj8km6-00060" SectionRef="regulation-45ZA-2-b-ii" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/ii">reg. 45ZA(2)(b)(ii)</CitationSubRef> inserted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8poj8km6-00061" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8poj8km6-00061" id="c8poj8km6-00062" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8poj8km6-00061" id="c8poj8km6-00063" SectionRef="regulation-26-2-a-ii" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/a/ii" Operative="true">26(2)(a)(ii)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-d12fb82c46c466687a9aa1570b85c57a" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="c8porrww6-00051" SectionRef="regulation-45ZA-2-b-iii" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/b/iii">Reg. 45ZA(2)(b)(iii)</CitationSubRef> inserted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8porrww6-00052" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8porrww6-00052" id="c8porrww6-00053" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8porrww6-00052" id="c8porrww6-00054" SectionRef="regulation-26-2-a-iii" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/a/iii" Operative="true">26(2)(a)(iii)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-b927be24c0c582a71d2ad683cc362ade" Type="F">
+      <Para>
+        <Text>Words in reg. 45ZA(2)(c) renumbered as reg. 45ZA(2)(c)(i) (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8ppf5kx6-00070" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8ppf5kx6-00070" id="c8ppf5kx6-00071" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8ppf5kx6-00070" id="c8ppf5kx6-00072" SectionRef="regulation-26-2-b-i" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/b/i" Operative="true">26(2)(b)(i)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-ec8a34cc393a6fc1e6a4b9efeb50c72f" Type="F">
+      <Para>
+        <Text>Word in <CitationSubRef id="c8pt54bj6-00078" SectionRef="regulation-45ZA-2-c-i" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/c/i">reg. 45ZA(2)(c)(i)</CitationSubRef> inserted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8pt54bj6-00079" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8pt54bj6-00079" id="c8pt54bj6-00080" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8pt54bj6-00079" id="c8pt54bj6-00081" SectionRef="regulation-26-2-b-ii" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/b/ii" Operative="true">26(2)(b)(ii)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+    <Commentary id="eff-d1b2b975ff3e66b5244862da3ad10dab" Type="F">
+      <Para>
+        <Text>
+          <CitationSubRef id="c8pt54bj6-00087" SectionRef="regulation-45ZA-2-c-ii" URI="http://www.legislation.gov.uk/id/uksi/2017/692/regulation/45ZA/2/c/ii">Reg. 45ZA(2)(c)(ii)</CitationSubRef> inserted (30.6.2026) by <Citation URI="http://www.legislation.gov.uk/id/uksi/2026/621" id="c8pt54bj6-00088" Class="UnitedKingdomStatutoryInstrument" Year="2026" Number="621" Title="The Money Laundering and Terrorist Financing (Amendment) Regulations 2026">The Money Laundering and Terrorist Financing (Amendment) Regulations 2026 (S.I. 2026/621)</Citation>, <CitationSubRef CitationRef="c8pt54bj6-00088" id="c8pt54bj6-00089" SectionRef="regulation-1-2" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/1/2">regs. 1(2)</CitationSubRef>, <CitationSubRef CitationRef="c8pt54bj6-00088" id="c8pt54bj6-00090" SectionRef="regulation-26-2-b-iii" URI="http://www.legislation.gov.uk/id/uksi/2026/621/regulation/26/2/b/iii" Operative="true">26(2)(b)(iii)</CitationSubRef>
+        </Text>
+      </Para>
+    </Commentary>
+  </Commentaries>
+</Legislation>

@@ -22,6 +22,7 @@ from sources.uk.clml import (
     parse_articles,
     parse_explanatory_notes,
     parse_preliminary,
+    quoted_text_ids,
 )
 from sources.uk.definitions import extract_definitions
 
@@ -83,10 +84,13 @@ def to_json(xml_path) -> dict:
 
     articles = parse_articles(root)
     annexes = parse_annexes(root)
-    definitions = extract_definitions(root)
+    scopes = {}
+    definitions = extract_definitions(root, scopes=scopes)
 
     # UK has no recitals; the empty list keeps the shared shape intact.
-    recitals, articles, annexes = tag_usages([], articles, annexes, definitions)
+    recitals, articles, annexes = tag_usages(
+        [], articles, annexes, definitions, scopes=scopes, untagged=quoted_text_ids(root)
+    )
 
     data = {
         "document": document_metadata(root),
