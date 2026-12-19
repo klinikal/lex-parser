@@ -63,7 +63,6 @@ def test_a_failed_reingest_removes_the_previous_output(ingested, tmp_path, monke
     assert not out.exists(), "a stale file would be served as the current parse"
 
 
-@pytest.mark.documents
 def test_regen_script_is_byte_identical_to_ingest_and_covers_both_publishers(ingested, tmp_path):
     root, result = ingested
     assert result["status"] == "ok"

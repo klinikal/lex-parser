@@ -142,7 +142,6 @@ def test_two_rows_swapped_in_the_structure_tree_are_reported(tmp_path):
     assert any(p.startswith("table:") and "rows swapped" in p for p in out)
 
 
-@pytest.mark.documents
 def test_the_last_row_of_one_page_swapped_with_the_first_of_the_next_is_reported(tmp_path):
     """Section 2.2: EEA is the last row on page 4 and ESFS the first on page 5. Swapping them in the
     tree is invisible to a comparison inside one page; the order across the break catches it."""
