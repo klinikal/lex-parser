@@ -1014,6 +1014,17 @@ def parse(doc: Docx, collection: str | None) -> Parsed:
         1 for b in blocks[end:] for p in ([b] if isinstance(b, Para) else [q for row in b.rows for c in row for q in c])
     )
 
+    repeated = Counter(article.label for article in walker.articles)
+    qualified = Counter()
+    for article in walker.articles:
+        if repeated[article.label] > 1:
+            owner = _from_part(article.ancestry)
+            if owner:
+                article.label = ", ".join([*owner, article.label])
+            qualified[article.label] += 1
+            if qualified[article.label] > 1:
+                article.label += f", occurrence {qualified[article.label]}"
+
     used = set(walker.used_ids)
     for cur, group, annex in group_for.values():
         if isinstance(cur, AuArticle):
