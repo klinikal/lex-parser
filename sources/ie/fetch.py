@@ -11,7 +11,6 @@ enacted text; the parsed document records which one it is.
 """
 
 import urllib.error
-import http.client
 import urllib.request
 from pathlib import Path
 
@@ -47,9 +46,6 @@ def _get(url: str, fmt: str) -> bytes:
         raise FetchFailed(f"{url} returned HTTP {error.code}: {error.reason}") from error
     except urllib.error.URLError as error:
         raise FetchFailed(f"{url} could not be reached: {error.reason}") from error
-    except (http.client.HTTPException, ConnectionError, TimeoutError) as error:
-        # a connection dropped mid-body (IncompleteRead) or a read timeout: not a URLError
-        raise FetchFailed(f"{url} could not be read: {error!r}") from error
     head = payload[:4000]
     # a 200 carrying an error page must not be cached as law: it would parse to an empty
     # document and look like a parser bug later

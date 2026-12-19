@@ -16,9 +16,20 @@ _SHORT_FOR = re.compile(r"\(short for ([^)]+)\)", re.I)
 
 
 def _full_text(point) -> str:
+    """Every word of the definition site, in the order printed.
+
+    Unnumbered words printed BETWEEN two sub-points ("but does not include the following:", "It does not
+    cover:") are the point's `interstitial`; leaving them out would turn an exclusion list into an inclusion list.
+    """
     parts = [point.text]
+    between = {}
+    for item in point.interstitial:
+        between.setdefault(item["after"], []).append(item["text"])
     for sub in point.sub_points:
         parts.append(f"({sub.key}) {_full_text(sub)}" if sub.key else _full_text(sub))
+        parts.extend(between.pop(sub.id, []))
+    if between:  # an interstitial anchored on an id that is not a sub-point: never drop it silently
+        raise ValueError(f"interstitial after {sorted(between)} names no sub-point of {point.id}")
     if point.trailing_text:
         parts.append(point.trailing_text)
     return " ".join(p for p in parts if p)

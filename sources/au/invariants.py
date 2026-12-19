@@ -507,10 +507,71 @@ def check_au_document(doc: Docx, data: dict, volumes: list | None = None) -> lis
         if numbers != [str(i) for i in range(1, len(numbers) + 1)]:
             problems.append("numbers: paragraph numbers do not run 1..N without a gap")
 
+    problems += check_definitions(data)
     for article in data["articles"]:
         for amendment in article.get("amendments", []):
             if not amendment.get("ref") or not amendment.get("note"):
                 problems.append(f"{article['label']}: an amendment has no ref or note")
+    return problems
+
+
+def _site_tokens(node: dict) -> list[str]:
+    """Every word of one definition site as the tree holds it: text, each sub-point (its key, then its own words),
+    the words printed between two sub-points, then the closing words. Notes and headings are not definition text."""
+    seq = tokens(node.get("text", ""))
+    between = {}
+    for item in node.get("interstitial", []):
+        between.setdefault(item["after"], []).append(item["text"])
+    for sub in node.get("sub_points", []):
+        if sub.get("key"):
+            seq.extend(tokens(sub["key"]))
+        seq.extend(_site_tokens(sub))
+        for text in between.pop(sub["id"], []):
+            seq.extend(tokens(text))
+    if between:
+        seq.append(f"<<interstitial text after unknown unit {sorted(between)}>>")
+    seq.extend(tokens(node.get("trailing_text", "")))
+    return seq
+
+
+def _definition_sites(data: dict):
+    def walk(points):
+        for p in points:
+            if p.get("term"):
+                yield p
+            yield from walk(p.get("sub_points", []))
+
+    for a in data["articles"]:
+        for par in a["paragraphs"]:
+            yield from walk(par.get("points", []))
+    for an in data["annexes"]:
+        for part in an["parts"]:
+            yield from walk(part["items"])
+
+
+def check_definitions(data: dict) -> list[str]:
+    """Every Definition site is served as exactly one glossary entry, and the entry holds ALL the words of its site.
+
+    `define` flattens a site (lead-in, numbered paragraphs, the unnumbered words printed between them, closing
+    words); a dropped run such as "but does not include the following:" turns an exclusion list into an inclusion
+    list without changing a single word of the body, so the body gate cannot see it.
+    """
+    problems = []
+    sites = {p["id"]: p for p in _definition_sites(data)}
+    entries = {}
+    for d in data.get("definitions", []):
+        if d["citation_id"] in entries:
+            problems.append(f"definitions: {d['citation_id']} is served twice")
+        entries[d["citation_id"]] = d
+    for missing in sorted(set(sites) - set(entries))[:5]:
+        problems.append(f"definitions: the definition site {missing} has no glossary entry")
+    for extra in sorted(set(entries) - set(sites))[:5]:
+        problems.append(f"definitions: glossary entry {extra} names no definition site")
+    for cid, entry in entries.items():
+        site = sites.get(cid)
+        if site is not None and tokens(entry["text"]) != _site_tokens(site):
+            problems.append(f"definitions: {cid}: the glossary text differs from its definition site: "
+                            f"{_first_diff(_site_tokens(site), tokens(entry['text']))}")
     return problems
 
 
