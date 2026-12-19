@@ -9,7 +9,7 @@ Converts EU legislation (EUR-Lex, ELI HTML schema), UK legislation (legislation.
 **Package layout.** Each source is a self-contained module under `sources/<name>/` (client or parser code, `README.md`, `tests/`). `tests/` at the top level holds shared and gateway tests.
 - `common/` — jurisdiction-neutral shared code, used by every source:
   - `schema.py` — output dataclasses (Recital, Article, Paragraph, Point, Annex, AnnexPart, Definition, TermUse, Amendment) + `clean_text()` helper. `number` is a `str` (not `int`) on provision-bearing nodes — UK amendment-inserted numbering ("23A", "51D") isn't representable as an int.
-  - `tagging.py` — defined-term usage tagging (`terms_used` on Point/Paragraph/Recital) — the stemming/matching logic, shared unchanged by `sources/eu` and `sources/uk`; only glossary *extraction* differs per jurisdiction
+  - `tagging.py` — defined-term usage tagging (`terms_used` on Point/Paragraph/Recital) — the stemming/matching logic, shared unchanged by `sources/eu` and `sources/uk`; only glossary *extraction* differs per jurisdiction. A definition can carry a scope (`scopes`, citation_id to provision-id prefixes) and then tags only inside it; capitalised proper names and a short idiom list ("take into account") are never tagged as terms; `untagged` ids are skipped
   - `query.py` — query interface (`define`/`usages`/`search`) over `output/*.json`
   - `paths.py` — resolves `source_documents/`/`output/`, overridable via `LEXPARSER_SOURCE_DIR`/`LEXPARSER_OUTPUT_DIR`
   - `pdf_text.py` — cached plain-text extraction from the ground-truth PDF (`pypdf`); used by the EU verify loop and by `sources/se/verify_pdf.py` to cross-check the Swedish corpus against Finansinspektionen's own PDFs
@@ -28,7 +28,8 @@ Converts EU legislation (EUR-Lex, ELI HTML schema), UK legislation (legislation.
   - Full reference: `sources/eu/README.md`
 - `sources/uk/` — self-contained UK statutory-instrument (CLML XML) parser, same output shape:
   - `clml.py` — walker for articles ("regulation"/"section" unit noun), annexes ("Schedule"), preliminary text, explanatory notes
-  - `amendments.py` — Amendment provenance (Addition/Repeal/Substitution) + commentary-ref text resolution; excludes BlockAmendment-quoted provisions (they belong to another instrument, not this one)
+  - `amendments.py` — Amendment provenance (Addition/Repeal/Substitution) + commentary-ref text resolution; excludes BlockAmendment-quoted provisions (they belong to another instrument, not this one); the note's own verb decides the type; bare omitted/applied-with-modifications notes survive as provenance
+  - `schema.py` — UK-only subclasses carrying `status` (`repealed`, `prospective`, `repeal_pending`, `insertion_pending`), so the shared schema and EU output are unchanged. `scope.py` — reads a definition's own scope words ("for the purposes of paragraph (4)", "in this regulation")
   - `definitions.py` — glossary extraction from `<Term>` elements, own-instrument-only (excludes BlockAmendment-quoted terms), preserving every distinct definition *site* rather than deduplicating by term text (UK instruments legitimately redefine a term per-Part with a different meaning)
   - `export.py`, `resolve.py`/`fetch.py`/`ingest.py` — mirrors the EU shape; fetch needs no browser (see UK section below)
   - Full reference: `sources/uk/README.md`
