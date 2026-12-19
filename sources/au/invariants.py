@@ -603,6 +603,10 @@ def check_subsection_labels(data: dict) -> list[str]:
             if numbered and p.get("number", "").isalpha():
                 problems.append(f"{article['label']}: {p['label']} is a lettered subsection among numbered ones "
                                 f"(a list paragraph that lost its level)")
+        for p in article["paragraphs"]:
+            if p.get("kind") == "text" and re.match(r"^\(\w+\)\s", p.get("text", "")):
+                problems.append(f"{article['label']}: an unnumbered text paragraph starts with the list marker "
+                                f"{p['text'][:12]!r} (a list paragraph that lost its style)")
     return problems
 
 

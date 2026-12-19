@@ -169,7 +169,7 @@ _REPLACE_LEAD = re.compile(
     r"\b(?:(?:replaced|substituted)\s+(?:by|with)\s+the\s+following|read\s+as\s+follows)\b[^:]*:\s*$", re.I)
 _QUOTE_LEAD = re.compile(r"\b(?:the\s+following|follows)\b[^:]*:\s*$", re.I)
 _AMEND_LEAD = re.compile(r"\b(?:replaced|substituted|omitted|inserted|inserting|modified|adding|including|included|read\s+as\s+follows)\b", re.I)
-_OPEN_QUOTE = re.compile(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*“|^[ \t\xa0]*“")
+_OPEN_QUOTE = re.compile(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*[“‘]")
 
 
 @dataclass
@@ -450,9 +450,10 @@ class _Walker:
         if g.lead is not None and g.quote is None:
             lead, g.lead = g.lead, None
             level = _LEVEL.get(style, 0)
-            opens = para.text.count("“") - para.text.count("”") > 0 or re.match(r"^[ \t\xa0]*“\(", para.text)
-            if lead["amend"] and opens and _OPEN_QUOTE.match(para.text) and style not in _TEXT_STYLES:
-                g.quote = {"mode": "delim", "base": level, "open": 0}
+            opens = para.text.count("“") - para.text.count("”") > 0 or re.match(r"^[ \t\xa0]*[“‘]\(?", para.text)
+            if lead["amend"] and opens and _OPEN_QUOTE.match(para.text):
+                single = bool(re.match(r"^[ \t\xa0]*(?:\([0-9A-Za-z]+\)[ \t\xa0]*\t)?[ \t\xa0]*‘", para.text))
+                g.quote = {"mode": "delim", "base": level, "open": 0, "single": single}
             elif lead["replace"] and style != "subsection2":
                 g.quote = {"mode": "keyed" if lead["keyed"] else "rest", "base": level, "lead_level": lead["level"]}
         q = g.quote
@@ -462,7 +463,10 @@ class _Walker:
             g.quote = None  # the provision's own next numbered item
             return False, 0
         if q["mode"] == "delim":
-            q["open"] += para.text.count("“") - para.text.count("”")
+            if q["single"]:  # ‘...’: the closing mark ends the last quoted item (’ is also the apostrophe)
+                q["open"] = 0 if re.search(r"’\.?\s*$", para.text) else 1
+            else:
+                q["open"] += para.text.count("“") - para.text.count("”")
             if q["open"] <= 0:
                 g.quote = None  # the item that closes the quotation is the last quoted one
         return True, q["base"]
