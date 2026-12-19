@@ -123,3 +123,19 @@ def test_fixed_citations_of_the_besluiten_and_regeling():
     labels = [n["label"] for n in ur["footnotes"]]
     assert labels[:3] == ["noot 1, bijlage A", "noot 2, bijlage A", "noot 1, bijlage B"]
     assert export.to_json(_cached("BWBR0020537"))["closing"].endswith("De Minister van Financiën, G. Zalm")
+
+
+@pytest.mark.parametrize("bwbr", SPOT)
+def test_matches_the_official_html(bwbr):
+    """Independent rendering of the same toestand (sources/nl/verify_html.py): every served article's words, in
+    order, equal wetten.overheid.nl's. Skips until the page is cached (visible Chrome; the site refuses scripts)."""
+    from sources.nl import verify_html
+
+    xml = _cached(bwbr)
+    page = verify_html.html_path(bwbr)
+    if not page.exists():
+        pytest.skip(f"no wetten.overheid.nl page cached for {bwbr} (python -m sources.nl.verify_html --browser {bwbr})")
+    data = export.to_json(xml)
+    report = verify_html.compare(data, page.read_text(encoding="utf-8", errors="replace"), verify_html.pending_labels(xml))
+    assert report["compared"] and not report["mismatches"], report["mismatches"][:5]
+    assert not report["not_in_html"] and not report["only_in_html"], (report["not_in_html"][:5], report["only_in_html"][:5])

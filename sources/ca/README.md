@@ -29,7 +29,7 @@ skill: "none"
 - **Glossary entries are real definition sites only** (a cross-reference such as "the definition foreign bank in section 2" is not one); repealed definitions stay, marked, and tag nothing.
 - **Tables:** each CALS table is `header_rows`/`rows` with `spans`; the gateway serves it as `table_row`. Row-level in-force dates are not carried.
 - **Gate blind spots:** nesting level, word order inside one quoted block, identical siblings exchanged, errors in the XML itself. Read a clean run as "no dropped, invented, moved or reordered words per node".
-- **Not yet run:** `verify_html.py` (cross-check against the Justice Laws HTML) because the site serves scripted clients a Cloudflare challenge.
+- **HTML cross-check, partly run (2026-12-19):** `verify_html.py` compared the Bank Act and the PCMLTFA with the Justice Laws full-text pages (see "Independent check"); the other seven documents are NOT yet compared because the site's Cloudflare check needs a person to click for every page.
 - Only the current consolidation exists; federal only (securities and OSFI/FINTRAC guidance are separate sources). The source's own typos are reproduced (the Bank Act prints "abona fide").
 
 ### Behaviour a caller must know
@@ -93,9 +93,25 @@ Any element the walker does not know raises `NotImplementedError` naming the tag
 **What a clean run does not prove:** nesting level is not compared (a node moved under a different parent that keeps its place in document order is invisible; the parser lifts `<Definition>` and lead `<Text>` to sibling paragraphs, so depth differs from the source by design); word order inside a quoted block relative to that block's own children; two identical siblings exchanged (indistinguishable); the label/marginal-note and historical-note slots, whose position is fixed by convention; and everything the XML itself gets wrong (the check reads the same XML the parser reads, which is why the HTML cross-check exists). Excluded by name: `<Identification>` (metadata), `<RecentAmendments>` (counted).
 
 ### Independent check (`sources/ca/verify_html.py`)
-Compares each served section's word sequence with the same section of the official Justice Laws HTML full-text page (`https://laws-lois.justice.gc.ca/eng/acts/B-1.01/FullText.html`, `.../regulations/SOR-2002-184/FullText.html`), a different pipeline from the XML. It records the fetch date and the page's "Current to"/"Last amended" dates beside the XML's `lims:current-date` and reports a difference between them rather than forcing agreement. Pages are cached under `source_documents/ca/<stem>.fulltext.html` (never committed); the test is `test_matches_the_official_html` in the `documents` tier and skips until a page is cached.
+Compares each served section's word sequence with the same section of the official Justice Laws HTML full-text page (`https://laws-lois.justice.gc.ca/eng/acts/B-1.01/FullText.html`, `.../regulations/SOR-2002-184/FullText.html`), a different pipeline from the XML. Pages are cached under `source_documents/ca/<stem>.fulltext.html` (never committed); the test is `test_matches_the_official_html` in the `documents` tier and skips until a page is cached.
 
-**Status: not run against any real page.** From this environment laws-lois.justice.gc.ca answers scripted clients with a Cloudflare managed challenge (HTTP 403, "Security Check"), also after a 60-second retry. Solving that challenge with a headless browser (as `sources/eu/fetch.py` does for EUR-Lex's WAF) was not done: the site has not invited it. So `fetch_html` raises `HtmlBlocked`; a page saved from a normal browser can be cached with `verify_html.place_html(document_id, kind, file)`. `html_sections` reads the site's `id="s-<number>"` anchors from memory of the markup, not from a page, so the first real run must be reviewed: the report lists sections found on only one side, which is how a wrong anchor assumption shows. No section has been compared and no mismatch classified.
+**Fetching.** `python -m sources.ca.verify_html --browser [id ...]` opens a visible Chrome (Playwright, `channel="chrome"`, `common/headed_fetch.py`), one page at a time at least 6 s apart, and waits for the site's own check. The site shows Cloudflare's click-to-verify box **on every page** (the clearance is not kept between pages), so a person must click it each time; a script alone gets "Just a moment..." forever. No evasion is used. A large Act streams in: read it only after the load event and a stable size (an early read of the Bank Act was 2.4 MB instead of 3.2 MB and silently dropped the last 20% of sections).
+
+**The real markup** (read from the pages, not memory): a section starts at `<a class="sectionLabel" id="s-<n>">` inside `<p class="Section">` (or `<ul class="Section"><li class="Subsection">` when the first subsection has its own heading); a repealed range is `id="s-257_to_264"`. The marginal note is the `<p class="MarginalNote...">` just BEFORE the section, and a subsection's note is printed before its number (served words are compared in that order). Extraction noise removed, all (c): the page prints each defined term twice (`<dt>` and body), a "Previous Version" link beside each historical note, and the hidden "Marginal note:" label; inline elements join as the browser shows them (`a<span>bona fide</span>` reads "abona fide": the source's own typo, present in both).
+
+**Results (2026-12-19), words in order, per section:**
+
+| Document | Sections compared | (a) parser bug | (b) genuine difference | (c) extraction noise left |
+| --- | ---: | ---: | ---: | ---: |
+| Bank Act `B-1.01` | 1379 | 0 | 9 reordered (below) | 0 |
+| PCMLTFA `P-24.501` | 243 | 0 | 0 | 0 |
+| `SOR/2002-184`, `SOR/2001-317`, `SOR/2002-412`, `SOR/2007-121`, `SOR/2007-292`, `R-7.36`, `SOR/2023-229` | NOT RUN | | | |
+
+**(b) Reordered, words all present** (Bank Act ss. 96, 426, 427, 428, 477, 478, 497, 939, 940): the XML interrupts a point list with `<ContinuedSectionSubsection>` text ("together with", "if the aggregate value of") and the schema has one `trailing_text` slot per node, so that text is served after the whole list instead of between its items. Same words, different position; a known schema limit, not a dropped word. `KNOWN_REORDERED` in `test_ca_documents.py` names them; any other mismatch fails the test.
+
+**Dates.** The page says "Act current to 2026-11-29 and last amended on 2026-10-16"; the XML (GitHub snapshot) says `current-date` 2026-10-19, last amended 2026-10-16 (Bank Act). PCMLTFA: page current to 2026-11-29, XML 2026-03-31, both last amended 2026-03-26. The page's "current to" is the day Justice Canada last checked the consolidation, so it runs ahead of the GitHub snapshot while the amendment date, which defines the text, agrees. No text difference was found.
+
+**Previous versions (checked from the cached pages; the PITIndex page itself was not opened, because it sits behind the same click-per-page check).** Every document page links "Previous Versions" (`PITIndex.html`) and each section carries a "Previous Version" link to an HTML page for that section on a past date (`section-256-20030101.html`). The only XML link on a page is `/eng/XML/<id>.xml` (current text). So past versions are published as per-section HTML, not as XML; nothing is built for them.
 
 ## Documents tested against
 

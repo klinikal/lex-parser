@@ -67,11 +67,12 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### ca
 - English only (`language` `"en"`; French equally authoritative, not ingested). Check `status` (`repealed`, `not_in_force`) and `in_force_from` before quoting a unit as current; such provisions are kept, never dropped.
 - Quoted amending text (`<AmendedText>`) is a labelled "[quoted text]" point in the not-in-force schedule, never tagged. Glossary entries are real definition sites only. Tables are served as `table_row`.
-- Only the current consolidation, federal only. `verify_html.py` is not yet run (Cloudflare blocks scripts).
+- Only the current consolidation, federal only. `verify_html.py` (needs a visible Chrome and a person clicking Cloudflare's box once per page) matches the website for the Bank Act and PCMLTFA; nine Bank Act sections differ only in word position (a list interrupted by "together with"); the other seven documents are not yet compared.
 
 ### nl
 - Dutch, `language` `"nl"`, never translated. No `define`. A date BWB has no toestand for is `not_found`, never today's text.
 - Check `status` (`vervallen`, `nog_niet_in_werking` with `in_force_from`). Numbers are strings (`3:17a`). "Bpr" is claimed for the Wft Besluit although BWB also uses it for the Binnenvaartpolitiereglement.
+- Matches wetten.overheid.nl article for article (all five documents, `verify_html.py`); the page withholds not-yet-in-force text that the XML (and so we) serve, flagged by `status`.
 
 ### ie
 - S.I.s are `as_made`: no consolidation exists, later amendments are not reflected. Revised Acts carry `updated_to` and `authoritative: false`; the as-enacted text (`@enacted`) is official. The gateway warns.

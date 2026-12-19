@@ -142,6 +142,26 @@ headings, bijlage, vervallen, nog niet in werking, graphics) and unique non-empt
 belongs to the lid the source puts it in rather than to a plausible neighbour with the same words in the same order,
 divisie numbers (only in labels), or BWB's own consolidation. Unknown elements raise `NotImplementedError` naming the tag and nearest `bwb-ng-variabel-deel`.
 
+## Independent check (`sources/nl/verify_html.py`)
+
+Compares each served article's word sequence with the same article on wetten.overheid.nl, a different pipeline from the XML. The page is `https://wetten.overheid.nl/<BWBR>/<geldigheid_start>` (the toestand's own start date from `document.toestand`; today's date alone gives the site's error page). The site did not challenge a visible Chrome on 2026-12-19; it is read the same way as the Canadian pages (`python -m sources.nl.verify_html --browser [BWBR ...]`, `common/headed_fetch.py`: one page at a time, cached under `source_documents/nl/<BWBR>.fulltext.html`, never committed). Test: `test_matches_the_official_html`, `documents` tier, skips until the page is cached. Every page said "Geldend van <our geldigheid_start> t/m heden", so the site and the XML show the same version.
+
+**Results (2026-12-19), articles compared word for word, in order:**
+
+| Document | Articles compared | (a) parser bug | (b) genuine difference | (c) noise left |
+| --- | ---: | ---: | ---: | ---: |
+| Wft `BWBR0020368` | 1599 | 0 | 23 not-yet-in-force articles the page withholds | 0 |
+| Besluit prudentiële regels Wft `BWBR0020420` | 275 | 0 | 1 withheld | 0 |
+| BGfo `BWBR0020421` | 490 | 0 | 0 | 0 |
+| Uitvoeringsregeling Wft `BWBR0020537` | 37 | 0 | 0 | 0 |
+| Wwft `BWBR0024282` | 115 | 0 | 0 | 0 |
+
+**(b) Not-yet-in-force text.** For an article the toestand marks `status="nogniet"` the page prints "Dit onderdeel is nog niet in werking getreden" (13 Wft articles, 1 in the Besluit) or no body at all (10 Wft articles: 3:111ba, 3:111bb, 3:267ja to 3:267p, 4:71.0a, which appear only in its table of contents). The XML holds the text and we serve it with its status; read `status` and `in_force_from` before quoting. Counted in the report as `withheld`, never as a match.
+
+**(c) Page wording removed before comparing** (counts per run; none of it is in the XML text): "[Vervallen per dd-mm-yyyy]" on a repealed article (the date comes from metadata; 253 Wft, 60 Besluit, 48 BGfo, 16 Uitvoeringsregeling, 13 Wwft), the status lines under an article heading ("[Toekomstige wijziging(en) voorzien met ingang van ...]", "[Treedt in werking per ...]", "[Tekst zonder datum inwerkingtreding ...]", "[Vervalt op ...]", "[Wijziging(en) zonder datum inwerkingtreding aanwezig ...]"; 103 Wft), "[Red: ...]" in front of editorial text (our `<redactie>`), a heading written "Art." for "Artikel" (Wft 2:124b), the page's `_1`/`_2` suffix for a repeated number (our trailing `*`), and the action buttons beside each heading.
+
+**Not covered:** only articles are compared (not bijlagen, aanhef, closing text or footnotes); the page is read at the toestand's start date, so a later amendment the site has not yet merged would show as a difference, and none did.
+
 ## Documents tested against
 
 ### Ingested (validated) instruments
