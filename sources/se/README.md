@@ -31,7 +31,7 @@ skill: "none"
 - **FFFS annexes** become a synthetic `Annex` (each `rubrik` an `AnnexPart`); text between provisions is `trailing_text`. Provision-less FFFS (65 of 171) are served as the document's own body (`Annex.type == "text"`).
 - **Citation is two-level:** "1 kap. 2 §" and "1 kap. 2 § andra stycket"; numbering restarts per chapter, and most statutes have no chapters.
 - **Coverage.** About 99% of statutes and all FFFS map. Parallel-language treaty text raises `UnmappedNode` and ingest returns `unsupported`; graphics are counted in `graphics_omitted`.
-- **The PDF cross-check is one direction only:** it sees invented words, not a provision dropped entirely. The mapping invariant cannot see reordering or duplication; `redaktionell` (lagen.nu's own notes) is its one named exclusion.
+- **The PDF cross-check is one direction only:** it sees invented words, not a provision dropped entirely. The mapping invariant also requires unique ids, but cannot see reordering or duplicated text; `redaktionell` (lagen.nu's own notes) is its one named exclusion.
 - **The mirror holds fewer FFFS than FI's own list** (and nothing recent): check FI's list before concluding a regulation does not exist. It is mirrored, not called; scope is bounded by search cost (about 0.3s per query for the converted scope against 13-15s for the whole mirror).
 
 ## What the source is
@@ -224,6 +224,14 @@ before quoting a provision as current.** Silently returning one of the two
 would answer "what does 2 § say" with a date-dependent guess, which is exactly
 the failure this repo exists to refuse. In the source the future twin has no
 id of its own, so it is keyed by the date it takes effect.
+
+The twin is not the only id-less node: repealed (`upphavd`) provisions and
+`allmanna_rad` blocks can lack an id too. Every child id is built from the id
+its parent was actually given (`1 kap. 2 §@2026-11-20S1.1`, never `NoneS1`); an
+article id that still repeats gets a `#2`, `#3` suffix, and an id-less `bilaga`
+is numbered `bilaga_<n>`. `check_se_document` fails any duplicate id and any id
+built from a missing one (issue #19: before this, colliding ids passed the
+containment check and the gateway served one provision's text for another's).
 
 #### FFFS have no `bilaga` nodes — the form annex is a trailing run
 

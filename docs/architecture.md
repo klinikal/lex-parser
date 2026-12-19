@@ -10,7 +10,10 @@ than a parser, and Sweden
 ([`sources/se/README.md`](../sources/se/README.md)) maps a mirrored
 third-party corpus rather than parsing a primary source. The Swedish
 design reasoning is summarised below; the caveats that matter before
-citing anything from it are in that file.
+citing anything from it are in that file. The Netherlands, Ireland, Canada
+and Australia are parsers of an official source each, and their design notes
+live in their own READMEs (see [Netherlands, Ireland, Canada and
+Australia](#netherlands-ireland-canada-and-australia) below).
 
 ## Why this needed building
 
@@ -42,7 +45,7 @@ legislation and regulator rules" below for what is done instead.
 
 `gateway/` (see [`gateway/README.md`](../gateway/README.md) for the full verb-by-verb
 reference) sits on top of `sources.eu`, `sources.uk`, `sources/fca`,
-`sources/se` and the guidance sources (`sources/eba`, `sources/esma`,
+`sources/se`, `sources/nl`, `sources/ie`, `sources/ca`, `sources/au` and the guidance sources (`sources/eba`, `sources/esma`,
 `sources/fca_guidance`, `sources/jmlsg`) and gives them one interface:
 five verbs, one response envelope, source auto-detection from the
 reference shape. None of the underlying packages know it exists — the
@@ -388,6 +391,35 @@ measures records render "Translation failed" for Swedish entries. There
 is no upstream English to lean on, so the Swedish text is stored as
 canonical, `document.language` is always `"sv"`, and nothing is machine
 -translated.
+
+## Netherlands, Ireland, Canada and Australia
+
+Each is a self-contained parser of an official publication, mapped into the
+same schema, with its own gate and its own README holding the detail. Two
+rules carried over from Sweden and the UK apply to all four:
+
+- **Extra fields live in the source's own schema subclasses**
+  (`sources/<name>/schema.py`), not in `common/schema.py`, so EU and UK output
+  does not change shape. Canada's structured tables, `quoted` flag and
+  footnote markers, the Dutch `subtitle`, and the Irish version fields are
+  examples.
+- **A citation never invents a number.** Where the source prints none, the
+  label names what is counted (`tweede alinea`, `ongemarkeerd onderdeel
+  (positie n)`, `table row n`), and a definition is cited by its term
+  (`artikel 1:1, onder "aanbieden"`, the way Dutch drafting cites it). Each
+  gate fails two units sharing a label or an id.
+
+| source | official text read | language | gate | README |
+|---|---|---|---|---|
+| `nl` | BWB toestand XML (consolidated) | Dutch | `common/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
+| `ie` | Irish Statute Book XML and HTML; Law Reform Commission revised Acts | English | `sources/ie/invariants.py::check_ie_document` | [`sources/ie/README.md`](../sources/ie/README.md) |
+| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `common/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
+| `au` | Federal Register of Legislation Word compilations | English | `sources/au/invariants.py::check_au_document` | [`sources/au/README.md`](../sources/au/README.md) |
+
+Each gate reads the same source file the parser reads, so an error in the
+source itself is invisible to it. That is why Canada also has an HTML
+cross-check against Justice Laws (`sources/ca/verify_html.py`), partly run so
+far because the site's bot check needs a person for every page.
 
 ## How it's built
 

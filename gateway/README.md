@@ -1,11 +1,12 @@
 # gateway
 
 One interface over every source this repo knows about (EU legislation,
-UK legislation, the FCA Handbook, Swedish legislation, FFFS rules, and regulator
-guidance from EBA, ESMA, the FCA (non-Handbook: FG/PS/CP) and JMLSG):
-five verbs, one envelope shape, one CLI. It sits on top of
-`sources.eu`, `sources.uk`, `sources/fca`, `sources/se`, `sources/eba`, `sources/esma`,
-`sources/fca_guidance` and `sources/jmlsg` — those
+UK legislation, the FCA Handbook, Swedish legislation, FFFS rules, Dutch, Irish,
+Canadian and Australian legislation, and regulator guidance from EBA, ESMA, the
+FCA (non-Handbook: FG/PS/CP) and JMLSG): five verbs, one envelope shape, one
+CLI. It sits on top of `sources.eu`, `sources.uk`, `sources/fca`, `sources/se`,
+`sources/nl`, `sources/ie`, `sources/ca`, `sources/au`, `sources/eba`,
+`sources/esma`, `sources/fca_guidance` and `sources/jmlsg` — those
 packages are unchanged and don't know this exists. Use the
 gateway when you want "get me this citation" or "search everything" and
 don't want to care which source answers; use a source's own module
@@ -422,6 +423,10 @@ served unchanged; their uniqueness is checked at ingest.
 | `uk` | yes | yes | yes | yes | yes | yes | legislation.gov.uk, via `sources.uk`. `ingest` is a plain HTTP fetch, no browser needed. |
 | `fca` | yes | yes | **no** | yes | yes | **no** | FCA Handbook API, via `sources/fca`. |
 | `se` | yes | yes | **no** | yes | yes | yes | Swedish statutes (SFS) and Finansinspektionen's FFFS code, via `sources/se`. Reads a **local mirror of a third-party corpus** — `ingest` makes no network call. |
+| `nl` | yes | yes | **no** | yes | yes | yes | Dutch legislation (BWB, wetten.overheid.nl), in Dutch, via `sources/nl`. `ingest` fetches BWB XML over plain HTTP (SRU search plus the publications repository). |
+| `ie` | yes | yes | yes | yes | yes | yes | Irish Acts and S.I.s (Irish Statute Book, Law Reform Commission revised Acts), via `sources/ie`. |
+| `ca` | yes | yes | yes | yes | yes | yes | Canadian federal Acts and regulations, English only, via `sources/ca`. `ingest` reads Justice Canada's LIMS XML from its public GitHub repository. |
+| `au` | yes | yes | yes | yes | yes | yes | Australian Commonwealth Acts and instruments (Federal Register of Legislation, APRA, AUSTRAC), via `sources/au`. |
 | `guidance` | yes | yes | **no** | yes | yes | yes | Guidance from EBA, ESMA, the FCA (FG/PS/CP) and JMLSG, via `sources/eba`, `sources/esma`, `sources/fca_guidance`, `sources/jmlsg`. |
 
 **FCA has no `define` and no tier-2 tree** — both are real, permanent
@@ -455,6 +460,24 @@ python -m gateway.cli get "1 kap. 2 § lag (2017:630)"
 # -> 1 kap. 2 §   ceases=<date>
 #    1 kap. 2 §   in_force_from=<date>
 ```
+
+**The Netherlands has no `define`, for the same reason as Sweden.** BWB marks
+a defined term with the same element it uses for emphasis, so a glossary would
+be guessed. Dutch text is served in Dutch only (`document.language` is `"nl"`).
+
+**Read `status` and the version fields before quoting a unit as current law.**
+Canadian and Dutch units carry `status` (repealed, not yet in force) with
+`in_force_from`/`ceases` where the source gives a date; a Dutch article
+repeated under one number is keyed by date, as in Sweden. Irish units carry
+`version` (`revised` or `as_made`), `authoritative` (False for the Law Reform
+Commission's unofficial consolidation) and `updated_to`; an Irish S.I. is as
+made and never consolidated. Australian units carry `kind` (operative, note,
+example, simplified outline and so on) so an explanatory unit is not cited as
+the law, and the adapter's `warnings()` says what to check before treating a
+text as current. Canadian quoted amending text is a labelled "[quoted text]"
+point, never part of the body or the glossary, and schedule tables come with
+their row and column structure in `table_row`. Each source README's "Read this
+first" lists the rest.
 
 **FCA chapters are cached on demand.** Gateway `get`, `search` and
 `validate` read only cached chapters. `get` and `validate` on an
