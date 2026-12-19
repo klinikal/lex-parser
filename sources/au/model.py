@@ -24,7 +24,7 @@ subsection text and are not dropped:
 
 from dataclasses import dataclass, field
 
-from common.schema import Annex, AnnexPart, Article, Paragraph, Point
+from common.schema import Amendment, Annex, AnnexPart, Article, Paragraph, Point
 
 
 @dataclass
@@ -35,6 +35,16 @@ class Note:
     text: str
     after: str = ""  # id of the innermost unit this note followed in the source
     rows: list | None = None  # tables only: rows -> cells -> text
+
+
+@dataclass
+class AuAmendment(Amendment):
+    """An amendment-history entry that has NOT commenced: the compilation text does not reflect it.
+
+    Entries that have commenced stay plain `Amendment`s (no `commenced` key), so absence means "in the text".
+    """
+
+    commenced: bool = False
 
 
 @dataclass
@@ -81,4 +91,4 @@ class AuAnnex(Annex):
     ancestry: list = field(default_factory=list)
 
 
-__all__ = ["Note", "AuPoint", "AuParagraph", "AuArticle", "AuAnnexPart", "AuAnnex", "AnnexPart"]
+__all__ = ["AuAmendment", "Amendment", "Note", "AuPoint", "AuParagraph", "AuArticle", "AuAnnexPart", "AuAnnex", "AnnexPart"]

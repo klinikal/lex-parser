@@ -392,7 +392,7 @@ class _Walker:
                 above = next((n for n in reversed(g.stack) if n.level == level), g.stack[-1])
                 above.text = (above.text + m.group(1)).strip()  # noqa
                 para_text = f"\t({m.group(2)})\t{m.group(3)}"
-                para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings)
+                para = Para(para.index, para.style, para_text, para.number, para.ilvl, para.outline, para.runs, para.in_table, para.drawings, para.underlined)
                 text_norm = norm(para_text)
             if level >= 1 and not _MARK.match(para.text):
                 self.continue_text(g, level, text_norm)
