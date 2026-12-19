@@ -47,13 +47,34 @@ def test_provenance_is_recorded(document):
     assert meta["source_commit"] and len(meta["source_commit"]) == 40 and meta["language"] == "en"
 
 
-# Sections whose words are all served but in another order than the page prints them: the XML interrupts a
-# point list with <ContinuedSectionSubsection> text ("together with", "if the aggregate value of") and the
-# schema has one `trailing_text` slot per node, so that text is served after the list (sources/ca/README.md).
-KNOWN_REORDERED = {
-    "B-1.01": {"section 96", "section 426", "section 427", "section 428", "section 477", "section 478",
-               "section 497", "section 939", "section 940"},
-}
+def test_interrupting_text_is_served_in_place():
+    """Bank Act ss. 96, 426-428, 477, 478, 497, 939, 940: continued text printed between two list items
+    ("together with", "if the aggregate value of") is a `-cont-` unit right after the item above it, typed
+    "continuation", labelled through its owner; the gate fails if it is pushed back into `trailing_text`."""
+    import copy
+
+    path = CA_SOURCE_DIR / "B-1.01.xml"
+    if not path.exists():
+        pytest.skip("Bank Act XML not cached")
+    data = to_json(path)
+    units = adapter._build(data, "B-1.01")[0]
+    cont = [u for u in units if "-cont-" in u["id"]]
+    owners = {u["id"].split("-cont-")[0] for u in cont}
+    assert owners == {"section-96-1", "section-426-8", "section-427-2", "section-428-3", "section-477-text",
+                      "section-478-text", "section-497-1", "section-497-2", "section-939-text", "section-940-text"}
+    by_id = {u["id"]: n for n, u in enumerate(units)}
+    for u in cont:
+        owner = u["id"].split("-cont-")[0]
+        assert u["kind"] == "continuation" and u["label"] == units[by_id[owner]]["label"]
+        before, after = units[by_id[u["id"]] - 1], units[by_id[u["id"]] + 1]
+        assert before["id"].startswith(owner + "-") and after["id"].startswith(owner + "-")  # between two items
+    broken = copy.deepcopy(data)
+    for article in broken["articles"]:
+        for paragraph in article["paragraphs"]:
+            if paragraph.get("interstitial"):
+                paragraph["trailing_text"] = " ".join([i["text"] for i in paragraph.pop("interstitial")]
+                                                      + [paragraph["trailing_text"]])
+    assert check_ca_document(load(path), broken)
 
 
 def test_matches_the_official_html(document):
@@ -66,9 +87,7 @@ def test_matches_the_official_html(document):
     if not cached.exists():
         pytest.skip(f"no Justice Laws HTML cached for {data['document']['id']} (see sources/ca/verify_html.py)")
     report = verify_html.compare(data, cached.read_text(encoding="utf-8", errors="replace"))
-    known = KNOWN_REORDERED.get(data["document"]["id"], set())
-    unexpected = [m for m in report["mismatches"] if m[4] != "reordered" or m[0] not in known]
-    assert report["compared"] and not unexpected, unexpected[:5]
+    assert report["compared"] and not report["mismatches"], report["mismatches"][:5]
     assert not report["not_in_html"], report["not_in_html"][:5]
 
 
