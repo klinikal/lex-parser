@@ -120,3 +120,26 @@ def test_a1_definition_does_not_tag_the_article_a():
 def test_digit_tokens_are_not_suffix_stripped():
     assert _stem("1990s") == "1990s"
     assert _stem("A1") == "a1"
+
+
+def test_scoped_definition_tags_only_inside_its_scope():
+    idx = _build_stem_index([_d("account", "R.d1")], scopes={"R.d1": ("reg-30-4",)})
+    assert [u.term for u in _find_usages("an account", idx, None, "reg-30-4-a")] == ["account"]
+    assert _find_usages("an account", idx, None, "reg-30-5") == []
+    assert _find_usages("an account", idx, None, "reg-30-40") == []  # prefix needs the "-"
+
+
+def test_scoped_definition_yields_to_nothing_outside_and_wide_one_elsewhere():
+    idx = _build_stem_index(
+        [_d("customer", "W.d1"), _d("customer", "S.d2")], scopes={"S.d2": ("reg-10-3-c",)}
+    )
+    assert [u.citation_id for u in _find_usages("a customer", idx, None, "reg-10-3-c")] == ["S.d2"]
+    assert [u.citation_id for u in _find_usages("a customer", idx, None, "reg-11")] == ["W.d1"]
+
+
+def test_idiom_and_proper_name_are_not_terms():
+    idx = _build_stem_index([_d("account", "A.1"), _d("tribunal", "A.2"), _d("significant control", "A.3")])
+    assert _find_usages("must take into account the risk", idx, None) == []
+    assert _find_usages("appeal to the Upper Tribunal", idx, None) == []
+    assert _find_usages("Persons with Significant Control", idx, None) == []
+    assert [u.term for u in _find_usages("an account held", idx, None)] == ["account"]

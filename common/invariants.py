@@ -62,7 +62,9 @@ Returns a list of human-readable problems rather than raising, so a caller
 can report every failure at once instead of one per run.
 """
 
+import json
 import re
+from pathlib import Path
 from bisect import bisect_right
 from collections import Counter
 
@@ -75,6 +77,7 @@ from sources.ca.definitions import inline_terms, is_repealed_text
 from sources.uk.amendments import build_commentary_index
 from sources.uk.clml import (  # _para_children is the parser's own container splice, reused so both read a provision the same way
     UNRESOLVED_CHARACTER_ATTR,
+    is_definition_list,
     _child_provisions,
     _para_children,
     _para_container_tag,
@@ -122,6 +125,7 @@ _PROVISION_LOCALNAMES = {"P1", "P2", "P3", "P4", "P5"}
 # parser correctly keeps as separate "number" and "text" but a naive
 # render would show as source token "2In").
 _SKIP_LOCALNAMES = {"Pnumber"}
+_PARA_LOCALNAME_RE = re.compile(r"P[1-5]para$")
 
 # sources.uk.amendments._render_text always inserts a dedicated separator
 # character after a table cell (" |") — never present in source. _WORD_RE
@@ -274,7 +278,7 @@ def _expected_markers(element) -> set[str]:
     return markers
 
 
-def _own_reference_render(element) -> str:
+def _own_reference_render(element, owned=True) -> str:
     """Reference text for what `element`'s OWN output (text +
     trailing_text) should account for — the coverage half of invariant 6.
 
@@ -302,24 +306,36 @@ def _own_reference_render(element) -> str:
       marker-tolerance step at all (contrast _reference_render, which
       can't do this because it has no way to know in which direction a
       real regression might drop the marker).
+
+    `owned` is True for a provision the parser emitted as a unit (the top-level
+    call) and for its own <PNpara>, and only there: the items of a definition
+    list sitting directly in such a paragraph are emitted as Points of their own
+    (sources.uk.clml._child_points) and so, like a nested provision, are not
+    this node's own text. A definition list quoted inside a BlockAmendment is not
+    split by the parser and stays in the text.
     """
     parts = []
     if element.text:
         _emit_ref(parts, element.text)
+    here = element.tag.split("}")[-1]
+    in_own_para = owned and bool(_PARA_LOCALNAME_RE.match(here))
     for child in element:
         local = child.tag.split("}")[-1]
+        child_owned = owned and here in _PROVISION_LOCALNAMES and bool(_PARA_LOCALNAME_RE.match(local))
         if local in _SKIP_LOCALNAMES:
             pass
         elif local in _PROVISION_LOCALNAMES and child.get("id"):
             _emit_ref(parts, " ")  # content excluded, but the boundary is real
+        elif in_own_para and is_definition_list(child):
+            _emit_ref(parts, " ")  # its items are Points of their own: see _invariant_definition_lists
         elif local in _PROVISION_LOCALNAMES:
             marker = _quoted_marker(child)
-            _emit_ref(parts, marker + _own_reference_render(child))
+            _emit_ref(parts, marker + _own_reference_render(child, False))
         elif local in _SEPARATED_LOCALNAMES:
-            _emit_ref(parts, _own_reference_render(child))
+            _emit_ref(parts, _own_reference_render(child, False))
             _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _own_reference_render(child))
+            _emit_ref(parts, _own_reference_render(child, child_owned))
         if child.tail:
             _emit_ref(parts, child.tail)
     return "".join(parts)
@@ -452,7 +468,9 @@ def check_uk_document(root, data) -> list[str]:
     #    its own to gate on, so ancestry is checked instead. Terms repeat
     #    across a document, so compare distinct terms.
     parents = {id(child): parent for parent in root.iter() for child in parent}
-    _non_law_tags = {f"{NS}{tag}" for tag in ("BlockAmendment", "ExplanatoryNotes", "Commentary")}
+    _non_law_tags = {
+        f"{NS}{tag}" for tag in ("BlockAmendment", "InlineAmendment", "ExplanatoryNotes", "Commentary")
+    }
 
     def _is_own_term(element):
         node = element
@@ -549,6 +567,10 @@ def check_uk_document(root, data) -> list[str]:
     #    6c: a provision's own text among its subsections is neither invented
     #    nor dropped.
     problems.extend(_invariant_6_provision_text(root, data))
+
+    #    6d: a glossary list emitted as Points says exactly what the source's
+    #    list says, in order.
+    problems.extend(_invariant_definition_lists(root, data))
 
     # 7. Nothing silently empty.
     problems.extend(_invariant_7(root, data))
@@ -670,17 +692,16 @@ def _subpoint_order(element, point, key, known, where, problems):
         tag = _para_container_tag(element)
         children = _child_provisions(_para_children(element, tag)) if tag else []
     expected = [key(c) if c.get("id") else "<unkeyed>" for c in children]
-    emitted = [
-        sub["id"] if source_id_of(sub["id"], known) in known else "<unkeyed>"
-        for sub in point.get("sub_points", [])
-    ]
+    # a glossary list's items are Points of their own (see _invariant_definition_lists), not nested provisions
+    subs = [s for s in point.get("sub_points", []) if not s["id"].startswith(point["id"] + "-def")]
+    emitted = [sub["id"] if source_id_of(sub["id"], known) in known else "<unkeyed>" for sub in subs]
     if emitted != expected:
         problems.append(
             f"{where}: sub-points of {point.get('id')} are not in source order "
             f"(source {expected[:6]}..., output {emitted[:6]}...)"
         )
         return
-    for child, sub in zip(children, point.get("sub_points", [])):
+    for child, sub in zip(children, subs):
         _subpoint_order(child, sub, key, known, where, problems)
 
 
@@ -886,6 +907,68 @@ def _invariant_ids(data) -> list[str]:
             f"e.g. {sorted(duplicated)[:5]}"
         )
     return problems
+
+
+def _point_words(point):
+    """Words of a Point's own text, its sub_points in order, then its trailing text."""
+    words = _WORD_RE.findall(point.get("text", ""))
+    for sub in point.get("sub_points", []):
+        words.extend(_point_words(sub))
+    words.extend(_WORD_RE.findall(point.get("trailing_text", "")))
+    return words
+
+
+def _undotted(words):
+    return [w for w in (w.strip(".") for w in words) if w]
+
+
+def _definition_lists_of(element):
+    return [
+        child
+        for para in element
+        if _PARA_LOCALNAME_RE.match(para.tag.split("}")[-1])
+        for child in para
+        if is_definition_list(child)
+    ]
+
+
+def _invariant_definition_lists(root, data) -> list[str]:
+    """A <UnorderedList Class="Definition"> directly inside a provision is emitted
+    as one Point per item, ids "<provision id>-def<n>" (sources.uk.clml), and its
+    words leave the provision's own text (_own_reference_render). Those Points
+    have no source element of their own, so the per-element checks cannot see
+    them. This one compares, per provision, the words of all its definition
+    Points (text, nested sub_points, trailing text, in order) with the words of
+    the source lists: they must be the same sequence, so nothing is dropped,
+    invented, moved or reordered, and a provision without such a list has no
+    such Points."""
+    ids = _id_map(root)
+    bad = []
+    for node in _iter_text_nodes(data):
+        key = source_id_of(node.get("source_id") or node.get("id") or "", ids)
+        elements = [e for e in ids.get(key, []) if e.tag in _PROVISION_TAGS]
+        if not elements:
+            continue
+        prefix = node["id"] + "-def"
+        children = node.get("points", []) + node.get("sub_points", [])
+        actual = [w for p in children if p["id"].startswith(prefix) for w in _point_words(p)]
+
+        def fits(element, actual=actual):
+            expected = [
+                w for lst in _definition_lists_of(element) for w in _WORD_RE.findall(_reference_render(lst))
+            ]
+            # Dot fill (". . ." left where words were repealed) is compared as nothing:
+            # the reference glues a lone "." to the word before it, separate Points cannot.
+            return _undotted(expected) == _undotted(actual)
+
+        if not any(fits(e) for e in elements):
+            bad.append(node["id"])
+    if bad:
+        return [
+            f"{len(bad)} provision(s) have a definition list whose emitted Points do not "
+            f"match the source list's words, e.g. {bad[:10]}"
+        ]
+    return []
 
 
 def _provision_text_segments(element):
@@ -1112,6 +1195,17 @@ def _schedule_body_text_len(schedule_element) -> int:
 SE_UNCHECKED_TYPES = frozenset({"redaktionell"})
 
 
+# Documents that still serve the same provision label twice outside the one
+# legitimate case (a pending-amendment twin, carrying `in_force_from`/`ceases`).
+# Each is a lagen.nu misparse that is NOT a list-item fragment (those are
+# folded by sources/se/artifact.py, issue #23). The JSON file pins, per
+# document, each duplicated label and how many times it is served; any new
+# label, or a higher count, fails. Shrink it as they are fixed.
+SE_KNOWN_DUPLICATE_LABELS = json.loads(
+    (Path(__file__).with_name("se_known_duplicate_labels.json")).read_text(encoding="utf-8")
+)
+
+
 def check_se_document(artifact, units) -> list[str]:
     """Every text-bearing node in the lagen.nu tree must appear in what the
     gateway serves for the document. Containment, not counts: the second
@@ -1141,6 +1235,24 @@ def check_se_document(artifact, units) -> list[str]:
             problems.append(f"id {unit_id!r} is built from a missing source id")
         if count > 1:
             problems.append(f"id {unit_id!r} is shared by {count} units")
+    # One label, one provision. A repeat is a misparse that serves a fragment
+    # as a provision of its own (issue #23: list items read as a new paragraf).
+    # A pending-amendment twin legitimately repeats its label and carries the
+    # date that tells the two apart, so units with a date are exempt.
+    label_counts = Counter(
+        u.get("label")
+        for u in units or []
+        if u.get("type") == "paragraf" and not u.get("in_force_from") and not u.get("ceases")
+    )
+    repeated = {label: n for label, n in label_counts.items() if n > 1}
+    document_id = (artifact.get("uri") or "").replace("https://lagen.nu/", "")
+    known = SE_KNOWN_DUPLICATE_LABELS.get(document_id, {})
+    unknown = {label: n for label, n in repeated.items() if n > known.get(label, 0)}
+    if unknown:
+        problems.append(
+            f"{len(unknown)} provision labels are served more often than the known "
+            f"duplicates allow (or are new): {dict(sorted(unknown.items())[:5])}"
+        )
     # Transitional provisions ride on `amendments`, not `structure` — a walk
     # of the tree alone would never notice them dropped.
     roots = [artifact.get("structure") or []]

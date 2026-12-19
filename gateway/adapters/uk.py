@@ -107,7 +107,16 @@ def _own(owners, where, unit_id):
         owners.setdefault(where, []).append(unit_id)
 
 
-def _add_node(node, children, document_id, url, out, taken, owners=None):
+def _status(node, inherited=""):
+    """A unit's legislative status as `provision()` extras: its own, else its parent's.
+
+    A repealed article's paragraphs are as repealed as the article, so a caller
+    reading one unit (a search hit, a `get` of "regulation 45B(1)") is told."""
+    status = node.get("status") or inherited
+    return {"status": status} if status else {}
+
+
+def _add_node(node, children, document_id, url, out, taken, owners=None, inherited=""):
     """Emit a node, its descendants, then its closing words.
 
     A node with children serves its lead-in alone, and its trailing_text
@@ -115,24 +124,25 @@ def _add_node(node, children, document_id, url, out, taken, owners=None):
     nothing to come after, so its text and trailing_text stay joined.
     """
     label = node.get("label") or node["id"]
+    extra = _status(node, inherited)
     _own(owners, node["id"] + ".text", node["id"])
     if not children:
         _own(owners, node["id"] + ".trailing_text", node["id"])
-        out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url))
+        out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url, **extra))
         return
-    out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url))
+    out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
     start = len(out)
-    _add_points(children, document_id, url, out, taken, owners)
+    _add_points(children, document_id, url, out, taken, owners, extra.get("status", ""))
     if node.get("trailing_text"):
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
-        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
+        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url, **extra))
     mark_descendants(out, start, node)
 
 
-def _add_points(points, document_id, url, out, taken, owners=None):
+def _add_points(points, document_id, url, out, taken, owners=None, inherited=""):
     for point in points:
-        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners)
+        _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners, inherited)
 
 
 def provisions(document_id):
@@ -159,24 +169,29 @@ def _build(data, document_id):
     for article in data.get("articles", []):
         start = len(out)
         for paragraph in article.get("paragraphs", []):
-            _add_node(paragraph, paragraph.get("points", []), document_id, url, out, taken, owners)
+            _add_node(
+                paragraph, paragraph.get("points", []), document_id, url, out, taken, owners,
+                article.get("status", ""),
+            )
         # Prose after the article's last paragraph with no provision of its own.
         if _is_text(article.get("trailing_text")):
             label = article.get("label") or article["id"]
             closing = _closing_id(article["id"], taken)
             _own(owners, article["id"] + ".trailing_text", closing)
-            out.append(provision(NAME, document_id, closing, label, article["trailing_text"], url))
+            out.append(
+                provision(NAME, document_id, closing, label, article["trailing_text"], url, **_status(article))
+            )
         mark_descendants(out, start, article)
     for annex in data.get("annexes", []):
         for n, part in enumerate(annex.get("parts", []), 1):
-            _add_points(part.get("items", []), document_id, url, out, taken, owners)
+            _add_points(part.get("items", []), document_id, url, out, taken, owners, annex.get("status", ""))
             # The parser keeps a part's lead-in and closing prose in one field, so
             # its position among the items is not recoverable; it follows them.
             if _is_text(part.get("trailing_text")):
                 unit_id = _text_id(annex["id"], n, taken)
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
-                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url))
+                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url, **_status(annex)))
     # `preliminary` and `explanatory_notes` are deliberately not flattened —
     # they are commentary, not citable provisions, and would pollute search.
     return out, owners
