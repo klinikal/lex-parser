@@ -15,7 +15,7 @@ The same loop for each: ingest, read the gate result as the primary check, fix a
 4. **Record**: add the instrument to `sources/nl/scope.py` (offline names), a spot-check row in `sources/nl/tests/test_nl_documents.py` (`documents` tier) and the README table. Do not add default-tier tests per document.
 5. **Regenerate** after any parser change: `.venv/bin/python scripts/regen_nl_outputs.py` (no network, exits non-zero if any invariant fails).
 
-**Traps:** numbers are strings (`3:17a`, `2:3.0b`); a lid with `al` after its list keeps order via `trailing_text`; an article without leden is one Paragraph per `al`; `nogniet` provisions are in the toestand but not yet in force; `Bpr` is ambiguous in BWB; the 58 MB WTI is not needed.
+**Traps:** numbers are strings (`3:17a`, `2:3.0b`, `4:62o.a`, `3:288i1`); a lid with `al` after its list keeps order via `trailing_text`, and so does a lid-less article's closing `al` after a definition's list; an article without leden is one Paragraph per `al`; every served label must be typeable back through `resolve` (the gate fails labels that fold to one citation; run the round-trip test in `-m documents`); BWB's remarks (`opmerkingen-inhoud`) are served as `notes` and counted; a defect in the BWB text goes in `sources/nl/source_defects.py` (the gate wants it declared, and deleted once BWB fixes it), never as an edit to the text; scheduled amendments to in-force articles are not in the XML; `nogniet` provisions are in the toestand but not yet in force; `Bpr` is ambiguous in BWB; the 58 MB WTI is not needed.
 
 ## ie: Ireland (`sources/ie`)
 

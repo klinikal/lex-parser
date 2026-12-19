@@ -74,6 +74,8 @@ Only what a caller would get wrong without it; detail is in the source README's 
 - Dutch, `language` `"nl"`, never translated. No `define`. A date BWB has no toestand for is `not_found`, never today's text.
 - Check `status` (`vervallen`, `nog_niet_in_werking` with `in_force_from`). Numbers are strings (`3:17a`). "Bpr" is claimed for the Wft Besluit although BWB also uses it for the Binnenvaartpolitiereglement.
 - Matches wetten.overheid.nl article for article (all five documents, `verify_html.py`); the page withholds not-yet-in-force text that the XML (and so we) serve, flagged by `status`.
+- Type citations any way (`Wft artikel 3A:93`, `1:1, onder bank`, `Hoofdstuk 3.2`): every served label resolves. `validate` returns `in_force` (false for a repealed article that still "exists" as a stub) and `warnings`; units carry `kind`, BWB's remarks in `notes`, `caveats` of ours.
+- Scheduled amendments to in-force articles are not marked per article (the toestand has no marker; the site does): see `pending_amendments` and the `get` warning. Wft bijlagen 2/3 are `entry` units under their divisie heading; four entries name non-existent articles (`source_defects.py`).
 
 ### ie
 - S.I.s are `as_made`: no consolidation exists, later amendments are not reflected. Revised Acts carry `updated_to` and `authoritative: false`; the as-enacted text (`@enacted`) is official. The gateway warns.

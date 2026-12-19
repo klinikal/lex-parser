@@ -48,7 +48,10 @@ def document_metadata(root, meta=None):
         "abbreviations": list(names[2]) if names else [],
         "language": "nl",
         "kind": wetgeving.get("soort", ""),
-        "source_url": f"https://wetten.overheid.nl/{bwbr}" + (f"/{geld}" if served["dated_request"] and geld else ""),
+        # the page of THIS toestand, dated (the undated address shows a different text next month)
+        "source_url": f"https://wetten.overheid.nl/{bwbr}"
+                      + (f"/{geld if served['dated_request'] and geld else served['geldigheid_start'] or served['valid_from']}"
+                         if (served["dated_request"] and geld) or served["geldigheid_start"] or served["valid_from"] else ""),
         "toestand": served,
         "authority": {
             "official": True,
@@ -78,6 +81,8 @@ def to_json(xml_path, meta_path=None):
     return {
         "document": document_metadata(root, meta),
         "intitule": parsed["intitule"],
+        "notes": parsed["notes"],
+        "pending_amendments": parsed["pending_amendments"],
         "preliminary": parsed["preliminary"],
         "recitals": [],
         "structure": parsed["structure"],
