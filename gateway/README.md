@@ -99,6 +99,7 @@ exactly these seven keys, always, never raises:
 | `not_found` | The reference doesn't resolve to anything this source recognises, or a named citation doesn't exist inside a document that *is* cached. | Check the reference/citation string; this is a real miss, not a cache gap. |
 | `too_large` | The full result is bigger than the default page (see "The limit/offset gate" below) and was refused rather than silently truncated. | Read `hint` — it names `limit=0` (everything) or a paging pattern. |
 | `blocked` | The underlying fetch/ingest was blocked (e.g. a WAF challenge that couldn't be solved). | Not a cache gap and not a bad reference — an infrastructure problem on the `ingest` path. |
+| `not_run` | A `search` whose every query was made only of common words: it was refused before it ran, so nothing was looked for (not `not_found`, which says a search found nothing). `result.ignored_terms` and `result.ignored_queries` name them. | Read `hint`: add a distinctive word, or quote an exact phrase of two or more words. |
 | `unsupported` | **Not an error.** The source genuinely doesn't offer this verb — e.g. FCA has no glossary endpoint, so `define --source fca` always returns this. | Don't retry; the capability doesn't exist for this source. Check `sources` for what each source actually supports. |
 | `error` | Something broke that isn't one of the above — a bad argument, an unexpected exception while checking. | Read `error` for detail. This is the only status that represents a genuine failure rather than a legitimate outcome. |
 
@@ -353,6 +354,34 @@ Examples (`jurisdiction` is required over MCP, as for any search):
 .venv/bin/python -m gateway.cli search "client money" --mode auto --jurisdiction uk   # "phrase" if some provision says it
 .venv/bin/python -m gateway.cli search "money client" --mode auto --jurisdiction uk   # "all_words": the phrase is nowhere, the words are
 .venv/bin/python -m gateway.cli search "zzzz qqqq" --mode auto                    # answered_by null, status not_found
+```
+
+##### Common words
+
+A query made only of common words ("the", "of the", "and or") matches a large share of every source and tells you
+nothing, so it is not run. The answer is `status: "not_run"` (a search that did not happen, not `not_found`), `error`
+names the words, `hint` says to add a distinctive word or quote an exact phrase, and `result.ignored_terms` (the
+words) and `result.ignored_queries` (the queries) carry the same.
+
+The words are a plain list in `gateway/common_words.py`, meant to be read and extended: ten English function words
+(`the and of to a in or for is with`), no per-language lists, nothing legal or financial, and never a word that changes
+a rule's meaning (`not`, `shall`, `may`, `must`, `no`). A query word is compared as the index folds it (lower case,
+accents removed), whatever language the query is in, so a word that is a real word in another language stays off the
+list. Nothing is measured and nothing is stored in the index.
+
+- A phrase with a distinctive word is searched exactly, common words included: `"duty of care"`.
+- A quoted phrase of two or more words is always searched as written, even if every word is common: `"shall not"`,
+  `"and or"`. One quoted word is not a phrase.
+- In the all-words leg of `mode="auto"`, common words are left out while a distinctive one remains, listed in
+  `result.ignored_terms`; a quoted phrase keeps them.
+- `queries` are ORed: a list with one usable query and one of common words runs the usable one and lists the other in
+  `result.ignored_queries`. A query that is a citation is answered as one whatever its words.
+- `validate` is not affected: a quote is matched word for word.
+
+```bash
+.venv/bin/python -m gateway.cli search "the"             # not_run: add a distinctive word, or quote an exact phrase
+.venv/bin/python -m gateway.cli search "duty of care"    # searched exactly
+.venv/bin/python -m gateway.cli search '"shall not"'     # searched as written
 ```
 
 ##### Facets: where the hits are

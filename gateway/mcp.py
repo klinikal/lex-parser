@@ -54,7 +54,11 @@ def create_server():
             "the provision and what sits beneath it; else the exact phrase; only if nothing holds it, every word in any order; only "
             "if nothing holds those, the prefix match where a source has it. result.answered_by names the leg, result.legs lists "
             "each {name, ran, matched}, and each hit carries match_kind (citation, phrase, all_words or prefix). "
-            "Without mode, search is as it always was."
+            "Without mode, search is as it always was. "
+            "A query made only of common words (the, and, of, to, a, in, or, for, is, with: \"the\", \"of the\") "
+            "is not run: status not_run, with result.ignored_terms and result.ignored_queries, and the hint says to add a distinctive "
+            "word or quote an exact phrase of two or more words. \"duty of care\" is searched exactly; \"\\\"shall not\\\"\" "
+            "(in quotes) is searched as written."
         ),
         log_level="WARNING",
     )
@@ -134,6 +138,13 @@ def create_server():
         queries=["COBS 4.12A.1"], mode="auto", jurisdiction="uk" gives
         answered_by "citation"; queries=["money client"], mode="auto" gives
         "all_words" where no provision holds the exact phrase.
+
+        A query made only of common words (the, and, of, to, a, in, or, for, is, with) is not run.
+        status is then not_run, result.ignored_terms and result.ignored_queries
+        name what was left out, and hint says what to do. Examples: queries=["the"] is refused (add a
+        distinctive word); ["duty of care"] is searched exactly; ["\"shall not\""] (quoted, two or more
+        words) is always searched as written. In a list, a usable query runs and the other is listed in
+        result.ignored_queries; in mode="auto" the all-words leg leaves common words out and lists them.
 
         Each hit carries heading (the provision's own heading, null where the
         source gives none) and within (labels of the divisions it stands in,

@@ -521,7 +521,7 @@ FACET_SEARCHES = [
     (["client"], {"source": "uk"}),
     (["bank", "wft"], {}),
     (["bank"], {"source": "nl"}),
-    (["the"], {"layer": "legislation"}),
+    (['"of the"'], {"layer": "legislation"}),  # quoted: a query of common words alone is not run
     (["client"], {"jurisdiction": "uk", "document": "uksi/2099/1"}),
     (["zzzzqqqq"], {}),
 ]

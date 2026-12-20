@@ -15,6 +15,7 @@ import re
 import sqlite3
 import threading
 
+from gateway import common_words
 from gateway import index
 from gateway import registry
 from gateway import schema
@@ -719,7 +720,72 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     scope = names or tuple(registry.ADAPTERS)
     if mode == "auto":
         return _search_auto(queries, source, scope, names, limit, scoped)
-    return _search_dispatch(queries, source, scope, names, limit, scoped)
+    usable, ignored = _split_queries(queries)
+    if not usable:
+        return _not_run(source, ignored)
+    return _note_ignored(_search_dispatch(usable, source, scope, names, limit, scoped), ignored, [])
+
+
+# ---- common words. A query made only of the words in gateway/common_words.py is not run.
+
+_WORD = re.compile(r"[^\W_]+")
+
+
+def _tokens(text):
+    return [common_words.fold(w) for w in _WORD.findall(str(text))]
+
+
+def _quoted(query):
+    """True for a query the caller wrapped in double quotes round two or more words: an exact phrase, run as written."""
+    text = str(query).strip()
+    return len(text) > 1 and text[0] in '"\u201c' and text[-1] in '"\u201d' and len(_WORD.findall(text)) > 1
+
+
+def _split_queries(queries):
+    """(the queries to run, the queries left out): one is left out when every word in it is a common word and it is not
+    a quoted phrase of two or more words. A query with no word at all (punctuation) is run as it always was."""
+    usable, ignored = [], []
+    for query in queries:
+        tokens = _tokens(query)
+        (ignored if tokens and not _quoted(query) and all(t in common_words.COMMON for t in tokens) else usable).append(query)
+    return usable, ignored
+
+
+def _all_words(query):
+    """(words kept, words left out) of one query for the all-words leg: common words go while a distinctive one
+    remains, and a quoted phrase keeps them all (the caller said they matter)."""
+    words = [w for w in query.split() if re.search(r"\w", w)]
+    if len(words) < 2 or _quoted(query):
+        return words, []
+    kept = [w for w in words if not (_tokens(w) and all(t in common_words.COMMON for t in _tokens(w)))]
+    if not kept:
+        return words, []
+    return kept, [w for w in words if w not in kept]
+
+
+def _words_of(texts):
+    return list(dict.fromkeys(w.lower() for text in texts for w in _WORD.findall(str(text))))
+
+
+def _not_run(source, ignored):
+    words = _words_of(ignored)
+    return response(
+        "not_run", source=source,
+        result={"ignored_terms": words, "ignored_queries": list(ignored)},
+        error=f"no search ran: {'every query is' if len(ignored) > 1 else 'the query is'} made only of common words "
+              f"({', '.join(words)}), which match most provisions and tell you nothing",
+        hint='add a distinctive word, or quote an exact phrase of two or more words, for example "shall not"')
+
+
+def _note_ignored(answer, ignored, dropped):
+    """Say on a search that ran what it left out: result.ignored_queries (whole queries) and result.ignored_terms
+    (words, from those queries and from the all-words leg)."""
+    terms = _words_of([*ignored, *dropped])
+    if terms and isinstance(answer.get("result"), dict):
+        answer["result"]["ignored_terms"] = terms
+        if ignored:
+            answer["result"]["ignored_queries"] = list(ignored)
+    return answer
 
 
 def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cited=None):
@@ -749,7 +815,8 @@ LEGS = ("citation", "phrase", "all_words", "prefix")  # the legs of mode "auto",
 
 def _match_expr(queries, leg=None):
     """The FTS5 match for one leg: the queries as phrases ORed (every leg but "all_words"), or for "all_words" each
-    query of two or more words as those words ANDed, in any order, the queries ORed. None when no query has two words."""
+    query of two or more words as those words ANDed, in any order, the queries ORed (common words left out, see `_all_words`).
+    None when no query has two words."""
     if leg != "all_words":
         # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
         return " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
@@ -757,6 +824,7 @@ def _match_expr(queries, leg=None):
     for query in queries:
         words = [w for w in query.split() if re.search(r"\w", w)]
         if len(words) > 1:
+            words = _all_words(query)[0]
             groups.append("(" + " AND ".join(f'"{w.replace(chr(34), chr(34) * 2)}"' for w in words) + ")")
     return " OR ".join(groups) or None
 
@@ -875,9 +943,10 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     that order, where matched is what the leg's own total says (0 for a leg that did not run); each hit carries
     match_kind, the leg that found it. total, capped and facets describe the answering leg's matches, whatever the
     legs before it did not find. Filters apply inside every leg."""
-    legs, answer, answered_by = [], None, None
+    legs, answer, answered_by, dropped = [], None, None, []
+    usable, ignored = _split_queries(queries)  # the text legs run on these; a citation is answered whatever its words
     for leg in LEGS:
-        if answered_by is not None:
+        if answered_by is not None or (not usable and leg != "citation"):
             legs.append({"name": leg, "ran": False, "matched": 0})
             continue
         cited = None
@@ -888,7 +957,9 @@ def _search_auto(queries, source, scope, names, limit, scoped):
                 legs.append({"name": leg, "ran": True, "matched": 0})
                 continue
         elif leg == "all_words":
-            ran = _match_expr(queries, leg) is not None
+            ran = _match_expr(usable, leg) is not None
+            if ran:
+                dropped = [w for q in usable for w in _all_words(q)[1]]
         elif leg == "prefix":
             ran = any(getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False) for name in scope)
         else:
@@ -896,7 +967,7 @@ def _search_auto(queries, source, scope, names, limit, scoped):
         if not ran:
             legs.append({"name": leg, "ran": False, "matched": 0})
             continue
-        envelope = _search_dispatch(queries, source, scope, names, limit, scoped, leg, cited)
+        envelope = _search_dispatch(usable, source, scope, names, limit, scoped, leg, cited)
         if not isinstance(envelope.get("result"), dict) or "total" not in envelope["result"]:
             return envelope  # a request that could not run (a bad query), as the default mode answers it
         matched = envelope["result"]["total"]
@@ -906,11 +977,13 @@ def _search_auto(queries, source, scope, names, limit, scoped):
             answered_by = leg
             for hit in envelope["provisions"]:
                 hit["match_kind"] = leg
-    if answer is None:  # no leg could run (cannot happen: the phrase leg always does); say so rather than guess
-        return response("error", source=source, error="search ran no leg")
+    if answer is None:  # no leg could run: nothing but common words and no citation, or (cannot happen) none at all
+        return _not_run(source, ignored) if ignored else response("error", source=source, error="search ran no leg")
     answer["result"]["answered_by"] = answered_by
     answer["result"]["legs"] = legs
-    return answer
+    if answered_by == "citation":
+        ignored, dropped = [], []  # every query was read as a citation: none was left out
+    return _note_ignored(answer, ignored, dropped)
 
 
 def _search_indexed(connection, queries, source, scope, names, limit, scoped=None, leg=None, cited=None):

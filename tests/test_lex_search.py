@@ -581,3 +581,47 @@ def test_get_does_not_split_a_whole_document_reference_with_a_year_or_number_in_
     chapter = verbs.get("FFFS 2017:11 3 kap. 1 §")  # the act resolves, the tail names a provision it lacks
     assert chapter["status"] == "not_found" and "3 kap. 1 §" in chapter["error"]
     assert verbs.get("FFFS 2017:11 Chapter 3")["status"] == "not_found"
+
+
+def test_a_query_of_only_common_words_is_not_run_but_a_quoted_phrase_and_a_distinctive_word_are(tmp_path, monkeypatch):
+    """Issue 85: a query made only of the words in gateway/common_words.py is not run; any other word makes the phrase run
+    exactly; a quoted phrase of two or more words always runs. Index and JSON paths agree on every envelope."""
+    files = {"doc": [("1", "a duty of care to the client"), ("2", "the client must keep custody of the assets"),
+                     ("3", "custody is held, and the firm shall not disclose it"), ("4", "nothing else here")]}
+    adapter = _scope_adapter("uk", files)
+    path = tmp_path / "doc.json"
+    path.write_text("{}")
+    adapter.paths["doc"] = path
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"uk": adapter})
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
+    verbs.index._close()
+
+    def ask(queries, **kwargs):
+        answers = []
+        for indexed in ("", "off"):
+            monkeypatch.setenv("LEX_INDEX", indexed)
+            answers.append(verbs.search(queries, limit=50, **kwargs))
+        assert answers[0] == answers[1], (queries, kwargs)
+        return answers[0]
+
+    def ids(answer):
+        return [hit["id"] for hit in answer["provisions"]]
+
+    refused = ask(["the"])  # rule 1: refused, and says so
+    assert refused["status"] == "not_run" and refused["provisions"] == [] and "no search ran" in refused["error"]
+    assert "%" not in refused["error"] and "distinctive word" in refused["hint"] and "quote" in refused["hint"]
+    assert refused["result"] == {"ignored_terms": ["the"], "ignored_queries": ["the"]}
+    assert ask(["of the"])["status"] == "not_run" and ask(["and or"])["status"] == "not_run" and ask(['"the"'])["status"] == "not_run"
+    assert ids(ask(["duty of care"])) == ["1"]  # rule 2: one unlisted word and the phrase is searched exactly, "of" included
+    assert ids(ask(["care of duty"])) == []
+    assert ids(ask(["not"])) == ["3"]  # a word that changes meaning is never on the list
+    assert ids(ask(['"of the"'])) == ["2"]  # rule 3: a quoted phrase of two or more words is searched as written
+    mixed = ask(["the", "custody"])  # rule 5
+    assert ids(mixed) == ["2", "3"] and mixed["result"]["ignored_queries"] == ["the"] and mixed["result"]["ignored_terms"] == ["the"]
+    auto = ask(["custody the"], mode="auto")  # rule 4: no phrase "custody the", so the words are ANDed without "the"
+    assert auto["result"]["answered_by"] == "all_words" and ids(auto) == ["2", "3"]
+    assert auto["result"]["ignored_terms"] == ["the"] and "ignored_queries" not in auto["result"]
+    assert ask(["the"], mode="auto")["status"] == "not_run"
+    assert ask(['"of the"'], mode="auto")["result"]["answered_by"] == "phrase"
+    assert "ignored_terms" not in ask(["custody"])["result"]  # nothing left out: the answer is the old one
+    verbs.index._close()
