@@ -213,12 +213,16 @@ def provisions(document_id):
 
 def _divisions(data):
     """{section id: the labels ("Part 4", "Chapter 1") of the divisions it stands in, outermost first}."""
-    nodes = {node["id"]: node for node in data.get("structure") or []}
+    nodes = {node.get("id"): node for node in data.get("structure") or []}
 
-    def chain(node, seen=()):
-        parent = node.get("parent")
-        above = chain(nodes[parent], (*seen, node["id"])) if parent and parent in nodes and parent not in seen else []
-        return [*above, f"{node['type'].capitalize()} {node['number']}"]
+    def chain(node):
+        """The node's own label under its parents', each node once: a parent loop (or a node its own parent) ends the walk."""
+        out, seen = [], set()
+        while node is not None and node.get("id") not in seen:
+            seen.add(node.get("id"))
+            out.append(f"{str(node.get('type') or '').capitalize()} {node.get('number') or ''}".strip())
+            node = nodes.get(node.get("parent")) if node.get("parent") else None
+        return out[::-1]
 
     return {section: chain(node) for node in nodes.values() for section in node.get("sections", ())}
 

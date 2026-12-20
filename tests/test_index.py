@@ -643,3 +643,32 @@ def test_not_searched_names_the_uncached_fca_chapters_unless_the_source_is_out_o
         assert verbs.search(["gamma"], source="fca")["result"]["skipped"] == []  # not_searched is not skipped
     finally:
         os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_a_repeated_id_is_placed_by_its_first_unit_even_when_only_a_later_one_has_a_title(corpus, indexed):
+    """Both paths answer a repeated id from its first unit: here unplaced, so heading None, though the second sits under a title."""
+    doc = _uk_doc()
+    first = {"paragraphs": [_node("regulation-9", "regulation 9", "Dup first.")]}
+    second = {"title": "Late title", "paragraphs": [_node("regulation-9", "regulation 9", "Dup second.")]}
+    doc["articles"] = [first, second]
+    _write(corpus / "uk", "uksi-2099-1.json", doc)
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        found = {h["text"]: (h["heading"], h["within"]) for h in verbs.search(["Dup"], document="uksi/2099/1")["provisions"]}
+        assert found == {"Dup first.": (None, [])}
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+def _ie_section(divisions):
+    from gateway.adapters import ie as ie_adapter
+    return ie_adapter._divisions({"structure": divisions})
+
+
+def test_ie_divisions_end_on_a_parent_loop_and_survive_a_malformed_node():
+    part = {"type": "part", "id": "PART4", "number": "4", "parent": "", "sections": ["S1"]}
+    assert _ie_section([{**part, "parent": "PART4"}]) == {"S1": ["Part 4"]}  # its own parent
+    loop = [{**part, "parent": "C"}, {"type": "chapter", "id": "C", "number": "1", "parent": "PART4", "sections": ["S2"]}]
+    assert _ie_section(loop) == {"S1": ["Chapter 1", "Part 4"], "S2": ["Part 4", "Chapter 1"]}  # a two-node cycle: each once
+    assert _ie_section([{"id": "X", "sections": ["S3"]}, {"parent": "X", "sections": ["S4"]}]) == {"S3": [""], "S4": ["", ""]}

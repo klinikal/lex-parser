@@ -379,8 +379,9 @@ def _build_index(source):
     prefixed = _prefixed_sources()
     defined, extra, where, placed = {}, {}, {}, {}
     for position, unit in enumerate(units):
-        if unit.get("_place"):
-            placed.setdefault((unit["source"], unit["document_id"], unit["id"]), tuple(unit["_place"]))  # a repeated id: the first
+        key = (unit["source"], unit["document_id"], unit["id"])
+        if key not in placed and (unit.get("_place") or ids[key] > 1):  # a repeated id is answered by its first unit, placed or not (as index.places does)
+            placed[key] = tuple(unit["_place"]) if unit.get("_place") else (None, [])
         where[(unit["source"], unit["document_id"])] = (
             schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None,
             schema.layer_for(unit))
