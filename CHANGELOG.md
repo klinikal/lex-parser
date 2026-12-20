@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - `get "FCG 3.2.1"` reaches the Financial Crime Guide: the Handbook adapter claimed it and returned `not_cached`; guidance now resolves the bare form and is checked first (fixes #56).
 - Guidance provisions now carry their `jurisdiction`: the lookup was case-sensitive and missed the upper-case `issuer` the adapter serves, so it was always `null` (fixes #53).
+- Guidance reference matching is ASCII-only: `Annex ı`, `(ı)` and `ſection` no longer resolve to `Annex I` and friends through Python case-folding (fixes #59).
 - Swedish FFFS 2015:10 and 2015:21 no longer carry a stray Tamil vowel sign (U+0BC5) where the source PDF had an en dash ("3–8 §§", "andra–fjärde"); `sources/se/nodes.py` reads it back as the dash (fixes #58).
 - Swedish pinpoints match the paragraf letter case-insensitively: `3 kap. 8 A §` now finds `8 a §` in `get` and `validate` (fixes #57).
 
