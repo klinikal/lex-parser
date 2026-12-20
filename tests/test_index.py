@@ -504,3 +504,11 @@ def test_changing_a_layer_mapping_re_indexes_the_document(corpus, monkeypatch):
     assert stored() == "rules"
     assert verbs.search(["safeguarding"], layer="rules", source="uk")["provisions"]
     assert not verbs.search(["safeguarding"], layer="legislation", source="uk")["provisions"]
+
+
+def test_an_unclassified_document_is_still_listed_as_skipped_under_a_layer_filter(corpus):
+    """An S.I. nobody declared has no layer; a layer-filtered search must still say it could not read it (#78)."""
+    _write(corpus / "ie", "si-2099-1.json", {"not": "an instrument"})
+    for indexed in (True, False):
+        answer = json.loads(_answers([("search", {"queries": ["x"], "source": "ie", "layer": "rules"})], indexed)[0])
+        assert [s["document_id"] for s in answer["result"]["skipped"]] == ["si/2099/1"], indexed

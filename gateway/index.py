@@ -542,7 +542,7 @@ def skipped(connection, sources, definitions=False, scope=None):
     """Documents (and whole sources) that could not be read, in corpus order, as `result.skipped` lists them."""
     column = "definitions_error" if definitions else "error"
     marks = ",".join("?" * len(sources))
-    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer", "layer")) if scope else ("", [])
+    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer", "layer"), keep_unclassified=True) if scope else ("", [])
     rows = connection.execute(
         f"SELECT source_ord, -1, source, NULL, error FROM source_errors WHERE source IN ({marks}) UNION ALL "
         f"SELECT source_ord, seq, source, document_id, {column} FROM documents WHERE source IN ({marks}) "

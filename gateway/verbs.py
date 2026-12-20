@@ -293,6 +293,7 @@ def _iter_all_provisions(source, skipped):
             continue
         for document_id in document_ids:
             try:
+                registry.layer_of(name, document_id)  # an unclassified document is unread, as the index treats it
                 units = adapter.provisions(document_id)
             except Exception as error:
                 skipped.append({"source": name, "document_id": document_id,
@@ -667,7 +668,7 @@ def _skipped_in_scope(entry, scoped):
     issuer = index.document_issuer(registry.ADAPTERS[entry["source"]], entry["document_id"])
     return scoping.holds(scoped, entry["source"], entry["document_id"],
                          schema.jurisdiction_for({"source": entry["source"], "issuer": issuer}), issuer,
-                         registry.layer_of(entry["source"], entry["document_id"]))
+                         index._layer(entry["source"], entry["document_id"]), keep_unclassified=True)
 
 
 def _search_locked(queries, source, limit, scoped=None):

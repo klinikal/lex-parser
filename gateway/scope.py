@@ -106,7 +106,7 @@ def combine(names, documents, wanted_jurisdictions, wanted_issuers, issuer_of, w
     }
 
 
-def sql(scope, columns):
+def sql(scope, columns, keep_unclassified=False):
     """(" AND ...", params) keeping a row inside `scope`; `columns` names (source, document_id, jurisdiction, issuer, layer)."""
     source, document_id, jurisdiction, issuer, layer = columns
     parts = [f"{source} IN ({','.join('?' * len(scope['sources']))})"]
@@ -116,15 +116,18 @@ def sql(scope, columns):
         params += [x for d in scope["documents"] for x in d]
     for column, values in ((jurisdiction, scope["jurisdictions"]), (issuer, scope["issuers"]), (layer, scope["layers"])):
         if values is not None:
-            parts.append(f"{column} IN ({','.join('?' * len(values))})")
+            marks = ','.join('?' * len(values))
+            # `keep_unclassified`: a document whose layer is unknown stays in view (a skipped-document list must show it)
+            parts.append(f"({column} IN ({marks}) OR {column} IS NULL)" if keep_unclassified and column == layer
+                         else f"{column} IN ({marks})")
             params += values
     return "".join(f" AND {p}" for p in parts), params
 
 
-def holds(scope, source, document_id, jurisdiction, issuer, layer):
+def holds(scope, source, document_id, jurisdiction, issuer, layer, keep_unclassified=False):
     """The same test as `sql`, for a row already in hand."""
     return (source in scope["sources"]
             and (scope["documents"] is None or (source, document_id) in scope["documents"])
             and (scope["jurisdictions"] is None or jurisdiction in scope["jurisdictions"])
             and (scope["issuers"] is None or issuer in scope["issuers"])
-            and (scope["layers"] is None or layer in scope["layers"]))
+            and (scope["layers"] is None or layer in scope["layers"] or (keep_unclassified and layer is None)))
