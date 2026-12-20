@@ -128,6 +128,13 @@ record the same CELEX, neither is chosen. Documents parsed before the
 field existed lack it; re-run `scripts/regen_eu_outputs.py` (or
 `ingest --force`) to add it. The private conversion index is an optional extra.
 
+A cached EU act's short name is case-insensitive (`MiCA`, `Mica` reach `mica`),
+tried only after every source has declined the reference as typed, so a
+reference that resolves today still resolves to the same document. If two
+cached ids differ only by case, only the exact spelling resolves. (`PSD2` is
+claimed by the FCA Handbook as a chapter and still is; use `psd2` or
+`Directive (EU) 2015/2366`.)
+
 **The `limit`/`offset` gate.** This is the one piece of behaviour worth
 reading twice: **omitting `limit` does not return a truncated
 answer — it gates an oversized document behind `status: "too_large"`

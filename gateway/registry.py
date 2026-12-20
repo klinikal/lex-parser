@@ -33,6 +33,13 @@ def adapter_for(source):
     return ADAPTERS.get(source)
 
 
+def resolve_in(adapter, ref):
+    """`adapter.resolve(ref)`, then (only if that declines) its case-insensitive short-name form."""
+    resolved = adapter.resolve(ref)
+    loose = getattr(adapter, "resolve_loose", None)
+    return resolved if resolved is not None or loose is None else loose(ref)
+
+
 def detect(ref):
     """(adapter, document_id, provision_label) for `ref`, or None.
 
@@ -46,6 +53,11 @@ def detect(ref):
         if resolved is not None:
             document_id, provision_label = resolved
             return adapter, document_id, provision_label
+    # Nothing claimed it as typed: a short name in another case. Taken only if exactly one adapter
+    # finds exactly one cached id, so it never overrides a reference that resolves today.
+    found = [(a, r) for a in ADAPTERS.values() if hasattr(a, "resolve_loose") and (r := a.resolve_loose(ref)) is not None]
+    if len(found) == 1:
+        return found[0][0], *found[0][1]
     return None
 
 

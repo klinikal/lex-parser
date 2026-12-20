@@ -145,6 +145,16 @@ def resolve(ref):
     return celex, None
 
 
+def resolve_loose(ref):
+    """A short name typed in another case (`MiCA` for `mica`), only when exactly one cached id folds to it.
+
+    Tried by the registry after every adapter has declined the reference as typed, so it never
+    changes what already resolves. Two cached ids that fold alike are not guessed between."""
+    wanted = ref.strip().casefold()
+    stems = [i for i in _paths() if i.casefold() == wanted]
+    return resolve(stems[0]) if len(stems) == 1 else None
+
+
 def document(document_id):
     path = _paths().get(document_id)
     if path is None:
