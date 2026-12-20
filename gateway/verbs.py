@@ -7,6 +7,7 @@ nothing here except gateway/registry.py's dict.
 See docs/specs/prd-v2-gateway.md.
 """
 
+import functools
 import json
 import os
 import re
@@ -75,6 +76,26 @@ def _select(units, provision_label, provision):
     return selected, wanted
 
 
+def _carry_licence(verb):
+    """Add to result.warnings, once, each licence notice that the guidance provisions in the answer require.
+
+    Applied to the finished envelope, so the index and JSON paths cannot differ and an answer without
+    such a provision is returned untouched."""
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        envelope = verb(*args, **kwargs)
+        issuers = {str(p["issuer"]).lower() for p in envelope.get("provisions") or () if p.get("source") == "guidance" and p.get("issuer")}
+        notice = getattr(registry.ADAPTERS.get("guidance"), "licence_notice", None)
+        notices = [n for n in (notice(i) for i in sorted(issuers)) if n] if notice else []
+        if notices:
+            result = envelope.setdefault("result", {})
+            if isinstance(result, dict):
+                result["warnings"] = [*result.get("warnings", []), *(n for n in notices if n not in result.get("warnings", []))]
+        return envelope
+    return wrapped
+
+
+@_carry_licence
 def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None):
     """Cache-only read. Never fetches — a miss returns the ingest call to make.
 
@@ -511,6 +532,7 @@ def _answer(source, hits, documents, provisions, skipped, scope):
     return response(_status(bool(hits), skipped), source=source, provisions=hits, result=result, error=error)
 
 
+@_carry_licence
 def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None):
     """Full-text search across every cached source at once.
 
@@ -749,6 +771,7 @@ def _definitions_from_json(usable, wanted):
     return found, skipped
 
 
+@_carry_licence
 def validate(citation, quote=None, source=None, provision=None):
     """Does this citation exist, and is this quote genuine?
 

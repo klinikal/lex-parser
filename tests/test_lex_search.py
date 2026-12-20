@@ -415,3 +415,30 @@ def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypat
     # without any of the three arguments the envelope is the old one: no scope key
     assert "scope" not in ask()["result"]
     verbs.index._close()
+
+
+def test_an_answer_with_an_esma_provision_carries_esma_disclaimer_once(tmp_path, monkeypatch):
+    """ESMA's licence needs its disclaimer on every transformed output: get, search and validate each carry it
+    once in result.warnings when an ESMA provision is returned, on the index and JSON paths alike, and never otherwise."""
+    from gateway.adapters import guidance as real
+    from sources.esma.documents import DISCLAIMER
+
+    files = {"esma-g": [("1", "custody guidance"), ("2", "more custody guidance")], "esma-h": [("1", "custody again")],
+             "eba-g": [("1", "custody guidance from the EBA")]}
+    adapter = _scope_adapter("guidance", files, {"esma-g": "ESMA", "esma-h": "ESMA", "eba-g": "EBA"})
+    adapter.CAPABILITIES = {"get", "search", "validate"}
+    adapter.licence_notice = staticmethod(real.licence_notice)
+    for document_id in files:
+        path = tmp_path / f"{document_id}.json"
+        path.write_text("{}")
+        adapter.paths[document_id] = path
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"guidance": adapter})
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
+    verbs.index._close()
+    for indexed in ("", "off"):
+        monkeypatch.setenv("LEX_INDEX", indexed)
+        for answer in (verbs.get("esma-g"), verbs.validate("esma-g"), verbs.search(["custody"]), verbs.search(["custody"], issuer="esma")):
+            assert answer["result"]["warnings"] == [DISCLAIMER], answer
+        for answer in (verbs.get("eba-g"), verbs.validate("eba-g"), verbs.search(["custody"], issuer="eba")):
+            assert "warnings" not in answer["result"], answer
+    verbs.index._close()
