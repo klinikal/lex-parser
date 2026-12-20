@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Guidance provisions now carry their `jurisdiction`: the lookup was case-sensitive and missed the upper-case `issuer` the adapter serves, so it was always `null` (fixes #53).
+
 ## [1.2.0] - persistent index
 
 ### Added

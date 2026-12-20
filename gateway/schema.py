@@ -78,7 +78,7 @@ def jurisdiction_for(unit):
     """The jurisdiction of one provision, or None if its source is unknown."""
     source = unit.get("source")
     if source == "guidance":
-        return GUIDANCE_JURISDICTIONS.get(unit.get("issuer"))
+        return GUIDANCE_JURISDICTIONS.get(str(unit.get("issuer")).lower())
     return JURISDICTIONS.get(source)
 
 
