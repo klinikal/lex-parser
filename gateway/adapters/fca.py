@@ -19,6 +19,7 @@ from gateway.schema import provision
 from sources.fca.citation import UnparsableCitation, derive_chapter_id, sourcebook_of
 from sources.fca.crawl import FCA_CACHE_DIR, cached_chapter
 from sources.fca.query import strip_html
+from sources.fca.sourcebooks import is_sourcebook
 
 NAME = "fca"
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
@@ -61,6 +62,15 @@ def documents():
 
 
 def resolve(ref):
+    """Claims only references whose sourcebook code is a real Handbook sourcebook."""
+    resolved = resolve_explicit(ref)
+    if resolved is None or not is_sourcebook(sourcebook_of(resolved[0])):
+        return None
+    return resolved
+
+
+def resolve_explicit(ref):
+    """Any letters-then-digits code, for an explicit source="fca": a new sourcebook is never unreachable."""
     try:
         chapter_id, provision_name = derive_chapter_id(ref)
     except UnparsableCitation:
@@ -104,7 +114,7 @@ def ingest(ref, force=False):
     """
     from sources.fca.crawl import crawl_chapter
 
-    resolved = resolve(ref)
+    resolved = resolve_explicit(ref)
     if resolved is None:
         return {"status": "error", "error": f"{ref!r} is not an FCA Handbook citation"}
     chapter_id, _provision_name = resolved
