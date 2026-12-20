@@ -408,3 +408,18 @@ def test_a_title_reaches_the_cached_act_with_that_exact_title_only(monkeypatch, 
         assert registry.detect(ref) is None  # a prefix, a longer title, two cached documents
     assert registry.detect("Data Protection Act 2018")[0].NAME == "ie"  # Ireland's rule, not ours
     assert uk.resolve_loose("Data Protection Act 2018") is None
+
+
+def test_a_title_another_source_also_holds_is_not_resolved_to_uk(monkeypatch, tmp_path):
+    import json
+    from gateway import registry
+    from gateway.adapters import au
+    uk_dir, au_dir = tmp_path / "uk", tmp_path / "au"
+    uk_dir.mkdir(), au_dir.mkdir()
+    monkeypatch.setattr(uk, "UK_OUTPUT_DIR", uk_dir)
+    monkeypatch.setattr(au, "AU_OUTPUT_DIR", au_dir)
+    for name, title in (("ukpga-2002-29", "Proceeds of Crime Act 2002"), ("ukpga-2000-8", "Widgets Act 2000")):
+        (uk_dir / f"{name}.json").write_text(json.dumps({"document": {"title": title}}))
+    (au_dir / "C2002A00086.json").write_text(json.dumps({"document": {"title": "PROCEEDS OF CRIME ACT 2002."}}))
+    assert registry.detect("Proceeds of Crime Act 2002") is None
+    assert registry.detect("widgets act 2000")[1] == "ukpga/2000/8"

@@ -16,6 +16,7 @@ read by its own id (get, validate), which does not go through documents().
 
 import json
 import re
+from functools import lru_cache
 
 from common.paths import OUTPUT_DIR
 from gateway.schema import mark_descendants, provision
@@ -59,15 +60,16 @@ def resolve(ref):
 
 
 def _title_key(title):
-    """A title folded for comparison: case, runs of spaces and a leading "The" ignored; nothing else."""
-    words = " ".join(title.split()).casefold()
+    """A title folded for comparison: case, runs of spaces, a leading "The" and a final "." ignored; nothing else."""
+    words = " ".join(title.split()).casefold().rstrip(".")
     return words[4:] if words.startswith("the ") else words
 
 
-def _title_of(document_id):
-    """The cached document's own `document.title` (read from the head of its file), or None."""
+@lru_cache(maxsize=None)
+def _head_title(path, mtime_ns):
+    """The `title` a cached file records, read from the head of the file; None if it has none."""
     try:
-        with _path_for(document_id).open(encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             head = f.read(8192)
     except OSError:
         return None
@@ -75,20 +77,37 @@ def _title_of(document_id):
     return json.loads(found.group(1)) if found else None
 
 
+def _titles():
+    """{folded title: [(source, document_id)]} over every cached document of every source."""
+    from gateway import registry  # not at import: the registry imports this module
+
+    out = {}
+    for name, adapter in registry.ADAPTERS.items():
+        for document_id, path in getattr(adapter, "cache_paths", dict)().items():
+            try:
+                title = _head_title(str(path), path.stat().st_mtime_ns)
+            except OSError:
+                continue
+            if title and "@" not in document_id:
+                out.setdefault(_title_key(title), []).append((name, document_id))
+    return out
+
+
 def resolve_loose(ref):
     """A cached UK document named by its exact title (`Financial Services and Markets Act 2000`).
 
     Tried by the registry only after every adapter has declined `ref` as typed, so it never changes
-    what already resolves. Exact title only (case, spacing and a leading "The" ignored), never a
-    prefix. Current texts only (a point-in-time copy shares its act's title). Two documents with one
-    title are not guessed between, and a title Ireland also uses is left to the Irish rule."""
+    what already resolves. Exact title only (case, spacing, a leading "The" and a final "." ignored),
+    never a prefix. Current texts only (a point-in-time copy shares its act's title). Not guessed
+    when ANY other cached document, of any source (Irish, Australian, ...), or a second UK one,
+    carries the same title, nor for a title Ireland claims by name."""
     from sources.ie.resolve import AMBIGUOUS_TITLES
 
     wanted = _title_key(ref)
     if not wanted or wanted in AMBIGUOUS_TITLES:
         return None
-    ids = [i for i in documents() if (t := _title_of(i)) and _title_key(t) == wanted]
-    return (ids[0], None) if len(ids) == 1 else None
+    holders = _titles().get(wanted, [])
+    return (holders[0][1], None) if len(holders) == 1 and holders[0][0] == NAME else None
 
 
 def document(document_id):
