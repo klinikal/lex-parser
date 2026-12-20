@@ -143,6 +143,14 @@ title held by any other cached document of a source that records a document titl
 is not a separate match; and "Data Protection Act 2018" stays the Irish Act, with
 its warning, as today.
 
+A `provision` (or the provision in a reference) that matches no id, printed label or
+ancestor reference exactly is then matched ignoring case, spacing and a standard
+abbreviation of its first word: `article 59`, `art 59`, `art. 59` reach `Article 59`;
+`s 21`, `s. 21`, `sec 21` reach `section 21`; `reg 5`, `reg. 5` reach `regulation 5`.
+Only when exactly one spelling in the document folds to it, so `Article 5(1)` never
+becomes `Article 5`, `s 7` never `Schedule 7`, and two labels differing only by case
+resolve to neither. Swedish, Dutch and guidance labels are always exact.
+
 **The `limit`/`offset` gate.** This is the one piece of behaviour worth
 reading twice: **omitting `limit` does not return a truncated
 answer — it gates an oversized document behind `status: "too_large"`
