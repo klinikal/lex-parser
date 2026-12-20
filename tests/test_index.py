@@ -378,14 +378,18 @@ def test_an_adapter_without_index_hooks_is_read_from_its_json(monkeypatch):
 # ---------------------------------------------------------------- two processes
 
 _WRITER = """
-import json, sys
+import json, os, sys
 from pathlib import Path
 from gateway import index
 target = Path(sys.argv[1])
 for n in range(25):
     doc = json.loads(target.read_text())
     doc["articles"][0]["paragraphs"][0]["text"] = f"A client must keep money apart, edition {n}."
-    target.write_text(json.dumps(doc))
+    # whole or not at all: this test is about two processes sharing the index, and a reader that
+    # met a half-written file would report that document unreadable, as it always has
+    part = target.with_suffix(".part")
+    part.write_text(json.dumps(doc))
+    os.replace(part, target)
     assert index.refresh() is not None
 print("writer done")
 """
