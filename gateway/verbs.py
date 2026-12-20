@@ -698,6 +698,8 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     first reads and after an ingest. A source without index hooks, or an index that cannot be
     used, is read from its JSON as before (see _index).
     """
+    if isinstance(queries, str):
+        queries = [queries]  # one query, never its characters
     if not queries:
         return response("error", error="search needs at least one query string")
     mode = None if mode is None else str(mode).strip().casefold()

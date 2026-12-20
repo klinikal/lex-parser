@@ -625,3 +625,10 @@ def test_a_query_of_only_common_words_is_not_run_but_a_quoted_phrase_and_a_disti
     assert ask(['"of the"'], mode="auto")["result"]["answered_by"] == "phrase"
     assert "ignored_terms" not in ask(["custody"])["result"]  # nothing left out: the answer is the old one
     verbs.index._close()
+
+
+def test_a_bare_string_is_one_query_not_its_characters():
+    # A bare "the" used to be iterated as "t", "h", "e" and searched letter by letter.
+    answer = verbs.search("the", source="eu")
+    assert answer["status"] == "not_run"
+    assert answer["result"]["ignored_queries"] == ["the"]

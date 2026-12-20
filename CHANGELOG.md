@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.3.0] - search you can target
 
 ### Added
 
@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- MCP callers: `search` now needs `jurisdiction` (one, several, or "all") unless `document` is given; a call without it is refused with a message that says what to pass. The verb and CLI still default to every jurisdiction.
+- `verbs.search` given a bare string treats it as one query instead of searching its characters.
 - A `search` made only of common words (`gateway/common_words.py`) now answers `not_run`; of the 12,495 recorded calls on the real cache, 7 change (all `the`: with limit 3, 100, `source` se, `jurisdiction` uk, `layer` legislation with `source` se and uk, `document` mica and gdpr, and `mode` auto), index on and `LEX_INDEX=off` alike. Every other recorded call is byte-identical.
 - Documents tier speed: the JSON-path search (used when the index is off or cannot answer) keeps each document's search rows between builds while no cached file has changed, so a document is read once per process instead of once per source filter (`verbs._build_index`, `_digest`). Every answer is byte-identical (the recorded calls, 12495, on the real cache, index on and `LEX_INDEX=off`); a changed, added or removed file, or a replaced reader, drops the kept rows. The real-cache index-versus-JSON test takes about half the time.
 - The index layout is `SCHEMA` 6 (1.2.0 was `SCHEMA` 1): `documents` gains `jurisdiction`, `issuer` and `layer`; `units` gains `rep` (the id repeats in its document, so facets count in one pass); `units.data` carries `_place` (heading and within), served by the new index `units_doc_unit` on `units (doc, unit_id)`. An existing index is rebuilt on first use; no user action.
