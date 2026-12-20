@@ -123,6 +123,13 @@ def resolve(ref):
     return (slug, f'section {row[1]}, row {row[2]}') if row else None
 
 
+def licence_notice(issuer):
+    """What a publisher's licence requires to travel with every answer that serves its text, or None.
+    ESMA's disclaimer, as its source module holds it; the other publishers' terms attach no such text
+    (EBA asks for acknowledgement only; FCA and JMLSG bar redistribution, which no sentence can cure)."""
+    return _module(PUBLISHERS[issuer][0]).LICENCE.get('disclaimer') if issuer in PUBLISHERS else None
+
+
 def document(document_id):
     path = _paths().get(document_id)
     return json.loads(path.read_text(encoding='utf-8')) if path else None

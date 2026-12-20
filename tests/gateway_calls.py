@@ -57,6 +57,10 @@ SEARCHES = [
     (["safeguarding"], {"jurisdiction": "narnia"}),
     (["safeguarding"], {"issuer": "sec"}),
     (["safeguarding"], {"document": []}),
+    # ESMA provisions in the answer (the disclaimer travels with them): alone, among other publishers, and none
+    (["crypto-asset"], {"issuer": "esma", "limit": 2}),
+    (["risk"], {"source": "guidance", "limit": 8}),
+    (["risk"], {"issuer": ["EBA", "ESMA"], "limit": 6}),
 ]
 REFS = [
     "Regulation (EU) 2023/1114", "mica", "uksi/2017/752", "COBS 4.12A.1", "FFFS 2017:2",

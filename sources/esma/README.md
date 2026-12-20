@@ -24,7 +24,7 @@ skill: "none"
 
 ## Read this first
 
-- **Disclaimer.** ESMA's licence requires its disclaimer on transformed republication; it is in every output (the `licence` block). Keep it when serving or quoting.
+- **Disclaimer.** ESMA's licence requires its disclaimer on transformed republication; it is in every output (the `licence` block) and the gateway adds it to `result.warnings` of every `get`, `search` and `validate` answer that returns an ESMA provision. Keep it when serving or quoting.
 - **Opinions and statements** are ingested as `doc_type: opinion` with `legal_weight: non_binding`; check the weight before treating one as a rule.
 - **Tagged PDFs are read by position** (`PdfLayout(positional_footnotes=True, tables="tagged" | "geometry")`); one served unit per table row. Closing paragraphs after a list (`block_starts`, `closing_blocks`) are opt-in per document (2922, 1039, 2032, 3172 only) and the gate fails any unit that runs across the start of such a block.
 - **Every new document must also pass** the independent poppler check; `scripts/ingest_guidance.py` runs it.

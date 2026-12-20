@@ -207,6 +207,12 @@ given). `documents_indexed` and `provisions_indexed` count inside that scope,
 and `result.skipped` lists unreadable documents inside it. When the FCA Handbook
 is in scope `result.warnings` says that only cached chapters are searched.
 
+Licence notices. A `get`, `search` or `validate` answer that returns at least one ESMA
+provision carries ESMA's disclaimer (the text in `sources/esma/documents/_model.py`) as one
+string in `result.warnings`, once per answer however many ESMA provisions it holds. It is
+added to the finished answer, not stored in the index, so the index and JSON paths agree; an
+answer with no ESMA provision is unchanged. A caller that republishes ESMA text must keep it.
+
 Ranking. A scope that reaches one source (`--document gdpr`, `--issuer jmlsg`)
 ranks against that source's own relevance table, as `--source` does. A scope
 that reaches several (`--jurisdiction uk` covers `uk`, `fca` and `guidance`) ranks
