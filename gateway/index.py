@@ -18,6 +18,7 @@ filled). LEX_INDEX=off reads the JSON on every call; LEX_INDEX_PATH moves the fi
 Every function here that a verb calls returns None or a fallback marker rather than raising.
 """
 
+import collections
 import json
 import os
 import re
@@ -31,7 +32,7 @@ from common.paths import OUTPUT_DIR
 from gateway import registry, schema
 from gateway import scope as scoping
 
-SCHEMA = 3
+SCHEMA = 4
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()
@@ -50,10 +51,11 @@ CREATE TABLE documents (
 CREATE TABLE source_errors (source TEXT PRIMARY KEY, source_ord INTEGER NOT NULL, error TEXT NOT NULL);
 CREATE TABLE units (
     id INTEGER PRIMARY KEY, doc INTEGER NOT NULL, pos INTEGER NOT NULL,
-    unit_id, label, url, text, text_at INTEGER NOT NULL, data TEXT NOT NULL, term
+    unit_id, label, url, text, text_at INTEGER NOT NULL, data TEXT NOT NULL, term, rep INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX units_doc ON units (doc, pos);
 CREATE INDEX units_term ON units (term) WHERE term IS NOT NULL;
+CREATE INDEX units_rep ON units (id) WHERE rep = 1;
 CREATE TABLE refs (doc INTEGER NOT NULL, ref NOT NULL, pos INTEGER NOT NULL);
 CREATE INDEX refs_ref ON refs (doc, ref);
 CREATE TABLE definitions (doc INTEGER NOT NULL, pos INTEGER NOT NULL, data TEXT NOT NULL);
@@ -215,15 +217,16 @@ def _index_document(connection, adapter, source, document_id, doc_id, prefixed):
             warnings = json.dumps(list(notices(document_id)) if notices is not None else [], ensure_ascii=False)
         except Exception as failure:
             index_error = _error(failure)  # a read that raises is served from the JSON, as before
+    ids = collections.Counter(unit["id"] for unit in units)
     for pos, unit in enumerate(units):
         try:
             keys = list(unit)
             at = keys.index("text") if "text" in unit else -1
             data = json.dumps({k: v for k, v in unit.items() if k != "text"}, ensure_ascii=False)
             cursor = connection.execute(
-                "INSERT INTO units (doc, pos, unit_id, label, url, text, text_at, data, term) VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO units (doc, pos, unit_id, label, url, text, text_at, data, term, rep) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (doc_id, pos, unit["id"], unit["label"], unit["url"], unit.get("text"), at, data,
-                 _term(source, unit, prefixed)),
+                 _term(source, unit, prefixed), int(ids[unit["id"]] > 1)),  # rep: the id repeats in the document
             )
             for table in ("units_fts", f"fts_{source}"):
                 connection.execute(f"INSERT INTO {table} (rowid, text) VALUES (?, ?)", (cursor.lastrowid, unit.get("text")))
@@ -500,6 +503,58 @@ def search_rows(connection, expression, sources, limit, only=None, scope=None):
         "ORDER BY rank, d.source_ord, d.seq, u.pos LIMIT ?",
         (expression, *names, *extra_params, limit),
     ).fetchall()
+
+
+MATCH_CAP = 500_000  # the most matched provisions a search counts for result.facets; see verbs._facets
+
+
+def matched_counts(connection, expression, sources, scope, terms, prefixed, prefix_expression, cap=None):
+    """Per document, how many distinct provisions a search matches, however many it returns.
+
+    [(source, document_id, jurisdiction, issuer, layer, count)] for exactly the set an unlimited search would
+    return: the phrase matches, plus (for the `prefixed` sources, which search by prefix) the units defining
+    one of `terms` and the prefix matches of `prefix_expression`. A repeated id in a document counts once
+    (`units.rep` marks those ids, so only they need a de-duplicating pass). Counting stops at `cap` provisions
+    (default MATCH_CAP); the caller reads a total of `cap` as capped:
+    then the total is the cap, a lower bound and not a count, and the facets are dropped.
+    """
+    cap = MATCH_CAP if cap is None else cap
+    extra, extra_params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
+    table = fts_table(sources)
+    names = tuple(sources or ())
+    where = f" AND d.source IN ({','.join('?' * len(names))})" if names else ""
+
+    def join_on(fts):
+        return f"FROM {fts} JOIN units u ON u.id = {fts}.rowid JOIN documents d ON d.id = u.doc WHERE {fts} MATCH ?"
+
+    join = join_on(table)
+    narrow = join_on(fts_table(prefixed))  # the prefixed sources are few: their own table, not a match over everything
+    marks = ",".join("?" * len(prefixed))
+    # What a search lists, it lists once per (document, id). The sources searched by phrase alone are counted
+    # straight off the match, apart from the rare repeated ids, which are de-duplicated; the prefixed ones
+    # (a few Dutch documents) are a union of the phrase-or-prefix match and the defining units, de-duplicated.
+    other = f" AND d.source NOT IN ({marks})" if prefixed else ""
+    repeats = connection.execute("SELECT 1 FROM units WHERE rep = 1 LIMIT 1").fetchone() is not None
+    parts = [(f"SELECT u.doc, u.unit_id {join}{' AND u.rep = 0' if repeats else ''}{where}{extra}{other}",
+              [expression, *names, *extra_params, *prefixed])]
+    if repeats:
+        parts.append((f"SELECT DISTINCT u.doc, u.unit_id {join} AND u.rep = 1{where}{extra}{other}",
+                      [expression, *names, *extra_params, *prefixed]))
+    if prefixed:
+        # phrase matches and prefix matches are one match of the two ORed
+        either = f"{expression} OR {prefix_expression}" if prefix_expression else expression
+        union = [(f"SELECT u.doc AS doc, u.unit_id AS uid {narrow} AND d.source IN ({marks}){extra}",
+                  [either, *prefixed, *extra_params])]
+        if terms:
+            union.append((f"SELECT u.doc, u.unit_id FROM units u JOIN documents d ON d.id = u.doc "
+                          f"WHERE u.term IN ({','.join('?' * len(terms))}) AND d.source IN ({marks}){extra}",
+                          [*terms, *prefixed, *extra_params]))
+        parts.append(("SELECT doc, uid FROM (" + " UNION ".join(sql for sql, _ in union) + ")",
+                      [p for _, params in union for p in params]))
+    return connection.execute(
+        "SELECT d.source, d.document_id, d.jurisdiction, d.issuer, d.layer, count(*) "
+        f"FROM ({' UNION ALL '.join(sql for sql, _ in parts)} LIMIT ?) m JOIN documents d ON d.id = m.doc GROUP BY m.doc",
+        (*[p for _, params in parts for p in params], cap)).fetchall()
 
 
 def defined_rows(connection, terms, sources, scope=None):

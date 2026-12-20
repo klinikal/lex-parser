@@ -8,13 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Every `search` answer carries `result.total`, `result.capped` and `result.facets`, counted over the whole matched set (not the page, whatever `limit`): `layer`, `jurisdiction` and `issuer` map a value to a count, `documents` lists the ten with most hits. `capped` is true only when the count reached the internal cap (`index.MATCH_CAP`, 500,000), when `total` is that cap and `facets` is null. Index and JSON paths agree; calls otherwise answer as before. Part of #78.
 - `layer` (`legislation`, `rules`, `guidance`): each adapter declares it per document, the index stores it as `documents.layer`, and every provision a verb returns carries it right after `jurisdiction`. `search` narrows by it (verb argument, repeatable `--layer`, MCP argument; one value or a list), intersecting with `source`, `jurisdiction`, `issuer` and `document`, before `limit`, an unknown value an `error` listing the valid ones, echoed in `result.scope.layers`. Part of #78.
 - MCP `search` requires `jurisdiction` (one, several or `"all"`) unless `document` is given, refused otherwise with the jurisdictions held; the verb and CLI keep the broad default and also accept `"all"`. FCA Handbook search hits now carry `provision_type` (Rules, Guidance, Evidential Provisions), as `get` already did; information only, never a filter. Part of #78.
 - `search` narrows by `document` (any reference `get` accepts), `jurisdiction` (a name or a short code such as `uk`, `eu`) and `issuer` (`eba`, `esma`, `fca`, `jmlsg`): verb arguments, repeatable CLI flags (`--document`, `--jurisdiction`, `--issuer`) and MCP tool arguments, one value or a list. They intersect with each other and with `source`, apply before `limit`, never widen (an unresolvable or uncached document, an unknown jurisdiction or issuer and filters that cannot overlap are refused, naming what was asked), and are echoed in `result.scope` with the counts taken inside it. Calls without them are unchanged (fixes #54).
 
 ### Changed
 
-- The index layout is `SCHEMA` 3: `documents` gains a `layer` column (`SCHEMA` 2 added `jurisdiction` and `issuer`). An existing index is rebuilt on first use.
+- The index layout is `SCHEMA` 4: `units` gains `rep` (the id repeats in its document), which keeps facet counting to one pass over the match. An existing index is rebuilt on first use.
+- The index layout was `SCHEMA` 3: `documents` gains a `layer` column (`SCHEMA` 2 added `jurisdiction` and `issuer`). An existing index is rebuilt on first use.
 - The index layout was `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
 
 ### Fixed
