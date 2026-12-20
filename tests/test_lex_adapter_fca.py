@@ -28,6 +28,8 @@ def test_resolve_claims_only_real_sourcebook_codes():
         assert fca.resolve(ref) is None
     assert (registry.detect("PSD2") or [None])[0] is not fca  # reaches eu when its directive is cached
     assert registry.detect("ZZZ 1.2.3") is None
+    assert [fca.resolve(r)[0] for r in ("CASS 1.1.1", "CASSSCH 1", "CASSTP 1", "cobs 4.12A.1", "Cobs 4.1")] == [
+        "cass1", "casssch1", "casstp1", "cobs4", "cobs4"]
     # an explicit source still reaches a sourcebook the list does not know
     assert registry.resolve_in(fca, "ZZZ 1.2.3") == ("zzz1", "ZZZ 1.2.3")
     assert verbs.get("ZZZ 1.2.3", source="fca")["status"] == "not_cached"

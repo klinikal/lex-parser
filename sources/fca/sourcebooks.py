@@ -5,6 +5,9 @@ The fca adapter claims a reference only when its code is in SOURCEBOOKS, so
 explicit source="fca" any code still resolves (a new sourcebook is never
 unreachable).
 
+Cross-checked against Lex-Ray's 234 entries (only GLOSSARY and Technical
+Standards excluded; CASSSCH/CASSTP added for the cached CASS directories).
+
 Generated 2026-12-20 from the list of Handbook sourcebooks Lex-Ray holds
 (62 sourcebooks, the Glossary excluded), NOT from the FCA API tree: the
 API key available at generation returned 401. CASSSCH and CASSTP are
@@ -12,8 +15,8 @@ the cached CASS schedule / transitional-provision directories under
 output/fca/.
 
 To refresh: with FCA_HANDBOOK_API_TOKEN set, run
-    python -c "from sources.fca.tree import fetch_tree, _walk; print(sorted({n['contains'] for n in _walk(fetch_tree()['tree'], 'sourcebook', lambda n: True) if n.get('contains','').isalpha()}))"
-and replace the set below (keep CASSSCH and CASSTP). Hyphenated codes such as
+    python -c "from sources.fca.tree import fetch_tree, _walk; print(sorted({n['contains'].replace('-','') for n in _walk(fetch_tree()['tree'], 'sourcebook', lambda n: True) if n.get('contains','').replace('-','').isalpha()}))"
+and replace the set below (this command is untested here: no API key) (keep CASSSCH and CASSTP). Hyphenated codes such as
 IPRU-INV are cited without the hyphen here (IPRUINV).
 """
 
