@@ -40,7 +40,12 @@ def create_server():
             "layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) or document "
             "(a reference such as \"gdpr\"). Every provision carries its jurisdiction and layer. "
             "FCA Handbook rules, guidance and evidential provisions are all returned, each "
-            "labelled in provision_type; none is filtered out."
+            "labelled in provision_type; none is filtered out. "
+            "Every search answer also counts the whole matched set, not just the page: "
+            "result.total, result.capped and result.facets (by layer, jurisdiction, issuer, "
+            "and the ten documents with most hits), e.g. facets.layer = {\"guidance\": 292, "
+            "\"rules\": 191}; use them to see where the hits are and narrow with layer, "
+            "issuer or document."
         ),
         log_level="WARNING",
     )
@@ -90,6 +95,13 @@ def create_server():
         jurisdiction="all", layer="guidance", issuer="eba";
         document="gdpr". FCA Handbook hits carry provision_type (Rules,
         Guidance, Evidential Provisions): all are returned, none filtered.
+
+        The answer counts the whole matched set, whatever limit is:
+        result.total, result.capped (true only if an internal cap cut the
+        count, then facets is null) and result.facets: layer, jurisdiction and
+        issuer (value -> count) and documents (the ten with most hits).
+        Example: facets.layer = {"guidance": 292, "rules": 191,
+        "legislation": 55} says narrow with layer="rules".
         """
         if document is None and not scoping.as_list(jurisdiction):
             return response(

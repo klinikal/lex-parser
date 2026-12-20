@@ -7,6 +7,7 @@ nothing here except gateway/registry.py's dict.
 See docs/specs/prd-v2-gateway.md.
 """
 
+import collections
 import functools
 import json
 import os
@@ -348,6 +349,7 @@ def _corpus_signature():
 def _build_index(source):
     skipped = []
     units = list(_iter_all_provisions(source, skipped))
+    ids = collections.Counter((u["source"], u["document_id"], u["id"]) for u in units)  # rep: the id repeats in its document
     connection = sqlite3.connect(":memory:", check_same_thread=False)  # used under _INDEX_LOCK
     connection.execute(
         """
@@ -360,15 +362,17 @@ def _build_index(source):
             text,
             jurisdiction UNINDEXED,
             issuer UNINDEXED,
-            layer UNINDEXED
+            layer UNINDEXED,
+            rep UNINDEXED
         )
         """
     )
     connection.executemany(
-        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer, layer) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer, layer, rep) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"], schema.jurisdiction_for(u),
-          str(u["issuer"]).casefold() if u.get("issuer") else None, schema.layer_for(u)) for u in units],
+          str(u["issuer"]).casefold() if u.get("issuer") else None, schema.layer_for(u), int(ids[(u["source"], u["document_id"], u["id"])] > 1))
+         for u in units],
     )
     # Only what a search reads afterwards is kept, never the units themselves: the index already
     # holds their text once, and a kept index is held for the life of the process.
@@ -394,6 +398,7 @@ def _build_index(source):
         "defined": defined,
         "extra": extra,
         "where": where,
+        "repeats": any(count > 1 for count in ids.values()),
     }
     return index, skipped
 
@@ -543,13 +548,39 @@ def _scope_result(result, scope):
                               "an uncached chapter is not searched (ingest it to include it)"]
 
 
-def _answer(source, hits, documents, provisions, skipped, scope):
+def _facets(counted, cap=None):
+    """The result keys `total`, `capped` and `facets` from [(source, document_id, jurisdiction, issuer, layer, count)].
+
+    `total` is how many provisions the whole search matches (what an unlimited search would return), `facets`
+    counts them by layer, jurisdiction and issuer (a document without one adds to none of that facet, so `issuer`
+    covers guidance only) and lists the ten documents with most hits. `capped` is true when the count reached
+    index.MATCH_CAP: `total` is then that cap, a lower bound, and `facets` is null, since a cut-off count would
+    mislead. `limit` plays no part.
+    """
+    cap = index.MATCH_CAP if cap is None else cap
+    total = sum(row[5] for row in counted)
+    if total >= cap:
+        return {"total": cap, "capped": True, "facets": None}
+    out = {}
+    for position, name in ((4, "layer"), (2, "jurisdiction"), (3, "issuer")):
+        tally = {}
+        for row in counted:
+            if row[position] is not None:
+                tally[row[position]] = tally.get(row[position], 0) + row[5]
+        out[name] = dict(sorted(tally.items(), key=lambda item: (-item[1], item[0])))
+    top = sorted(counted, key=lambda row: (-row[5], row[0], row[1]))[:10]
+    out["documents"] = [{"source": row[0], "document_id": row[1], "count": row[5]} for row in top]
+    return {"total": total, "capped": False, "facets": out}
+
+
+def _answer(source, hits, documents, provisions, skipped, scope, counted):
     result = {"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped}
     error = _incomplete_error("search", bool(hits), skipped)
     if scope is not None:
         _scope_result(result, scope)
         if not documents and not skipped:
             error = f"no cached document lies inside the scope: {scope['applied']}"
+    result.update(_facets(counted))
     return response(_status(bool(hits), skipped), source=source, provisions=hits, result=result, error=error)
 
 
@@ -636,7 +667,12 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
                 hit.update(extras[(name, hit["document_id"], hit["id"])])
     skipped = index.skipped(connection, scope, scope=scoped)
     documents, provisions = index.counts(connection, scope, scoped)
-    return _answer(source, hits, documents, provisions, skipped, scoped)
+    prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False)) if _prefixed_sources() else ()
+    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+    counted = index.matched_counts(
+        connection, match_expr, names, scoped, sorted({q.strip().casefold() for q in queries}), prefixed,
+        " OR ".join(f'"{w.strip()}"*' for w in words))
+    return _answer(source, hits, documents, provisions, skipped, scoped, counted)
 
 
 def _dutch_indexed(connection, queries, rows, limit, prefixed, names, scoped=None):
@@ -718,7 +754,38 @@ def _search_locked(queries, source, limit, scoped=None):
         documents = len(inside)
         provisions = connection.execute(
             f"SELECT count(*) FROM units WHERE 1{extra}", extra_params).fetchone()[0]
-    return _answer(source, hits, documents, provisions, skipped, scoped)
+    return _answer(source, hits, documents, provisions, skipped, scoped,
+                   _matched_counts_json(index, queries, match_expr, extra, extra_params, scoped))
+
+
+def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scoped):
+    """index.matched_counts for the JSON path: the same set (phrase matches, defining units, prefix matches), counted per document."""
+    connection = memory["connection"]
+    prefixed = sorted(_prefixed_sources())
+    marks = ",".join("?" * len(prefixed))
+    repeats = memory["repeats"]
+    per_document = {(source, document_id): count for source, document_id, count in connection.execute(
+        f"SELECT source, document_id, count(*) FROM units WHERE units MATCH ?{' AND rep = 0' if repeats else ''}{extra}"
+        + (f" AND source NOT IN ({marks})" if prefixed else "") + " GROUP BY source, document_id",
+        (match_expr, *extra_params, *prefixed)).fetchall()}
+    for source, document_id, count in (connection.execute(  # a repeated id is listed once
+            f"SELECT source, document_id, count(*) FROM (SELECT DISTINCT source, document_id, citation_id FROM units "
+            f"WHERE units MATCH ? AND rep = 1{extra}" + (f" AND source NOT IN ({marks})" if prefixed else "")
+            + ") GROUP BY source, document_id", (match_expr, *extra_params, *prefixed)) if repeats else ()):
+        per_document[(source, document_id)] = per_document.get((source, document_id), 0) + count
+    if prefixed:  # a few documents: the phrase matches, defining units and prefix matches, de-duplicated
+        words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+        either = " OR ".join([match_expr, *(f'"{w.strip()}"*' for w in words)])  # phrase and prefix matches in one match
+        keys = set(connection.execute(
+            f"SELECT DISTINCT source, document_id, citation_id FROM units WHERE units MATCH ? AND source IN ({marks}){extra}",
+            (either, *prefixed, *extra_params)).fetchall())
+        for term in {q.strip().casefold() for q in queries}:
+            for _position, row in memory["defined"].get(term, ()):
+                if scoped is None or scoping.holds(scoped, row[0], row[1], *memory["where"][(row[0], row[1])]):
+                    keys.add(tuple(row[:3]))
+        for source, document_id, _id in keys:
+            per_document[(source, document_id)] = per_document.get((source, document_id), 0) + 1
+    return [(*key, *memory["where"][key], count) for key, count in per_document.items()]
 
 
 def define(term, source=None):

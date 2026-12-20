@@ -51,6 +51,8 @@ One interface over every source: give it a reference and it finds the source and
 .venv/bin/python -m gateway.cli sources
 # Over MCP, search needs a jurisdiction ("uk", ["uk","eu"] or "all") unless a document is given; layer, issuer and document are optional.
 # FCA Handbook rules, guidance and evidential provisions all come back, each labelled in provision_type.
+# Every search also counts the whole matched set in result.total and result.facets (layer, jurisdiction, issuer, the ten documents with most hits),
+# e.g. "layer": {"guidance": 292, "rules": 191, "legislation": 55}; result.capped says an internal cap cut the count.
 ```
 
 Every call prints one JSON envelope (`status`, `source`, `provisions`, `document`, `result`, `error`, `hint`) and exits `0` on `ok`, `2` on `partial`, `1` otherwise. Always read `label` for the citation, and read each source's warnings: a Swedish provision awaiting amendment appears twice, Canadian and Dutch units carry a repealed or not-yet-in-force `status`, Irish statutory instruments are as made, not consolidated. Full reference: [`gateway/README.md`](gateway/README.md).

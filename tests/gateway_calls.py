@@ -67,6 +67,11 @@ SEARCHES = [
     (["bank", "wft"], {"layer": "legislation", "source": "nl", "limit": 5}),
     (["safeguarding"], {"layer": "binding"}),
     (["safeguarding"], {"layer": []}),
+    # facets count the whole matched set: the prefix and defined-term fill of a Dutch search, and a wide search narrowed to few
+    (["crypto"], {"jurisdiction": "nl", "limit": 2}),
+    (["bank", "wft"], {"source": "nl", "layer": "legislation", "limit": 1}),
+    (["the"], {"document": ["mica", "gdpr"], "limit": 2}),
+    (["customer"], {"limit": 1}),
     # ESMA provisions in the answer (the disclaimer travels with them): alone, among other publishers, and none
     (["crypto-asset"], {"issuer": "esma", "limit": 2}),
     (["risk"], {"source": "guidance", "limit": 8}),

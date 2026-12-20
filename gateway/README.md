@@ -259,6 +259,32 @@ provision carries `provision_type` (`Rules`, `Guidance` or `Evidential Provision
 citation such as `CASS 7.13.14E` is in `id` and `label`. `get` already carried `provision_type`; `search` hits now
 do too.
 
+##### Facets: where the hits are
+
+Every `search` answer carries `result.total`, `result.capped` and `result.facets`, counted over the whole matched set
+(what the same search would return with no limit), not the page, so a wide search says how to narrow:
+
+```json
+"total": 538, "capped": false,
+"facets": {
+  "layer":        {"guidance": 292, "rules": 191, "legislation": 55},
+  "jurisdiction": {"United Kingdom": 538},
+  "issuer":       {"fca": 292},
+  "documents":    [{"source": "fca", "document_id": "cass15", "count": 149}, ...]
+}
+```
+
+(`search(["safeguarding"], jurisdiction="uk")`; `documents` is cut to ten here.) `layer`, `jurisdiction` and `issuer` map a
+value to a count, largest first, ties by name; `documents` lists the ten documents with most hits, largest first, ties
+by `source` then `document_id`. A document that has no value for a facet adds to none of it, so `issuer` counts guidance
+only. Counts are distinct provisions (a repeated id in one document counts once, as the hit list shows it once), follow
+the filters in force, and ignore `limit`. A search that matches nothing has `total` 0 and empty facets.
+
+`capped` is true when the match count reached the internal cap (`gateway/index.py::MATCH_CAP`, 500,000 provisions, more
+than the whole cache holds today): `total` is then the cap, a lower bound, and `facets` is `null`, because a cut-off
+count would mislead. `capped` is never about `limit`. The index and the JSON path give the same counts. Use them to
+narrow: `search(["safeguarding"], jurisdiction="uk", layer="rules", issuer=...)` or `document="cass15"`.
+
 ##### Layers
 
 Every provision carries `layer`, right after `jurisdiction`, and the index holds it as `documents.layer`.

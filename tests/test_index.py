@@ -512,3 +512,64 @@ def test_an_unclassified_document_is_still_listed_as_skipped_under_a_layer_filte
     for indexed in (True, False):
         answer = json.loads(_answers([("search", {"queries": ["x"], "source": "ie", "layer": "rules"})], indexed)[0])
         assert [s["document_id"] for s in answer["result"]["skipped"]] == ["si/2099/1"], indexed
+
+
+# ---------------------------------------------------------------- facets
+
+FACET_SEARCHES = [
+    (["safeguarding", "custody"], {}),
+    (["client"], {"source": "uk"}),
+    (["bank", "wft"], {}),
+    (["bank"], {"source": "nl"}),
+    (["the"], {"layer": "legislation"}),
+    (["client"], {"jurisdiction": "uk", "document": "uksi/2099/1"}),
+    (["zzzzqqqq"], {}),
+]
+
+
+def _counted_independently(call):
+    """What facets should say, from an unlimited search of the same call: its hits, grouped by the documents' own stamps."""
+    hits = verbs.search(**call[1], limit=10**6)["provisions"]
+    per_document = {}
+    for hit in hits:
+        key = (hit["source"], hit["document_id"])
+        per_document[key] = per_document.get(key, 0) + 1
+    out = {"layer": {}, "jurisdiction": {}, "issuer": {}}
+    for (source, document_id), count in per_document.items():
+        issuer = index.document_issuer(registry.ADAPTERS[source], document_id) if source == "guidance" else None
+        for name, value in (("layer", index._layer(source, document_id)),
+                            ("jurisdiction", verbs.schema.jurisdiction_for({"source": source, "issuer": issuer})),
+                            ("issuer", issuer and issuer.casefold())):
+            if value is not None:
+                out[name][value] = out[name].get(value, 0) + count
+    return len(hits), out, per_document
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_facets_equal_counts_from_an_unlimited_search_whatever_the_limit(corpus, indexed):
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        for queries, kwargs in FACET_SEARCHES:
+            total, expected, per_document = _counted_independently(("search", {"queries": queries, **kwargs}))
+            for limit in (1, 20, 10**6):
+                result = verbs.search(queries, limit=limit, **kwargs)["result"]
+                assert (result["total"], result["capped"]) == (total, False), (queries, kwargs, limit)
+                facets = result["facets"]
+                assert {k: facets[k] for k in expected} == expected, (queries, kwargs, limit)
+                top = sorted(per_document.items(), key=lambda item: (-item[1], item[0]))[:10]
+                assert [(d["source"], d["document_id"], d["count"]) for d in facets["documents"]] == [(*k, n) for k, n in top]
+            assert total or expected == {"layer": {}, "jurisdiction": {}, "issuer": {}}
+        assert verbs.search(["client"])["result"]["total"] > 0  # the check above is not vacuous
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_a_search_matching_more_than_the_cap_says_so_and_gives_no_partial_facets(corpus, monkeypatch, indexed):
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        monkeypatch.setattr(index, "MATCH_CAP", 2)
+        result = verbs.search(["client"], limit=1)["result"]
+        assert (result["total"], result["capped"], result["facets"]) == (2, True, None)
+    finally:
+        os.environ.pop("LEX_INDEX", None)
