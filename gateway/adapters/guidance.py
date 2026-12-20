@@ -89,13 +89,19 @@ def resolve(ref):
     served label's own spelling, which is what selection compares. The restart noun comes from
     the schemes; its number is any alphanumeric token: an unknown one is not_found."""
     ref = re.sub(r'\s+', ' ', ref)  # any Unicode whitespace (no-break space included) is a plain space
-    nouns ='|'.join(re.escape(n) for n in _restart_nouns()) or r'(?!)'
+    nouns = '|'.join(re.escape(n) for n in _restart_nouns()) or r'(?!)'
     prefix = rf'(?:(?P<noun>{nouns})(?:\s+(?P<num>[A-Za-z0-9]+))?\s*,\s*)?'
     plain = rf'(?:(?:{nouns})(?:\s+[A-Za-z0-9]+)?\s*,\s*)?'  # no groups: re.split would return them
     parts = re.split(rf'\s*,\s*(?={plain}(?:paragraph|section)\s+)', ref, maxsplit=1, flags=re.I | re.ASCII)
     found = _publisher(parts[0])
     if found is None:
-        return None
+        # "FCG 3.2.1": a document that cites its paragraphs in its own noun (not "paragraph")
+        # is also addressed by that label, which is how the Financial Crime Guide is cited.
+        bare = re.fullmatch(r'(\S+)\s+(\d[\w.()-]*)', ref.strip())
+        found = _publisher(bare[1]) if bare else None
+        if found is None or found[1].scheme.noun in (None, 'paragraph'):
+            return None
+        return resolve(f'{bare[1]}, paragraph {bare[2]}')
     slug = found[1].slug
     if len(parts) == 1:
         return slug, None
