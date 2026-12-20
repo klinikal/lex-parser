@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- The index layout is `SCHEMA` 5: `units.data` carries `_place` (heading and within); no column added. `SCHEMA` 4: `units` gains `rep` (the id repeats in its document), which keeps facet counting to one pass over the match. An existing index is rebuilt on first use.
+- The index layout is `SCHEMA` 6: `units.data` carries `_place` (heading and within), and the index `units_doc_unit` on `units (doc, unit_id)` serves the lookup; no column added. `SCHEMA` 4: `units` gains `rep` (the id repeats in its document), which keeps facet counting to one pass over the match. An existing index is rebuilt on first use.
 - The index layout was `SCHEMA` 3: `documents` gains a `layer` column (`SCHEMA` 2 added `jurisdiction` and `issuer`). An existing index is rebuilt on first use.
 - The index layout was `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
 
