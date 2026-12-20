@@ -274,36 +274,6 @@ def _incomplete_error(verb, found, skipped):
     return f"{verb} incomplete: {len(skipped)} document(s)/source(s) could not be read (see result.skipped)"
 
 
-def _iter_all_provisions(source, skipped):
-    """Every provision from every cached document across every source.
-
-    This is the thing common/query.py could not do: it indexes only
-    top-level output/*.json, silently missing output/secondary/ (37
-    instruments), output/uk/ (3) and all of FCA — so it answered from
-    four documents out of more than forty with no indication anything
-    was left out.
-    """
-    for name, adapter in registry.ADAPTERS.items():
-        if source is not None and name not in source:
-            continue
-        try:
-            document_ids = adapter.documents()
-        except Exception as error:
-            skipped.append({"source": name, "document_id": None,
-                            "error": f"{type(error).__name__}: {error}"})
-            continue
-        for document_id in document_ids:
-            try:
-                registry.layer_of(name, document_id)  # an unclassified document is unread, as the index treats it
-                units = adapter.provisions(document_id)
-            except Exception as error:
-                skipped.append({"source": name, "document_id": document_id,
-                                "error": f"{type(error).__name__}: {error}"})
-                continue
-            if units:
-                yield from units
-
-
 # The search index for one `source` filter, kept between calls while nothing it was built from
 # has changed: (signature, index). See _index().
 _INDEX_CACHE = {}
@@ -346,10 +316,76 @@ def _corpus_signature():
     return tuple(parts)
 
 
-def _build_index(source):
-    skipped = []
-    units = list(_iter_all_provisions(source, skipped))
+def _digest(units):
+    """What the search table needs from one document's units, so the units themselves can be dropped:
+    its table rows, and the facts `_build_index` keeps beside the table."""
     ids = collections.Counter((u["source"], u["document_id"], u["id"]) for u in units)  # rep: the id repeats in its document
+    prefixed = _prefixed_sources()
+    rows, defined, extra, where, placed = [], [], {}, {}, {}
+    for position, unit in enumerate(units):
+        key = (unit["source"], unit["document_id"], unit["id"])
+        jurisdiction, layer = schema.jurisdiction_for(unit), schema.layer_for(unit)
+        issuer = str(unit["issuer"]).casefold() if unit.get("issuer") else None
+        rows.append((unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], unit["text"],
+                     jurisdiction, issuer, layer, int(ids[key] > 1)))
+        if key not in placed and (unit.get("_place") or ids[key] > 1):  # a repeated id is answered by its first unit, placed or not (as index.places does)
+            placed[key] = tuple(unit["_place"]) if unit.get("_place") else (None, [])
+        where[(unit["source"], unit["document_id"])] = (jurisdiction, issuer, layer)
+        if unit["source"] in prefixed:
+            found = _DEFINED_TERM.search(unit["label"])
+            if found:
+                excerpt = unit["text"][:120]
+                defined.append((position, found.group(1).casefold(), (*key, unit["label"], unit["url"], excerpt, excerpt)))
+        if unit["source"] in _HIT_KEYS:
+            extra[key] = {k: (unit.get(k) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[k]) for k in _HIT_KEYS[unit["source"]]}
+    return {"rows": rows, "defined": defined, "extra": extra, "where": where, "placed": placed,
+            "repeats": any(count > 1 for count in ids.values())}
+
+
+# One digest per document, kept between builds of the JSON-path index while the corpus signature is unchanged:
+# (signature, {(source, document_id): digest}). Reading a document (and, for guidance, resolving its citations)
+# is most of what a build costs, and the index is built again for every other source filter. The signature
+# covers every file of every source and the readers themselves, so a changed, added or removed file, or a
+# replaced reader, drops all of it (one source's units can depend on another's file).
+_DIGESTS = (None, {})
+
+
+def _build_index(source, signature=None):
+    """The in-memory search table over every cached document of `source` (all if None), and what was skipped.
+
+    This is the thing common/query.py could not do: it indexes only top-level output/*.json, silently missing
+    output/secondary/ (37 instruments), output/uk/ (3) and all of FCA, so it answered from four documents out
+    of more than forty with no indication anything was left out. With a `signature` a document read here is
+    kept (as its digest) for the next build."""
+    global _DIGESTS
+    skipped = []
+    kept = _DIGESTS[1] if signature is not None and _DIGESTS[0] == signature else {}
+    digests, fresh = [], {}
+    for name, adapter in registry.ADAPTERS.items():
+        if source is not None and name not in source:
+            continue
+        try:
+            document_ids = adapter.documents()
+        except Exception as error:
+            skipped.append({"source": name, "document_id": None,
+                            "error": f"{type(error).__name__}: {error}"})
+            continue
+        for document_id in document_ids:
+            digest = kept.get((name, document_id))
+            if digest is None:
+                try:
+                    registry.layer_of(name, document_id)  # an unclassified document is unread, as the index treats it
+                    units = adapter.provisions(document_id)
+                except Exception as error:
+                    skipped.append({"source": name, "document_id": document_id,
+                                    "error": f"{type(error).__name__}: {error}"})
+                    continue
+                digest = _digest(units) if units else {}
+                fresh[(name, document_id)] = digest
+            if digest:
+                digests.append(digest)
+    if signature is not None:
+        _DIGESTS = (signature, {**kept, **fresh})
     connection = sqlite3.connect(":memory:", check_same_thread=False)  # used under _INDEX_LOCK
     connection.execute(
         """
@@ -367,42 +403,29 @@ def _build_index(source):
         )
         """
     )
-    connection.executemany(
-        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer, layer, rep) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"], schema.jurisdiction_for(u),
-          str(u["issuer"]).casefold() if u.get("issuer") else None, schema.layer_for(u), int(ids[(u["source"], u["document_id"], u["id"])] > 1))
-         for u in units],
-    )
     # Only what a search reads afterwards is kept, never the units themselves: the index already
     # holds their text once, and a kept index is held for the life of the process.
-    prefixed = _prefixed_sources()
-    defined, extra, where, placed = {}, {}, {}, {}
-    for position, unit in enumerate(units):
-        key = (unit["source"], unit["document_id"], unit["id"])
-        if key not in placed and (unit.get("_place") or ids[key] > 1):  # a repeated id is answered by its first unit, placed or not (as index.places does)
-            placed[key] = tuple(unit["_place"]) if unit.get("_place") else (None, [])
-        where[(unit["source"], unit["document_id"])] = (
-            schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None,
-            schema.layer_for(unit))
-        if unit["source"] in prefixed:
-            found = _DEFINED_TERM.search(unit["label"])
-            if found:
-                excerpt = unit["text"][:120]
-                defined.setdefault(found.group(1).casefold(), []).append(
-                    (position, (unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
-                )
-        if unit["source"] in _HIT_KEYS:
-            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: (unit.get(key) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[key]) for key in _HIT_KEYS[unit["source"]]}
+    defined, extra, where, placed, offset = {}, {}, {}, {}, 0
+    for digest in digests:
+        connection.executemany(
+            "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer, layer, rep) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", digest["rows"])
+        for position, term, entry in digest["defined"]:
+            defined.setdefault(term, []).append((offset + position, entry))
+        extra.update(digest["extra"])
+        where.update(digest["where"])
+        for key, place in digest["placed"].items():
+            placed.setdefault(key, place)
+        offset += len(digest["rows"])
     index = {
         "connection": connection,
-        "provisions": len(units),
-        "documents": len({(u["source"], u["document_id"]) for u in units}),
+        "provisions": offset,
+        "documents": len(where),
         "defined": defined,
         "extra": extra,
         "placed": placed,
         "where": where,
-        "repeats": any(count > 1 for count in ids.values()),
+        "repeats": any(digest["repeats"] for digest in digests),
     }
     return index, skipped
 
@@ -418,13 +441,17 @@ def _index(source):
     from a stale index. An index is kept only if every document was read and no file changed
     while it was being built. LEX_SEARCH_NO_CACHE=1 rebuilds on every call.
     """
+    global _DIGESTS
     signature = None if os.environ.get("LEX_SEARCH_NO_CACHE") else _corpus_signature()
     kept = _INDEX_CACHE.get(source)
     if signature is not None and kept is not None and kept[0] == signature:
         return kept[1], []
     _INDEX_CACHE.pop(source, None)
-    index, skipped = _build_index(source)
-    if signature is not None and not skipped and _corpus_signature() == signature:
+    index, skipped = _build_index(source, signature)
+    unchanged = signature is not None and _corpus_signature() == signature
+    if signature is not None and not unchanged:
+        _DIGESTS = (None, {})  # a file changed while it was built: nothing read then is trusted
+    if unchanged and not skipped:
         if len(_INDEX_CACHE) >= _INDEX_CACHE_MAX:
             _INDEX_CACHE.clear()
         _INDEX_CACHE[source] = (signature, index)

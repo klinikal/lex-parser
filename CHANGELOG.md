@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Documents tier speed: the JSON-path search (used when the index is off or cannot answer) keeps each document's search rows between builds while no cached file has changed, so a document is read once per process instead of once per source filter (`verbs._build_index`, `_digest`). Every answer is byte-identical (the recorded calls, 12495, on the real cache, index on and `LEX_INDEX=off`); a changed, added or removed file, or a replaced reader, drops the kept rows. The real-cache index-versus-JSON test takes about half the time.
 - The index layout is `SCHEMA` 6: `units.data` carries `_place` (heading and within), and the index `units_doc_unit` on `units (doc, unit_id)` serves the lookup; no column added. `SCHEMA` 4: `units` gains `rep` (the id repeats in its document), which keeps facet counting to one pass over the match. An existing index is rebuilt on first use.
 - The index layout was `SCHEMA` 3: `documents` gains a `layer` column (`SCHEMA` 2 added `jurisdiction` and `issuer`). An existing index is rebuilt on first use.
 - The index layout was `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
