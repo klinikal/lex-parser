@@ -17,6 +17,8 @@ import re
 # "unsupported" is a status, not an error: `define` against FCA is a
 # capability that source doesn't offer, not a failure. Conflating the two
 # teaches consumers to treat real errors as noise.
+# "not_run" is a search that was refused before it ran, because every query was only very common words:
+# not an absence ("not_found") and not a failure; error and hint say what to add.
 STATUSES = (
     "ok",
     "partial",
@@ -25,6 +27,7 @@ STATUSES = (
     "too_large",
     "blocked",
     "unsupported",
+    "not_run",
     "error",
 )
 
