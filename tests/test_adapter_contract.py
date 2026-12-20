@@ -78,5 +78,32 @@ def test_every_source_declares_its_jurisdiction():
 
     assert set(ADAPTERS) - {"guidance"} <= set(JURISDICTIONS)
     assert set(PUBLISHERS) <= set(GUIDANCE_JURISDICTIONS)
-    units = response("ok", provisions=[{"source": "ie"}, {"source": "guidance", "issuer": "eba"}])["provisions"]
+    units = response("ok", provisions=[{"source": "ie"}, {"source": "guidance", "issuer": "EBA"}])["provisions"]
     assert [u["jurisdiction"] for u in units] == ["Ireland", "European Union"]
+
+
+EXPECTED_GUIDANCE_JURISDICTION = {
+    "EBA": "European Union",
+    "ESMA": "European Union",
+    "FCA": "United Kingdom",
+    "JMLSG": "United Kingdom",
+}
+
+
+def test_guidance_jurisdiction_follows_the_issuer_as_served():
+    """The adapter serves `issuer` upper case (EBA); the lookup keys are lower case."""
+    from gateway.adapters.guidance import PUBLISHERS
+    from gateway.schema import response
+
+    assert {p.upper() for p in PUBLISHERS} == set(EXPECTED_GUIDANCE_JURISDICTION)
+    units = [{"source": "guidance", "issuer": i} for i in EXPECTED_GUIDANCE_JURISDICTION]
+    got = {u["issuer"]: u["jurisdiction"] for u in response("ok", provisions=units)["provisions"]}
+    assert got == EXPECTED_GUIDANCE_JURISDICTION
+
+
+def test_every_publisher_issuer_as_served_has_a_jurisdiction():
+    from gateway.adapters.guidance import PUBLISHERS
+    from gateway.schema import jurisdiction_for
+
+    missing = [p for p in PUBLISHERS if jurisdiction_for({"source": "guidance", "issuer": p.upper()}) is None]
+    assert not missing, f"no jurisdiction for served issuer of {missing}"
