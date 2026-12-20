@@ -16,7 +16,7 @@ import json
 import re
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import mark_descendants
+from gateway.schema import mark_descendants, place
 from gateway.schema import provision as _provision
 from sources.ie.resolve import ALIASES, AMBIGUOUS_TITLES, UnresolvableReference
 from sources.ie.resolve import resolve as ie_resolve
@@ -211,6 +211,18 @@ def provisions(document_id):
     return _build(data, document_id)[0]
 
 
+def _divisions(data):
+    """{section id: the labels ("Part 4", "Chapter 1") of the divisions it stands in, outermost first}."""
+    nodes = {node["id"]: node for node in data.get("structure") or []}
+
+    def chain(node, seen=()):
+        parent = node.get("parent")
+        above = chain(nodes[parent], (*seen, node["id"])) if parent and parent in nodes and parent not in seen else []
+        return [*above, f"{node['type'].capitalize()} {node['number']}"]
+
+    return {section: chain(node) for node in nodes.values() for section in node.get("sections", ())}
+
+
 def _build(data, document_id):
     """(units, owners): the flat units and, per parser field, the unit id(s) serving it."""
     owners = {}
@@ -225,6 +237,7 @@ def _build(data, document_id):
         out.append(
             provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url)
         )
+    divisions = _divisions(data)
     for article in data.get("articles", []):
         start = len(out)
         in_force_from = article.get("in_force_from")
@@ -238,7 +251,9 @@ def _build(data, document_id):
             extra = {"in_force_from": in_force_from} if in_force_from else {}
             out.append(provision(NAME, document_id, closing, label, article["trailing_text"], url, **extra))
         mark_descendants(out, start, article)
+        place(out[start:], article.get("title"), divisions.get(article["id"], ()))
     for annex in data.get("annexes", []):
+        start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
             _add_points(part.get("items", []), document_id, url, out, taken, owners)
             # The parser keeps a part's lead-in and closing prose in one field, so
@@ -248,6 +263,7 @@ def _build(data, document_id):
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
                 out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url))
+        place(out[start:], annex.get("title"), [annex.get("label") or annex["id"]])
     # `preliminary` and `explanatory_notes` are deliberately not flattened:
     # they are commentary, not citable provisions, and would pollute search.
     return out, owners

@@ -5,7 +5,7 @@ import re
 
 from common.paths import OUTPUT_DIR
 from common.xref import references
-from gateway.schema import provision
+from gateway.schema import place, provision
 
 NAME = 'guidance'
 LAYERS = ("guidance",)  # what every document of this source is (gateway/README.md, "Layers")
@@ -193,6 +193,7 @@ def provisions(document_id):
 
     out = []
     for article in data.get('articles', []):
+        start = len(out)
         if article.get('title'):
             title = article['title']
             out.append(provision(NAME, document_id, article['id'] + '-title',
@@ -207,6 +208,7 @@ def provisions(document_id):
                 out.append(provision(NAME, document_id, node['id'], node.get('label') or node['id'],
                                      text, meta.get('source_url'), title=article.get('title'),
                                      references=[], pending_amendments=pending, **extras))
+        place(out[start:], article.get('title'))
 
     # Resolve once in reading order so a reference can inherit an antecedent
     # from an earlier paragraph. Attribute each match to the unit where it starts.

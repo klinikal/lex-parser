@@ -32,7 +32,7 @@ from common.paths import OUTPUT_DIR
 from gateway import registry, schema
 from gateway import scope as scoping
 
-SCHEMA = 4
+SCHEMA = 5  # 5: units.data carries `_place` (heading and within; see schema.place)
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()
@@ -580,6 +580,29 @@ def unit_extras(connection, hits, keys, optional=False):
             (source, document_id, unit_id)).fetchone()
         data = json.loads(row[0])
         out[(source, document_id, unit_id)] = {key: (data.get(key) if optional else data[key]) for key in keys}
+    return out
+
+
+def places(connection, hits):
+    """{(source, document_id, id): (heading, within)} for each (source, document_id, id) in `hits`; (None, []) for a
+    unit placed nowhere. A repeated id is answered by its first unit, as `unit_extras` does. One read per document."""
+    wanted = {}
+    for source, document_id, unit_id in hits:
+        wanted.setdefault((source, document_id), set()).add(unit_id)
+    out = {}
+    for (source, document_id), ids in wanted.items():
+        found = {}
+        doc = connection.execute("SELECT id FROM documents WHERE source=? AND document_id=?", (source, document_id)).fetchone()
+        ids = sorted(ids)
+        for at in range(0, len(ids), 500):
+            chunk = ids[at:at + 500]
+            for unit_id, place in connection.execute(
+                    f"SELECT unit_id, json_extract(data, '$._place') FROM units WHERE doc=? AND unit_id IN ({','.join('?' * len(chunk))}) ORDER BY pos",
+                    (doc[0], *chunk)):
+                found.setdefault(unit_id, place)
+        for unit_id in ids:
+            place = json.loads(found[unit_id]) if found.get(unit_id) else (None, [])
+            out[(source, document_id, unit_id)] = tuple(place)
     return out
 
 

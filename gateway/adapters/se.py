@@ -19,7 +19,7 @@ import json
 import re
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import provision
+from gateway.schema import place, provision
 from sources.se.resolve import UnresolvableReference, normalise_label, pinpoint
 from sources.se.resolve import resolve as se_resolve
 from sources.se.resolve import slug
@@ -114,6 +114,9 @@ def _add_points(points, document_id, url, out):
         _add_points(point.get("sub_points", []), document_id, url, out)
 
 
+_CHAPTER = re.compile(r"(\d+ ?[a-z]? ?kap\.)")  # "3 kap." in "3 kap. 8 a §": the chapter a Swedish label names
+
+
 def provisions(document_id):
     data = document(document_id)
     if data is None:
@@ -135,6 +138,7 @@ def provisions(document_id):
             provision(NAME, document_id, recital["id"], f"Recital {recital['number']}", _full_text(recital), url)
         )
     for article in data.get("articles", []):
+        start = len(out)
         # A provision awaiting an amendment appears twice under one number.
         # Both are carried, each tagged with the date that resolves it, so a
         # caller is never handed a date-dependent answer without the date.
@@ -186,7 +190,10 @@ def provisions(document_id):
                 )
             )
             _add_points(paragraph.get("points", []), document_id, url, out)
+        chapter = _CHAPTER.search(article.get("label") or "")
+        place(out[start:], article.get("title"), [" ".join(chapter.group(1).split())] if chapter else ())
     for annex in data.get("annexes", []):
+        start = len(out)
         for position, part in enumerate(annex.get("parts", []), start=1):
             # The part's own heading is a citable unit: FFFS form annexes are
             # organised entirely by heading ("Ansökan ägarprövning – fysisk
@@ -208,6 +215,7 @@ def provisions(document_id):
                     )
                 )
             _add_points(part.get("items", []), document_id, url, out)
+        place(out[start:], annex.get("title"), [annex.get("label") or annex.get("id")])
     # Transitional provisions (övergångsbestämmelser), one per amending
     # instrument. Unlike UK explanatory notes these are binding — they say
     # from when, and to whom, an amended rule applies — so they are served.

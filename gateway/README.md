@@ -259,6 +259,46 @@ provision carries `provision_type` (`Rules`, `Guidance` or `Evidential Provision
 citation such as `CASS 7.13.14E` is in `id` and `label`. `get` already carried `provision_type`; `search` hits now
 do too.
 
+##### Hits that can be judged without a second call: `heading` and `within`
+
+Every search hit carries two more keys (no other verb shows them; `get` is unchanged):
+
+```json
+{"source": "au", "id": "regulation-7-8-01a", "label": "regulation 7.8.01A",
+ "heading": "Wholesale client money", "within": ["Chapter 7", "Part 7.8", "Division 2", "Subdivision A"]}
+```
+
+`heading` is the title of the provision the unit belongs to (a paragraph or point carries its section's title), or `null`
+where the source gives none. `within` is the labels of the divisions around it, outermost first, `[]` where there is
+none. They come from the parsed tree, per source:
+
+| Source | `heading` | `within` |
+|---|---|---|
+| eu, uk | the article or section title; annex units: the annex title | `[]` for articles (the parsed tree holds no chapters or parts); annex units: `["Annex I"]` |
+| se | the article's `title` as the source gives it (it can include the chapter heading) | the chapter read from the label (`["3 kap."]`); annex units: the annex label |
+| nl | title and subtitle of the article or division | the structure above it (`["Titeldeel 1", "Hoofdstuk 1.1"]`); annex: the annex label |
+| ie | section title | `["Part 4", "Chapter 1"]` from the Act's structure; S.I.s without one: `[]` |
+| ca | section title | the headings it stands under, by printed label else title (`["PART I", "Definitions"]`) |
+| au | section title (a subsection's own italic heading is still `heading` on `get`, not here) | `["Chapter 7", "Part 7.8", "Division 2"]` |
+| fca | `null` (the Handbook gives a provision no heading) | chapter, section and sub-section names as the Handbook gives them |
+| guidance | the section title | `[]` |
+
+A unit placed nowhere has `heading: null, within: []`. Annex and schedule units (not AU, which names its schedules in the
+outline) say only the annex, not its parts.
+
+##### `result.not_searched`: what was in scope and not searched
+
+`result.not_searched` is a list of `{source, document_id, reason, detail}`, `[]` when nothing known is missing. Today the
+FCA Handbook is the one entry: only some chapters are cached, a search never fetches, so
+`{"source": "fca", "document_id": null, "reason": "not_cached", "detail": "FCA Handbook: only 23 chapter(s) are cached, of CASS, CASSSCH, CASSTP, COBS. ..."}`.
+It appears whenever the Handbook is in scope (no `source`, `source="fca"`, `jurisdiction="uk"`, `layer="rules"`) and is
+absent when the filters leave the Handbook out. An empty answer is never proof that no rule exists.
+
+It is a different list from `result.skipped`: `skipped` is documents the cache holds but could not read (each with its
+error); `not_searched` is what the cache does not hold at all. Nothing is in both. The older prose in `result.warnings` is
+unchanged. Other sources are searched over their cached documents (`documents_indexed` counts them); they do not name
+the laws not cached.
+
 ##### Facets: where the hits are
 
 Every `search` answer carries `result.total`, `result.capped` and `result.facets`, counted over the whole matched set

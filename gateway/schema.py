@@ -55,6 +55,17 @@ def mark_descendants(units, start, parent):
             unit.setdefault("ancestor_refs", []).extend(refs)
 
 
+def place(units, heading=None, within=()):
+    """Record where each of `units` stands: the heading of the provision it belongs to and the labels of the
+    divisions around it, outermost first. Kept on the unit as the private key `_place` (`response` removes it
+    from every verb's answer); a search hit reads it as `heading` and `within`. A unit already placed (by a
+    nested division) keeps its own place."""
+    if heading or within:
+        value = [heading or None, list(within)]
+        for unit in units:
+            unit.setdefault("_place", value)
+
+
 # Whose law each source serves. Stamped on every provision a verb returns, so a
 # caller never has to infer jurisdiction from a source code or a short title
 # ("Data Protection Act 2018" is both a UK and an Irish Act).
@@ -103,6 +114,7 @@ def response(status, source=None, provisions=None, document=None, result=None, e
     provisions = [] if provisions is None else provisions
     for unit in provisions:
         if isinstance(unit, dict) and "source" in unit:
+            unit.pop("_place", None)  # search reads it as heading and within; no other verb shows it
             unit.setdefault("jurisdiction", jurisdiction_for(unit))
             unit.setdefault("layer", layer_for(unit))
     return {

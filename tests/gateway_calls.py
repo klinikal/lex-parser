@@ -72,6 +72,16 @@ SEARCHES = [
     (["bank", "wft"], {"source": "nl", "layer": "legislation", "limit": 1}),
     (["the"], {"document": ["mica", "gdpr"], "limit": 2}),
     (["customer"], {"limit": 1}),
+    # a hit says where it stands (heading, within) in every source that has divisions; the FCA gap is named unless documents are
+    (["client money"], {"source": "au", "limit": 3}),
+    (["bank"], {"source": "ca", "limit": 3}),
+    (["money laundering"], {"source": "ie", "limit": 3}),
+    (["bank"], {"source": "nl", "limit": 3}),
+    (["kap"], {"source": "se", "limit": 3}),
+    (["annex"], {"source": "eu", "limit": 5}),
+    (["schedule"], {"source": "uk", "limit": 5}),
+    (["client money"], {"source": "fca", "limit": 2}),
+    (["client money"], {"jurisdiction": "uk", "layer": "rules", "limit": 2}),
     # ESMA provisions in the answer (the disclaimer travels with them): alone, among other publishers, and none
     (["crypto-asset"], {"issuer": "esma", "limit": 2}),
     (["risk"], {"source": "guidance", "limit": 8}),
