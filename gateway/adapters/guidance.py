@@ -94,7 +94,13 @@ def resolve(ref):
     parts = re.split(rf'\s*,\s*(?={plain}(?:paragraph|section)\s+)', ref, maxsplit=1, flags=re.I)
     found = _publisher(parts[0])
     if found is None:
-        return None
+        # "FCG 3.2.1": a document that cites its paragraphs in its own noun (not "paragraph")
+        # is also addressed by that label, which is how the Financial Crime Guide is cited.
+        bare = re.fullmatch(r'(\S+)\s+(\d[\w.()-]*)', ref.strip())
+        found = _publisher(bare[1]) if bare else None
+        if found is None or found[1].scheme.noun in (None, 'paragraph'):
+            return None
+        return resolve(f'{bare[1]}, paragraph {bare[2]}')
     slug = found[1].slug
     if len(parts) == 1:
         return slug, None

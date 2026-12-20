@@ -5,6 +5,8 @@ protocol, no entry-point discovery, no dynamic import — see
 docs/specs/prd-v2-gateway.md section 6. An abstraction designed from one
 hypothetical fourth source would be wrong; source #4 gets to define it.
 
+Guidance precedes fca: "FCG 3.2.1" fits both shapes and only guidance serves it.
+
 Detection asks each adapter in registry order and takes the first that
 claims the reference. Verified 2026-09-08 that the three reference
 shapes are mutually exclusive, so order changes no answer today — it is
@@ -22,7 +24,7 @@ tests/test_lex_registry.py in both directions, not assumed.
 from gateway.adapters import au, ca, eu, fca, guidance, ie, nl, se, uk
 
 ADAPTERS = {
-    "eu": eu, "uk": uk, "fca": fca, "se": se, "guidance": guidance,
+    "eu": eu, "uk": uk, "guidance": guidance, "fca": fca, "se": se,
     "ca": ca, "au": au, "ie": ie, "nl": nl,
 }
 
