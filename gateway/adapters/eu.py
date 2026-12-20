@@ -97,8 +97,7 @@ def _celex_for(document_id):
     for entry in _index_entries():
         if entry.get("slug") == document_id:
             return entry.get("celex")
-    path = _paths().get(document_id)
-    return _recorded_celex(path) if path else None
+    return None
 
 
 def _slugs_recording(celex, paths):

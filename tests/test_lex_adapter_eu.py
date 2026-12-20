@@ -390,7 +390,7 @@ def test_a_citation_reaches_the_cached_act_by_the_celex_it_records(monkeypatch, 
     for ref in ("Regulation (EU) 2030/1", "32030R0001", "https://eur-lex.europa.eu/eli/reg/2030/1/oj"):
         assert eu.resolve(ref) == ("widgets", None)
     assert eu.resolve("Directive (EU) 2030/1") == ("32030L0001", None)  # another act: not cached, as before
-    assert eu._url_for("widgets").endswith("CELEX:32030R0001")
+    assert eu._url_for("widgets") is None  # the recorded CELEX feeds resolve() only; urls stay as before
     # Two ids claiming one act: neither is chosen.
     (out / "twin.json").write_text(json.dumps({"celex": "32030R0001", "articles": []}))
     assert eu.resolve("32030R0001") == ("32030R0001", None)
