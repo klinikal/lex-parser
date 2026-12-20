@@ -573,3 +573,14 @@ def test_a_search_matching_more_than_the_cap_says_so_and_gives_no_partial_facets
         assert (result["total"], result["capped"], result["facets"]) == (2, True, None)
     finally:
         os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_a_repeated_id_matching_only_in_its_second_row_counts_once(corpus, indexed):
+    """uksi/2099/1 repeats regulation-2; only the second row holds "second regulation". Search lists it once, so total is 1 per document."""
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        answer = verbs.search(["second regulation"], document="uksi/2099/1")
+        assert len(answer["provisions"]) == 1 and answer["result"]["total"] == 1
+    finally:
+        os.environ.pop("LEX_INDEX", None)

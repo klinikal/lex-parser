@@ -282,7 +282,7 @@ the filters in force, and ignore `limit`. A search that matches nothing has `tot
 
 `capped` is true when the match count reached the internal cap (`gateway/index.py::MATCH_CAP`, 500,000 provisions, more
 than the whole cache holds today): `total` is then the cap, a lower bound, and `facets` is `null`, because a cut-off
-count would mislead. `capped` is never about `limit`. The index and the JSON path give the same counts. Use them to
+count would mislead (when `capped` is true, `total` is a lower bound, not a count). `capped` is never about `limit`. The index and the JSON path give the same counts. Use them to
 narrow: `search(["safeguarding"], jurisdiction="uk", layer="rules", issuer=...)` or `document="cass15"`.
 
 ##### Layers

@@ -515,7 +515,8 @@ def matched_counts(connection, expression, sources, scope, terms, prefixed, pref
     return: the phrase matches, plus (for the `prefixed` sources, which search by prefix) the units defining
     one of `terms` and the prefix matches of `prefix_expression`. A repeated id in a document counts once
     (`units.rep` marks those ids, so only they need a de-duplicating pass). Counting stops at `cap` provisions
-    (default MATCH_CAP); the caller reads a total of `cap` as capped.
+    (default MATCH_CAP); the caller reads a total of `cap` as capped:
+    then the total is the cap, a lower bound and not a count, and the facets are dropped.
     """
     cap = MATCH_CAP if cap is None else cap
     extra, extra_params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
