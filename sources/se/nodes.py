@@ -28,15 +28,20 @@ def node_text(node):
     return " ".join(p for p in parts if p)
 
 
+# lagen.nu's PDF extraction turns an en dash into U+0BC5 (a Tamil vowel sign)
+# in a few FFFS documents ("3\u0bc58 §§"); read it back as the dash it was.
+_STRAY_DASH = str.maketrans("\u0bc5", "\u2013")
+
+
 def _fragments(fragments):
     if isinstance(fragments, (str, dict)):
         fragments = [fragments]
     out = []
     for part in fragments:
         if isinstance(part, str):
-            out.append(part)
+            out.append(part.translate(_STRAY_DASH))
         elif isinstance(part, dict) and isinstance(part.get("text"), str):
-            out.append(part["text"])
+            out.append(part["text"].translate(_STRAY_DASH))
     return out
 
 
