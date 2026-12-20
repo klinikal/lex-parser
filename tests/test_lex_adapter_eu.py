@@ -379,3 +379,18 @@ def test_adapter_ingest_passes_force_to_eu_ingest(monkeypatch):
     monkeypatch.setattr(eu_ingest_module, "ingest", lambda ref, force=False: seen.update(force=force) or {})
     eu.ingest("x", force=True)
     assert seen["force"] is True
+
+
+def test_a_citation_reaches_the_cached_act_by_the_celex_it_records(monkeypatch, tmp_path):
+    """No conversion index: the act is found by the CELEX its own document carries, never guessed."""
+    import json
+    out = _isolate(monkeypatch, tmp_path)
+    (out / "widgets.json").write_text(json.dumps({"celex": "32030R0001", "articles": []}))
+    (out / "other.json").write_text(json.dumps({"celex": "32030R0002", "articles": []}))
+    for ref in ("Regulation (EU) 2030/1", "32030R0001", "https://eur-lex.europa.eu/eli/reg/2030/1/oj"):
+        assert eu.resolve(ref) == ("widgets", None)
+    assert eu.resolve("Directive (EU) 2030/1") == ("32030L0001", None)  # another act: not cached, as before
+    assert eu._url_for("widgets").endswith("CELEX:32030R0001")
+    # Two ids claiming one act: neither is chosen.
+    (out / "twin.json").write_text(json.dumps({"celex": "32030R0001", "articles": []}))
+    assert eu.resolve("32030R0001") == ("32030R0001", None)

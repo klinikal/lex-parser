@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- An EU CELEX or official citation (`32023R1114`, `Regulation (EU) 2023/1114`, directive forms) reaches a cached act stored under a friendly id such as `mica`, with no private conversion index: parsed EU documents now record their own `celex` (read from the act's title), and `resolve` finds the one cached document that records it. Two ids recording one CELEX are not guessed between. Existing outputs need `scripts/regen_eu_outputs.py` to gain the field (part 1 of #71).
 - `get` with an explicit Swedish `provision=` such as `"3 kap. 8 A §"` now matches the same provision as the reference form, case-folding the letter as the reference path does; other sources are unchanged (fixes #65).
 - `get`, `search` and `validate` answers that include an ESMA provision now carry ESMA's required disclaimer, once, as a string in `result.warnings`; it was only in the stored JSON's `document.licence`. Answers without an ESMA provision are unchanged (fixes #67).
 - `get "FCG 3.2.1"` reaches the Financial Crime Guide: the Handbook adapter claimed it and returned `not_cached`; guidance now resolves the bare form and is checked first (fixes #56).

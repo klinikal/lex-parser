@@ -10,6 +10,20 @@ from sources.eu.annexes import parse_annexes
 from sources.eu import consolidated
 from sources.eu.core import load, parse_articles, parse_recitals
 from sources.eu.definitions import extract_definitions
+from sources.eu.resolve import UnresolvableReference, resolve
+
+
+def act_celex(soup):
+    """The CELEX of an original act, read from its own title ("REGULATION (EU) 2023/1114 OF ...").
+
+    None when the page has no such title (a consolidated text names a dated
+    version, whose CELEX is its file name) or the title is not a citation.
+    """
+    title = soup.find("p", class_="oj-doc-ti")
+    try:
+        return resolve(title.get_text(" ", strip=True)) if title else None
+    except UnresolvableReference:
+        return None
 
 
 def to_json(html_path):
@@ -39,7 +53,9 @@ def to_json(html_path):
     definitions = extract_definitions(articles, lead_text)
     recitals, articles, annexes = tag_usages(recitals, articles, annexes, definitions)
 
+    celex = act_celex(soup)
     return {
+        **({"celex": celex} if celex else {}),
         "recitals": [asdict(r) for r in recitals],
         "articles": [asdict(a) for a in articles],
         "annexes": [asdict(a) for a in annexes],

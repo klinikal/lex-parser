@@ -173,3 +173,17 @@ def test_article_16_paragraph_2_trailing_text_after_point_list(articles):
         "Where this paragraph applies, issuers of asset-referenced tokens "
         "shall draw up a crypto-asset white paper"
     )
+
+
+def test_export_records_the_acts_own_celex_from_its_title():
+    from bs4 import BeautifulSoup
+    from sources.eu.export import act_celex
+
+    def soup(title):
+        return BeautifulSoup(f'<p class="oj-doc-ti">{title}</p>', "html.parser")
+
+    assert act_celex(soup("REGULATION (EU) 2023/1114 OF THE EUROPEAN PARLIAMENT")) == "32023R1114"
+    assert act_celex(soup("COMMISSION DELEGATED REGULATION (EU) 2025/292")) == "32025R0292"
+    assert act_celex(soup("DIRECTIVE 2009/110/EC OF THE EUROPEAN PARLIAMENT")) == "32009L0110"
+    assert act_celex(soup("Not a citation")) is None
+    assert act_celex(BeautifulSoup("<p>no title</p>", "html.parser")) is None
