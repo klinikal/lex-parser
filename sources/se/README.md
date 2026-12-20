@@ -299,6 +299,15 @@ duplicate labels than `SE_KNOWN_DUPLICATE_LABELS` records for it.
 
 lagen.nu's PDF extraction puts U+0BC5 where FFFS 2015:10 and 2015:21 have an en dash ("3-8 §§", "andra-fjärde"). `sources/se/nodes.py` reads it as U+2013 so the output keeps the printed dash.
 
+#### Known source defects in formula text (#66)
+
+Some FFFS formulas come out of the PDF's own text layer as symbol-font codes or U+FFFD, so the characters carry no recoverable meaning and are served as read (nothing is guessed):
+
+- FFFS 2015:8 23 § (the `T = { ... }` volatility formula, plus two formulas on pp. 19-20): Syriac, Malayalam, Greek and Ethiopic letters and C1 control codes. `pdftotext` on FI's PDF gives the same garbage.
+- FFFS 2019:21 (formulas in 12 § and the appendix, 26 times) and FFFS 2019:22 (one integral formula): U+FFFD where the PDF has an extensible bracket or operator. In 2019:21 the PDF's own text layer also holds U+FFFD. FFFS 2019:22's PDF could not be found on fi.se, so it is unchecked.
+
+Everything else non-Latin in these documents is legitimate text (math italics, ⎧⎨⎩ braces and μ in FFFS 2007:24, λ, ☐ and □ check boxes) and is left alone.
+
 #### Nested points keep their parent's number (#22)
 
 lagen.nu flattens a point nested under another (`P7S1N2Na`, "a" under punkt 2)
