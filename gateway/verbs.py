@@ -37,7 +37,7 @@ def _resolve(ref, source):
         if adapter is None:
             known = ", ".join(sorted(registry.ADAPTERS))
             return response("error", error=f"unknown source {source!r} (known: {known})")
-        resolved = adapter.resolve(ref)
+        resolved = registry.resolve_in(adapter, ref)
         if resolved is None:
             return response(
                 "not_found", source=source, error=f"{ref!r} is not a valid {source} reference"

@@ -394,3 +394,20 @@ def test_a_citation_reaches_the_cached_act_by_the_celex_it_records(monkeypatch, 
     # Two ids claiming one act: neither is chosen.
     (out / "twin.json").write_text(json.dumps({"celex": "32030R0001", "articles": []}))
     assert eu.resolve("32030R0001") == ("32030R0001", None)
+
+
+def test_a_short_name_is_case_insensitive_but_never_guesses(monkeypatch, tmp_path):
+    import json
+    from gateway import registry, verbs
+    out = _isolate(monkeypatch, tmp_path)
+    (out / "widgets.json").write_text(json.dumps({"articles": []}))
+    for ref in ("Widgets", "WIDGETS", " widgets "):
+        assert registry.detect(ref)[1:] == ("widgets", None)
+        assert verbs._resolve(ref, "eu")[1:] == ("widgets", None)
+    assert verbs._resolve("widgets", None)[1:] == ("widgets", None)  # as typed: unchanged
+    assert registry.detect("gadgets") is None
+    # Two ids that fold alike: the exact one still resolves, a third spelling is not guessed.
+    paths = {"widgets": out / "widgets.json", "WIDGETS": out / "WIDGETS.json"}  # a case-sensitive disk
+    monkeypatch.setattr(eu, "_paths", lambda: paths)
+    assert registry.detect("widgets")[1] == "widgets" and registry.detect("WIDGETS")[1] == "WIDGETS"
+    assert registry.detect("Widgets") is None

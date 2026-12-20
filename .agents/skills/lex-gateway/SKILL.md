@@ -39,6 +39,7 @@ Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md`
 .venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"            # cache-only read, source auto-detected
 # An EU CELEX or official citation reaches the cached act under any id ("mica"), via the `celex`
 # each parsed EU document records; older outputs without it need `scripts/regen_eu_outputs.py`.
+# An EU short name is case-insensitive (`MiCA` reaches `mica`) unless two cached ids differ only by case.
 .venv/bin/python -m gateway.cli get "EBA/GL/2022/15, paragraph 14"       # guidance and its points (EBA)
 .venv/bin/python -m gateway.cli get "ESMA35-43-3448, paragraph 19(b)"    # ESMA
 .venv/bin/python -m gateway.cli get "PS25/12, paragraph 2.1"             # FCA guidance (FG/PS/CP)
