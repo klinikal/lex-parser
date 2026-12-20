@@ -295,6 +295,10 @@ repeats are real provisions under a repeated or wrong number; they are not
 folded, and `check_se_document` fails any document that serves more undated
 duplicate labels than `SE_KNOWN_DUPLICATE_LABELS` records for it.
 
+#### A stray Tamil sign is read as an en dash (#58)
+
+lagen.nu's PDF extraction puts U+0BC5 where FFFS 2015:10 and 2015:21 have an en dash ("3-8 §§", "andra-fjärde"). `sources/se/nodes.py` reads it as U+2013 so the output keeps the printed dash.
+
 #### Nested points keep their parent's number (#22)
 
 lagen.nu flattens a point nested under another (`P7S1N2Na`, "a" under punkt 2)
