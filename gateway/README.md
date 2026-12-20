@@ -299,6 +299,60 @@ error); `not_searched` is what the cache does not hold at all. Nothing is in bot
 unchanged. Other sources are searched over their cached documents (`documents_indexed` counts them); they do not name
 the laws not cached.
 
+##### `mode: "auto"`: a cascade that says what it did
+
+`search` without `mode` is as it always was. `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
+tries four legs in order; the first that matches anything answers and the rest do not run:
+
+| Leg | Runs | Answers with |
+|---|---|---|
+| `citation` | always tried | every query resolves, as `get` resolves a reference, to a provision inside the filters: the provision and what sits beneath it, in document order |
+| `phrase` | if the citation leg did not answer | the queries as exact phrases, ORed, best match first |
+| `all_words` | if no phrase is held, and a query has two or more words | each such query's words all present in one provision, in any order |
+| `prefix` | if nothing above matched, and a source in scope searches by prefix (today the Dutch one) | the existing prefix behaviour: units defining the word, and words that begin with it |
+
+```json
+{"result": {"answered_by": "all_words", "total": 22, "capped": false, "facets": {"...": "..."},
+            "legs": [{"name": "citation", "ran": true, "matched": 0}, {"name": "phrase", "ran": true, "matched": 0},
+                     {"name": "all_words", "ran": true, "matched": 22}, {"name": "prefix", "ran": false, "matched": 0}]},
+ "provisions": [{"label": "Article 10(3)(b)", "match_kind": "all_words", "heading": "...", "within": ["..."]}]}
+```
+
+- `answered_by` is `citation`, `phrase`, `all_words`, `prefix`, or `null` when nothing matched anywhere (then every leg that
+  could run has, with `matched: 0`). `legs` always lists the four, in order. `ran` is false for a leg not reached, and for
+  one that cannot apply (`all_words` when no query has two words; `prefix` when no source in scope searches by prefix);
+  `matched` is that leg's own total (0 when it did not run).
+- Each hit carries `match_kind`: the leg that found it. `total`, `capped` and `facets` describe the answering leg's
+  matches, not the legs before it, and the hits are the same shape as any search hit (a citation hit's `text` and
+  `snippet` are the provision's full text).
+- All filters (`source`, `jurisdiction`, `layer`, `issuer`, `document`) apply inside every leg. A citation whose document
+  lies outside them is not answered as a citation: the leg matches nothing and the queries are searched as words, so a
+  filter is never widened. `COBS 4.12A.1` with `jurisdiction="nl"` is searched as the phrase `COBS 4.12A.1`.
+- Which queries answer as a citation:
+  - A reference the registry resolves to a provision on its own: the FCA Handbook (`COBS 4.12A.1`), Dutch (`Wft 3:17a`),
+    Swedish (`1 kap. 2 § FFFS 2017:2`) and guidance (`JMLSG Part I, paragraph 5.3.12`, `EBA/GL/2022/15, paragraph 14`).
+  - Any source, an act and a provision named side by side, up to 8 words, act first or provision first: `MiCA Article 59`,
+    `Article 59 mica`, `mica art 59`, `Regulation (EU) 2016/679 Article 6`, `Financial Services and Markets Act 2000 s 21`
+    (checked on EU and UK; IE, AU and CA only if their act resolves the same way). The query is split at word boundaries,
+    longest act first; a split is taken only if the act resolves exactly as `get` resolves it, the provision (a number is
+    required) is spelled and folded as `get` does (`art 59` for `Article 59`) and selects something, and the document is
+    inside the filters. It never picks another act than the one named.
+  - Not a citation: an act alone (`mica`, `Regulation (EU) 2023/1114`; use `get`), a provision alone (`Article 59`), a
+    provision the act lacks, an unknown or ambiguous act, a document outside the filters. These are searched as words.
+- Every query must be a citation: a list mixing a citation with words skips the citation leg (intended) and searches all
+  of them as words.
+- `limit=0` returns an empty page; `answered_by`, `total` and `facets` still name the leg that matched and count it.
+- `result.not_searched` and `result.scope` describe the scope asked for, not the leg.
+
+Examples (`jurisdiction` is required over MCP, as for any search):
+
+```bash
+.venv/bin/python -m gateway.cli search "Wft 3:17a" --mode auto                    # answered_by "citation"
+.venv/bin/python -m gateway.cli search "client money" --mode auto --jurisdiction uk   # "phrase" if some provision says it
+.venv/bin/python -m gateway.cli search "money client" --mode auto --jurisdiction uk   # "all_words": the phrase is nowhere, the words are
+.venv/bin/python -m gateway.cli search "zzzz qqqq" --mode auto                    # answered_by null, status not_found
+```
+
 ##### Facets: where the hits are
 
 Every `search` answer carries `result.total`, `result.capped` and `result.facets`, counted over the whole matched set

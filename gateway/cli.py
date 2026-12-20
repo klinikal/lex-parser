@@ -60,6 +60,8 @@ def _build_parser():
     p_search.add_argument("--issuer", action="append", help="a guidance publisher (eba, esma, fca, jmlsg); repeatable")
 
     p_search.add_argument("--layer", action="append", help="legislation, rules or guidance; repeatable")
+    p_search.add_argument("--mode", choices=verbs.MODES, help="'auto': a citation, else the exact phrase, else every word, else the prefix match; "
+                          "result.answered_by says which. Default: today's search.")
 
     p_define = sub.add_parser("define", help="exact glossary lookup")
     p_define.add_argument("term")
@@ -109,7 +111,7 @@ def main(argv=None):
         source = args.source[0] if args.source and len(args.source) == 1 else args.source
         result = verbs.search(
             args.queries, source=source, limit=args.limit,
-            document=args.document, jurisdiction=args.jurisdiction, issuer=args.issuer, layer=args.layer,
+            document=args.document, jurisdiction=args.jurisdiction, issuer=args.issuer, layer=args.layer, mode=args.mode,
         )
     elif args.command == "define":
         result = verbs.define(args.term, source=args.source)
