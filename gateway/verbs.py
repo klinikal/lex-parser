@@ -52,6 +52,13 @@ def _resolve(ref, source):
     return detected
 
 
+def _spell(adapter, provision):
+    """An explicit provision= in the adapter's own spelling rules, as for a reference (a no-op for most sources)."""
+    if provision is not None and hasattr(adapter, "normalise_provision"):
+        return adapter.normalise_provision(provision)
+    return provision
+
+
 def _select(units, provision_label, provision):
     """Narrow `units` to a single named provision.
 
@@ -110,6 +117,7 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
+    provision = _spell(adapter, provision)
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).
@@ -790,6 +798,7 @@ def validate(citation, quote=None, source=None, provision=None):
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
+    provision = _spell(adapter, provision)
 
     with index.LOCK:
         view, why = _view(adapter, document_id)
