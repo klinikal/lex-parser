@@ -52,6 +52,8 @@ One interface over every source: give it a reference and it finds the source and
 
 Every call prints one JSON envelope (`status`, `source`, `provisions`, `document`, `result`, `error`, `hint`) and exits `0` on `ok`, `2` on `partial`, `1` otherwise. Always read `label` for the citation, and read each source's warnings: a Swedish provision awaiting amendment appears twice, Canadian and Dutch units carry a repealed or not-yet-in-force `status`, Irish statutory instruments are as made, not consolidated. Full reference: [`gateway/README.md`](gateway/README.md).
 
+Read verbs answer from a SQLite index of your parsed output (`output/.index/lex.sqlite`), so a call takes milliseconds. It is built on first use (about 12 seconds for 279,000 provisions), follows `ingest` and the regen scripts, and can be deleted at any time; `gateway.cli reindex` rebuilds it on demand.
+
 ## Use it from an agent
 
 The same verbs run over MCP stdio. Read-only tools are always on; `ingest` only with `LEX_MCP_ALLOW_INGEST=1`.
