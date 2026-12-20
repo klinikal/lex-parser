@@ -512,3 +512,48 @@ def test_search_layer_refuses_an_unknown_value_and_never_widens():
 def test_jurisdiction_all_inside_a_list_means_no_jurisdiction_filter():
     from gateway import verbs
     assert verbs.search(["zzzz-none"], jurisdiction=["uk", "ALL"]) == verbs.search(["zzzz-none"])
+
+
+# ---------------------------------------------------------------- gateway gaps: FCA chapter as document, limit=0, act + provision in get
+
+def test_search_document_takes_an_fca_chapter_and_limit_0_counts_without_hits(monkeypatch):
+    from gateway.adapters import fca
+
+    class Fca:  # the real chapter-versus-provision test, on made-up chapters
+        NAME = "fca"
+        CAPABILITIES = {"get", "search"}
+        LAYERS = ("rules",)
+        names_document = staticmethod(fca.names_document)
+        documents = staticmethod(lambda: ["cass13"])
+        provisions = staticmethod(lambda document_id: [provision("fca", "cass13", "CASS 13.1.1R", "CASS 13.1.1R", "client money")])
+
+        @staticmethod
+        def resolve(ref):
+            return fca.resolve_explicit(ref)
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"fca": Fca})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    for ref in ("cass13", "CASS 13"):
+        found = verbs.search(["client money"], document=ref)
+        assert found["status"] == "ok" and found["result"]["scope"]["documents"] == ["cass13"], ref
+    assert verbs.search(["client money"], document="cass99")["status"] == "not_cached"
+    assert verbs.search(["client money"], document="CASS 13.1.1")["status"] == "error"  # a provision stays refused
+
+    for mode in (None, "auto"):  # limit=0: how many and where, no hits listed
+        counted = verbs.search(["client money"], limit=0, mode=mode)
+        assert counted["status"] == "ok" and counted["provisions"] == []
+        assert counted["result"]["total"] == 1 and counted["result"]["facets"]["documents"][0]["document_id"] == "cass13"
+        assert verbs.search(["nothing here"], limit=0, mode=mode)["status"] == "not_found"
+
+
+def test_get_does_not_drop_the_provision_named_beside_an_act(tmp_path, monkeypatch):
+    adapter = _scope_adapter("eu", {"eudoc": [("1", "one"), ("2", "two")]})
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"eu": adapter})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    whole = [u["id"] for u in verbs.get("eudoc", limit=0)["provisions"]]
+    assert whole == ["1", "2"]
+    for ref in ("eudoc label 2", "label 2 eudoc"):
+        assert [u["id"] for u in verbs.get(ref)["provisions"]] == ["2"], ref
+    assert [u["id"] for u in verbs.get("eudoc", provision="label 2")["provisions"]] == ["2"]  # provision= wins
+    missing = verbs.get("eudoc Article 9")
+    assert missing["status"] == "not_found" and "Article 9" in missing["error"] and not missing["provisions"]
