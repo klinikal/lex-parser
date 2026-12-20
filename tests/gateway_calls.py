@@ -104,8 +104,8 @@ SEARCHES = [
     (["the"], {"mode": "auto", "limit": 3}),
     (["customer"], {"mode": "auto", "limit": 3}),
     (["safeguarding"], {"mode": "default"}),
-    # very common words (issue 85): refused, searched exactly because a word is distinctive, a quoted phrase run as written,
-    # a list with one usable query, the all-words leg without them, and the scope the shares are read from
+    # common words (issue 85): refused, searched exactly because a word is not on the list, a quoted phrase run as written,
+    # a list with one usable query, and the all-words leg without them
     (["of the"], {}),
     (["shall not"], {"limit": 3}),
     (['"shall not"'], {"limit": 3}),

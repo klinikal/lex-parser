@@ -609,7 +609,7 @@ def test_a_query_of_only_common_words_is_not_run_but_a_quoted_phrase_and_a_disti
 
     refused = ask(["the"])  # rule 1: refused, and says so
     assert refused["status"] == "not_run" and refused["provisions"] == [] and "no search ran" in refused["error"]
-    assert "%" not in refused["error"] and "distinctive word" in refused["hint"] and "quote" in refused["hint"]
+    assert "the" in refused["error"] and "distinctive word" in refused["hint"] and "quote" in refused["hint"]
     assert refused["result"] == {"ignored_terms": ["the"], "ignored_queries": ["the"]}
     assert ask(["of the"])["status"] == "not_run" and ask(["and or"])["status"] == "not_run" and ask(['"the"'])["status"] == "not_run"
     assert ids(ask(["duty of care"])) == ["1"]  # rule 2: one unlisted word and the phrase is searched exactly, "of" included

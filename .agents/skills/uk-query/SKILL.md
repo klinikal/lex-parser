@@ -118,5 +118,6 @@ stemmed tagging).
   than guessing.
 - `document`/`result`/`error`/`hint` — read the whole envelope, not just
   `provisions`; `hint` names the exact next call for `not_cached` and
-  `too_large`, and `unsupported` is a legitimate answer (a capability
-  gap), not a failure to retry.
+  `too_large`, `unsupported` is a legitimate answer (a capability
+  gap), not a failure to retry, and `not_run` is a search refused for
+  being only common words (add a distinctive word; nothing was looked for).

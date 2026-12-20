@@ -72,7 +72,7 @@ exactly these seven keys, always, never raises:
 ```
 
 - **`status`** — one of `ok`, `partial`, `not_cached`, `not_found`,
-  `too_large`, `blocked`, `unsupported`, `error`. See below for what each means and
+  `too_large`, `blocked`, `unsupported`, `not_run`, `error`. See below for what each means and
   what to do about it.
 - **`source`** — which adapter answered (`eu`/`uk`/`fca`/`se`/`guidance`), or `null`
   when the call is source-agnostic (e.g. `sources`, or a `search`/
