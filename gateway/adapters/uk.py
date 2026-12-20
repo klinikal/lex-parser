@@ -99,7 +99,7 @@ def resolve_loose(ref):
     Tried by the registry only after every adapter has declined `ref` as typed, so it never changes
     what already resolves. Exact title only (case, spacing, a leading "The" and a final "." ignored),
     never a prefix. Current texts only (a point-in-time copy shares its act's title). Not guessed
-    when ANY other cached document, of any source (Irish, Australian, ...), or a second UK one,
+    when ANY other cached document of a source that records a document title (Irish, Australian, ...; not EU or FCA, whose acts are cited by number or chapter), or a second UK one,
     carries the same title, nor for a title Ireland claims by name."""
     from sources.ie.resolve import AMBIGUOUS_TITLES
 

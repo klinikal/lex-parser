@@ -139,7 +139,7 @@ A cached UK act or instrument is also reached by its exact title
 (`Financial Services and Markets Act 2000`, `The Payment Services Regulations
 2017`), ignoring case, spacing, a leading "The" and a final ".", and only after every
 source has declined the reference as typed. Never a prefix or a near match; a
-title held by any other cached document, of any source (a UK and an Australian act of one name), resolves to neither; a point-in-time copy
+title held by any other cached document of a source that records a document title (not EU or FCA, whose acts are cited by number or chapter; e.g. a UK and an Australian act of one name), resolves to neither; a point-in-time copy
 is not a separate match; and "Data Protection Act 2018" stays the Irish Act, with
 its warning, as today.
 
