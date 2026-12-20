@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- `get` with an explicit Swedish `provision=` such as `"3 kap. 8 A §"` now matches the same provision as the reference form, case-folding the letter as the reference path does; other sources are unchanged (fixes #65).
 - `get`, `search` and `validate` answers that include an ESMA provision now carry ESMA's required disclaimer, once, as a string in `result.warnings`; it was only in the stored JSON's `document.licence`. Answers without an ESMA provision are unchanged (fixes #67).
 - `get "FCG 3.2.1"` reaches the Financial Crime Guide: the Handbook adapter claimed it and returned `not_cached`; guidance now resolves the bare form and is checked first (fixes #56).
 - Guidance provisions now carry their `jurisdiction`: the lookup was case-sensitive and missed the upper-case `issuer` the adapter serves, so it was always `null` (fixes #53).

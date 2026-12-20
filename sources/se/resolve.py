@@ -43,6 +43,11 @@ _PINPOINT_RE = re.compile(
 )
 
 
+def normalise_label(text):
+    """Lowercase and tidy a provision label: the letter is lowercase in the source ("8 a §"), and "8 A §" cites the same provision."""
+    return re.sub(r"\s+", " ", text.strip()).lower()
+
+
 def pinpoint(reference):
     """The provision label inside a reference, or None.
 
@@ -52,8 +57,7 @@ def pinpoint(reference):
     match = _PINPOINT_RE.search(reference or "")
     if not match:
         return None
-    # The letter is lowercase in the source ("8 a §"); "8 A §" cites the same provision.
-    number = re.sub(r"\s+", " ", match.group("number").strip()).lower()
+    number = normalise_label(match.group("number"))
     printed = f"{number} §"
     chapter = match.group("chapter")
     return f"{chapter} kap. {printed}" if chapter else printed

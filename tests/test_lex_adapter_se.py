@@ -88,3 +88,9 @@ def test_no_duplicate_provision_ids():
     _require("fffs-2023-12")
     ids = [p["id"] for p in se.provisions("fffs/2023:12")]
     assert len(ids) == len(set(ids))
+
+
+def test_explicit_provision_letter_is_case_folded_like_a_reference():
+    from gateway.adapters import se
+    assert se.normalise_provision("3 kap. 8 A §") == se.resolve("3 kap. 8 A § lagen (2017:630)")[1] == "3 kap. 8 a §"
+    assert se.normalise_provision("K3P8a") == "K3P8a"

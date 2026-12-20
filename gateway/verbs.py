@@ -110,6 +110,8 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
+    if provision is not None and hasattr(adapter, "normalise_provision"):
+        provision = adapter.normalise_provision(provision)  # an adapter's own spelling rules, as for a reference
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).

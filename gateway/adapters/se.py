@@ -19,7 +19,7 @@ import json
 
 from common.paths import OUTPUT_DIR
 from gateway.schema import provision
-from sources.se.resolve import UnresolvableReference, pinpoint
+from sources.se.resolve import UnresolvableReference, normalise_label, pinpoint
 from sources.se.resolve import resolve as se_resolve
 from sources.se.resolve import slug
 
@@ -59,6 +59,11 @@ def resolve(ref):
     except UnresolvableReference:
         return None
     return document_id, pinpoint(ref)
+
+
+def normalise_provision(provision):
+    """An explicit provision= gets the case-fold pinpoint() applies to a reference ("3 kap. 8 A §" == "3 kap. 8 a §")."""
+    return normalise_label(provision) if "§" in provision else provision  # a unit id is matched as given
 
 
 def document(document_id):
