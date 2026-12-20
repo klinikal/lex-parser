@@ -253,6 +253,21 @@ Entry points: `scripts/ingest_ie_cli.py <ref>` (fetch, parse, gate, write `outpu
 `scripts/regen_ie_outputs.py` (unconditional rewrite of every cached instrument; two runs are
 byte-identical). Cached sources are `source_documents/ie/{act|si}-<Y>-<N>.{revised|enacted|made}.{xml|html|pdf}`.
 
+## Gateway `layer`
+
+`legislation` is made by the Oireachtas or a Minister; `rules` is a statutory instrument the Central Bank of Ireland
+makes in its own name. The maker is read from each instrument's enacting words in `source_documents/ie/si-*.made.txt`
+(the parsed output does not keep them, so `gateway/adapters/ie.py::CENTRAL_BANK_RULES` is a declared list, checked
+against the source text on 2026-12-20):
+
+| S.I. | Made by | Layer |
+|---|---|---|
+| 2011/183, 2017/375, 2018/6, 2024/607 | "I, ..., Minister for Finance, in exercise of the powers conferred on me" | legislation |
+| 2017/391, 2023/10, 2024/147, 2025/81 | "In exercise of the powers conferred on the Central Bank of Ireland ... section 48 ... hereby makes" | rules |
+| 2025/80 | "... Central Bank of Ireland ... section 17A(2) of the Central Bank Reform Act 2010 ... hereby makes" | rules |
+
+The five Acts are `legislation`.
+
 ## Testing coverage
 
 > [!warning] Tested on a sample, not on every law

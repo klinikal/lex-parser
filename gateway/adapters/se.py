@@ -16,6 +16,7 @@ is what a caller cites and what sources.se.resolve produces.
 """
 
 import json
+import re
 
 from common.paths import OUTPUT_DIR
 from gateway.schema import provision
@@ -24,6 +25,7 @@ from sources.se.resolve import resolve as se_resolve
 from sources.se.resolve import slug
 
 NAME = "se"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 
 SE_OUTPUT_DIR = OUTPUT_DIR / "se"
@@ -41,6 +43,16 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+def layer_of(document_id):
+    """`rules` for an FFFS regulation (the Swedish FSA's own, `fffs/...`), `legislation` for a statute (SFS)."""
+    document_id = str(document_id)
+    if document_id.startswith("fffs/"):
+        return "rules"
+    if re.fullmatch(r"\d{4}:\d+", document_id):
+        return "legislation"
+    raise ValueError(f"se document {document_id!r} is neither an SFS statute nor an FFFS regulation: give it a layer")
 
 
 def documents():

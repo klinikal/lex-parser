@@ -74,6 +74,7 @@ def _install_partial_adapters(monkeypatch):
     class Partial:
         NAME = "partial"
         CAPABILITIES = {"search", "define"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def documents():

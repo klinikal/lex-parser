@@ -10,7 +10,9 @@ import os
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from gateway import scope as scoping
 from gateway import verbs as gateway
+from gateway.schema import response
 
 _ALLOW_INGEST = "LEX_MCP_ALLOW_INGEST"
 _READ_ONLY = ToolAnnotations(readOnlyHint=True)
@@ -31,7 +33,14 @@ def create_server():
             "(statutes and Finansinspektionen regulations) and guidance "
             "from the EBA, ESMA, the FCA and JMLSG. Every tool returns the "
             "same seven-key envelope: status, source, provisions, "
-            "document, result, error, hint."
+            "document, result, error, hint. "
+            "search is broad by default and you choose its reach: give jurisdiction "
+            "(one, several, or \"all\"; not needed when document is given), e.g. "
+            "jurisdiction=\"uk\" or [\"uk\", \"eu\"]. Narrow further, only if you want to, with "
+            "layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) or document "
+            "(a reference such as \"gdpr\"). Every provision carries its jurisdiction and layer. "
+            "FCA Handbook rules, guidance and evidential provisions are all returned, each "
+            "labelled in provision_type; none is filtered out."
         ),
         log_level="WARNING",
     )
@@ -67,18 +76,31 @@ def create_server():
         document: str | list[str] | None = None,
         jurisdiction: str | list[str] | None = None,
         issuer: str | list[str] | None = None,
+        layer: str | list[str] | None = None,
     ) -> dict:
-        """Full-text search across every cached source at once.
+        """Full-text search across the cached sources.
 
-        queries are ORed; query expansion is the caller's job. document
-        (references, as get takes them), jurisdiction (name or code such as
-        uk, eu) and issuer (eba, esma, fca, jmlsg) narrow the search before
-        limit applies; they combine by intersection and result.scope says
-        what was searched.
+        queries are ORed; query expansion is the caller's job. jurisdiction is
+        required unless document is given: one name or code (uk, eu, se, nl,
+        ie, ca, au), a list, or "all" to search everything. layer
+        (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) and
+        document (references, as get takes them) are optional; all narrow
+        before limit, combine by intersection, and result.scope says what was
+        searched. Examples: jurisdiction="uk", layer="rules";
+        jurisdiction="all", layer="guidance", issuer="eba";
+        document="gdpr". FCA Handbook hits carry provision_type (Rules,
+        Guidance, Evidential Provisions): all are returned, none filtered.
         """
+        if document is None and not scoping.as_list(jurisdiction):
+            return response(
+                "error",
+                error="search needs a jurisdiction (or a document): choose one, several, or \"all\" to search "
+                      f"everything. Held: {', '.join(scoping.known_jurisdictions())} "
+                      f"(codes: {', '.join(scoping.CODES)})",
+                hint='for example jurisdiction="uk", jurisdiction=["uk", "eu"] or jurisdiction="all"')
         return gateway.search(
             queries, source=source, limit=limit,
-            document=document, jurisdiction=jurisdiction, issuer=issuer,
+            document=document, jurisdiction=jurisdiction, issuer=issuer, layer=layer,
         )
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)

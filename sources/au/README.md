@@ -163,6 +163,8 @@ was not wired in.
 
 ## Documents tested against
 
+Gateway `layer`: the Acts and the Corporations Regulations are `legislation`; the AML/CTF Rules 2025 (AUSTRAC) and the APRA prudential standard are `rules` (`gateway/adapters/au.py::REGULATOR_RULES`).
+
 | Document | Register id | Notes |
 |---|---|---|
 | AML/CTF Act 2006 | `C2006A00169` | comp. 64, and `@2024-06-01` comp. 56 |

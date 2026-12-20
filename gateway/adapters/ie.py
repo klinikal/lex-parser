@@ -22,6 +22,7 @@ from sources.ie.resolve import ALIASES, AMBIGUOUS_TITLES, UnresolvableReference
 from sources.ie.resolve import resolve as ie_resolve
 
 NAME = "ie"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 IE_OUTPUT_DIR = OUTPUT_DIR / "ie"
@@ -39,6 +40,23 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+# Statutory instruments the Central Bank of Ireland made in its own name ("In exercise of the powers conferred on the
+# Central Bank of Ireland ... hereby makes", read from each instrument's enacting words in source_documents/ie).
+CENTRAL_BANK_RULES = frozenset({"si/2017/391", "si/2023/10", "si/2024/147", "si/2025/80", "si/2025/81"})
+# S.I.s a Minister made ("I, ..., Minister for Finance, in exercise of the powers conferred on me"). Every Act is
+# made by the Oireachtas. An S.I. in neither set is unclassified: layer_of raises until someone reads its enacting words.
+MINISTERIAL = frozenset({"si/2011/183", "si/2017/375", "si/2018/6", "si/2024/607"})
+
+
+def layer_of(document_id):
+    if str(document_id).startswith("act/") or document_id in MINISTERIAL:
+        return "legislation"
+    if document_id in CENTRAL_BANK_RULES:
+        return "rules"
+    raise ValueError(f"ie instrument {document_id!r} has no layer: add it to MINISTERIAL or CENTRAL_BANK_RULES "
+                     "in gateway/adapters/ie.py after reading who made it")
 
 
 def documents():

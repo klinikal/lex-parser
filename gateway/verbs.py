@@ -293,6 +293,7 @@ def _iter_all_provisions(source, skipped):
             continue
         for document_id in document_ids:
             try:
+                registry.layer_of(name, document_id)  # an unclassified document is unread, as the index treats it
                 units = adapter.provisions(document_id)
             except Exception as error:
                 skipped.append({"source": name, "document_id": document_id,
@@ -307,6 +308,9 @@ def _iter_all_provisions(source, skipped):
 _INDEX_CACHE = {}
 _DEFINED_TERM = index.DEFINED_TERM
 _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references")
+# what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
+_HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
+_OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
 
 
 def _prefixed_sources():
@@ -355,15 +359,16 @@ def _build_index(source):
             url UNINDEXED,
             text,
             jurisdiction UNINDEXED,
-            issuer UNINDEXED
+            issuer UNINDEXED,
+            layer UNINDEXED
         )
         """
     )
     connection.executemany(
-        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer, layer) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"], schema.jurisdiction_for(u),
-          str(u["issuer"]).casefold() if u.get("issuer") else None) for u in units],
+          str(u["issuer"]).casefold() if u.get("issuer") else None, schema.layer_for(u)) for u in units],
     )
     # Only what a search reads afterwards is kept, never the units themselves: the index already
     # holds their text once, and a kept index is held for the life of the process.
@@ -371,7 +376,8 @@ def _build_index(source):
     defined, extra, where = {}, {}, {}
     for position, unit in enumerate(units):
         where[(unit["source"], unit["document_id"])] = (
-            schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None)
+            schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None,
+            schema.layer_for(unit))
         if unit["source"] in prefixed:
             found = _DEFINED_TERM.search(unit["label"])
             if found:
@@ -379,8 +385,8 @@ def _build_index(source):
                 defined.setdefault(found.group(1).casefold(), []).append(
                     (position, (unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
                 )
-        if unit["source"] == "guidance":
-            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: unit[key] for key in _GUIDANCE_KEYS}
+        if unit["source"] in _HIT_KEYS:
+            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: (unit.get(key) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[key]) for key in _HIT_KEYS[unit["source"]]}
     index = {
         "connection": connection,
         "provisions": len(units),
@@ -456,7 +462,7 @@ def _dutch_search(index, queries, rows, limit, scope=None):
     return out[:limit]
 
 
-_JSON_COLUMNS = ("source", "document_id", "jurisdiction", "issuer")
+_JSON_COLUMNS = ("source", "document_id", "jurisdiction", "issuer", "layer")
 
 
 def _names(source):
@@ -471,18 +477,19 @@ _PINPOINT = re.compile(r"(?:^|[\s,;])(?:art(?:icle|ikel)?|sections?|reg(?:ulatio
                        re.IGNORECASE)
 
 
-def _applied(names, document, jurisdiction, issuer):
+def _applied(names, document, jurisdiction, issuer, layer):
     given = [("source", names), ("document", scoping.as_list(document)), ("jurisdiction", scoping.as_list(jurisdiction)),
-             ("issuer", scoping.as_list(issuer))]
+             ("issuer", scoping.as_list(issuer)), ("layer", scoping.as_list(layer))]
     return ", ".join(f"{key}={list(value)}" for key, value in given if value is not None)
 
 
-def _scope(names, source, document, jurisdiction, issuer):
+def _scope(names, source, document, jurisdiction, issuer, layer):
     """(scope, None), or (None, envelope) when a filter is unknown, names a document that is not there, or the
     filters cannot overlap. Never widens: a bad value is refused, not dropped."""
     try:
         wanted_jurisdictions = scoping.jurisdictions(scoping.as_list(jurisdiction))
         wanted_issuers = scoping.issuers(scoping.as_list(issuer))
+        wanted_layers = scoping.layers(scoping.as_list(layer))
     except ValueError as error:
         return None, response("error", source=source, error=str(error))
     refs = scoping.as_list(document)
@@ -514,8 +521,9 @@ def _scope(names, source, document, jurisdiction, issuer):
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
     guidance = getattr(registry.ADAPTERS.get("guidance"), "issuer_of", lambda _id: None)
-    scope = scoping.combine(names, documents, wanted_jurisdictions, wanted_issuers, lambda _id: (guidance(_id) or "").casefold())
-    scope["applied"] = _applied(names, document, jurisdiction, issuer)
+    scope = scoping.combine(names, documents, wanted_jurisdictions, wanted_issuers, lambda _id: (guidance(_id) or "").casefold(),
+                             wanted_layers)
+    scope["applied"] = _applied(names, document, jurisdiction, issuer, layer)
     if not scope["sources"]:
         return None, response(
             "not_found", source=source, result={"scope": scope["report"]},
@@ -546,7 +554,7 @@ def _answer(source, hits, documents, provisions, skipped, scope):
 
 
 @_carry_licence
-def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None):
+def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None):
     """Full-text search across every cached source at once.
 
     `queries` is a list: query expansion is the caller's job (an agent
@@ -554,8 +562,8 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     "segregation of client funds"), not this tool's. They are ORed.
     `source` is one source, a list of them, or None for all.
 
-    `document` (references, resolved as `get` resolves them), `jurisdiction` (names or short codes) and
-    `issuer` (guidance publishers) each take one value or a list and narrow the search before `limit`
+    `document` (references, resolved as `get` resolves them), `jurisdiction` (names or short codes, or "all") and
+    `issuer` (guidance publishers) and `layer` (legislation, rules, guidance) each take one value or a list and narrow the search before `limit`
     applies. They combine by intersection, with each other and with `source`; result.scope says what ran.
 
     Answered from the index (gateway/index.py), which is brought up to date when a process
@@ -564,14 +572,16 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     """
     if not queries:
         return response("error", error="search needs at least one query string")
+    if any(str(v).strip().casefold() == "all" for v in scoping.as_list(jurisdiction) or ()):
+        jurisdiction = None  # "all" is the default said out loud: no narrowing by jurisdiction
     names = _names(source)
     for name in names or ():
         if registry.adapter_for(name) is None:
             known = ", ".join(sorted(registry.ADAPTERS))
             return response("error", error=f"unknown source {name!r} (known: {known})")
     scoped = None
-    if document is not None or jurisdiction is not None or issuer is not None:
-        scoped, refusal = _scope(names, source, document, jurisdiction, issuer)
+    if document is not None or jurisdiction is not None or issuer is not None or layer is not None:
+        scoped, refusal = _scope(names, source, document, jurisdiction, issuer, layer)
         if refusal is not None:
             return refusal
         names = scoped["sources"]
@@ -618,10 +628,12 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
         {"source": r[0], "document_id": r[1], "id": r[2], "label": r[3], "url": r[4], "text": r[5], "snippet": r[6]}
         for r in rows
     ]
-    guidance = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == "guidance"]
-    extras = index.unit_extras(connection, guidance, _GUIDANCE_KEYS)
-    for hit in hits:
-        hit.update(extras.get((hit["source"], hit["document_id"], hit["id"]), {}))
+    for name, keys in _HIT_KEYS.items():
+        wanted = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == name]
+        extras = index.unit_extras(connection, wanted, keys, optional=name in _OPTIONAL_HIT_KEYS)
+        for hit in hits:
+            if hit["source"] == name:
+                hit.update(extras[(name, hit["document_id"], hit["id"])])
     skipped = index.skipped(connection, scope, scope=scoped)
     documents, provisions = index.counts(connection, scope, scoped)
     return _answer(source, hits, documents, provisions, skipped, scoped)
@@ -655,7 +667,8 @@ def _skipped_in_scope(entry, scoped):
         return entry["source"] in scoped["sources"]
     issuer = index.document_issuer(registry.ADAPTERS[entry["source"]], entry["document_id"])
     return scoping.holds(scoped, entry["source"], entry["document_id"],
-                         schema.jurisdiction_for({"source": entry["source"], "issuer": issuer}), issuer)
+                         schema.jurisdiction_for({"source": entry["source"], "issuer": issuer}), issuer,
+                         index._layer(entry["source"], entry["document_id"]), keep_unclassified=True)
 
 
 def _search_locked(queries, source, limit, scoped=None):

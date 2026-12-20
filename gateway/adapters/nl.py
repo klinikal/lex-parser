@@ -34,6 +34,7 @@ from sources.nl.resolve import UnresolvableReference
 from sources.nl.resolve import resolve as nl_resolve
 
 NAME = "nl"
+LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 # Dutch compounds ("cryptoactivadienstverlener") are one word: a search term also matches words that begin with it
 # (gateway/verbs.py::search reads this), and a defined term equal to the query comes first.

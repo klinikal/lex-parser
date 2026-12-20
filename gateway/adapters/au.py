@@ -19,6 +19,7 @@ from gateway.schema import mark_descendants, provision
 from sources.au.resolve import UnresolvableReference, parse_reference, slug_for
 
 NAME = "au"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 AU_OUTPUT_DIR = OUTPUT_DIR / "au"
@@ -36,6 +37,23 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+# Legislative instruments made by a regulator: the AML/CTF Rules 2025 (AUSTRAC) and an APRA prudential standard
+# determination.
+REGULATOR_RULES = frozenset({"F2025L01026", "F2026L00475"})
+# Instruments made by the Governor-General (regulations). Every Act (an id starting `C`) is legislation. A legislative
+# instrument (`F...`) in neither set is unclassified: layer_of raises until someone reads who made it.
+GOVERNMENT_INSTRUMENTS = frozenset({"F2001B00274"})
+
+
+def layer_of(document_id):
+    if str(document_id).startswith("C") or document_id in GOVERNMENT_INSTRUMENTS:
+        return "legislation"
+    if document_id in REGULATOR_RULES:
+        return "rules"
+    raise ValueError(f"au instrument {document_id!r} has no layer: add it to GOVERNMENT_INSTRUMENTS or REGULATOR_RULES "
+                     "in gateway/adapters/au.py after reading who made it")
 
 
 def documents():

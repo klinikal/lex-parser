@@ -66,6 +66,36 @@ def detect(ref):
     return None
 
 
+def check_layers(adapters=None):
+    """Raise ValueError unless every adapter declares LAYERS (non-empty, within schema.LAYERS) and, when it declares
+    more than one, a `layer_of` hook to tell them apart. Run when this module loads, so a bad adapter fails at once."""
+    from gateway import schema
+    for name, adapter in (ADAPTERS if adapters is None else adapters).items():
+        layers = getattr(adapter, "LAYERS", None)
+        if not layers or not set(layers) <= set(schema.LAYERS):
+            raise ValueError(f"adapter {name!r} must declare LAYERS, a non-empty subset of {schema.LAYERS}; got {layers!r}")
+        if len(layers) > 1 and not callable(getattr(adapter, "layer_of", None)):
+            raise ValueError(f"adapter {name!r} declares layers {layers} and needs a layer_of(document_id) hook")
+
+
+def layer_of(source, document_id=None):
+    """The layer (`legislation`, `rules` or `guidance`) of one document: the adapter's `layer_of`, else the one layer
+    it declares in LAYERS. None for an unknown source."""
+    adapter = ADAPTERS.get(source)
+    if adapter is None:
+        return None
+    hook = getattr(adapter, "layer_of", None)
+    return hook(document_id) if hook is not None and document_id is not None else adapter.LAYERS[0]
+
+
+def layers_of(source):
+    """Every layer a source can hold."""
+    return tuple(ADAPTERS[source].LAYERS)
+
+
 def capabilities():
     """source -> sorted verb list, for list_sources()."""
     return {name: sorted(adapter.CAPABILITIES) for name, adapter in ADAPTERS.items()}
+
+
+check_layers()

@@ -17,6 +17,7 @@ from sources.eu.resolve import UnresolvableReference
 from sources.eu.resolve import resolve as eu_resolve
 
 NAME = "eu"
+LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 # 3YYYYXNNNN (original) or 0YYYYXNNNN-YYYYMMDD (consolidated version).

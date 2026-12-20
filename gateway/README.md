@@ -208,12 +208,12 @@ order an unscoped search would give them. The JSON fallback (index off or
 unusable) ranks several sources against those sources only, so the same hits
 can come back in a different order there.
 
-#### Narrowing by document, jurisdiction and issuer
+#### Narrowing by document, jurisdiction, issuer and layer
 
 `source` is not a country and not a law: UK material is spread over `uk`, `fca`
-and part of `guidance`, and `guidance` also holds EU material. Three more
-arguments narrow a search (verb arguments `document`, `jurisdiction`, `issuer`;
-CLI `--document`, `--jurisdiction`, `--issuer`, each repeatable; MCP tool
+and part of `guidance`, and `guidance` also holds EU material. Four more
+arguments narrow a search (verb arguments `document`, `jurisdiction`, `issuer`, `layer`;
+CLI `--document`, `--jurisdiction`, `--issuer`, `--layer`, each repeatable; MCP tool
 arguments take one value or a list):
 
 | Argument | Value | Effect |
@@ -221,25 +221,71 @@ arguments take one value or a list):
 | `document` | a reference, resolved exactly as `get` resolves it (`gdpr`, `Regulation (EU) 2016/679`, `uksi/2017/692`, `JMLSG Part I`) | search reads those documents only (a reference that names a provision, such as `..., Article 5`, is an `error`: `document` takes a whole document, use `get` for a provision) |
 | `jurisdiction` | a name `gateway/schema.py` stamps on provisions (`United Kingdom`, `European Union`, `Sweden`, ...) or a code (`uk`, `eu`, `se`, `nl`, `ie`, `ca`, `au`), any case | every source and guidance publisher of that jurisdiction |
 | `issuer` | `eba`, `esma`, `fca` or `jmlsg`, any case | guidance of those publishers only |
+| `layer` | `legislation`, `rules` or `guidance`, any case (see Layers below) | documents of those layers only |
 
 They combine by intersection, with each other and with `source`, so `issuer`
 alone searches guidance only, and `--jurisdiction uk --issuer jmlsg` searches
 JMLSG only. The scope is part of the query, so `limit` applies inside it
 ("the best five in GDPR", not "the best five overall"). A call that passes none
-of the three behaves exactly as before.
+of the four takes the same path as before; the only difference in its answer is the `layer` key on each provision.
 
 Nothing is widened silently. A `document` that does not resolve is `not_found`
 naming it; one that resolves but is not cached is `not_cached` with the
-`ingest` hint; an unknown jurisdiction or issuer is `error` listing the known
+`ingest` hint; an unknown jurisdiction, issuer or layer is `error` listing the known
 values; filters that cannot overlap, or that select no cached document, are
 `not_found` and `error` names the filters applied.
 
 A narrowed search says what ran in `result.scope`: `sources`, `jurisdictions`,
 `issuers` (lists of what was searched, `issuers` empty when guidance is not in
-scope) and `documents` (the document ids, or `null` when `document` was not
+scope), `layers` (only when `layer` was given) and `documents` (the document ids, or `null` when `document` was not
 given). `documents_indexed` and `provisions_indexed` count inside that scope,
 and `result.skipped` lists unreadable documents inside it. When the FCA Handbook
 is in scope `result.warnings` says that only cached chapters are searched.
+
+**Choosing the reach.** `search` is broad by default (every cached source). On the MCP tool you must choose a
+`jurisdiction`: one (`"uk"`), several (`["uk", "eu"]`) or `"all"`; it is not needed when you give a `document`, and a
+call without it is refused with the list of jurisdictions held. The Python verb and the CLI keep the broad default
+and also accept `"all"`; `"all"` anywhere in a `jurisdiction` list means no jurisdiction filter at all (`["uk", "all"]` is everything). Narrow further only if you want to, with `layer`, `issuer` or `document`, none of them
+required:
+
+```text
+search(["safeguarding"], jurisdiction="uk", layer="rules")          # UK regulator rules only
+search(["due diligence"], jurisdiction="all", layer="guidance", issuer="eba")
+search(["crypto"], document="mica")                                 # a document settles the jurisdiction
+```
+
+FCA Handbook rules, guidance and evidential provisions are all returned together, never filtered. Each hit and each
+provision carries `provision_type` (`Rules`, `Guidance` or `Evidential Provisions`); the `R`/`G`/`E` suffix of a
+citation such as `CASS 7.13.14E` is in `id` and `label`. `get` already carried `provision_type`; `search` hits now
+do too.
+
+##### Layers
+
+Every provision carries `layer`, right after `jurisdiction`, and the index holds it as `documents.layer`.
+It says what kind of instrument the document is, and is one value per document:
+
+| `layer` | What it is |
+|---|---|
+| `legislation` | made by a legislature, or by a government or minister under an Act: Acts, statutory instruments, EU regulations and directives, and EU delegated and implementing acts and technical standards (adopted by the Commission), Swedish SFS, and the Dutch, Canadian and Australian statutes and regulations |
+| `rules` | binding instruments a regulator or supervisor makes in its own name: the FCA Handbook, Swedish FFFS, Central Bank of Ireland regulations, AUSTRAC rules, APRA prudential standards |
+| `guidance` | everything in the `guidance` source (EBA, ESMA, FCA, JMLSG) |
+
+An adapter declares it: `LAYERS` (the layers its source can hold, the first the default) and, where a source
+mixes them, `layer_of(document_id)` (`se`, `ie`, `au`). `gateway/registry.py::layer_of` reads it. Provisions
+inside a `rules` document keep that layer (a Handbook guidance paragraph is still
+in a `rules` document; its `provision_type` says it is guidance). Cached documents per layer:
+
+| source | legislation | rules | guidance |
+|---|---|---|---|
+| eu | 45 | | |
+| uk | 8 | | |
+| fca | | 23 | |
+| se | 91 | 171 | |
+| nl | 5 | | |
+| ie | 9 | 5 | |
+| ca | 9 | | |
+| au | 5 | 2 | |
+| guidance | | | 56 |
 
 Licence notices. A `get`, `search` or `validate` answer that returns at least one ESMA
 provision carries ESMA's disclaimer (the text in `sources/esma/documents/_model.py`) as one
@@ -252,7 +298,7 @@ ranks against that source's own relevance table, as `--source` does. A scope
 that reaches several (`--jurisdiction uk` covers `uk`, `fca` and `guidance`) ranks
 against everything indexed and is then narrowed, as several `--source` values
 do. Unlike plain `source`, the JSON fallback follows the same rule for these
-three arguments, so the index and the JSON return the same envelope; a scope that
+four arguments, so the index and the JSON return the same envelope; a scope that
 reaches several sources first brings the whole index up to date, so it is current
 before it ranks.
 
@@ -267,8 +313,8 @@ The index is derived from them by calling each adapter's `provisions()`,
 `warnings()` and `definitions()`, so adapters remain the only code that turns a
 document into units, and it can be deleted at any time: it is rebuilt on the
 next call (a full build of the whole cache takes about 12 s and 360 MB). The `documents`
-table also holds each document's `jurisdiction` and, for guidance, `issuer`, which
-the search filters compare in SQL; the layout is `SCHEMA` 2, and an older file
+table also holds each document's `jurisdiction`, `layer` and, for guidance, `issuer`, which
+the search filters compare in SQL; the layout is `SCHEMA` 3, and an older file
 is rebuilt on first use.
 Answers are identical to reading the JSON, byte for byte (`tests/test_index.py`).
 
