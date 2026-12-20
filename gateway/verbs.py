@@ -120,6 +120,10 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     isn't — the exact failure this codebase is built to refuse.
     """
     resolved = _resolve(ref, source)
+    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
+        split = _split_reference(ref, source)
+        if split is not None:
+            resolved = split
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
@@ -136,6 +140,40 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
                 why = index.fault(error)
     envelope = _get_from_json(adapter, document_id, ref, provision_label, provision, granularity, limit, offset)
     return _note_fallback(envelope, why)
+
+
+# the tail of a reference that names a provision of an act ("Article 6", "s 21"): what `get` must not drop
+_PROVISION_TAIL = re.compile(
+    r"^(?:(?:art(?:icle|ikel)?|ss?|sec(?:tion)?|reg(?:ulation)?|rule|para(?:graph)?|recital|annex|sch(?:edule)?|chapter|part|title)"
+    r"\.?\s*\d|\d+\s*(?:kap\.?|§))", re.IGNORECASE)
+
+
+def _split_reference(ref, source):
+    """(adapter, document_id, provision_label) when `ref` is an act and a provision side by side ("MiCA Article 59",
+    "Article 6 GDPR", "Financial Services and Markets Act 2000 s 21"), as `search` mode auto splits a citation; or a
+    not_found envelope when the act resolves and the tail names a provision it lacks; else None (the reference stands
+    as `_resolve` took it). Never the whole act in place of a provision the reference names."""
+    if source is None:
+        detect = registry.detect
+    else:
+        adapter = registry.adapter_for(source)
+        if adapter is None:
+            return None
+        detect = lambda text: (lambda r: None if r is None else (adapter, *r))(registry.resolve_in(adapter, text))
+    unmatched = None
+    for adapter, document_id, tail in _act_and_provision(ref, detect):
+        wanted = _spell(adapter, tail)
+        if _cited_units(adapter, document_id, wanted):
+            return adapter, document_id, wanted
+        if unmatched is None and _PROVISION_TAIL.match(tail):
+            unmatched = (adapter, document_id, tail)
+    if unmatched is None:
+        return None
+    adapter, document_id, tail = unmatched
+    if document_id not in (adapter.documents() or ()):
+        return adapter, document_id, _spell(adapter, tail)  # not cached: get says so, with the ingest hint
+    return response("not_found", source=adapter.NAME,
+                    error=f"{ref!r} names {document_id!r}, but {tail!r} matches no provision in it")
 
 
 def _view(adapter, document_id):
@@ -540,6 +578,9 @@ def _scope(names, source, document, jurisdiction, issuer, layer):
             if isinstance(resolved, dict):
                 return None, resolved  # not_found, naming the reference
             adapter, document_id, label = resolved
+            names_document = getattr(adapter, "names_document", None)
+            if names_document is not None and names_document(document_id, label):
+                label = None  # a chapter reference ("CASS 13") is the document, not a provision of it
             if label is not None or _PINPOINT.search(ref):  # not every adapter reports the pinpoint it dropped
                 return None, response(
                     "error", source=adapter.NAME,
@@ -625,13 +666,15 @@ def _not_searched(source, scope):
 def _answer(source, hits, documents, provisions, skipped, scope, counted):
     result = {"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped,
               "not_searched": _not_searched(source, scope)}
-    error = _incomplete_error("search", bool(hits), skipped)
     if scope is not None:
         _scope_result(result, scope)
-        if not documents and not skipped:
-            error = f"no cached document lies inside the scope: {scope['applied']}"
     result.update(_facets(counted))
-    return response(_status(bool(hits), skipped), source=source, provisions=hits, result=result, error=error)
+    # limit=0 asks for the count without hits: matches with no hits listed are still an answer
+    found = bool(hits) or result["total"] > 0
+    error = _incomplete_error("search", found, skipped)
+    if scope is not None and not documents and not skipped:
+        error = f"no cached document lies inside the scope: {scope['applied']}"
+    return response(_status(found, skipped), source=source, provisions=hits, result=result, error=error)
 
 
 @_carry_licence
@@ -762,22 +805,31 @@ def _resolve_citation(query, names, scoped):
         if not _in_scope(adapter, document_id, names, scoped):
             return None
         return _cited_units(adapter, document_id, label) or None
+    for adapter, document_id, tail in _act_and_provision(query):
+        if not _in_scope(adapter, document_id, names, scoped):
+            continue
+        units = _cited_units(adapter, document_id, _spell(adapter, tail))
+        if units:
+            return units
+    return None
+
+
+def _act_and_provision(query, detect=registry.detect):
+    """(adapter, document_id, tail) for each way `query` splits into an act and a provision named side by side, in the
+    order tried: longest head first, act first then provision first. The head resolves (via `detect`) to a whole
+    document; the tail is numbered."""
     words = query.split()
     if len(words) < 2 or len(words) > _SPLIT_WORDS:
-        return None
+        return
     for size in range(len(words) - 1, 0, -1):
         for head, tail in ((words[:size], words[size:]), (words[len(words) - size:], words[:len(words) - size])):
             tail = " ".join(tail)
             if not any(c.isdigit() for c in tail):
                 continue  # a provision is numbered
-            resolved = registry.detect(" ".join(head).strip(",;"))
-            if resolved is None or resolved[2] is not None or not _in_scope(resolved[0], resolved[1], names, scoped):
+            resolved = detect(" ".join(head).strip(",;"))
+            if resolved is None or resolved[2] is not None:
                 continue
-            wanted = _spell(resolved[0], tail.strip(",;"))
-            units = _cited_units(resolved[0], resolved[1], wanted)
-            if units:
-                return units
-    return None
+            yield resolved[0], resolved[1], tail.strip(",;")
 
 
 def _cited(queries, names, scoped):

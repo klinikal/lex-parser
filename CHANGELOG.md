@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- `search(document=...)` takes an FCA chapter by id or reference (`cass13`, `COBS 4`, `cobs4`): a cached chapter scopes the search to it, an uncached one is `not_cached` with the ingest hint (`fca.names_document`, `verbs._scope`); a provision (`COBS 4.2.1`) is still refused.
+- `get` of an act and a provision side by side (`Regulation (EU) 2016/679 Article 6`, `MiCA Article 59`, `Article 6 GDPR`, `Financial Services and Markets Act 2000 s 21`) returns that provision as `provision=` would, instead of the whole act or `not_found`; an act whose tail matches no provision is `not_found` naming the tail (tails recognised: article, section, regulation, rule, paragraph, recital, annex, schedule, chapter, part, title, artikel and Swedish `N kap.` / `N §`; a tail of another shape is not split off) (`verbs._split_reference`, sharing `_act_and_provision` with `search` mode auto). An explicit `provision=` wins; the recorded calls (12495, real cache, index on and off) answer as before.
+- `search(limit=0)` with matches is `ok` with `total` and `facets` and no hits (default and auto mode), not `not_found`; zero matches stays `not_found`; `get(limit=0)` still means all (`verbs._answer`).
+
 - The fca adapter claims a reference only when its code is a real FCA Handbook sourcebook (`sources/fca/sourcebooks.py`), so `PSD2` reaches the EU directive and `FSMA 2000` is `not_found` instead of a misleading fca `not_cached`. An explicit `source="fca"` still resolves any code (fixes #76).
 
 - `get`/`validate` with `provision="art 59"`, `"article 59"` or `"art. 59"` reach `Article 59` (likewise `s`/`s.`/`sec` for `section`, `reg`/`reg.` for `regulation`): a provision that matches no id, label or ancestor reference exactly is matched ignoring case, spacing and a standard abbreviation of its first word, and only when exactly one spelling in the document folds to it (`Article 5(1)` never folds to `Article 5`, `s 7` never to `Schedule 7`); Swedish, Dutch and guidance labels are matched exactly as before; the index and the JSON agree (part 4 of #71).

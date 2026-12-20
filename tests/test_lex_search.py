@@ -512,3 +512,72 @@ def test_search_layer_refuses_an_unknown_value_and_never_widens():
 def test_jurisdiction_all_inside_a_list_means_no_jurisdiction_filter():
     from gateway import verbs
     assert verbs.search(["zzzz-none"], jurisdiction=["uk", "ALL"]) == verbs.search(["zzzz-none"])
+
+
+# ---------------------------------------------------------------- gateway gaps: FCA chapter as document, limit=0, act + provision in get
+
+def test_search_document_takes_an_fca_chapter_and_limit_0_counts_without_hits(monkeypatch):
+    from gateway.adapters import fca
+
+    class Fca:  # the real chapter-versus-provision test, on made-up chapters
+        NAME = "fca"
+        CAPABILITIES = {"get", "search"}
+        LAYERS = ("rules",)
+        names_document = staticmethod(fca.names_document)
+        documents = staticmethod(lambda: ["cass13"])
+        provisions = staticmethod(lambda document_id: [provision("fca", "cass13", "CASS 13.1.1R", "CASS 13.1.1R", "client money")])
+
+        @staticmethod
+        def resolve(ref):
+            return fca.resolve_explicit(ref)
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"fca": Fca})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    for ref in ("cass13", "CASS 13"):
+        found = verbs.search(["client money"], document=ref)
+        assert found["status"] == "ok" and found["result"]["scope"]["documents"] == ["cass13"], ref
+    assert verbs.search(["client money"], document="cass99")["status"] == "not_cached"
+    assert verbs.search(["client money"], document="CASS 13.1.1")["status"] == "error"  # a provision stays refused
+
+    for mode in (None, "auto"):  # limit=0: how many and where, no hits listed
+        counted = verbs.search(["client money"], limit=0, mode=mode)
+        assert counted["status"] == "ok" and counted["provisions"] == []
+        assert counted["result"]["total"] == 1 and counted["result"]["facets"]["documents"][0]["document_id"] == "cass13"
+        assert verbs.search(["nothing here"], limit=0, mode=mode)["status"] == "not_found"
+
+
+def test_get_does_not_drop_the_provision_named_beside_an_act(tmp_path, monkeypatch):
+    adapter = _scope_adapter("eu", {"eudoc": [("1", "one"), ("2", "two")]})
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"eu": adapter})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    whole = [u["id"] for u in verbs.get("eudoc", limit=0)["provisions"]]
+    assert whole == ["1", "2"]
+    for ref in ("eudoc label 2", "label 2 eudoc"):
+        assert [u["id"] for u in verbs.get(ref)["provisions"]] == ["2"], ref
+    assert [u["id"] for u in verbs.get("eudoc", provision="label 2")["provisions"]] == ["2"]  # provision= wins
+    missing = verbs.get("eudoc Article 9")
+    assert missing["status"] == "not_found" and "Article 9" in missing["error"] and not missing["provisions"]
+
+
+def test_get_does_not_split_a_whole_document_reference_with_a_year_or_number_in_it(monkeypatch):
+    docs = {"uksi/2017/752": "Payment Services Regulations 2017", "2017:11": "FFFS 2017:11"}
+
+    class Adapter:
+        NAME = "uk"
+        CAPABILITIES = {"get"}
+        LAYERS = ("legislation",)
+        documents = staticmethod(lambda: sorted(docs))
+        provisions = staticmethod(lambda document_id: [provision("uk", document_id, "1", "1", "text"), provision("uk", document_id, "2", "2", "more")])
+
+        @staticmethod
+        def resolve(ref):
+            return next(((d, None) for d, title in docs.items() if ref.strip() in (d, title)), None)
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"uk": Adapter})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    for ref in ("Payment Services Regulations 2017", "FFFS 2017:11"):
+        found = verbs.get(ref)
+        assert found["status"] == "ok" and len(found["provisions"]) == 2, ref
+    chapter = verbs.get("FFFS 2017:11 3 kap. 1 §")  # the act resolves, the tail names a provision it lacks
+    assert chapter["status"] == "not_found" and "3 kap. 1 §" in chapter["error"]
+    assert verbs.get("FFFS 2017:11 Chapter 3")["status"] == "not_found"

@@ -79,6 +79,11 @@ def resolve_explicit(ref):
     return chapter_id, provision_name
 
 
+def names_document(document_id, label):
+    """True if `label` names the whole chapter `document_id` ("CASS 13" for cass13), not a provision in it."""
+    return label is not None and label.replace(" ", "").casefold() == document_id
+
+
 def not_searched():
     """The gap in what a search of this source reads, for result.not_searched: the Handbook chapters not cached."""
     cached = documents()

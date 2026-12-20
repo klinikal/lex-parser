@@ -154,6 +154,8 @@ Only when exactly one spelling in the document folds to it, so `Article 5(1)` ne
 becomes `Article 5`, `s 7` never `Schedule 7`, and two labels differing only by case
 resolve to neither. Swedish, Dutch and guidance labels are always exact.
 
+**Three things `limit` and references do.** `search(limit=0)` lists no hits but still answers `ok`, with `result.total` and `result.facets`, when anything matches (zero matches stays `not_found`): the way to ask "how many, and where". On `get`, `limit=0` is unchanged and means "all". `search(document=...)` takes an FCA chapter by id or reference (`cass13`, `COBS 4`, `cobs4`); a chapter not cached is `not_cached` with the ingest hint, as `get` says. `get` of an act and a provision side by side (`Regulation (EU) 2016/679 Article 6`, `MiCA Article 59`, `Article 6 GDPR`, `Financial Services and Markets Act 2000 s 21`) returns that provision exactly as `provision=` would; when the act resolves but the tail matches no provision it is `not_found` naming the tail, never the whole act. An explicit `provision=` wins.
+
 **The `limit`/`offset` gate.** This is the one piece of behaviour worth
 reading twice: **omitting `limit` does not return a truncated
 answer — it gates an oversized document behind `status: "too_large"`
@@ -341,7 +343,7 @@ tries four legs in order; the first that matches anything answers and the rest d
     provision the act lacks, an unknown or ambiguous act, a document outside the filters. These are searched as words.
 - Every query must be a citation: a list mixing a citation with words skips the citation leg (intended) and searches all
   of them as words.
-- `limit=0` returns an empty page; `answered_by`, `total` and `facets` still name the leg that matched and count it.
+- `limit=0` returns an empty page (status `ok` when anything matches); `answered_by`, `total` and `facets` still name the leg that matched and count it.
 - `result.not_searched` and `result.scope` describe the scope asked for, not the leg.
 
 Examples (`jurisdiction` is required over MCP, as for any search):

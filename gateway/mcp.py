@@ -71,7 +71,10 @@ def create_server():
         """Cache-only read of a citation. Never fetches.
 
         A miss returns status not_cached with the ingest call to make.
-        Oversized documents return status too_large unless limit=0.
+        Oversized documents return status too_large unless limit=0 (all).
+        An act and a provision side by side ("MiCA Article 59", "Article 6
+        GDPR") return that provision; a tail the act lacks is not_found, never
+        the whole act. An explicit provision wins.
         """
         return gateway.get(
             ref,
@@ -105,6 +108,10 @@ def create_server():
         jurisdiction="all", layer="guidance", issuer="eba";
         document="gdpr". FCA Handbook hits carry provision_type (Rules,
         Guidance, Evidential Provisions): all are returned, none filtered.
+
+        limit=0 lists no hits and still answers ok with total and facets when
+        anything matches (how many, and where). document also takes an FCA
+        chapter (cass13, COBS 4); an uncached one is not_cached.
 
         The answer counts the whole matched set, whatever limit is:
         result.total, result.capped (true only if an internal cap cut the
