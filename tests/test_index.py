@@ -261,6 +261,15 @@ def test_a_damaged_index_is_rebuilt_and_the_call_still_answers(corpus):
     assert sqlite3.connect(str(target)).execute("SELECT count(*) FROM documents").fetchone()[0] == 3
 
 
+def test_an_index_of_an_older_layout_is_rebuilt(corpus):
+    verbs.search(["safeguarding"])
+    index._close()
+    with sqlite3.connect(str(index.path())) as old:
+        old.execute("UPDATE meta SET value='1' WHERE key='schema'")
+    assert verbs.search(["safeguarding"], jurisdiction="uk")["status"] == "ok"
+    assert sqlite3.connect(str(index.path())).execute("SELECT value FROM meta WHERE key='schema'").fetchone() == (str(index.SCHEMA),)
+
+
 def test_a_missing_index_is_built_again_and_an_unwritable_place_reads_the_json(corpus, monkeypatch):
     verbs.search(["safeguarding"])
     index._close()

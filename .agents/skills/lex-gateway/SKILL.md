@@ -43,6 +43,9 @@ Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md`
 .venv/bin/python -m gateway.cli get "JMLSG Part I, paragraph 5.3.12"     # JMLSG
 .venv/bin/python -m gateway.cli get "COBS 4.12A.1" --source fca
 .venv/bin/python -m gateway.cli search safeguarding custody --limit 20     # spans EU + UK + FCA + Sweden + guidance at once
+.venv/bin/python -m gateway.cli search "data transfer" --document gdpr    # inside one document (repeatable)
+.venv/bin/python -m gateway.cli search custody --jurisdiction uk           # one jurisdiction: uk, eu, se, nl, ie, ca, au or its name
+.venv/bin/python -m gateway.cli search custody --jurisdiction uk --issuer jmlsg   # guidance publisher: eba, esma, fca, jmlsg
 .venv/bin/python -m gateway.cli define crypto-asset                        # exact glossary lookup, canonical term or alias
 .venv/bin/python -m gateway.cli validate "mica" --quote "..."              # citation + quote check before asserting as fact
 .venv/bin/python -m gateway.cli ingest "Regulation (EU) 2019/2088"         # fetch + parse + cache — the ONLY verb with side effects
@@ -90,6 +93,7 @@ actual failure. Exit code is `0` for `ok`, `2` for `partial` (a degraded success
   has no `define`.
 - The gateway's `search`/`get` only cover what's already cached under
   `output/`. Nothing is fetched except via `ingest`.
+- `search` narrows by `--document`, `--jurisdiction` and `--issuer` (repeatable; MCP `document`, `jurisdiction`, `issuer`, one value or a list). They intersect with each other and with `--source`, apply before `--limit`, and never widen: an unresolvable document is `not_found`, an uncached one `not_cached`, an unknown jurisdiction or issuer `error`. Prefer `--document gdpr` to "search EU and filter afterwards". `result.scope` lists the sources, jurisdictions, issuers and documents searched, and the counts are inside it.
 - FCA chapters are cached on demand: `get`/`validate` on an uncached FCA citation return `not_cached` with a hint to run `ingest` (needs `FCA_HANDBOOK_API_TOKEN`; any chapter works), and `search` covers cached chapters only. Default crawl scope: COBS 4 and all of CASS (`sources/fca/scope.py`). FCA guidance PDFs (FG/PS/CP) are the separate `guidance` source.
 - FCA has no `define` (no glossary endpoint built) and no tier-2
   `document` tree (the API returns a flat provision list, not a

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `search` narrows by `document` (any reference `get` accepts), `jurisdiction` (a name or a short code such as `uk`, `eu`) and `issuer` (`eba`, `esma`, `fca`, `jmlsg`): verb arguments, repeatable CLI flags (`--document`, `--jurisdiction`, `--issuer`) and MCP tool arguments, one value or a list. They intersect with each other and with `source`, apply before `limit`, never widen (an unresolvable or uncached document, an unknown jurisdiction or issuer and filters that cannot overlap are refused, naming what was asked), and are echoed in `result.scope` with the counts taken inside it. Calls without them are unchanged (fixes #54).
+
+### Changed
+
+- The index layout is `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
+
 ### Fixed
 
 - `get "FCG 3.2.1"` reaches the Financial Crime Guide: the Handbook adapter claimed it and returned `not_cached`; guidance now resolves the bare form and is checked first (fixes #56).

@@ -28,9 +28,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from common.paths import OUTPUT_DIR
-from gateway import registry
+from gateway import registry, schema
+from gateway import scope as scoping
 
-SCHEMA = 1
+SCHEMA = 2
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()
@@ -40,6 +41,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value);
 CREATE TABLE documents (
     id INTEGER PRIMARY KEY,
     source TEXT NOT NULL, document_id TEXT NOT NULL, source_ord INTEGER NOT NULL, seq INTEGER NOT NULL,
+    jurisdiction TEXT, issuer TEXT,
     path TEXT, size INTEGER, mtime_ns INTEGER, stamp TEXT,
     units INTEGER NOT NULL DEFAULT 0, warnings TEXT, facts TEXT,
     error TEXT, definitions_error TEXT, index_error TEXT,
@@ -171,6 +173,16 @@ def _error(error):
     return f"{type(error).__name__}: {error}"
 
 
+def document_issuer(adapter, document_id):
+    """Lower-case publisher of a guidance document (adapter hook `issuer_of`), None for any other source."""
+    reader = getattr(adapter, "issuer_of", None)
+    try:
+        found = reader(document_id) if reader is not None else None
+    except Exception:
+        return None  # not stored: a search narrowed by issuer leaves the document out
+    return found.casefold() if found else None
+
+
 def _term(source, unit, prefixed):
     """Casefolded term a Dutch unit's label defines (`onder "bank"`), which search lists first."""
     if source in prefixed:
@@ -294,11 +306,12 @@ def _apply(connection, source_ord, source, adapter, work):
         count, warnings, facts, error, definitions_error, index_error = _index_document(
             connection, adapter, source, document_id, doc_id, prefixed)
         failed = error or definitions_error or index_error
+        issuer = document_issuer(adapter, document_id)
         connection.execute(
-            "UPDATE documents SET source_ord=?, seq=?, path=?, size=?, mtime_ns=?, stamp=?, units=?, warnings=?, facts=?, "
-            "error=?, definitions_error=?, index_error=? WHERE id=?",
-            (source_ord, seq, str(file), size, mtime, None if failed else stamp, count, warnings, facts,
-             error, definitions_error, index_error, doc_id))
+            "UPDATE documents SET source_ord=?, seq=?, jurisdiction=?, issuer=?, path=?, size=?, mtime_ns=?, stamp=?, "
+            "units=?, warnings=?, facts=?, error=?, definitions_error=?, index_error=? WHERE id=?",
+            (source_ord, seq, schema.jurisdiction_for({"source": source, "issuer": issuer}), issuer, str(file), size, mtime,
+             None if failed else stamp, count, warnings, facts, error, definitions_error, index_error, doc_id))
     return len(work["drop"]) + len(work["index"])
 
 
@@ -448,16 +461,21 @@ def fts_table(sources):
     return f"fts_{sources[0]}" if sources and len(sources) == 1 else "units_fts"
 
 
-def search_rows(connection, expression, sources, limit, only=None):
+DOCUMENT_COLUMNS = ("d.source", "d.document_id", "d.jurisdiction", "d.issuer")
+
+
+def search_rows(connection, expression, sources, limit, only=None, scope=None):
     """(source, document_id, id, label, url, text snippet, marked snippet) rows, best first.
 
     Ties in relevance are broken by corpus order (registry, document, position), so a result does not
-    depend on the order documents were indexed in. `only` narrows to those sources after matching.
+    depend on the order documents were indexed in. `only` narrows to those sources after matching; `scope`
+    (gateway.scope) to the documents it holds, before the limit.
     """
     if only is not None and not only:
         return []  # narrowed to no source at all: an empty filter must never read as "every source"
     names = tuple(only if only is not None else sources or ())
     where = f" AND d.source IN ({','.join('?' * len(names))})" if names else ""
+    extra, extra_params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
     table = fts_table(sources)
     # Asked of the FTS table alone first: joined to an empty `units` the planner never evaluates MATCH,
     # and a query FTS5 cannot parse would come back as "no hits" instead of the error it is.
@@ -465,21 +483,22 @@ def search_rows(connection, expression, sources, limit, only=None):
     return connection.execute(
         f"SELECT d.source, d.document_id, u.unit_id, u.label, u.url, snippet({table}, 0, '', '', '...', 12), "
         f"snippet({table}, 0, '**', '**', '...', 12) FROM {table} JOIN units u ON u.id = {table}.rowid "
-        f"JOIN documents d ON d.id = u.doc WHERE {table} MATCH ?{where} "
+        f"JOIN documents d ON d.id = u.doc WHERE {table} MATCH ?{where}{extra} "
         "ORDER BY rank, d.source_ord, d.seq, u.pos LIMIT ?",
-        (expression, *names, limit),
+        (expression, *names, *extra_params, limit),
     ).fetchall()
 
 
-def defined_rows(connection, terms, sources):
+def defined_rows(connection, terms, sources, scope=None):
     """Units whose label defines one of `terms`, in corpus order, as search rows."""
     if not terms or not sources:
         return []
+    extra, extra_params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
     return connection.execute(
         "SELECT d.source, d.document_id, u.unit_id, u.label, u.url, substr(u.text, 1, 120), substr(u.text, 1, 120) "
         f"FROM units u JOIN documents d ON d.id = u.doc WHERE u.term IN ({','.join('?' * len(terms))}) "
-        f"AND d.source IN ({','.join('?' * len(sources))}) ORDER BY d.source_ord, d.seq, u.pos",
-        (*terms, *sources),
+        f"AND d.source IN ({','.join('?' * len(sources))}){extra} ORDER BY d.source_ord, d.seq, u.pos",
+        (*terms, *sources, *extra_params),
     ).fetchall()
 
 
@@ -496,22 +515,25 @@ def unit_extras(connection, hits, keys):
     return out
 
 
-def counts(connection, sources):
-    """(documents with units, units) among `sources` (all when empty), as the search result reports them."""
-    where = f" WHERE source IN ({','.join('?' * len(sources))})" if sources else ""
+def counts(connection, sources, scope=None):
+    """(documents with units, units) among `sources` (all when empty) and inside `scope`, as the search result reports them."""
+    where = f" WHERE source IN ({','.join('?' * len(sources))})" if sources else " WHERE 1"
+    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer")) if scope else ("", [])
     row = connection.execute(
-        f"SELECT coalesce(sum(units > 0), 0), coalesce(sum(units), 0) FROM documents{where}", tuple(sources or ())).fetchone()
+        f"SELECT coalesce(sum(units > 0), 0), coalesce(sum(units), 0) FROM documents{where}{extra}",
+        (*(sources or ()), *extra_params)).fetchone()
     return row[0], row[1]
 
 
-def skipped(connection, sources, definitions=False):
+def skipped(connection, sources, definitions=False, scope=None):
     """Documents (and whole sources) that could not be read, in corpus order, as `result.skipped` lists them."""
     column = "definitions_error" if definitions else "error"
     marks = ",".join("?" * len(sources))
+    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer")) if scope else ("", [])
     rows = connection.execute(
         f"SELECT source_ord, -1, source, NULL, error FROM source_errors WHERE source IN ({marks}) UNION ALL "
         f"SELECT source_ord, seq, source, document_id, {column} FROM documents WHERE source IN ({marks}) "
-        f"AND {column} IS NOT NULL ORDER BY 1, 2", (*sources, *sources)).fetchall()
+        f"AND {column} IS NOT NULL{extra} ORDER BY 1, 2", (*sources, *sources, *extra_params)).fetchall()
     return [{"source": r[2], "document_id": r[3], "error": r[4]} for r in rows]
 
 

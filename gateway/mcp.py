@@ -64,12 +64,22 @@ def create_server():
         queries: list[str],
         source: str | list[str] | None = None,
         limit: int = 20,
+        document: str | list[str] | None = None,
+        jurisdiction: str | list[str] | None = None,
+        issuer: str | list[str] | None = None,
     ) -> dict:
         """Full-text search across every cached source at once.
 
-        queries are ORed; query expansion is the caller's job.
+        queries are ORed; query expansion is the caller's job. document
+        (references, as get takes them), jurisdiction (name or code such as
+        uk, eu) and issuer (eba, esma, fca, jmlsg) narrow the search before
+        limit applies; they combine by intersection and result.scope says
+        what was searched.
         """
-        return gateway.search(queries, source=source, limit=limit)
+        return gateway.search(
+            queries, source=source, limit=limit,
+            document=document, jurisdiction=jurisdiction, issuer=issuer,
+        )
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     def define(term: str, source: str | None = None) -> dict:

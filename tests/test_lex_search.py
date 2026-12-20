@@ -309,3 +309,109 @@ def test_every_registered_adapter_says_which_files_it_reads():
     for name, adapter in registry.ADAPTERS.items():
         assert callable(getattr(adapter, "cache_files", None)), name
         assert all(hasattr(path, "stat") for path in adapter.cache_files()), name
+
+
+# ---------------------------------------------------------------- document, jurisdiction and issuer
+
+def _scope_adapter(name, files, issuers=None):
+    """A source of made-up documents ({document_id: [(unit id, text)]}) written to `files`, indexable like a real one."""
+    paths = {}
+
+    class Adapter:
+        NAME = name
+        CAPABILITIES = {"get", "search"}
+
+        @staticmethod
+        def documents():
+            return sorted(files)
+
+        @staticmethod
+        def cache_paths():
+            return dict(paths)
+
+        @staticmethod
+        def resolve(ref):
+            base, _, label = ref.split(",")[0].partition("#")  # drops a ", Article 5" pinpoint, as the EU adapter does
+            return (base, label or None) if base in files else None
+
+        @staticmethod
+        def provisions(document_id):
+            extra = dict(issuer=issuers[document_id], doc_type="guidelines", legal_weight="x", lifecycle_status="in_force",
+                         responses_close=None, title=document_id, references=[]) if issuers else {}
+            return [provision(name, document_id, uid, f"label {uid}", text, **extra) for uid, text in files[document_id]]
+
+        @staticmethod
+        def issuer_of(document_id):
+            return issuers.get(document_id) if issuers else None
+
+    Adapter.paths = paths
+    return Adapter
+
+
+def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypatch):
+    """Each filter, alone and combined, reads exactly its documents before the limit applies; the index and the
+    JSON path answer alike; a refused filter says what it was asked."""
+    corpus = {
+        "uk": {"ukdoc-a": [("1", "custody of client assets"), ("2", "custody custody custody")],
+               "ukdoc-b": [("1", "custody of money")]},
+        "eu": {"eudoc": [("1", "custody custody custody custody custody"), ("2", "unrelated")]},
+        "guidance": {"eba-g": [("1", "custody guidance from the EBA")], "jmlsg-g": [("1", "custody guidance from JMLSG")]},
+    }
+    adapters = {}
+    for name, files in corpus.items():
+        adapters[name] = _scope_adapter(name, files, {"eba-g": "EBA", "jmlsg-g": "JMLSG"} if name == "guidance" else None)
+        for document_id in files:
+            path = tmp_path / name / f"{document_id}.json"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("{}")
+            adapters[name].paths[document_id] = path
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", adapters)
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
+    verbs.index._close()
+
+    def ask(**kwargs):
+        answers = []
+        for indexed in ("", "off"):
+            monkeypatch.setenv("LEX_INDEX", indexed)
+            answers.append(verbs.search(["custody"], limit=100, **kwargs))
+        assert answers[0] == answers[1], kwargs  # the index and the JSON agree on every envelope
+        return answers[0]
+
+    everything = ask()["provisions"]
+    assert len(everything) == 6
+    for kwargs, inside in [
+        ({"document": "eudoc"}, lambda h: h["document_id"] == "eudoc"),
+        ({"document": ["ukdoc-a", "jmlsg-g"]}, lambda h: h["document_id"] in ("ukdoc-a", "jmlsg-g")),
+        ({"jurisdiction": "uk"}, lambda h: h["jurisdiction"] == "United Kingdom"),
+        ({"jurisdiction": ["EU", "United Kingdom"]}, lambda h: h["jurisdiction"] in ("European Union", "United Kingdom")),
+        ({"issuer": "Eba"}, lambda h: h["document_id"] == "eba-g"),
+        ({"jurisdiction": "uk", "issuer": ["eba", "jmlsg"]}, lambda h: h["document_id"] == "jmlsg-g"),
+        ({"jurisdiction": "eu", "source": "guidance"}, lambda h: h["document_id"] == "eba-g"),
+    ]:
+        found = ask(**kwargs)
+        assert found["status"] == "ok" and found["provisions"], kwargs
+        assert all(inside(h) for h in found["provisions"]), kwargs
+        key = lambda h: (h["source"], h["document_id"], h["id"])  # noqa: E731
+        assert {key(h) for h in found["provisions"]} == {key(h) for h in everything if inside(h)}, kwargs
+        assert found["result"]["scope"]["sources"] and found["result"]["documents_indexed"] == len(
+            {h["document_id"] for h in found["provisions"]}), kwargs
+
+    # the limit applies inside the scope: the best hit overall (eudoc) is not in ukdoc-b, whose one hit still comes back
+    one = verbs.search(["custody"], limit=1, document="ukdoc-b")
+    assert [h["document_id"] for h in one["provisions"]] == ["ukdoc-b"]
+    assert one["result"]["scope"] == {"sources": ["uk"], "jurisdictions": ["United Kingdom"], "issuers": [], "documents": ["ukdoc-b"]}
+
+    # nothing is widened: unknown values, a document that is not there, filters that exclude each other
+    assert verbs.search(["custody"], jurisdiction="narnia")["status"] == "error"
+    assert "known" in verbs.search(["custody"], issuer="sec")["error"]
+    assert verbs.search(["custody"], document="nosuch")["status"] == "not_found"
+    assert "nosuch" in verbs.search(["custody"], document=["eudoc", "nosuch"])["error"]
+    empty = verbs.search(["custody"], jurisdiction="eu", issuer="jmlsg")
+    assert empty["status"] == "not_found" and "jurisdiction=['eu']" in empty["error"] and "issuer=['jmlsg']" in empty["error"]
+    assert verbs.search(["custody"], document="eudoc", source="uk")["status"] == "not_found"
+    pinpoint = verbs.search(["custody"], document="eudoc#Article 5")  # a provision is not a document: never widened
+    assert pinpoint["status"] == "error" and "'eudoc#Article 5'" in pinpoint["error"] and "get" in pinpoint["error"]
+    assert "whole document" in verbs.search(["custody"], document="eudoc, Article 5")["error"]
+    # without any of the three arguments the envelope is the old one: no scope key
+    assert "scope" not in ask()["result"]
+    verbs.index._close()
