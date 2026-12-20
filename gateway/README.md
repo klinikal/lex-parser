@@ -120,6 +120,14 @@ Never fetches. `source` is auto-detected from the reference shape
 sourcebook citation like `COBS 4.12A.1`) unless `--source` is passed
 explicitly.
 
+An EU act is reached by its CELEX or official citation (`32023R1114`,
+`Regulation (EU) 2023/1114`, a `Directive ...` form) under whatever id it is
+cached as (`mica`): each parsed EU document records its own `celex`, and
+`get` finds the one cached document that records it. If two cached ids
+record the same CELEX, neither is chosen. Documents parsed before the
+field existed lack it; re-run `scripts/regen_eu_outputs.py` (or
+`ingest --force`) to add it. The private conversion index is an optional extra.
+
 **The `limit`/`offset` gate.** This is the one piece of behaviour worth
 reading twice: **omitting `limit` does not return a truncated
 answer — it gates an oversized document behind `status: "too_large"`

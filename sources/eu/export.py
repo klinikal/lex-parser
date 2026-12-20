@@ -1,6 +1,7 @@
 """Dump a parsed regulation's recitals/articles/annexes/definitions to JSON."""
 
 import json
+import re
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -10,6 +11,34 @@ from sources.eu.annexes import parse_annexes
 from sources.eu import consolidated
 from sources.eu.core import load, parse_articles, parse_recitals
 from sources.eu.definitions import extract_definitions
+from sources.eu.resolve import UnresolvableReference, resolve
+
+
+_TITLE_RE = re.compile(
+    r"^(?:COMMISSION\s+)?(?:(?:DELEGATED|IMPLEMENTING)\s+)?(?P<type>REGULATION|DIRECTIVE|DECISION)\s+"
+    r"(?P<ref>(?:\((?:EU|EC|EEC)\)\s*)?(?:\d{4}/\d{1,4}(?:/(?:EC|EU|EEC|Euratom))?"
+    r"|No\s*\d{1,4}/\d{4}))\b",
+    re.IGNORECASE,
+)
+
+
+def act_celex(soup):
+    """The CELEX of an original act, read from its own title ("REGULATION (EU) 2023/1114 OF ...").
+
+    Only a title that begins with the act type and its own four-digit-year
+    number counts: a corrigendum, an old two-digit-year number ("No 2092/91")
+    or anything else gives None. Consolidated texts have no `oj-doc-ti`
+    title (checked on the cached 4MLD page and the consolidated fixture), so
+    they get None; their CELEX is their file name.
+    """
+    title = soup.find("p", class_="oj-doc-ti")
+    found = _TITLE_RE.match(" ".join(title.get_text(" ", strip=True).split())) if title else None
+    if not found:
+        return None
+    try:
+        return resolve(f"{found['type']} {found['ref']}")
+    except UnresolvableReference:
+        return None
 
 
 def to_json(html_path):
@@ -39,7 +68,9 @@ def to_json(html_path):
     definitions = extract_definitions(articles, lead_text)
     recitals, articles, annexes = tag_usages(recitals, articles, annexes, definitions)
 
+    celex = act_celex(soup)
     return {
+        **({"celex": celex} if celex else {}),
         "recitals": [asdict(r) for r in recitals],
         "articles": [asdict(a) for a in articles],
         "annexes": [asdict(a) for a in annexes],

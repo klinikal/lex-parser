@@ -4,7 +4,8 @@ Reads only. Imports sources.eu but never modifies it. Cached EU output
 lives in three directories with two naming schemes — output/*.json uses
 friendly slugs (mica, gdpr, psd2, dora), output/secondary/ and
 output/ondemand/ are CELEX-named — so resolve() checks stems first, then
-falls back to conversion-index.json for the slug mapping.
+falls back to the CELEX each parsed document records for itself (and, as an
+optional extra, to conversion-index.json) for the slug mapping.
 """
 
 import json
@@ -72,6 +73,24 @@ def _index_entries():
     return index.get("base_regulations", [])
 
 
+_RECORDED = {}  # path -> (mtime, size, the CELEX the document records, or None)
+
+
+def _recorded_celex(path):
+    """The `celex` a parsed document records for itself, read once per file version."""
+    try:
+        stat = path.stat()
+        seen = _RECORDED.get(path)
+        if seen and seen[:2] == (stat.st_mtime_ns, stat.st_size):
+            return seen[2]
+        celex = json.loads(path.read_text(encoding="utf-8")).get("celex")
+    except (OSError, ValueError, AttributeError):
+        return None
+    celex = celex if isinstance(celex, str) and _CELEX_RE.match(celex) else None
+    _RECORDED[path] = (stat.st_mtime_ns, stat.st_size, celex)
+    return celex
+
+
 def _celex_for(document_id):
     if _CELEX_RE.match(document_id):
         return document_id
@@ -79,6 +98,11 @@ def _celex_for(document_id):
         if entry.get("slug") == document_id:
             return entry.get("celex")
     return None
+
+
+def _slugs_recording(celex, paths):
+    """Cached documents under a friendly id that record this CELEX for themselves."""
+    return sorted(i for i, path in paths.items() if not _CELEX_RE.match(i) and _recorded_celex(path) == celex)
 
 
 def _url_for(document_id):
@@ -111,6 +135,11 @@ def resolve(ref):
     for entry in _index_entries():
         if entry.get("celex") == celex and entry.get("slug") in paths:
             return entry["slug"], None
+    # Without the index: the cached document that says it is this act. Two
+    # cached ids claiming one CELEX is not resolved by guessing.
+    recorded = _slugs_recording(celex, paths)
+    if len(recorded) == 1:
+        return recorded[0], None
     # Resolvable as EU but not cached. Returning the CELEX is correct —
     # get() turns this into `not_cached` plus the exact ingest call.
     return celex, None
