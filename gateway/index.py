@@ -459,6 +459,9 @@ def search_rows(connection, expression, sources, limit, only=None):
     names = tuple(only if only is not None else sources or ())
     where = f" AND d.source IN ({','.join('?' * len(names))})" if names else ""
     table = fts_table(sources)
+    # Asked of the FTS table alone first: joined to an empty `units` the planner never evaluates MATCH,
+    # and a query FTS5 cannot parse would come back as "no hits" instead of the error it is.
+    connection.execute(f"SELECT rowid FROM {table} WHERE {table} MATCH ? LIMIT 1", (expression,)).fetchone()
     return connection.execute(
         f"SELECT d.source, d.document_id, u.unit_id, u.label, u.url, snippet({table}, 0, '', '', '...', 12), "
         f"snippet({table}, 0, '**', '**', '...', 12) FROM {table} JOIN units u ON u.id = {table}.rowid "
