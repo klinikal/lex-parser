@@ -88,7 +88,8 @@ def resolve(ref):
     bullet 2"; a table row, "ESMA35-43-3448, section 2.3, row 1". The label returned is the
     served label's own spelling, which is what selection compares. The restart noun comes from
     the schemes; its number is any alphanumeric token: an unknown one is not_found."""
-    nouns = '|'.join(re.escape(n) for n in _restart_nouns()) or r'(?!)'
+    ref = re.sub(r'\s+', ' ', ref)  # any Unicode whitespace (no-break space included) is a plain space
+    nouns ='|'.join(re.escape(n) for n in _restart_nouns()) or r'(?!)'
     prefix = rf'(?:(?P<noun>{nouns})(?:\s+(?P<num>[A-Za-z0-9]+))?\s*,\s*)?'
     plain = rf'(?:(?:{nouns})(?:\s+[A-Za-z0-9]+)?\s*,\s*)?'  # no groups: re.split would return them
     parts = re.split(rf'\s*,\s*(?={plain}(?:paragraph|section)\s+)', ref, maxsplit=1, flags=re.I | re.ASCII)
