@@ -84,6 +84,15 @@ def jurisdiction_for(unit):
     return JURISDICTIONS.get(source)
 
 
+LAYERS = ("legislation", "rules", "guidance")  # what kind of instrument a document is; see gateway/README.md
+
+
+def layer_for(unit):
+    """The layer of one provision, from its source and document; None if its source is unknown."""
+    from gateway import registry  # registry imports the adapters, which import this module
+    return registry.layer_of(unit.get("source"), unit.get("document_id"))
+
+
 def response(status, source=None, provisions=None, document=None, result=None, error=None, hint=None):
     """The single envelope every verb returns. Never raises, always has
     all seven keys, and `provisions` is always a list so a consumer can
@@ -92,6 +101,7 @@ def response(status, source=None, provisions=None, document=None, result=None, e
     for unit in provisions:
         if isinstance(unit, dict) and "source" in unit:
             unit.setdefault("jurisdiction", jurisdiction_for(unit))
+            unit.setdefault("layer", layer_for(unit))
     return {
         "status": status,
         "source": source,

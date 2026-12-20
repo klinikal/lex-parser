@@ -24,6 +24,7 @@ from sources.se.resolve import resolve as se_resolve
 from sources.se.resolve import slug
 
 NAME = "se"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 
 SE_OUTPUT_DIR = OUTPUT_DIR / "se"
@@ -41,6 +42,11 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+def layer_of(document_id):
+    """`rules` for an FFFS regulation (the Swedish FSA's own, `fffs/...`), `legislation` for a statute (SFS)."""
+    return "rules" if str(document_id).startswith("fffs/") else "legislation"
 
 
 def documents():

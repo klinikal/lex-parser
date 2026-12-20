@@ -22,6 +22,7 @@ from sources.ie.resolve import ALIASES, AMBIGUOUS_TITLES, UnresolvableReference
 from sources.ie.resolve import resolve as ie_resolve
 
 NAME = "ie"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 IE_OUTPUT_DIR = OUTPUT_DIR / "ie"
@@ -39,6 +40,16 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+# Statutory instruments the Central Bank of Ireland made in its own name ("In exercise of the powers conferred on the
+# Central Bank of Ireland ... hereby makes", read from each instrument's enacting words in source_documents/ie).
+# Every other Act and S.I. here is made by the Oireachtas or a Minister.
+CENTRAL_BANK_RULES = frozenset({"si/2017/391", "si/2023/10", "si/2024/147", "si/2025/80", "si/2025/81"})
+
+
+def layer_of(document_id):
+    return "rules" if document_id in CENTRAL_BANK_RULES else "legislation"
 
 
 def documents():

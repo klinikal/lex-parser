@@ -24,6 +24,7 @@ from sources.uk.resolve import UnresolvableReference
 from sources.uk.resolve import resolve as uk_resolve
 
 NAME = "uk"
+LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 UK_OUTPUT_DIR = OUTPUT_DIR / "uk"

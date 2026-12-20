@@ -61,10 +61,11 @@ def test_each_read_only_tool_returns_the_gateway_envelope_byte_for_byte(
     calls = [
         ("get", {"ref": _MISS}, gateway.get(_MISS)),
         ("get", {"ref": _MISS, "source": "sweden"}, gateway.get(_MISS, source="sweden")),
-        ("search", {"queries": ["zzzz-not-a-term"], "source": "fca"}, gateway.search(["zzzz-not-a-term"], source="fca")),
+        ("search", {"queries": ["zzzz-not-a-term"], "source": "fca", "jurisdiction": "all"},
+         gateway.search(["zzzz-not-a-term"], source="fca")),
         (
             "search",
-            {"queries": ["a", "b"], "source": "eu", "limit": 3},
+            {"queries": ["a", "b"], "source": "eu", "limit": 3, "jurisdiction": "all"},
             gateway.search(["a", "b"], source="eu", limit=3),
         ),
         ("define", {"term": "zzzz-not-a-term", "source": "eu"}, gateway.define("zzzz-not-a-term", source="eu")),
@@ -116,7 +117,13 @@ def test_partial_envelope_passes_through_unchanged_and_is_not_an_mcp_error(monke
     expected = gateway.search(["matching"])
     assert expected["status"] == "partial"
     # _payloads asserts isError is False for every call.
-    [(_, payload, _)] = _payloads(create_server(), [("search", {"queries": ["matching"]}, expected)])
+    [(_, payload, _)] = _payloads(create_server(), [("search", {"queries": ["matching"], "jurisdiction": "all"}, expected)])
     assert payload == expected
     assert [hit["document_id"] for hit in payload["provisions"]] == ["good"]
     assert payload["result"]["skipped"]
+
+
+def test_mcp_search_needs_a_jurisdiction_unless_a_document_is_given():
+    """The agent-facing tool makes the reach a choice; the verb and CLI keep their broad default (#78)."""
+    [(_, refused, _)] = _payloads(create_server(), [("search", {"queries": ["x"]}, None)])
+    assert refused["status"] == "error" and '"all"' in refused["error"] and "United Kingdom" in refused["error"]

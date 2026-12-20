@@ -66,6 +66,22 @@ def detect(ref):
     return None
 
 
+def layer_of(source, document_id=None):
+    """The layer (`legislation`, `rules` or `guidance`) of one document: the adapter's `layer_of`, else the one layer
+    it declares in LAYERS. None for an unknown source."""
+    adapter = ADAPTERS.get(source)
+    if adapter is None:
+        return None
+    hook = getattr(adapter, "layer_of", None)
+    layers = getattr(adapter, "LAYERS", (None,))
+    return hook(document_id) if hook is not None and document_id is not None else layers[0]
+
+
+def layers_of(source):
+    """Every layer a source can hold."""
+    return tuple(getattr(ADAPTERS[source], "LAYERS", ()))
+
+
 def capabilities():
     """source -> sorted verb list, for list_sources()."""
     return {name: sorted(adapter.CAPABILITIES) for name, adapter in ADAPTERS.items()}

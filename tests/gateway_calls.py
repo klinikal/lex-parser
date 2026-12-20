@@ -57,6 +57,16 @@ SEARCHES = [
     (["safeguarding"], {"jurisdiction": "narnia"}),
     (["safeguarding"], {"issuer": "sec"}),
     (["safeguarding"], {"document": []}),
+    # narrowed by layer, alone and with every other filter; an unknown value is refused
+    (["safeguarding"], {"layer": "rules", "limit": 8}),
+    (["safeguarding", "custody"], {"layer": ["legislation", "guidance"], "limit": 6}),
+    (["risk"], {"layer": "guidance", "issuer": "jmlsg", "limit": 5}),
+    (["risk"], {"layer": "rules", "jurisdiction": "se", "limit": 5}),
+    (["the"], {"layer": "legislation", "source": ["se", "uk"], "limit": 300}),
+    (["the"], {"layer": ["Rules"], "document": "mica", "limit": 5}),
+    (["bank", "wft"], {"layer": "legislation", "source": "nl", "limit": 5}),
+    (["safeguarding"], {"layer": "binding"}),
+    (["safeguarding"], {"layer": []}),
     # ESMA provisions in the answer (the disclaimer travels with them): alone, among other publishers, and none
     (["crypto-asset"], {"issuer": "esma", "limit": 2}),
     (["risk"], {"source": "guidance", "limit": 8}),

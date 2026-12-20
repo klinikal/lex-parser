@@ -22,6 +22,7 @@ from sources.fca.query import strip_html
 from sources.fca.sourcebooks import is_sourcebook
 
 NAME = "fca"
+LAYERS = ("rules",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 
 _CHAPTER_RE = re.compile(r"^([a-z]+)(\d+[a-z]?)$")

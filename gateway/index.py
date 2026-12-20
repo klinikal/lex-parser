@@ -31,7 +31,7 @@ from common.paths import OUTPUT_DIR
 from gateway import registry, schema
 from gateway import scope as scoping
 
-SCHEMA = 2
+SCHEMA = 3
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()
@@ -41,7 +41,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value);
 CREATE TABLE documents (
     id INTEGER PRIMARY KEY,
     source TEXT NOT NULL, document_id TEXT NOT NULL, source_ord INTEGER NOT NULL, seq INTEGER NOT NULL,
-    jurisdiction TEXT, issuer TEXT,
+    jurisdiction TEXT, issuer TEXT, layer TEXT,
     path TEXT, size INTEGER, mtime_ns INTEGER, stamp TEXT,
     units INTEGER NOT NULL DEFAULT 0, warnings TEXT, facts TEXT,
     error TEXT, definitions_error TEXT, index_error TEXT,
@@ -308,9 +308,10 @@ def _apply(connection, source_ord, source, adapter, work):
         failed = error or definitions_error or index_error
         issuer = document_issuer(adapter, document_id)
         connection.execute(
-            "UPDATE documents SET source_ord=?, seq=?, jurisdiction=?, issuer=?, path=?, size=?, mtime_ns=?, stamp=?, "
+            "UPDATE documents SET source_ord=?, seq=?, jurisdiction=?, issuer=?, layer=?, path=?, size=?, mtime_ns=?, stamp=?, "
             "units=?, warnings=?, facts=?, error=?, definitions_error=?, index_error=? WHERE id=?",
-            (source_ord, seq, schema.jurisdiction_for({"source": source, "issuer": issuer}), issuer, str(file), size, mtime,
+            (source_ord, seq, schema.jurisdiction_for({"source": source, "issuer": issuer}), issuer,
+             registry.layer_of(source, document_id), str(file), size, mtime,
              None if failed else stamp, count, warnings, facts, error, definitions_error, index_error, doc_id))
     return len(work["drop"]) + len(work["index"])
 
@@ -461,7 +462,7 @@ def fts_table(sources):
     return f"fts_{sources[0]}" if sources and len(sources) == 1 else "units_fts"
 
 
-DOCUMENT_COLUMNS = ("d.source", "d.document_id", "d.jurisdiction", "d.issuer")
+DOCUMENT_COLUMNS = ("d.source", "d.document_id", "d.jurisdiction", "d.issuer", "d.layer")
 
 
 def search_rows(connection, expression, sources, limit, only=None, scope=None):
@@ -511,14 +512,14 @@ def unit_extras(connection, hits, keys):
             "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.pos LIMIT 1",
             (source, document_id, unit_id)).fetchone()
         data = json.loads(row[0])
-        out[(source, document_id, unit_id)] = {key: data[key] for key in keys}
+        out[(source, document_id, unit_id)] = {key: data.get(key) for key in keys}
     return out
 
 
 def counts(connection, sources, scope=None):
     """(documents with units, units) among `sources` (all when empty) and inside `scope`, as the search result reports them."""
     where = f" WHERE source IN ({','.join('?' * len(sources))})" if sources else " WHERE 1"
-    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer")) if scope else ("", [])
+    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer", "layer")) if scope else ("", [])
     row = connection.execute(
         f"SELECT coalesce(sum(units > 0), 0), coalesce(sum(units), 0) FROM documents{where}{extra}",
         (*(sources or ()), *extra_params)).fetchone()
@@ -529,7 +530,7 @@ def skipped(connection, sources, definitions=False, scope=None):
     """Documents (and whole sources) that could not be read, in corpus order, as `result.skipped` lists them."""
     column = "definitions_error" if definitions else "error"
     marks = ",".join("?" * len(sources))
-    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer")) if scope else ("", [])
+    extra, extra_params = scoping.sql(scope, ("source", "document_id", "jurisdiction", "issuer", "layer")) if scope else ("", [])
     rows = connection.execute(
         f"SELECT source_ord, -1, source, NULL, error FROM source_errors WHERE source IN ({marks}) UNION ALL "
         f"SELECT source_ord, seq, source, document_id, {column} FROM documents WHERE source IN ({marks}) "

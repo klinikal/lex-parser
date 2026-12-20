@@ -553,3 +553,14 @@ def test_a_reference_the_resolver_cannot_read_never_fails_a_document():
     assert resolve('Regulation (EU) 2023/1114') == '32023R1114'
     out = references('See Regulation (EU) 910/2014, Article 3 of Regulation (EU) 99/99 and Regulation (EU) 9999/9999.')
     assert [r['status'] for r in out][1:] == ['unresolved', 'unresolved']  # degraded, not raised
+
+
+def test_every_document_has_a_declared_layer():
+    """The layer of a document comes from its adapter; the mixed sources split it per document (#78)."""
+    for name, adapter in registry.ADAPTERS.items():
+        assert set(adapter.LAYERS) <= {"legislation", "rules", "guidance"}, name
+    assert registry.layer_of("se", "fffs/2017:2") == "rules" and registry.layer_of("se", "2017:630") == "legislation"
+    assert registry.layer_of("ie", "si/2025/81") == "rules" and registry.layer_of("ie", "si/2018/6") == "legislation"
+    assert registry.layer_of("au", "F2026L00475") == "rules" and registry.layer_of("au", "C2004A00818") == "legislation"
+    assert [registry.layer_of(s) for s in ("eu", "uk", "fca", "guidance")] == ["legislation", "legislation", "rules", "guidance"]
+    assert registry.layer_of("nowhere") is None

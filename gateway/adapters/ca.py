@@ -24,6 +24,7 @@ from sources.ca.resolve import UnresolvableReference, document_id_for_stem, pinp
 from sources.ca.resolve import parse_reference
 
 NAME = "ca"
+LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 CA_OUTPUT_DIR = OUTPUT_DIR / "ca"

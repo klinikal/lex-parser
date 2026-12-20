@@ -44,11 +44,13 @@ One interface over every source: give it a reference and it finds the source and
 ```bash
 .venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"
 .venv/bin/python -m gateway.cli search safeguarding custody --limit 10
-.venv/bin/python -m gateway.cli search "data transfer" --document gdpr    # also --jurisdiction uk, --issuer jmlsg
+.venv/bin/python -m gateway.cli search "data transfer" --document gdpr    # also --jurisdiction uk, --issuer jmlsg, --layer rules; --jurisdiction all is the default said out loud
 .venv/bin/python -m gateway.cli define crypto-asset
 .venv/bin/python -m gateway.cli validate "COBS 4.12A.1" --quote "risk warning"
 .venv/bin/python -m gateway.cli ingest "uksi/2017/752"     # fetch, parse, check, cache: the only verb with side effects
 .venv/bin/python -m gateway.cli sources
+# Over MCP, search needs a jurisdiction ("uk", ["uk","eu"] or "all") unless a document is given; layer, issuer and document are optional.
+# FCA Handbook rules, guidance and evidential provisions all come back, each labelled in provision_type.
 ```
 
 Every call prints one JSON envelope (`status`, `source`, `provisions`, `document`, `result`, `error`, `hint`) and exits `0` on `ok`, `2` on `partial`, `1` otherwise. Always read `label` for the citation, and read each source's warnings: a Swedish provision awaiting amendment appears twice, Canadian and Dutch units carry a repealed or not-yet-in-force `status`, Irish statutory instruments are as made, not consolidated. Full reference: [`gateway/README.md`](gateway/README.md).

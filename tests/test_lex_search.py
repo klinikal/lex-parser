@@ -442,3 +442,11 @@ def test_an_answer_with_an_esma_provision_carries_esma_disclaimer_once(tmp_path,
         for answer in (verbs.get("eba-g"), verbs.validate("eba-g"), verbs.search(["custody"], issuer="eba")):
             assert "warnings" not in answer["result"], answer
     verbs.index._close()
+
+
+def test_search_layer_refuses_an_unknown_value_and_never_widens():
+    from gateway import verbs
+    bad = verbs.search(["x"], layer="binding")
+    assert bad["status"] == "error" and "legislation, rules, guidance" in bad["error"]
+    none = verbs.search(["x"], layer="guidance", source="uk")
+    assert none["status"] == "not_found" and "layer=['guidance']" in none["error"]

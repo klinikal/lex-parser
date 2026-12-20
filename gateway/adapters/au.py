@@ -19,6 +19,7 @@ from gateway.schema import mark_descendants, provision
 from sources.au.resolve import UnresolvableReference, parse_reference, slug_for
 
 NAME = "au"
+LAYERS = ("legislation", "rules")  # the first is the default; layer_of tells the rest
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 AU_OUTPUT_DIR = OUTPUT_DIR / "au"
@@ -36,6 +37,15 @@ def cache_files():
 def cache_paths():
     """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
     return {document_id: _path_for(document_id) for document_id in documents()}
+
+
+# Legislative instruments made by a regulator: the AML/CTF Rules 2025 (AUSTRAC) and an APRA prudential standard
+# determination. Acts and the Corporations Regulations (Governor-General) are legislation.
+REGULATOR_RULES = frozenset({"F2025L01026", "F2026L00475"})
+
+
+def layer_of(document_id):
+    return "rules" if document_id in REGULATOR_RULES else "legislation"
 
 
 def documents():

@@ -403,6 +403,8 @@ regulations out of 171 mirrored.
 
 ## Documents tested against
 
+Gateway `layer`: a statute (SFS, `YYYY:N`) is `legislation`; an FFFS regulation (`fffs/...`) is `rules`.
+
 The set is computed, not listed: all FFFS in the mirror, every statute they are made under (derived from `bemyndigande`), and a seed of verified framework acts, in `sources/se/scope.py`. n/a as a table because the list changes with the mirror; out-of-scope documents still ingest on demand.
 
 ## Known limits and not modelled

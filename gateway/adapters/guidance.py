@@ -8,6 +8,7 @@ from common.xref import references
 from gateway.schema import provision
 
 NAME = 'guidance'
+LAYERS = ("guidance",)  # what every document of this source is (gateway/README.md, "Layers")
 CAPABILITIES = frozenset({'get', 'search', 'validate', 'ingest'})
 GUIDANCE_DIR = OUTPUT_DIR / 'guidance'
 

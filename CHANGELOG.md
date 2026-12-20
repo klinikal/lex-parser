@@ -8,11 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- `layer` (`legislation`, `rules`, `guidance`): each adapter declares it per document, the index stores it as `documents.layer`, and every provision a verb returns carries it right after `jurisdiction`. `search` narrows by it (verb argument, repeatable `--layer`, MCP argument; one value or a list), intersecting with `source`, `jurisdiction`, `issuer` and `document`, before `limit`, an unknown value an `error` listing the valid ones, echoed in `result.scope.layers`. Part of #78.
+- MCP `search` requires `jurisdiction` (one, several or `"all"`) unless `document` is given, refused otherwise with the jurisdictions held; the verb and CLI keep the broad default and also accept `"all"`. FCA Handbook search hits now carry `provision_type` (Rules, Guidance, Evidential Provisions), as `get` already did; information only, never a filter. Part of #78.
 - `search` narrows by `document` (any reference `get` accepts), `jurisdiction` (a name or a short code such as `uk`, `eu`) and `issuer` (`eba`, `esma`, `fca`, `jmlsg`): verb arguments, repeatable CLI flags (`--document`, `--jurisdiction`, `--issuer`) and MCP tool arguments, one value or a list. They intersect with each other and with `source`, apply before `limit`, never widen (an unresolvable or uncached document, an unknown jurisdiction or issuer and filters that cannot overlap are refused, naming what was asked), and are echoed in `result.scope` with the counts taken inside it. Calls without them are unchanged (fixes #54).
 
 ### Changed
 
-- The index layout is `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
+- The index layout is `SCHEMA` 3: `documents` gains a `layer` column (`SCHEMA` 2 added `jurisdiction` and `issuer`). An existing index is rebuilt on first use.
+- The index layout was `SCHEMA` 2: `documents` gains `jurisdiction` and `issuer` columns. An existing index is rebuilt on first use.
 
 ### Fixed
 
