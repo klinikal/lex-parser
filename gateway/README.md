@@ -328,12 +328,20 @@ tries four legs in order; the first that matches anything answers and the rest d
 - All filters (`source`, `jurisdiction`, `layer`, `issuer`, `document`) apply inside every leg. A citation whose document
   lies outside them is not answered as a citation: the leg matches nothing and the queries are searched as words, so a
   filter is never widened. `COBS 4.12A.1` with `jurisdiction="nl"` is searched as the phrase `COBS 4.12A.1`.
-- The citation leg needs every query to be a citation. A query list mixing a citation with words skips it and searches
-  all of them as words. A reference to a whole document (`mica`, `Regulation (EU) 2023/1114`) is not a citation answer
-  (use `get`; a document is not a page of hits). EU and UK references never resolve to a provision (their adapters
-  drop the pinpoint; `get` takes it as `provision=`), so for them the queries are searched as words.
-- Filtered by `document` and given a bare pinpoint (`Article 3`), the query is searched as words: the citation leg does not
-  borrow the document filter.
+- Which queries answer as a citation:
+  - A reference the registry resolves to a provision on its own: the FCA Handbook (`COBS 4.12A.1`), Dutch (`Wft 3:17a`),
+    Swedish (`1 kap. 2 § FFFS 2017:2`) and guidance (`JMLSG Part I, paragraph 5.3.12`, `EBA/GL/2022/15, paragraph 14`).
+  - Any source, an act and a provision named side by side, up to 8 words, act first or provision first: `MiCA Article 59`,
+    `Article 59 mica`, `mica art 59`, `Regulation (EU) 2016/679 Article 6`, `Financial Services and Markets Act 2000 s 21`
+    (checked on EU and UK; IE, AU and CA only if their act resolves the same way). The query is split at word boundaries,
+    longest act first; a split is taken only if the act resolves exactly as `get` resolves it, the provision (a number is
+    required) is spelled and folded as `get` does (`art 59` for `Article 59`) and selects something, and the document is
+    inside the filters. It never picks another act than the one named.
+  - Not a citation: an act alone (`mica`, `Regulation (EU) 2023/1114`; use `get`), a provision alone (`Article 59`), a
+    provision the act lacks, an unknown or ambiguous act, a document outside the filters. These are searched as words.
+- Every query must be a citation: a list mixing a citation with words skips the citation leg (intended) and searches all
+  of them as words.
+- `limit=0` returns an empty page; `answered_by`, `total` and `facets` still name the leg that matched and count it.
 - `result.not_searched` and `result.scope` describe the scope asked for, not the leg.
 
 Examples (`jurisdiction` is required over MCP, as for any search):

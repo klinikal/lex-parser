@@ -116,7 +116,7 @@ def create_server():
         mode="auto" lets the search choose how to read the queries; without it
         search is unchanged. The first leg that matches anything answers: (1) if
         every query is a citation to a provision inside the filters ("COBS
-        4.12A.1", "Wft 3:17a"), the provision and what sits beneath it, in
+        4.12A.1", "Wft 3:17a", or an act and provision such as "MiCA Article 59"), the provision and what sits beneath it, in
         document order; (2) the queries as exact phrases; (3) only if no phrase
         is held, each query's words all present, in any order; (4) only then the
         prefix match, where a source has it (Dutch). result.answered_by names the

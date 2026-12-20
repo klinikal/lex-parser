@@ -749,3 +749,23 @@ def test_the_default_mode_is_untouched_by_auto(corpus, indexed):
         assert bad["status"] == "error" and "known: default, auto" in bad["error"]
     finally:
         os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_auto_reads_an_act_and_a_provision_named_side_by_side_as_a_citation(corpus, indexed):
+    """"uksi/2099/1 reg 1" and "reg 1 uksi/2099/1": the act resolves, the provision is spelled as get spells it (#71)."""
+    ids = lambda r: [h["id"] for h in r["provisions"]]
+    for query in ("uksi/2099/1 reg 1", "reg 1 uksi/2099/1", "uksi/2099/1, regulation 1", "uksi/2099/1 regulation-1-a"):
+        r = _auto(indexed, [query], limit=10)
+        assert r["result"]["answered_by"] == "citation", query
+        assert ids(r)[0].startswith("regulation-1") and {h["document_id"] for h in r["provisions"]} == {"uksi/2099/1"}
+    assert ids(_auto(indexed, ["uksi/2099/1 reg 1"], limit=10)) == ["regulation-1", "regulation-1-a", "regulation-1-b"]
+    # never a different act, a provision the act lacks, a document alone, a provision alone, or outside the filters
+    for query in ("uksi/2099/9 reg 1", "uksi/2099/1 reg 77", "uksi/2099/1", "reg 1", "uksi/2099/1 client 1 money apart"):
+        assert _auto(indexed, [query])["result"]["answered_by"] != "citation", query
+    assert _auto(indexed, ["uksi/2099/1 reg 1"], jurisdiction="nl")["result"]["answered_by"] is None
+    # a list mixing a citation with words is not answered as citations
+    assert _auto(indexed, ["uksi/2099/1 reg 1", "client money"])["result"]["answered_by"] != "citation"
+    # limit=0: an empty page, and still the leg that matched and its count
+    empty = _auto(indexed, ["uksi/2099/1 reg 1"], limit=0)
+    assert empty["provisions"] == [] and empty["result"]["answered_by"] == "citation" and empty["result"]["total"] == 3

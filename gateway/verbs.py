@@ -719,6 +719,40 @@ def _cited_units(adapter, document_id, wanted):
     return _select(units, wanted, None, adapter.NAME)[0] if units else []
 
 
+_SPLIT_WORDS = 8  # a query of more words than this is never split into an act and a provision
+
+
+def _resolve_citation(query, names, scoped):
+    """The units a query cites, or None. The query as typed if the registry resolves it to a provision; else, for a
+    query of several words, an act and a provision named side by side ("mica art 59", "Article 59 MiCA", "FSMA 2000 s 21"):
+    split at word boundaries, longest head first, act first then provision first. A split is taken only when the head
+    resolves (as `get` resolves it, no looser) to a whole document, the tail, spelled as `get` spells it, selects
+    units in it, and the document is inside the filters. A query that resolves to a whole document and has no such
+    split is not a citation: the document is never answered in place of the provision the query names."""
+    detected = registry.detect(query)
+    if detected is not None and detected[2] is not None:
+        adapter, document_id, label = detected
+        if not _in_scope(adapter, document_id, names, scoped):
+            return None
+        return _cited_units(adapter, document_id, label) or None
+    words = query.split()
+    if len(words) < 2 or len(words) > _SPLIT_WORDS:
+        return None
+    for size in range(len(words) - 1, 0, -1):
+        for head, tail in ((words[:size], words[size:]), (words[len(words) - size:], words[:len(words) - size])):
+            tail = " ".join(tail)
+            if not any(c.isdigit() for c in tail):
+                continue  # a provision is numbered
+            resolved = registry.detect(" ".join(head).strip(",;"))
+            if resolved is None or resolved[2] is not None or not _in_scope(resolved[0], resolved[1], names, scoped):
+                continue
+            wanted = _spell(resolved[0], tail.strip(",;"))
+            units = _cited_units(resolved[0], resolved[1], wanted)
+            if units:
+                return units
+    return None
+
+
 def _cited(queries, names, scoped):
     """(hits, counted) when EVERY query resolves as a citation to a provision inside the filters, else None.
 
@@ -727,13 +761,10 @@ def _cited(queries, names, scoped):
     query order, each in document order, a provision named twice once; `counted` is as for `index.matched_counts`."""
     hits, seen, per_document = [], set(), {}
     for query in queries:
-        detected = registry.detect(query)
-        if detected is None or detected[2] is None or not _in_scope(detected[0], detected[1], names, scoped):
+        found = _resolve_citation(query, names, scoped)
+        if found is None:
             return None
-        adapter, document_id, label = detected
-        units = _cited_units(adapter, document_id, label)
-        if not units:
-            return None
+        units = found
         for unit in units:
             key = (unit["source"], unit["document_id"], unit["id"])
             if key in seen:
