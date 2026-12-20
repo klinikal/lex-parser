@@ -52,7 +52,8 @@ def pinpoint(reference):
     match = _PINPOINT_RE.search(reference or "")
     if not match:
         return None
-    number = re.sub(r"\s+", " ", match.group("number").strip())
+    # The letter is lowercase in the source ("8 a §"); "8 A §" cites the same provision.
+    number = re.sub(r"\s+", " ", match.group("number").strip()).lower()
     printed = f"{number} §"
     chapter = match.group("chapter")
     return f"{chapter} kap. {printed}" if chapter else printed

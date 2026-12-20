@@ -65,6 +65,7 @@ def test_year_is_bounded():
     [
         ("1 kap. 1 § lag (2017:630)", "1 kap. 1 §"),
         ("3 kap. 8 a § lagen (2017:630)", "3 kap. 8 a §"),
+        ("3 kap. 8 A § lagen (2017:630)", "3 kap. 8 a §"),
         ("5 § lag (2004:297)", "5 §"),
         ("lag (2017:630)", None),
     ],
