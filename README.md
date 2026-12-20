@@ -44,6 +44,7 @@ One interface over every source: give it a reference and it finds the source and
 ```bash
 .venv/bin/python -m gateway.cli get "Regulation (EU) 2023/1114"
 .venv/bin/python -m gateway.cli search safeguarding custody --limit 10
+.venv/bin/python -m gateway.cli search "data transfer" --document gdpr    # also --jurisdiction uk, --issuer jmlsg
 .venv/bin/python -m gateway.cli define crypto-asset
 .venv/bin/python -m gateway.cli validate "COBS 4.12A.1" --quote "risk warning"
 .venv/bin/python -m gateway.cli ingest "uksi/2017/752"     # fetch, parse, check, cache: the only verb with side effects

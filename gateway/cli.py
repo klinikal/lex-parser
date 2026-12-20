@@ -55,6 +55,9 @@ def _build_parser():
     p_search.add_argument("queries", nargs="+", help="multiple queries are ORed; expansion is yours to do")
     p_search.add_argument("--source", action="append", help="one source; repeat it to search several")
     p_search.add_argument("--limit", type=int, default=20)
+    p_search.add_argument("--document", action="append", help="one reference, as get takes it; repeat it to search several documents only")
+    p_search.add_argument("--jurisdiction", action="append", help="a jurisdiction name or short code (uk, eu, se, ...); repeatable")
+    p_search.add_argument("--issuer", action="append", help="a guidance publisher (eba, esma, fca, jmlsg); repeatable")
 
     p_define = sub.add_parser("define", help="exact glossary lookup")
     p_define.add_argument("term")
@@ -102,7 +105,10 @@ def main(argv=None):
         )
     elif args.command == "search":
         source = args.source[0] if args.source and len(args.source) == 1 else args.source
-        result = verbs.search(args.queries, source=source, limit=args.limit)
+        result = verbs.search(
+            args.queries, source=source, limit=args.limit,
+            document=args.document, jurisdiction=args.jurisdiction, issuer=args.issuer,
+        )
     elif args.command == "define":
         result = verbs.define(args.term, source=args.source)
     elif args.command == "validate":

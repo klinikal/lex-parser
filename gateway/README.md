@@ -143,6 +143,9 @@ default slice" behaviour — you either ask for everything or you page.
 ```bash
 .venv/bin/python -m gateway.cli search safeguarding custody "segregation of client funds" --limit 20
 .venv/bin/python -m gateway.cli search client clients --source uk
+.venv/bin/python -m gateway.cli search "data transfer" --document gdpr --limit 5          # inside one law
+.venv/bin/python -m gateway.cli search custody --jurisdiction uk                           # every UK source and publisher
+.venv/bin/python -m gateway.cli search "due diligence" --jurisdiction uk --issuer jmlsg    # one guidance publisher
 ```
 
 Takes one or more query strings, ORed together — query expansion
@@ -171,6 +174,46 @@ order an unscoped search would give them. The JSON fallback (index off or
 unusable) ranks several sources against those sources only, so the same hits
 can come back in a different order there.
 
+#### Narrowing by document, jurisdiction and issuer
+
+`source` is not a country and not a law: UK material is spread over `uk`, `fca`
+and part of `guidance`, and `guidance` also holds EU material. Three more
+arguments narrow a search (verb arguments `document`, `jurisdiction`, `issuer`;
+CLI `--document`, `--jurisdiction`, `--issuer`, each repeatable; MCP tool
+arguments take one value or a list):
+
+| Argument | Value | Effect |
+|---|---|---|
+| `document` | a reference, resolved exactly as `get` resolves it (`gdpr`, `Regulation (EU) 2016/679`, `uksi/2017/692`, `JMLSG Part I`) | search reads those documents only (a pinpoint in the reference is ignored) |
+| `jurisdiction` | a name `gateway/schema.py` stamps on provisions (`United Kingdom`, `European Union`, `Sweden`, ...) or a code (`uk`, `eu`, `se`, `nl`, `ie`, `ca`, `au`), any case | every source and guidance publisher of that jurisdiction |
+| `issuer` | `eba`, `esma`, `fca` or `jmlsg`, any case | guidance of those publishers only |
+
+They combine by intersection, with each other and with `source`, so `issuer`
+alone searches guidance only, and `--jurisdiction uk --issuer jmlsg` searches
+JMLSG only. The scope is part of the query, so `limit` applies inside it
+("the best five in GDPR", not "the best five overall"). A call that passes none
+of the three behaves exactly as before.
+
+Nothing is widened silently. A `document` that does not resolve is `not_found`
+naming it; one that resolves but is not cached is `not_cached` with the
+`ingest` hint; an unknown jurisdiction or issuer is `error` listing the known
+values; filters that cannot overlap, or that select no cached document, are
+`not_found` and `error` names the filters applied.
+
+A narrowed search says what ran in `result.scope`: `sources`, `jurisdictions`,
+`issuers` (lists of what was searched, `issuers` empty when guidance is not in
+scope) and `documents` (the document ids, or `null` when `document` was not
+given). `documents_indexed` and `provisions_indexed` count inside that scope,
+and `result.skipped` lists unreadable documents inside it. When the FCA Handbook
+is in scope `result.warnings` says that only cached chapters are searched.
+
+Ranking. A scope that reaches one source (`--document gdpr`, `--issuer jmlsg`)
+ranks against that source's own relevance table, as `--source` does. A scope
+that reaches several (`--jurisdiction uk` covers `uk`, `fca` and `guidance`) ranks
+against everything indexed and is then narrowed, as several `--source` values
+do. Unlike plain `source`, the JSON fallback follows the same rule for these
+three arguments, so the index and the JSON return the same envelope.
+
 ### The index
 
 Every read verb answers from one SQLite file, `output/.index/lex.sqlite`
@@ -181,7 +224,10 @@ connection is kept in memory. The JSON files stay the record of each parse.
 The index is derived from them by calling each adapter's `provisions()`,
 `warnings()` and `definitions()`, so adapters remain the only code that turns a
 document into units, and it can be deleted at any time: it is rebuilt on the
-next call (a full build of the whole cache takes about 12 s and 360 MB).
+next call (a full build of the whole cache takes about 12 s and 360 MB). The `documents`
+table also holds each document's `jurisdiction` and, for guidance, `issuer`, which
+the search filters compare in SQL; the layout is `SCHEMA` 2, and an older file
+is rebuilt on first use.
 Answers are identical to reading the JSON, byte for byte (`tests/test_index.py`).
 
 It is brought up to date, per document, when that document's file differs in

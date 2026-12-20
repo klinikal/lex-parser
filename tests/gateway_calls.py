@@ -34,6 +34,25 @@ SEARCHES = [
     (["Wwft"], {"source": "nl"}),
     ([], {}),
     (["x"], {"source": "nowhere"}),
+    # narrowed by document, jurisdiction, issuer and their combinations (the made-up and the real corpus each
+    # answer some of these with hits and the rest with the refusal that names what was asked)
+    (["client money", "safeguarding"], {"document": "uksi/2099/1", "limit": 5}),
+    (["safeguarding"], {"document": ["uksi/2099/1", "uksi/2099/2"], "limit": 3}),
+    (["crypto"], {"document": "mica", "limit": 5}),
+    (["crypto"], {"document": ["mica", "gdpr"], "jurisdiction": "eu", "source": "eu"}),
+    (["risk"], {"document": "JMLSG Part I", "limit": 5}),
+    (["safeguarding"], {"jurisdiction": "uk", "limit": 8}),
+    (["safeguarding", "custody"], {"jurisdiction": ["UK", "nl"], "limit": 5}),
+    (["bank", "wft"], {"jurisdiction": "Netherlands", "limit": 5}),
+    (["risk"], {"jurisdiction": "European Union", "source": "guidance", "limit": 5}),
+    (["risk"], {"issuer": ["EBA", "jmlsg"], "limit": 6}),
+    (["risk"], {"jurisdiction": "uk", "issuer": "jmlsg", "limit": 5}),
+    (["safeguarding"], {"jurisdiction": "se", "issuer": "eba"}),
+    (["safeguarding"], {"document": "mica", "jurisdiction": "uk"}),
+    (["safeguarding"], {"document": "no such reference anywhere"}),
+    (["safeguarding"], {"jurisdiction": "narnia"}),
+    (["safeguarding"], {"issuer": "sec"}),
+    (["safeguarding"], {"document": []}),
 ]
 REFS = [
     "Regulation (EU) 2023/1114", "mica", "uksi/2017/752", "COBS 4.12A.1", "FFFS 2017:2",

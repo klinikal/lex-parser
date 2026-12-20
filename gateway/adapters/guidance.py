@@ -61,6 +61,12 @@ def documents():
     return sorted(_paths())
 
 
+def issuer_of(document_id):
+    """The publisher (`eba`, `esma`, `fca`, `jmlsg`) of a cached document: the folder its file is in."""
+    path = _paths().get(document_id)
+    return path.parent.name if path is not None else None
+
+
 def _publisher(ref):
     """(issuer, document) for the first publisher whose registry resolves `ref`."""
     for issuer, (documents_module, _) in PUBLISHERS.items():

@@ -16,6 +16,7 @@ import threading
 from gateway import index
 from gateway import registry
 from gateway import schema
+from gateway import scope as scoping
 from gateway.schema import response
 
 # Above this many matched provisions, get() refuses rather than returning a
@@ -318,20 +319,25 @@ def _build_index(source):
             citation_id UNINDEXED,
             label UNINDEXED,
             url UNINDEXED,
-            text
+            text,
+            jurisdiction UNINDEXED,
+            issuer UNINDEXED
         )
         """
     )
     connection.executemany(
-        "INSERT INTO units (source, document_id, citation_id, label, url, text) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"]) for u in units],
+        "INSERT INTO units (source, document_id, citation_id, label, url, text, jurisdiction, issuer) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [(u["source"], u["document_id"], u["id"], u["label"], u["url"], u["text"], schema.jurisdiction_for(u),
+          str(u["issuer"]).casefold() if u.get("issuer") else None) for u in units],
     )
     # Only what a search reads afterwards is kept, never the units themselves: the index already
     # holds their text once, and a kept index is held for the life of the process.
     prefixed = _prefixed_sources()
-    defined, extra = {}, {}
+    defined, extra, where = {}, {}, {}
     for position, unit in enumerate(units):
+        where[(unit["source"], unit["document_id"])] = (
+            schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None)
         if unit["source"] in prefixed:
             found = _DEFINED_TERM.search(unit["label"])
             if found:
@@ -347,6 +353,7 @@ def _build_index(source):
         "documents": len({(u["source"], u["document_id"]) for u in units}),
         "defined": defined,
         "extra": extra,
+        "where": where,
     }
     return index, skipped
 
@@ -377,7 +384,7 @@ def _index(source):
 
 
 
-def _dutch_search(index, queries, rows, limit):
+def _dutch_search(index, queries, rows, limit, scope=None):
     """Search adapted for a source whose words are compounds (adapter attribute SEARCH_PREFIX, Dutch): units whose
     label is the definition of a term the query names come first, and words that begin with a one-word query
     (`crypto` -> `cryptoactiva`, `cryptoactivadienstverlener`) fill what the exact match left. Other sources are untouched."""
@@ -396,21 +403,26 @@ def _dutch_search(index, queries, rows, limit):
 
     wanted = {q.strip().casefold() for q in queries}
     for _position, row in sorted(entry for term in wanted for entry in index["defined"].get(term, ())):
-        add(row)  # in corpus order, whichever query named the term
+        if scope is None or scoping.holds(scope, row[0], row[1], *index["where"][(row[0], row[1])]):
+            add(row)  # in corpus order, whichever query named the term
     for row in rows:
         add(row)
     words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
     if words and len(out) < limit:
         marks = ",".join("?" * len(prefixed))
         expr = " OR ".join(f'"{w.strip()}"*' for w in words)
+        extra, extra_params = scoping.sql(scope, _JSON_COLUMNS) if scope else ("", [])
         for row in connection.execute(
             "SELECT source, document_id, citation_id, label, url, "
             "snippet(units, 5, '', '', '...', 12), snippet(units, 5, '**', '**', '...', 12) "
-            f"FROM units WHERE units MATCH ? AND source IN ({marks}) ORDER BY rank LIMIT ?",
-            (expr, *sorted(prefixed), limit),
+            f"FROM units WHERE units MATCH ? AND source IN ({marks}){extra} ORDER BY rank LIMIT ?",
+            (expr, *sorted(prefixed), *extra_params, limit),
         ):
             add(row)
     return out[:limit]
+
+
+_JSON_COLUMNS = ("source", "document_id", "jurisdiction", "issuer")
 
 
 def _names(source):
@@ -420,13 +432,86 @@ def _names(source):
     return (source,) if isinstance(source, str) else tuple(source)
 
 
-def search(queries, source=None, limit=20):
+def _applied(names, document, jurisdiction, issuer):
+    given = [("source", names), ("document", scoping.as_list(document)), ("jurisdiction", scoping.as_list(jurisdiction)),
+             ("issuer", scoping.as_list(issuer))]
+    return ", ".join(f"{key}={list(value)}" for key, value in given if value is not None)
+
+
+def _scope(names, source, document, jurisdiction, issuer):
+    """(scope, None), or (None, envelope) when a filter is unknown, names a document that is not there, or the
+    filters cannot overlap. Never widens: a bad value is refused, not dropped."""
+    try:
+        wanted_jurisdictions = scoping.jurisdictions(scoping.as_list(jurisdiction))
+        wanted_issuers = scoping.issuers(scoping.as_list(issuer))
+    except ValueError as error:
+        return None, response("error", source=source, error=str(error))
+    refs = scoping.as_list(document)
+    documents = None
+    if refs is not None:
+        if not refs:
+            return None, response("error", source=source, error="document names no reference")
+        documents = []
+        for ref in refs:
+            resolved = _resolve(ref, None)
+            if isinstance(resolved, dict):
+                return None, resolved  # not_found, naming the reference
+            adapter, document_id, _label = resolved
+            try:
+                cached = document_id in adapter.documents()
+            except Exception as error:
+                return None, response("error", source=adapter.NAME,
+                                      error=f"could not list {adapter.NAME} documents: {type(error).__name__}: {error}")
+            if not cached:
+                return None, response(
+                    "not_cached", source=adapter.NAME,
+                    error=f"{ref!r} ({document_id}) is not among the cached documents search reads",
+                    hint=f"call ingest with ref={ref!r}")
+            if (adapter.NAME, document_id) not in documents:
+                documents.append((adapter.NAME, document_id))
+    guidance = getattr(registry.ADAPTERS.get("guidance"), "issuer_of", lambda _id: None)
+    scope = scoping.combine(names, documents, wanted_jurisdictions, wanted_issuers, lambda _id: (guidance(_id) or "").casefold())
+    scope["applied"] = _applied(names, document, jurisdiction, issuer)
+    if not scope["sources"]:
+        return None, response(
+            "not_found", source=source, result={"scope": scope["report"]},
+            error=f"these filters select no source: {scope['applied']}")
+    return scope, None
+
+
+def _scope_result(result, scope):
+    """What result.scope and result.warnings add to a search that was narrowed by document, jurisdiction or issuer."""
+    result["scope"] = scope["report"]
+    if "fca" in scope["sources"]:
+        try:
+            cached = f"the {len(registry.ADAPTERS['fca'].documents())} cached chapter(s)"
+        except Exception:
+            cached = "cached chapters"
+        result["warnings"] = [f"FCA Handbook: search reads {cached} only and never fetches; "
+                              "an uncached chapter is not searched (ingest it to include it)"]
+
+
+def _answer(source, hits, documents, provisions, skipped, scope):
+    result = {"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped}
+    error = _incomplete_error("search", bool(hits), skipped)
+    if scope is not None:
+        _scope_result(result, scope)
+        if not documents and not skipped:
+            error = f"no cached document lies inside the scope: {scope['applied']}"
+    return response(_status(bool(hits), skipped), source=source, provisions=hits, result=result, error=error)
+
+
+def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None):
     """Full-text search across every cached source at once.
 
     `queries` is a list: query expansion is the caller's job (an agent
     expanding "safeguarding" into "safeguarding", "custody",
     "segregation of client funds"), not this tool's. They are ORed.
     `source` is one source, a list of them, or None for all.
+
+    `document` (references, resolved as `get` resolves them), `jurisdiction` (names or short codes) and
+    `issuer` (guidance publishers) each take one value or a list and narrow the search before `limit`
+    applies. They combine by intersection, with each other and with `source`; result.scope says what ran.
 
     Answered from the index (gateway/index.py), which is brought up to date when a process
     first reads and after an ingest. A source without index hooks, or an index that cannot be
@@ -439,6 +524,12 @@ def search(queries, source=None, limit=20):
         if registry.adapter_for(name) is None:
             known = ", ".join(sorted(registry.ADAPTERS))
             return response("error", error=f"unknown source {name!r} (known: {known})")
+    scoped = None
+    if document is not None or jurisdiction is not None or issuer is not None:
+        scoped, refusal = _scope(names, source, document, jurisdiction, issuer)
+        if refusal is not None:
+            return refusal
+        names = scoped["sources"]
 
     scope = names or tuple(registry.ADAPTERS)
     why = None
@@ -447,7 +538,7 @@ def search(queries, source=None, limit=20):
             connection = index.ready(set(scope))
             if connection is not None:
                 try:
-                    found = _search_indexed(connection, queries, source, scope, names, limit)
+                    found = _search_indexed(connection, queries, source, scope, names, limit, scoped)
                     if found is not None:
                         return found
                 except sqlite3.Error as error:
@@ -455,17 +546,17 @@ def search(queries, source=None, limit=20):
             else:
                 why = index.reason()
     with _INDEX_LOCK:
-        return _note_fallback(_search_locked(queries, source, limit), why)
+        return _note_fallback(_search_locked(queries, source, limit, scoped), why)
 
 
-def _search_indexed(connection, queries, source, scope, names, limit):
+def _search_indexed(connection, queries, source, scope, names, limit, scoped=None):
     """The search answer from the index, or None if it holds no sound answer (the JSON is read)."""
     if index.unsound(connection, scope):
         return None
     # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
     match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
     try:
-        rows = index.search_rows(connection, match_expr, names, limit)
+        rows = index.search_rows(connection, match_expr, names, limit, scope=scoped)
     except sqlite3.OperationalError as error:
         if "locked" in str(error) or "no such" in str(error):
             raise
@@ -476,7 +567,7 @@ def _search_indexed(connection, queries, source, scope, names, limit):
     # is de-duplicated by (source, document, id), whichever sources it covers.
     if _prefixed_sources():
         prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False))
-        rows = _dutch_indexed(connection, queries, rows, limit, prefixed, names)
+        rows = _dutch_indexed(connection, queries, rows, limit, prefixed, names, scoped)
     hits = [
         {"source": r[0], "document_id": r[1], "id": r[2], "label": r[3], "url": r[4], "text": r[5], "snippet": r[6]}
         for r in rows
@@ -485,18 +576,12 @@ def _search_indexed(connection, queries, source, scope, names, limit):
     extras = index.unit_extras(connection, guidance, _GUIDANCE_KEYS)
     for hit in hits:
         hit.update(extras.get((hit["source"], hit["document_id"], hit["id"]), {}))
-    skipped = index.skipped(connection, scope)
-    documents, provisions = index.counts(connection, scope)
-    return response(
-        _status(bool(hits), skipped),
-        source=source,
-        provisions=hits,
-        result={"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped},
-        error=_incomplete_error("search", bool(hits), skipped),
-    )
+    skipped = index.skipped(connection, scope, scope=scoped)
+    documents, provisions = index.counts(connection, scope, scoped)
+    return _answer(source, hits, documents, provisions, skipped, scoped)
 
 
-def _dutch_indexed(connection, queries, rows, limit, prefixed, names):
+def _dutch_indexed(connection, queries, rows, limit, prefixed, names, scoped=None):
     """_dutch_search over the index: same order, same fill, same cut."""
     seen, out = set(), []
 
@@ -506,7 +591,7 @@ def _dutch_indexed(connection, queries, rows, limit, prefixed, names):
             out.append(tuple(row))
 
     wanted = sorted({q.strip().casefold() for q in queries})
-    for row in index.defined_rows(connection, wanted, prefixed):
+    for row in index.defined_rows(connection, wanted, prefixed, scoped):
         add(row)
     for row in rows:
         add(row)
@@ -514,14 +599,24 @@ def _dutch_indexed(connection, queries, rows, limit, prefixed, names):
     # only a source that searches by prefix is filled by prefix: with none in scope there is nothing to add
     if words and prefixed and len(out) < limit:
         expr = " OR ".join(f'"{w.strip()}"*' for w in words)
-        for row in index.search_rows(connection, expr, names, limit, only=prefixed):
+        for row in index.search_rows(connection, expr, names, limit, only=prefixed, scope=scoped):
             add(row)
     return out[:limit]
 
 
-def _search_locked(queries, source, limit):
+def _skipped_in_scope(entry, scoped):
+    if entry["document_id"] is None:
+        return entry["source"] in scoped["sources"]
+    issuer = index.document_issuer(registry.ADAPTERS[entry["source"]], entry["document_id"])
+    return scoping.holds(scoped, entry["source"], entry["document_id"],
+                         schema.jurisdiction_for({"source": entry["source"], "issuer": issuer}), issuer)
+
+
+def _search_locked(queries, source, limit, scoped=None):
     """The JSON path: read every document into an in-memory index (kept while nothing changed)."""
     names = _names(source)
+    if scoped is not None:  # one source ranks against itself; several against everything, as the index does
+        names = scoped["sources"] if len(scoped["sources"]) == 1 else None
     index, skipped = _index(names)
     connection = index["connection"]
 
@@ -529,19 +624,20 @@ def _search_locked(queries, source, limit):
     # doubled. Without this, a query containing one is malformed syntax
     # and raises rather than simply not matching.
     match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
+    extra, extra_params = scoping.sql(scoped, _JSON_COLUMNS) if scoped is not None else ("", [])
     try:
         rows = connection.execute(
             "SELECT source, document_id, citation_id, label, url, "
             "snippet(units, 5, '', '', '...', 12), "
             "snippet(units, 5, '**', '**', '...', 12) "
-            "FROM units WHERE units MATCH ? ORDER BY rank LIMIT ?",
-            (match_expr, limit),
+            f"FROM units WHERE units MATCH ?{extra} ORDER BY rank LIMIT ?",
+            (match_expr, *extra_params, limit),
         ).fetchall()
     except sqlite3.Error as error:
         # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
         return response("error", source=source, error=f"search could not run {queries!r}: {error}")
 
-    rows = _dutch_search(index, queries, rows, limit)
+    rows = _dutch_search(index, queries, rows, limit, scoped)
     hits = [
         {
             "source": row[0],
@@ -556,14 +652,14 @@ def _search_locked(queries, source, limit):
     ]
     for hit in hits:
         hit.update(index["extra"].get((hit["source"], hit["document_id"], hit["id"]), {}))
-    return response(
-        _status(bool(hits), skipped),
-        source=source,
-        provisions=hits,
-        result={"documents_indexed": index["documents"], "provisions_indexed": index["provisions"],
-                "skipped": skipped},
-        error=_incomplete_error("search", bool(hits), skipped),
-    )
+    documents, provisions = index["documents"], index["provisions"]
+    if scoped is not None:  # counted and reported inside the scope, as the index path does
+        skipped = [entry for entry in skipped if _skipped_in_scope(entry, scoped)]
+        inside = [key for key, found in index["where"].items() if scoping.holds(scoped, *key, *found)]
+        documents = len(inside)
+        provisions = connection.execute(
+            f"SELECT count(*) FROM units WHERE 1{extra}", extra_params).fetchone()[0]
+    return _answer(source, hits, documents, provisions, skipped, scoped)
 
 
 def define(term, source=None):
