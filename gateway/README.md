@@ -19,6 +19,9 @@ whole FCA sourcebook, or the rich EU annex tree).
 .venv/bin/python -m gateway.cli get "COBS 4.12A.1"
 ```
 
+Auto-detection gives the FCA adapter a reference only when its sourcebook code is
+in `sources/fca/sourcebooks.py`; `--source fca` accepts any code.
+
 Every call prints one JSON envelope to stdout and exits `0` for `"ok"`,
 `2` for `"partial"` (hits found, some documents not read; a warning goes to
 stderr, stdout JSON is unchanged) and `1` for every other status — a shell

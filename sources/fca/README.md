@@ -209,6 +209,14 @@ minutes of pacing alone, before request time — reasonable for a one-off
 overnight run, not something to trigger casually or repeatedly. Run it
 only when full-corpus search is wanted.
 
+### Which codes are FCA citations
+`sourcebooks.py` holds the Handbook sourcebook codes. The gateway fca adapter
+claims a reference in auto-detection only when its code is listed, so `PSD2`
+or `FSMA 2000` fall through to the EU and UK adapters. With an explicit
+`source="fca"` (and `ingest`) any code resolves, so a new sourcebook is never
+unreachable. The list was built from Lex-Ray's sourcebook list (the API key
+returned 401 at the time); the refresh command is in the file's docstring.
+
 ### Configured mirror scope and sync
 `scope.py` is the source of truth for the default crawl scope: each
 `SCOPE` entry is `(sourcebook, chapters)`, where `chapters` is a tuple such

@@ -34,10 +34,15 @@ def adapter_for(source):
 
 
 def resolve_in(adapter, ref):
-    """`adapter.resolve(ref)`, then (only if that declines) its case-insensitive short-name form."""
+    """`adapter.resolve(ref)`, then (only if that declines) its case-insensitive short-name form,
+    then its `resolve_explicit` (a wider form only an explicit source may use)."""
     resolved = adapter.resolve(ref)
-    loose = getattr(adapter, "resolve_loose", None)
-    return resolved if resolved is not None or loose is None else loose(ref)
+    for name in ("resolve_loose", "resolve_explicit"):
+        if resolved is not None:
+            break
+        hook = getattr(adapter, name, None)
+        resolved = hook(ref) if hook else None
+    return resolved
 
 
 def detect(ref):

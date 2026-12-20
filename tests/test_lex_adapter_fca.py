@@ -20,6 +20,19 @@ def test_resolve_normalises_case():
     assert fca.resolve("cobs 4.1.1") == ("cobs4", "COBS 4.1.1")
 
 
+def test_resolve_claims_only_real_sourcebook_codes():
+    # PSD2 / FSMA 2000 are letters-then-digits but not FCA sourcebooks: they must reach the EU / UK adapters.
+    from gateway import registry, verbs
+
+    for ref in ("PSD2", "FSMA 2000", "ZZZ 1.2.3"):
+        assert fca.resolve(ref) is None
+    assert (registry.detect("PSD2") or [None])[0] is not fca  # reaches eu when its directive is cached
+    assert registry.detect("ZZZ 1.2.3") is None
+    # an explicit source still reaches a sourcebook the list does not know
+    assert registry.resolve_in(fca, "ZZZ 1.2.3") == ("zzz1", "ZZZ 1.2.3")
+    assert verbs.get("ZZZ 1.2.3", source="fca")["status"] == "not_cached"
+
+
 def test_documents_lists_cached_chapter_ids():
     _require_cobs4()
     assert "cobs4" in fca.documents()
