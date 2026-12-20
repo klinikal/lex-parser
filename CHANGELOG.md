@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - Guidance provisions now carry their `jurisdiction`: the lookup was case-sensitive and missed the upper-case `issuer` the adapter serves, so it was always `null` (fixes #53).
+- Guidance reference matching is ASCII-only: `Annex ı`, `(ı)` and `ſection` no longer resolve to `Annex I` and friends through Python case-folding (fixes #59).
 
 ## [1.2.0] - persistent index
 

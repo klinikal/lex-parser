@@ -91,7 +91,7 @@ def resolve(ref):
     nouns = '|'.join(re.escape(n) for n in _restart_nouns()) or r'(?!)'
     prefix = rf'(?:(?P<noun>{nouns})(?:\s+(?P<num>[A-Za-z0-9]+))?\s*,\s*)?'
     plain = rf'(?:(?:{nouns})(?:\s+[A-Za-z0-9]+)?\s*,\s*)?'  # no groups: re.split would return them
-    parts = re.split(rf'\s*,\s*(?={plain}(?:paragraph|section)\s+)', ref, maxsplit=1, flags=re.I)
+    parts = re.split(rf'\s*,\s*(?={plain}(?:paragraph|section)\s+)', ref, maxsplit=1, flags=re.I | re.ASCII)
     found = _publisher(parts[0])
     if found is None:
         return None
@@ -99,14 +99,14 @@ def resolve(ref):
     if len(parts) == 1:
         return slug, None
     label = parts[1].strip()
-    m = re.fullmatch(rf'{prefix}paragraph\s+(?P<n>\d+(?:[A-Z](?=\.))?(?:\.-?\d+)*[A-C]?)(?P<pts>(?:\([a-zivx]+\)|\s+bullet\s+\d+)*)', label, re.I)
+    m = re.fullmatch(rf'{prefix}paragraph\s+(?P<n>\d+(?:[A-Z](?=\.))?(?:\.-?\d+)*[A-C]?)(?P<pts>(?:\([a-zivx]+\)|\s+bullet\s+\d+)*)', label, re.I | re.ASCII)
     if m:
         noun = next(n for n in _restart_nouns() if n.lower() == m['noun'].lower()) if m['noun'] else None
         # a document cites its paragraphs in its own noun: "paragraph 8.12", but "FCG 3.2.1" for the
         # Financial Crime Guide. The served label is what selection compares, so return that spelling.
         cited = found[1].scheme.noun
         return slug, (f"{noun} {m['num'].upper()}, " if noun and m['num'] else f"{noun}, " if noun else '') + f"{cited} {m['n']}{m['pts'].lower()}"
-    row = re.fullmatch(r'section\s+([\d.]+),\s+row\s+(\d+)', label, re.I)
+    row = re.fullmatch(r'section\s+([\d.]+),\s+row\s+(\d+)', label, re.I | re.ASCII)
     return (slug, f'section {row[1]}, row {row[2]}') if row else None
 
 

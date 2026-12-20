@@ -405,6 +405,15 @@ def test_guidance_restart_citation_follows_the_scheme_not_a_roman_numeral():
     assert guidance.resolve('EBA/GL/2021/05, Annex, paragraph 3') == ('eba-gl-2021-05', 'Annex, paragraph 3')
 
 
+def test_guidance_reference_letters_are_ascii_only():
+    """Python's case-folding maps dotless ı, dotted İ and long ſ onto i/I/s, so "Annex ı" once resolved to Annex I."""
+    from gateway.adapters import guidance
+    assert guidance.resolve('EBA/GL/2021/05, Annex I, paragraph 4') == ('eba-gl-2021-05', 'Annex I, paragraph 4')
+    for text in ('EBA/GL/2021/05, Annex ı, paragraph 4', 'EBA/GL/2021/05, Annex I, paragraph 4(ı)',
+                 'EBA/GL/2021/05, Annex I, ſection 4'):
+        assert guidance.resolve(text) is None, text
+
+
 def test_fca_guidance_is_served_through_the_gateway(tmp_path, monkeypatch):
     import json
     from pathlib import Path
