@@ -245,7 +245,7 @@ is in scope `result.warnings` says that only cached chapters are searched.
 **Choosing the reach.** `search` is broad by default (every cached source). On the MCP tool you must choose a
 `jurisdiction`: one (`"uk"`), several (`["uk", "eu"]`) or `"all"`; it is not needed when you give a `document`, and a
 call without it is refused with the list of jurisdictions held. The Python verb and the CLI keep the broad default
-and also accept `"all"`. Narrow further only if you want to, with `layer`, `issuer` or `document`, none of them
+and also accept `"all"`; `"all"` anywhere in a `jurisdiction` list means no jurisdiction filter at all (`["uk", "all"]` is everything). Narrow further only if you want to, with `layer`, `issuer` or `document`, none of them
 required:
 
 ```text

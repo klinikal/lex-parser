@@ -309,6 +309,7 @@ _DEFINED_TERM = index.DEFINED_TERM
 _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references")
 # what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
 _HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
+_OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
 
 
 def _prefixed_sources():
@@ -384,7 +385,7 @@ def _build_index(source):
                     (position, (unit["source"], unit["document_id"], unit["id"], unit["label"], unit["url"], excerpt, excerpt))
                 )
         if unit["source"] in _HIT_KEYS:
-            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: unit.get(key) for key in _HIT_KEYS[unit["source"]]}
+            extra[(unit["source"], unit["document_id"], unit["id"])] = {key: (unit.get(key) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[key]) for key in _HIT_KEYS[unit["source"]]}
     index = {
         "connection": connection,
         "provisions": len(units),
@@ -628,7 +629,7 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
     ]
     for name, keys in _HIT_KEYS.items():
         wanted = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == name]
-        extras = index.unit_extras(connection, wanted, keys)
+        extras = index.unit_extras(connection, wanted, keys, optional=name in _OPTIONAL_HIT_KEYS)
         for hit in hits:
             if hit["source"] == name:
                 hit.update(extras[(name, hit["document_id"], hit["id"])])

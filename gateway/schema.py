@@ -90,7 +90,10 @@ LAYERS = ("legislation", "rules", "guidance")  # what kind of instrument a docum
 def layer_for(unit):
     """The layer of one provision, from its source and document; None if its source is unknown."""
     from gateway import registry  # registry imports the adapters, which import this module
-    return registry.layer_of(unit.get("source"), unit.get("document_id"))
+    try:
+        return registry.layer_of(unit.get("source"), unit.get("document_id"))
+    except ValueError:
+        return None  # an unclassified document (the adapter's layer_of says which); the index records it as an error
 
 
 def response(status, source=None, provisions=None, document=None, result=None, error=None, hint=None):

@@ -12,6 +12,7 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
     class Partial:
         NAME = "partial"
         CAPABILITIES = {"search", "define"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def documents():
@@ -32,6 +33,7 @@ def test_search_reports_failed_documents_and_sources(monkeypatch):
     class Broken:
         NAME = "broken"
         CAPABILITIES = {"search", "define"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def documents():
@@ -173,6 +175,7 @@ def test_a_compound_word_source_returns_the_same_hit_shape_as_every_other(monkey
     class Compound:
         NAME = "nl"
         CAPABILITIES = {"search"}
+        LAYERS = ("legislation",)
         SEARCH_PREFIX = True
 
         @staticmethod
@@ -207,6 +210,7 @@ def _file_backed_adapter(path, calls):
     class FileBacked:
         NAME = "filed"
         CAPABILITIES = {"search"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def cache_files():
@@ -269,6 +273,7 @@ def test_the_index_is_not_reused_when_staleness_cannot_be_checked(tmp_path, monk
     # an index built while a document could not be read is never kept
     class Broken:
         NAME, CAPABILITIES = "broken", {"search"}
+        LAYERS = ("legislation",)
         cache_files = staticmethod(lambda: [])
         documents = staticmethod(lambda: ["x"])
 
@@ -320,6 +325,7 @@ def _scope_adapter(name, files, issuers=None):
     class Adapter:
         NAME = name
         CAPABILITIES = {"get", "search"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def documents():
@@ -450,3 +456,8 @@ def test_search_layer_refuses_an_unknown_value_and_never_widens():
     assert bad["status"] == "error" and "legislation, rules, guidance" in bad["error"]
     none = verbs.search(["x"], layer="guidance", source="uk")
     assert none["status"] == "not_found" and "layer=['guidance']" in none["error"]
+
+
+def test_jurisdiction_all_inside_a_list_means_no_jurisdiction_filter():
+    from gateway import verbs
+    assert verbs.search(["zzzz-none"], jurisdiction=["uk", "ALL"]) == verbs.search(["zzzz-none"])

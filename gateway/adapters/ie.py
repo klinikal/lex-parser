@@ -44,12 +44,19 @@ def cache_paths():
 
 # Statutory instruments the Central Bank of Ireland made in its own name ("In exercise of the powers conferred on the
 # Central Bank of Ireland ... hereby makes", read from each instrument's enacting words in source_documents/ie).
-# Every other Act and S.I. here is made by the Oireachtas or a Minister.
 CENTRAL_BANK_RULES = frozenset({"si/2017/391", "si/2023/10", "si/2024/147", "si/2025/80", "si/2025/81"})
+# S.I.s a Minister made ("I, ..., Minister for Finance, in exercise of the powers conferred on me"). Every Act is
+# made by the Oireachtas. An S.I. in neither set is unclassified: layer_of raises until someone reads its enacting words.
+MINISTERIAL = frozenset({"si/2011/183", "si/2017/375", "si/2018/6", "si/2024/607"})
 
 
 def layer_of(document_id):
-    return "rules" if document_id in CENTRAL_BANK_RULES else "legislation"
+    if str(document_id).startswith("act/") or document_id in MINISTERIAL:
+        return "legislation"
+    if document_id in CENTRAL_BANK_RULES:
+        return "rules"
+    raise ValueError(f"ie instrument {document_id!r} has no layer: add it to MINISTERIAL or CENTRAL_BANK_RULES "
+                     "in gateway/adapters/ie.py after reading who made it")
 
 
 def documents():

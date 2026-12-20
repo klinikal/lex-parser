@@ -399,6 +399,7 @@ def test_an_adapter_without_index_hooks_is_read_from_its_json(monkeypatch):
 
     class Plain:
         NAME, CAPABILITIES = "plain", {"get", "search", "define", "validate"}
+        LAYERS = ("legislation",)
         documents = staticmethod(lambda: ["d"])
         resolve = staticmethod(lambda ref: ("d", None))
         provisions = staticmethod(lambda document_id: [provision("plain", "d", "1", "Article 1", "plain words")])
@@ -490,3 +491,16 @@ def test_a_warm_call_is_fast_whatever_the_size_of_the_cache(tmp_path, monkeypatc
     assert seconds < 0.1
     seconds, result = best(lambda: verbs.define("crypto-asset"))
     assert result["status"] == "ok" and seconds < 0.1
+
+
+def test_changing_a_layer_mapping_re_indexes_the_document(corpus, monkeypatch):
+    """The layer is part of what decides re-indexing, so editing an adapter's mapping never leaves a stale column (#78)."""
+    def stored():
+        connection = index.ready(None)
+        return connection.execute("SELECT layer FROM documents WHERE source='uk' AND document_id='uksi/2099/1'").fetchone()[0]
+
+    assert stored() == "legislation"
+    monkeypatch.setattr(uk, "LAYERS", ("rules",))
+    assert stored() == "rules"
+    assert verbs.search(["safeguarding"], layer="rules", source="uk")["provisions"]
+    assert not verbs.search(["safeguarding"], layer="legislation", source="uk")["provisions"]

@@ -40,12 +40,20 @@ def cache_paths():
 
 
 # Legislative instruments made by a regulator: the AML/CTF Rules 2025 (AUSTRAC) and an APRA prudential standard
-# determination. Acts and the Corporations Regulations (Governor-General) are legislation.
+# determination.
 REGULATOR_RULES = frozenset({"F2025L01026", "F2026L00475"})
+# Instruments made by the Governor-General (regulations). Every Act (an id starting `C`) is legislation. A legislative
+# instrument (`F...`) in neither set is unclassified: layer_of raises until someone reads who made it.
+GOVERNMENT_INSTRUMENTS = frozenset({"F2001B00274"})
 
 
 def layer_of(document_id):
-    return "rules" if document_id in REGULATOR_RULES else "legislation"
+    if str(document_id).startswith("C") or document_id in GOVERNMENT_INSTRUMENTS:
+        return "legislation"
+    if document_id in REGULATOR_RULES:
+        return "rules"
+    raise ValueError(f"au instrument {document_id!r} has no layer: add it to GOVERNMENT_INSTRUMENTS or REGULATOR_RULES "
+                     "in gateway/adapters/au.py after reading who made it")
 
 
 def documents():

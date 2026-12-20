@@ -101,6 +101,7 @@ def test_partial_envelope_passes_through_unchanged_and_is_not_an_mcp_error(monke
     class Partial:
         NAME = "partial"
         CAPABILITIES = {"search", "define"}
+        LAYERS = ("legislation",)
 
         @staticmethod
         def documents():

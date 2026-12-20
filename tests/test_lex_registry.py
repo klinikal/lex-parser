@@ -564,3 +564,46 @@ def test_every_document_has_a_declared_layer():
     assert registry.layer_of("au", "F2026L00475") == "rules" and registry.layer_of("au", "C2004A00818") == "legislation"
     assert [registry.layer_of(s) for s in ("eu", "uk", "fca", "guidance")] == ["legislation", "legislation", "rules", "guidance"]
     assert registry.layer_of("nowhere") is None
+
+
+def test_a_bad_layer_declaration_fails_loudly():
+    import pytest
+
+    class Good:
+        LAYERS = ("rules",)
+
+    class Missing:
+        pass
+
+    class Unknown:
+        LAYERS = ("binding",)
+
+    class Mixed:
+        LAYERS = ("legislation", "rules")
+
+    registry.check_layers({"good": Good})
+    for name, bad in (("missing", Missing), ("unknown", Unknown), ("mixed", Mixed)):
+        with pytest.raises(ValueError, match=name):
+            registry.check_layers({name: bad})
+
+
+def test_a_regulator_instrument_nobody_classified_is_refused():
+    import pytest
+    from gateway.adapters import au, ie, se
+    for adapter, unknown in ((ie, "si/2099/1"), (au, "F2099L00001"), (se, "weird")):
+        with pytest.raises(ValueError, match="layer"):
+            adapter.layer_of(unknown)
+
+
+def test_every_cached_ie_and_au_instrument_is_classified_explicitly():
+    """A new instrument must be read and added to its adapter's lists (the enacting words are not in the parsed output)."""
+    import pytest
+    from gateway.adapters import au, ie
+    cached = [(a, d) for a in (ie, au) for d in a.documents()]
+    if not cached:
+        pytest.skip("no ie/au output cached")
+    for adapter, document_id in cached:
+        assert adapter.layer_of(document_id) in ("legislation", "rules"), document_id  # raises if unclassified
+        if document_id.startswith(("si/", "F")):
+            lists = (ie.MINISTERIAL | ie.CENTRAL_BANK_RULES) if adapter is ie else (au.GOVERNMENT_INSTRUMENTS | au.REGULATOR_RULES)
+            assert document_id in lists, document_id

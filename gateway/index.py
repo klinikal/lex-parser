@@ -169,6 +169,14 @@ def _shared(adapter):
     return repr((readers, named))
 
 
+def _layer(source, document_id):
+    """The document's layer, or None if its adapter cannot classify it. Part of the stamp, so a changed mapping re-indexes."""
+    try:
+        return registry.layer_of(source, document_id)
+    except ValueError:
+        return None
+
+
 def _error(error):
     return f"{type(error).__name__}: {error}"
 
@@ -268,7 +276,7 @@ def _plan(connection, source_ord, source, adapter):
     for seq, document_id in enumerate(ids):
         file = paths.get(document_id)
         size, mtime = _stat(file) if file is not None else (None, None)
-        stamp = f"{file}|{size}|{mtime}|{shared}"
+        stamp = f"{file}|{size}|{mtime}|{shared}|{_layer(source, document_id)}"
         have = known.pop(document_id, None)
         if have is not None and have[1] == stamp:
             if (have[2], have[3]) != (seq, source_ord):
@@ -305,13 +313,17 @@ def _apply(connection, source_ord, source, adapter, work):
             doc_id = have[0]
         count, warnings, facts, error, definitions_error, index_error = _index_document(
             connection, adapter, source, document_id, doc_id, prefixed)
+        try:
+            layer = registry.layer_of(source, document_id)
+        except ValueError as unclassified:
+            layer, error = None, error or _error(unclassified)  # surfaces in result.skipped
         failed = error or definitions_error or index_error
         issuer = document_issuer(adapter, document_id)
         connection.execute(
             "UPDATE documents SET source_ord=?, seq=?, jurisdiction=?, issuer=?, layer=?, path=?, size=?, mtime_ns=?, stamp=?, "
             "units=?, warnings=?, facts=?, error=?, definitions_error=?, index_error=? WHERE id=?",
             (source_ord, seq, schema.jurisdiction_for({"source": source, "issuer": issuer}), issuer,
-             registry.layer_of(source, document_id), str(file), size, mtime,
+             layer, str(file), size, mtime,
              None if failed else stamp, count, warnings, facts, error, definitions_error, index_error, doc_id))
     return len(work["drop"]) + len(work["index"])
 
@@ -503,8 +515,8 @@ def defined_rows(connection, terms, sources, scope=None):
     ).fetchall()
 
 
-def unit_extras(connection, hits, keys):
-    """For each (source, document_id, id) in `hits`, the named fields of that unit."""
+def unit_extras(connection, hits, keys, optional=False):
+    """For each (source, document_id, id) in `hits`, the named fields of that unit (`optional`: None for one it lacks)."""
     out = {}
     for source, document_id, unit_id in hits:
         row = connection.execute(
@@ -512,7 +524,7 @@ def unit_extras(connection, hits, keys):
             "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.pos LIMIT 1",
             (source, document_id, unit_id)).fetchone()
         data = json.loads(row[0])
-        out[(source, document_id, unit_id)] = {key: data.get(key) for key in keys}
+        out[(source, document_id, unit_id)] = {key: (data.get(key) if optional else data[key]) for key in keys}
     return out
 
 

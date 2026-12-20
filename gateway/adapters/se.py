@@ -16,6 +16,7 @@ is what a caller cites and what sources.se.resolve produces.
 """
 
 import json
+import re
 
 from common.paths import OUTPUT_DIR
 from gateway.schema import provision
@@ -46,7 +47,12 @@ def cache_paths():
 
 def layer_of(document_id):
     """`rules` for an FFFS regulation (the Swedish FSA's own, `fffs/...`), `legislation` for a statute (SFS)."""
-    return "rules" if str(document_id).startswith("fffs/") else "legislation"
+    document_id = str(document_id)
+    if document_id.startswith("fffs/"):
+        return "rules"
+    if re.fullmatch(r"\d{4}:\d+", document_id):
+        return "legislation"
+    raise ValueError(f"se document {document_id!r} is neither an SFS statute nor an FFFS regulation: give it a layer")
 
 
 def documents():
