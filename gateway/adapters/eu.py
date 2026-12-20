@@ -12,7 +12,7 @@ import json
 import re
 
 from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
-from gateway.schema import mark_descendants, provision
+from gateway.schema import mark_descendants, place, provision
 from sources.eu.resolve import UnresolvableReference
 from sources.eu.resolve import resolve as eu_resolve
 
@@ -238,9 +238,11 @@ def _build(data, document_id, url):
             unit_id = owners[aid + ".trailing_text"] = _closing_id(aid, taken)
             out.append(provision(NAME, document_id, unit_id, label, article["trailing_text"], url))
         mark_descendants(out, start, article)
+        place(out[start:], article.get("title"))
     for annex in data.get("annexes", []):
         xid = annex["id"]
         annex_label = annex.get("label") or xid
+        start = len(out)
         if annex.get("title"):
             unit_id = owners[xid + ".title"] = _closing_id(xid, taken, "title")
             out.append(provision(NAME, document_id, unit_id, annex_label, annex["title"], url))
@@ -262,6 +264,7 @@ def _build(data, document_id, url):
             out.append(provision(NAME, document_id, unit_id, annex_label, table, url))
             for n in range(1, len(annex["data_table"]) + 1):
                 owners[f"{xid}.data_table[{n}]"] = unit_id
+        place(out[start:], annex.get("title"), [annex_label])
     return out, owners
 
 

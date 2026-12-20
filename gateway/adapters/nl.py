@@ -28,7 +28,7 @@ import json
 from functools import lru_cache
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import provision
+from gateway.schema import place, provision
 from sources.nl import labels
 from sources.nl.resolve import UnresolvableReference
 from sources.nl.resolve import resolve as nl_resolve
@@ -204,7 +204,7 @@ def _build(data, document_id):
         b.unit("aanhef", "preliminary", "Aanhef", data["preliminary"], caveats=[AS_ENACTED])
     articles = {a["id"]: a for a in data.get("articles", [])}
 
-    def article(art):
+    def article(art, within):
         extra = _status(art)
         if art.get("notes"):
             extra["notes"] = list(art["notes"])
@@ -217,11 +217,12 @@ def _build(data, document_id):
                    _article_url(data, art.get("number"), paragraph.get("number", "")) if paragraph.get("number") else link)
         refs = [ref for ref in (art.get("id"), art.get("label")) if ref]
         _refs(refs, start, b.out)
+        place(b.out[start:], _heading(art), within)
 
-    def walk(nodes):
+    def walk(nodes, within=()):
         for item in nodes:
             if "article" in item:
-                article(articles[item["article"]])
+                article(articles[item["article"]], within)
                 continue
             start = len(b.out)
             if item.get("title") or item.get("subtitle"):
@@ -231,7 +232,8 @@ def _build(data, document_id):
                 if item.get("empty"):
                     extra["caveats"] = [EMPTY_HEADING]
                 b.unit("body", item["id"], item["label"], _heading(item), kind="heading", **extra)
-            walk(item["children"])
+                place(b.out[start:], _heading(item), within)
+            walk(item["children"], (*within, item["label"]))
             _refs([r for r in (item.get("id"), item.get("label")) if r], start, b.out)
 
     walk(data.get("structure", []))
@@ -258,6 +260,7 @@ def _build(data, document_id):
                 chain.append(titled[part["uid"]])
             _refs([r for pair in chain for r in pair], mark, b.out)
         _refs([r for r in (annex.get("id"), annex.get("label")) if r], start, b.out)
+        place(b.out[start:], _heading(annex), [annex["label"]])
     for note in data.get("footnotes", []):
         b.unit("footnote", note["id"], note.get("label") or f"noot {note['number']}", note["text"], kind="footnote")
     if data.get("closing"):

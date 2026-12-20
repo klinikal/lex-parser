@@ -19,7 +19,7 @@ import json
 import re
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import mark_descendants, provision
+from gateway.schema import mark_descendants, place, provision
 from sources.ca.resolve import UnresolvableReference, document_id_for_stem, pinpoint_label, stem
 from sources.ca.resolve import parse_reference
 
@@ -197,12 +197,28 @@ def provisions(document_id):
     return _build(data, document_id)[0]
 
 
+def _divisions(data):
+    """{article id: the headings it stands under, outermost first} from the document's `headings` (each says the
+    article it comes before and its level). A heading is named by its printed label ("PART I"), else its title."""
+    before = {}
+    for heading in data.get("headings", ()):
+        before.setdefault(heading.get("before"), []).append(heading)
+    stack, out = [], {}
+    for article in data.get("articles", []):
+        for heading in before.get(article["id"], ()):
+            stack = [entry for entry in stack if entry[0] < heading["level"]]
+            stack.append((heading["level"], heading.get("label") or heading.get("title") or ""))
+        out[article["id"]] = [name for _level, name in stack if name]
+    return out
+
+
 def _build(data, document_id):
     """(units, owners): flat units and, per parser field, the unit id(s) serving it."""
     owners = {}
     url = (data.get("document") or {}).get("source_url")
     out = []
     taken = _all_ids(data)
+    divisions = _divisions(data)
     for article in data.get("articles", []):
         start = len(out)
         for paragraph in article.get("paragraphs", []):
@@ -213,6 +229,7 @@ def _build(data, document_id):
             out.append(provision(NAME, document_id, closing, article["label"], article["trailing_text"], url,
                                  **_extra(article)))
         mark_descendants(out, start, article)
+        place(out[start:], article.get("title"), divisions.get(article["id"], ()))
     for annex in data.get("annexes", []):
         start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
@@ -233,6 +250,7 @@ def _build(data, document_id):
                 out.append(provision(NAME, document_id, unit_id, part.get("label") or annex["label"],
                                      part["trailing_text"], url, title=part.get("title") or "", status=""))
         mark_descendants(out, start, annex)
+        place(out[start:], annex.get("title"), [annex.get("label") or annex["id"]])
     # `preliminary` (preamble, enacting words), `headings` and `recent_amendments` are not
     # flattened: they are context, not citable provisions.
     return out, owners

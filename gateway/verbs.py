@@ -377,8 +377,11 @@ def _build_index(source):
     # Only what a search reads afterwards is kept, never the units themselves: the index already
     # holds their text once, and a kept index is held for the life of the process.
     prefixed = _prefixed_sources()
-    defined, extra, where = {}, {}, {}
+    defined, extra, where, placed = {}, {}, {}, {}
     for position, unit in enumerate(units):
+        key = (unit["source"], unit["document_id"], unit["id"])
+        if key not in placed and (unit.get("_place") or ids[key] > 1):  # a repeated id is answered by its first unit, placed or not (as index.places does)
+            placed[key] = tuple(unit["_place"]) if unit.get("_place") else (None, [])
         where[(unit["source"], unit["document_id"])] = (
             schema.jurisdiction_for(unit), str(unit["issuer"]).casefold() if unit.get("issuer") else None,
             schema.layer_for(unit))
@@ -397,6 +400,7 @@ def _build_index(source):
         "documents": len({(u["source"], u["document_id"]) for u in units}),
         "defined": defined,
         "extra": extra,
+        "placed": placed,
         "where": where,
         "repeats": any(count > 1 for count in ids.values()),
     }
@@ -573,8 +577,26 @@ def _facets(counted, cap=None):
     return {"total": total, "capped": False, "facets": out}
 
 
+def _not_searched(source, scope):
+    """result.not_searched: what the search was asked to cover and could not, because it is not held at all.
+
+    Each entry is {source, document_id, reason, detail}. It is a different list from `skipped` (documents held
+    but unreadable, each with its error): nothing is in both. Only a source that knows its own gap says it, through
+    an adapter hook `not_searched()` (today the FCA Handbook, of which only some chapters are cached). A search
+    that names its documents has no gap: those are the documents it searches."""
+    if scope is not None and scope["documents"] is not None:
+        return []
+    out = []
+    for name in (scope["sources"] if scope is not None else _names(source) or tuple(registry.ADAPTERS)):
+        hook = getattr(registry.ADAPTERS[name], "not_searched", None)
+        for entry in (hook() if hook is not None else ()):
+            out.append({"source": name, **entry})
+    return out
+
+
 def _answer(source, hits, documents, provisions, skipped, scope, counted):
-    result = {"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped}
+    result = {"documents_indexed": documents, "provisions_indexed": provisions, "skipped": skipped,
+              "not_searched": _not_searched(source, scope)}
     error = _incomplete_error("search", bool(hits), skipped)
     if scope is not None:
         _scope_result(result, scope)
@@ -665,6 +687,9 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
         for hit in hits:
             if hit["source"] == name:
                 hit.update(extras[(name, hit["document_id"], hit["id"])])
+    placed = index.places(connection, [(h["source"], h["document_id"], h["id"]) for h in hits])
+    for hit in hits:
+        hit["heading"], hit["within"] = placed[(hit["source"], hit["document_id"], hit["id"])]
     skipped = index.skipped(connection, scope, scope=scoped)
     documents, provisions = index.counts(connection, scope, scoped)
     prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False)) if _prefixed_sources() else ()
@@ -747,6 +772,8 @@ def _search_locked(queries, source, limit, scoped=None):
     ]
     for hit in hits:
         hit.update(index["extra"].get((hit["source"], hit["document_id"], hit["id"]), {}))
+        heading, within = index["placed"].get((hit["source"], hit["document_id"], hit["id"]), (None, []))
+        hit["heading"], hit["within"] = heading, list(within)
     documents, provisions = index["documents"], index["provisions"]
     if scoped is not None:  # counted and reported inside the scope, as the index path does
         skipped = [entry for entry in skipped if _skipped_in_scope(entry, scoped)]

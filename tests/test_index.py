@@ -584,3 +584,91 @@ def test_a_repeated_id_matching_only_in_its_second_row_counts_once(corpus, index
         assert len(answer["provisions"]) == 1 and answer["result"]["total"] == 1
     finally:
         os.environ.pop("LEX_INDEX", None)
+
+
+# ---------------------------------------------------------------- heading, within, not_searched
+
+def _placed_corpus(corpus):
+    """A UK section with a heading, a Canadian one under two headings, an FCA chapter: each source's own divisions."""
+    uk_doc = _uk_doc()
+    uk_doc["articles"][0]["title"] = "Keeping client money"
+    _write(corpus / "uk", "uksi-2099-1.json", uk_doc)
+    section = lambda id, title, text: {"id": id, "label": id.replace("-", " "), "title": title, "paragraphs": [_node(id, id.replace("-", " "), text)]}
+    _write(corpus / "ca", "B-1.01.json", {
+        "document": {"source_url": "http://example.test/ca"}, "articles": [section("section-1", "Short title", "Placed alpha."),
+                                                                          section("section-2", "Meaning", "Placed beta.")],
+        "headings": [{"id": "heading-1", "level": 1, "label": "PART I", "title": "Interpretation", "before": "section-1"},
+                     {"id": "heading-2", "level": 2, "label": "", "title": "Definitions", "before": "section-2"}],
+        "annexes": [], "definitions": []})
+    _write(corpus / "fca" / "cobs", "cobs4.json", {"chapter_id": "cobs4", "provision": [
+        {"ProvisionName": "COBS 4.1.1", "ProvisionType": "Rules", "Content": "<p>Placed gamma.</p>", "ChapterName": "COBS 4 Communicating",
+         "SectionName": "COBS 4.1 Application", "SubSectionName": "Who?"}]})
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_a_hit_says_which_heading_and_divisions_it_stands_in(corpus, indexed):
+    """heading: the title of the provision (None where the source gives none); within: the divisions, outermost first."""
+    _placed_corpus(corpus)
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        def hit(query, **where):
+            (found,) = verbs.search([query], **where)["provisions"]
+            return found["heading"], found["within"]
+
+        assert hit("A client must keep", document="uksi/2099/1") == ("Keeping client money", [])  # a UK section: no divisions held
+        assert hit("Placed alpha") == ("Short title", ["PART I"])
+        assert hit("Placed beta") == ("Meaning", ["PART I", "Definitions"])  # a heading with no label is named by its title
+        assert hit("Placed gamma") == (None, ["COBS 4 Communicating", "COBS 4.1 Application", "Who?"])
+        assert hit("Safeguarding of custody", document="uksi/2099/2") == (None, [])  # no title, no division: null and []
+        # the private key never reaches another verb's answer
+        assert all("_place" not in unit for unit in verbs.get("uksi/2099/1", limit=0)["provisions"])
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_not_searched_names_the_uncached_fca_chapters_unless_the_source_is_out_of_scope(corpus, indexed):
+    """A search reaching the FCA Handbook says only some chapters are cached; one that leaves the Handbook out does not."""
+    _placed_corpus(corpus)
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        gap = verbs.search(["gamma"], source="fca")["result"]["not_searched"]
+        assert [(e["source"], e["document_id"], e["reason"]) for e in gap] == [("fca", None, "not_cached")]
+        assert "only 1 chapter(s) are cached, of COBS" in gap[0]["detail"]
+        assert verbs.search(["gamma"])["result"]["not_searched"] == gap  # unscoped: the Handbook is inside
+        assert verbs.search(["gamma"], jurisdiction="uk")["result"]["not_searched"] == gap
+        for narrowed in ({"source": "uk"}, {"layer": "legislation"}, {"jurisdiction": "eu"}):
+            r = verbs.search(["gamma"], **narrowed)
+            assert (r["result"] or {}).get("not_searched", []) == [], (narrowed, r["status"], r["error"])
+        assert verbs.search(["gamma"], source="fca")["result"]["skipped"] == []  # not_searched is not skipped
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_a_repeated_id_is_placed_by_its_first_unit_even_when_only_a_later_one_has_a_title(corpus, indexed):
+    """Both paths answer a repeated id from its first unit: here unplaced, so heading None, though the second sits under a title."""
+    doc = _uk_doc()
+    first = {"paragraphs": [_node("regulation-9", "regulation 9", "Dup first.")]}
+    second = {"title": "Late title", "paragraphs": [_node("regulation-9", "regulation 9", "Dup second.")]}
+    doc["articles"] = [first, second]
+    _write(corpus / "uk", "uksi-2099-1.json", doc)
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        found = {h["text"]: (h["heading"], h["within"]) for h in verbs.search(["Dup"], document="uksi/2099/1")["provisions"]}
+        assert found == {"Dup first.": (None, [])}
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+def _ie_section(divisions):
+    from gateway.adapters import ie as ie_adapter
+    return ie_adapter._divisions({"structure": divisions})
+
+
+def test_ie_divisions_end_on_a_parent_loop_and_survive_a_malformed_node():
+    part = {"type": "part", "id": "PART4", "number": "4", "parent": "", "sections": ["S1"]}
+    assert _ie_section([{**part, "parent": "PART4"}]) == {"S1": ["Part 4"]}  # its own parent
+    loop = [{**part, "parent": "C"}, {"type": "chapter", "id": "C", "number": "1", "parent": "PART4", "sections": ["S2"]}]
+    assert _ie_section(loop) == {"S1": ["Chapter 1", "Part 4"], "S2": ["Part 4", "Chapter 1"]}  # a two-node cycle: each once
+    assert _ie_section([{"id": "X", "sections": ["S3"]}, {"parent": "X", "sections": ["S4"]}]) == {"S3": [""], "S4": ["", ""]}

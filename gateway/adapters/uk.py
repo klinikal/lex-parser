@@ -19,7 +19,7 @@ import re
 from functools import lru_cache
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import mark_descendants, provision
+from gateway.schema import mark_descendants, place, provision
 from sources.uk.resolve import UnresolvableReference
 from sources.uk.resolve import resolve as uk_resolve
 
@@ -245,7 +245,9 @@ def _build(data, document_id):
                 provision(NAME, document_id, closing, label, article["trailing_text"], url, **_status(article))
             )
         mark_descendants(out, start, article)
+        place(out[start:], article.get("title"))
     for annex in data.get("annexes", []):
+        start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
             _add_points(part.get("items", []), document_id, url, out, taken, owners, annex.get("status", ""))
             # The parser keeps a part's lead-in and closing prose in one field, so
@@ -255,6 +257,7 @@ def _build(data, document_id):
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
                 out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url, **_status(annex)))
+        place(out[start:], annex.get("title"), [annex.get("label") or annex["id"]])
     # `preliminary` and `explanatory_notes` are deliberately not flattened —
     # they are commentary, not citable provisions, and would pollute search.
     return out, owners

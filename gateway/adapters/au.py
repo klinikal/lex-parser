@@ -15,7 +15,7 @@ import json
 from collections import Counter
 
 from common.paths import OUTPUT_DIR
-from gateway.schema import mark_descendants, provision
+from gateway.schema import mark_descendants, place, provision
 from sources.au.resolve import UnresolvableReference, parse_reference, slug_for
 
 NAME = "au"
@@ -204,9 +204,11 @@ def provisions_of(data, document_id):
             # a Chapter/Part/Division/Subdivision heading in the body: a citable title unit with its own text
             # a Division's label names its Part ("Part 7.9, Division 3"): the bare number repeats from Part to Part
             label = entry.get("path") or entry["label"]
+            start = len(out)
             out.append(_unit(document_id, entry["id"], label, f"{entry['label']}\u2014{entry['title']}" if entry.get("title") else entry["label"],
                              url, "title", extra))
             _notes(entry.get("notes"), label, document_id, url, out, extra)
+            place(out[start:], entry.get("title"), entry.get("ancestry", ()))
         elif kind == "article":
             article = articles[entry["id"]]
             start = len(out)
@@ -216,9 +218,11 @@ def provisions_of(data, document_id):
                 _node(paragraph, document_id, url, out, extra, None)
             _notes(article.get("notes"), article["label"], document_id, url, out, extra)
             mark_descendants(out, start + 1, article)
+            place(out[start:], article.get("title"), article.get("ancestry", ()))
         elif kind == "annex":
             in_annex = True
             annex = annexes[entry["id"]]
+            annex_start = len(out)
             out.append(_unit(document_id, annex["id"], annex["label"], annex["title"], url, "title", extra))
             _notes(annex.get("notes"), annex["label"], document_id, url, out, extra)
             for row_no, row in enumerate(annex.get("data_table") or [], 1):
@@ -233,6 +237,7 @@ def provisions_of(data, document_id):
                     _node(item, document_id, url, out, extra, None)
                 _notes(part.get("notes"), part["label"], document_id, url, out, extra)
                 mark_descendants(out, start, part)
+            place(out[annex_start:], annex.get("title"), [*annex.get("ancestry", ()), annex["label"]])
     return out
 
 

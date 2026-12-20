@@ -15,7 +15,7 @@ legislation ones, all of them real properties of the source:
 
 import re
 
-from gateway.schema import provision
+from gateway.schema import place, provision
 from sources.fca.citation import UnparsableCitation, derive_chapter_id, sourcebook_of
 from sources.fca.crawl import FCA_CACHE_DIR, cached_chapter
 from sources.fca.query import strip_html
@@ -79,6 +79,18 @@ def resolve_explicit(ref):
     return chapter_id, provision_name
 
 
+def not_searched():
+    """The gap in what a search of this source reads, for result.not_searched: the Handbook chapters not cached."""
+    cached = documents()
+    books = sorted({sourcebook_of(chapter).upper() for chapter in cached})
+    held = (f"only {len(cached)} chapter(s) are cached, of {', '.join(books)}" if cached else "no chapter is cached")
+    return [{
+        "document_id": None, "reason": "not_cached",
+        "detail": f"FCA Handbook: {held}. A search reads the cache and never fetches, so every other chapter is not "
+                  "searched: no hit here is not proof that no rule exists. Ingest a chapter to include it.",
+    }]
+
+
 def document(document_id):
     """Always None — the FCA API returns no document tree to expose."""
     return None
@@ -105,6 +117,8 @@ def provisions(document_id):
                 provision_type=item.get("ProvisionType"),
             )
         )
+        # the Handbook gives a provision no heading of its own: it stands in a chapter, section and sub-section
+        place(out[-1:], None, [item[key] for key in ("ChapterName", "SectionName", "SubSectionName") if item.get(key)])
     return out
 
 

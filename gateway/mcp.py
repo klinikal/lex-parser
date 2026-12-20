@@ -45,7 +45,11 @@ def create_server():
             "result.total, result.capped and result.facets (by layer, jurisdiction, issuer, "
             "and the ten documents with most hits), e.g. facets.layer = {\"guidance\": 292, "
             "\"rules\": 191}; use them to see where the hits are and narrow with layer, "
-            "issuer or document."
+            "issuer or document. "
+            "Each hit also carries heading (the provision's own heading, null if the source gives none) and "
+            "within (the divisions it stands in, outermost first, [] if none); result.not_searched lists what "
+            "the search was asked to cover but does not hold (FCA Handbook chapters not cached), so an empty "
+            "answer is not proof that no rule exists."
         ),
         log_level="WARNING",
     )
@@ -102,6 +106,16 @@ def create_server():
         issuer (value -> count) and documents (the ten with most hits).
         Example: facets.layer = {"guidance": 292, "rules": 191,
         "legislation": 55} says narrow with layer="rules".
+
+        Each hit carries heading (the provision's own heading, null where the
+        source gives none) and within (labels of the divisions it stands in,
+        outermost first, [] where none), e.g. heading "Wholesale client money",
+        within ["Chapter 7", "Part 7.8", "Division 2"]. result.not_searched is a
+        list of {source, document_id, reason, detail} for what the search was
+        asked to cover but does not hold: "reason": "not_cached" for the FCA
+        Handbook (only some chapters are cached). Not the same as
+        result.skipped (documents held but unreadable); an empty list means no
+        known gap. An empty answer is not proof that no rule exists.
         """
         if document is None and not scoping.as_list(jurisdiction):
             return response(
