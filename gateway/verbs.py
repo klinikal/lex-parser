@@ -433,10 +433,11 @@ def _index(source):
 
 
 
-def _dutch_search(index, queries, rows, limit, scope=None):
+def _dutch_search(index, queries, rows, limit, scope=None, fill=True):
     """Search adapted for a source whose words are compounds (adapter attribute SEARCH_PREFIX, Dutch): units whose
     label is the definition of a term the query names come first, and words that begin with a one-word query
-    (`crypto` -> `cryptoactiva`, `cryptoactivadienstverlener`) fill what the exact match left. Other sources are untouched."""
+    (`crypto` -> `cryptoactiva`, `cryptoactivadienstverlener`) fill what the exact match left. Other sources are untouched.
+    `fill=False` (the phrase and all-words legs of mode "auto") only de-duplicates, as the default does, and adds neither."""
     prefixed = _prefixed_sources()
     if not prefixed:
         return rows
@@ -450,13 +451,13 @@ def _dutch_search(index, queries, rows, limit, scope=None):
             seen.add(key)
             out.append(row)
 
-    wanted = {q.strip().casefold() for q in queries}
+    wanted = {q.strip().casefold() for q in queries} if fill else set()
     for _position, row in sorted(entry for term in wanted for entry in index["defined"].get(term, ())):
         if scope is None or scoping.holds(scope, row[0], row[1], *index["where"][(row[0], row[1])]):
             add(row)  # in corpus order, whichever query named the term
     for row in rows:
         add(row)
-    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())] if fill else []
     if words and len(out) < limit:
         marks = ",".join("?" * len(prefixed))
         expr = " OR ".join(f'"{w.strip()}"*' for w in words)
@@ -607,7 +608,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
 
 
 @_carry_licence
-def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None):
+def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None):
     """Full-text search across every cached source at once.
 
     `queries` is a list: query expansion is the caller's job (an agent
@@ -619,12 +620,18 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     `issuer` (guidance publishers) and `layer` (legislation, rules, guidance) each take one value or a list and narrow the search before `limit`
     applies. They combine by intersection, with each other and with `source`; result.scope says what ran.
 
+    `mode` is None (or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
+    `_search_auto`): a citation, else the exact phrase, else every word, else the prefix match.
+
     Answered from the index (gateway/index.py), which is brought up to date when a process
     first reads and after an ingest. A source without index hooks, or an index that cannot be
     used, is read from its JSON as before (see _index).
     """
     if not queries:
         return response("error", error="search needs at least one query string")
+    mode = None if mode is None else str(mode).strip().casefold()
+    if mode not in (None, *MODES):
+        return response("error", error=f"unknown mode {mode!r} (known: {', '.join(MODES)})")
     if any(str(v).strip().casefold() == "all" for v in scoping.as_list(jurisdiction) or ()):
         jurisdiction = None  # "all" is the default said out loud: no narrowing by jurisdiction
     names = _names(source)
@@ -640,6 +647,14 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
         names = scoped["sources"]
 
     scope = names or tuple(registry.ADAPTERS)
+    if mode == "auto":
+        return _search_auto(queries, source, scope, names, limit, scoped)
+    return _search_dispatch(queries, source, scope, names, limit, scoped)
+
+
+def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cited=None):
+    """One search over the index, or over the JSON where the index cannot answer. `leg` (None is the default
+    mode) and `cited` are the ones of `_search_auto`."""
     why = None
     if all(index.indexed(registry.ADAPTERS[name]) for name in scope):
         with index.LOCK:
@@ -647,7 +662,7 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
             connection = index.ready(None if scoped is not None and len(scope) > 1 else set(scope))
             if connection is not None:
                 try:
-                    found = _search_indexed(connection, queries, source, scope, names, limit, scoped)
+                    found = _search_indexed(connection, queries, source, scope, names, limit, scoped, leg, cited)
                     if found is not None:
                         return found
                 except sqlite3.Error as error:
@@ -655,48 +670,183 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
             else:
                 why = index.reason()
     with _INDEX_LOCK:
-        return _note_fallback(_search_locked(queries, source, limit, scoped), why)
+        return _note_fallback(_search_locked(queries, source, limit, scoped, leg, cited), why)
 
 
-def _search_indexed(connection, queries, source, scope, names, limit, scoped=None):
-    """The search answer from the index, or None if it holds no sound answer (the JSON is read)."""
+MODES = ("default", "auto")
+LEGS = ("citation", "phrase", "all_words", "prefix")  # the legs of mode "auto", in the order they are tried
+
+
+def _match_expr(queries, leg=None):
+    """The FTS5 match for one leg: the queries as phrases ORed (every leg but "all_words"), or for "all_words" each
+    query of two or more words as those words ANDed, in any order, the queries ORed. None when no query has two words."""
+    if leg != "all_words":
+        # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
+        return " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
+    groups = []
+    for query in queries:
+        words = [w for w in query.split() if re.search(r"\w", w)]
+        if len(words) > 1:
+            groups.append("(" + " AND ".join(f'"{w.replace(chr(34), chr(34) * 2)}"' for w in words) + ")")
+    return " OR ".join(groups) or None
+
+
+def _in_scope(adapter, document_id, names, scoped):
+    """True if a document lies inside the filters of the search (the test `_skipped_in_scope` applies to a skipped one)."""
+    if names is not None and adapter.NAME not in names:
+        return False
+    if scoped is None:
+        return True
+    issuer = index.document_issuer(adapter, document_id)
+    return scoping.holds(scoped, adapter.NAME, document_id, schema.jurisdiction_for({"source": adapter.NAME, "issuer": issuer}),
+                         issuer, index._layer(adapter.NAME, document_id))
+
+
+def _cited_units(adapter, document_id, wanted):
+    """The units a citation selects (the provision and what sits beneath it, in document order), as `get` selects them:
+    from the index where it holds the document, else from the JSON. [] when the document or provision is not held."""
+    with index.LOCK:
+        view, _why = _view(adapter, document_id)
+        if view is not None:
+            try:
+                return view.load(view.select(wanted, adapter.NAME))
+            except Exception as error:
+                index.fault(error)
+    try:
+        units = adapter.provisions(document_id)
+    except Exception:
+        return []
+    return _select(units, wanted, None, adapter.NAME)[0] if units else []
+
+
+def _cited(queries, names, scoped):
+    """(hits, counted) when EVERY query resolves as a citation to a provision inside the filters, else None.
+
+    A query that names a document only (no provision), a document outside the filters, one not cached, or a
+    provision the document lacks is not a citation answer: the text legs then search it as words. Hits are in
+    query order, each in document order, a provision named twice once; `counted` is as for `index.matched_counts`."""
+    hits, seen, per_document = [], set(), {}
+    for query in queries:
+        detected = registry.detect(query)
+        if detected is None or detected[2] is None or not _in_scope(detected[0], detected[1], names, scoped):
+            return None
+        adapter, document_id, label = detected
+        units = _cited_units(adapter, document_id, label)
+        if not units:
+            return None
+        for unit in units:
+            key = (unit["source"], unit["document_id"], unit["id"])
+            if key in seen:
+                continue
+            seen.add(key)
+            text = unit.get("text") or ""
+            hit = {"source": unit["source"], "document_id": unit["document_id"], "id": unit["id"], "label": unit["label"],
+                   "url": unit.get("url"), "text": text, "snippet": text}
+            for name in _HIT_KEYS.get(unit["source"], ()):
+                hit[name] = unit.get(name) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[name]
+            hit["heading"], hit["within"] = unit.get("_place") or (None, [])
+            hits.append(hit)
+            where = (unit["source"], unit["document_id"], schema.jurisdiction_for(unit),
+                     str(unit["issuer"]).casefold() if unit.get("issuer") else None, schema.layer_for(unit))
+            per_document[where] = per_document.get(where, 0) + 1
+    return hits, [(*where, count) for where, count in per_document.items()]
+
+
+def _search_auto(queries, source, scope, names, limit, scoped):
+    """mode "auto": the first of four legs that matches anything answers, and the answer says which.
+
+    1. citation: every query resolves as a citation to a provision inside the filters; answered as `get` would, the
+       provision and what sits beneath it, in document order (a citation outside the filters is not answered as one);
+    2. phrase: the queries as exact phrases, ORed;
+    3. all_words: only if nothing holds a phrase, each query of two or more words as all its words, in any order;
+    4. prefix: only if nothing holds those, today's prefix behaviour, where a source in scope has it.
+
+    result.answered_by names the leg (null when none matched); result.legs lists {name, ran, matched} for each, in
+    that order, where matched is what the leg's own total says (0 for a leg that did not run); each hit carries
+    match_kind, the leg that found it. total, capped and facets describe the answering leg's matches, whatever the
+    legs before it did not find. Filters apply inside every leg."""
+    legs, answer, answered_by = [], None, None
+    for leg in LEGS:
+        if answered_by is not None:
+            legs.append({"name": leg, "ran": False, "matched": 0})
+            continue
+        cited = None
+        if leg == "citation":
+            cited = _cited(queries, names, scoped)
+            ran = cited is not None
+            if not ran:
+                legs.append({"name": leg, "ran": True, "matched": 0})
+                continue
+        elif leg == "all_words":
+            ran = _match_expr(queries, leg) is not None
+        elif leg == "prefix":
+            ran = any(getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False) for name in scope)
+        else:
+            ran = True
+        if not ran:
+            legs.append({"name": leg, "ran": False, "matched": 0})
+            continue
+        envelope = _search_dispatch(queries, source, scope, names, limit, scoped, leg, cited)
+        if not isinstance(envelope.get("result"), dict) or "total" not in envelope["result"]:
+            return envelope  # a request that could not run (a bad query), as the default mode answers it
+        matched = envelope["result"]["total"]
+        legs.append({"name": leg, "ran": True, "matched": matched})
+        answer = envelope
+        if matched:
+            answered_by = leg
+            for hit in envelope["provisions"]:
+                hit["match_kind"] = leg
+    if answer is None:  # no leg could run (cannot happen: the phrase leg always does); say so rather than guess
+        return response("error", source=source, error="search ran no leg")
+    answer["result"]["answered_by"] = answered_by
+    answer["result"]["legs"] = legs
+    return answer
+
+
+def _search_indexed(connection, queries, source, scope, names, limit, scoped=None, leg=None, cited=None):
+    """The search answer from the index, or None if it holds no sound answer (the JSON is read).
+
+    `leg` is None for the default mode; in mode "auto" it is "citation" (the hits are `cited`, already read),
+    "phrase", "all_words" (neither fills by prefix) or "prefix" (which is the default search itself)."""
     if index.unsound(connection, scope):
         return None
-    # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
-    match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
-    try:
-        rows = index.search_rows(connection, match_expr, names, limit, scope=scoped)
-    except sqlite3.OperationalError as error:
-        if "locked" in str(error) or "no such" in str(error):
-            raise
-        # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
-        return response("error", source=source, error=f"search could not run {queries!r}: {error}")
+    fill = leg in (None, "prefix")
+    prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False)) if _prefixed_sources() and fill else ()
+    if leg == "citation":
+        hits, counted = cited[0][:limit] if limit >= 0 else cited[0], cited[1]
+    else:
+        match_expr = _match_expr(queries, leg)
+        try:
+            rows = index.search_rows(connection, match_expr, names, limit, scope=scoped)
+        except sqlite3.OperationalError as error:
+            if "locked" in str(error) or "no such" in str(error):
+                raise
+            # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
+            return response("error", source=source, error=f"search could not run {queries!r}: {error}")
 
-    # Same condition as _dutch_search: with any source that searches by prefix registered, every search
-    # is de-duplicated by (source, document, id), whichever sources it covers.
-    if _prefixed_sources():
-        prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False))
-        rows = _dutch_indexed(connection, queries, rows, limit, prefixed, names, scoped)
-    hits = [
-        {"source": r[0], "document_id": r[1], "id": r[2], "label": r[3], "url": r[4], "text": r[5], "snippet": r[6]}
-        for r in rows
-    ]
-    for name, keys in _HIT_KEYS.items():
-        wanted = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == name]
-        extras = index.unit_extras(connection, wanted, keys, optional=name in _OPTIONAL_HIT_KEYS)
+        # Same condition as _dutch_search: with any source that searches by prefix registered, every search
+        # is de-duplicated by (source, document, id), whichever sources it covers.
+        if _prefixed_sources():
+            rows = _dutch_indexed(connection, queries, rows, limit, prefixed, names, scoped)
+        hits = [
+            {"source": r[0], "document_id": r[1], "id": r[2], "label": r[3], "url": r[4], "text": r[5], "snippet": r[6]}
+            for r in rows
+        ]
+        for name, keys in _HIT_KEYS.items():
+            wanted = [(h["source"], h["document_id"], h["id"]) for h in hits if h["source"] == name]
+            extras = index.unit_extras(connection, wanted, keys, optional=name in _OPTIONAL_HIT_KEYS)
+            for hit in hits:
+                if hit["source"] == name:
+                    hit.update(extras[(name, hit["document_id"], hit["id"])])
+        placed = index.places(connection, [(h["source"], h["document_id"], h["id"]) for h in hits])
         for hit in hits:
-            if hit["source"] == name:
-                hit.update(extras[(name, hit["document_id"], hit["id"])])
-    placed = index.places(connection, [(h["source"], h["document_id"], h["id"]) for h in hits])
-    for hit in hits:
-        hit["heading"], hit["within"] = placed[(hit["source"], hit["document_id"], hit["id"])]
+            hit["heading"], hit["within"] = placed[(hit["source"], hit["document_id"], hit["id"])]
+        words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
+        counted = index.matched_counts(
+            connection, match_expr, names, scoped, sorted({q.strip().casefold() for q in queries}) if fill else [], prefixed,
+            " OR ".join(f'"{w.strip()}"*' for w in words) if fill else "")
     skipped = index.skipped(connection, scope, scope=scoped)
     documents, provisions = index.counts(connection, scope, scoped)
-    prefixed = tuple(name for name in scope if getattr(registry.ADAPTERS[name], "SEARCH_PREFIX", False)) if _prefixed_sources() else ()
-    words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
-    counted = index.matched_counts(
-        connection, match_expr, names, scoped, sorted({q.strip().casefold() for q in queries}), prefixed,
-        " OR ".join(f'"{w.strip()}"*' for w in words))
     return _answer(source, hits, documents, provisions, skipped, scoped, counted)
 
 
@@ -732,48 +882,50 @@ def _skipped_in_scope(entry, scoped):
                          index._layer(entry["source"], entry["document_id"]), keep_unclassified=True)
 
 
-def _search_locked(queries, source, limit, scoped=None):
-    """The JSON path: read every document into an in-memory index (kept while nothing changed)."""
+def _search_locked(queries, source, limit, scoped=None, leg=None, cited=None):
+    """The JSON path: read every document into an in-memory index (kept while nothing changed). `leg` and `cited` as in `_search_indexed`."""
     names = _names(source)
     if scoped is not None:  # one source ranks against itself; several against everything, as the index does
         names = scoped["sources"] if len(scoped["sources"]) == 1 else None
     index, skipped = _index(names)
     connection = index["connection"]
 
-    # FTS5's own quoting rule: a literal " inside a quoted phrase must be
-    # doubled. Without this, a query containing one is malformed syntax
-    # and raises rather than simply not matching.
-    match_expr = " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
+    fill = leg in (None, "prefix")
     extra, extra_params = scoping.sql(scoped, _JSON_COLUMNS) if scoped is not None else ("", [])
-    try:
-        rows = connection.execute(
-            "SELECT source, document_id, citation_id, label, url, "
-            "snippet(units, 5, '', '', '...', 12), "
-            "snippet(units, 5, '**', '**', '...', 12) "
-            f"FROM units WHERE units MATCH ?{extra} ORDER BY rank{', rowid' if scoped is not None else ''} LIMIT ?",
-            (match_expr, *extra_params, limit),
-        ).fetchall()
-    except sqlite3.Error as error:
-        # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
-        return response("error", source=source, error=f"search could not run {queries!r}: {error}")
+    if leg == "citation":
+        hits, counted = cited[0][:limit] if limit >= 0 else cited[0], cited[1]
+    else:
+        match_expr = _match_expr(queries, leg)
+        try:
+            rows = connection.execute(
+                "SELECT source, document_id, citation_id, label, url, "
+                "snippet(units, 5, '', '', '...', 12), "
+                "snippet(units, 5, '**', '**', '...', 12) "
+                f"FROM units WHERE units MATCH ?{extra} ORDER BY rank{', rowid' if scoped is not None else ''} LIMIT ?",
+                (match_expr, *extra_params, limit),
+            ).fetchall()
+        except sqlite3.Error as error:
+            # a query FTS5 cannot parse (a NUL character) is a bad request, not a crash
+            return response("error", source=source, error=f"search could not run {queries!r}: {error}")
 
-    rows = _dutch_search(index, queries, rows, limit, scoped)
-    hits = [
-        {
-            "source": row[0],
-            "document_id": row[1],
-            "id": row[2],
-            "label": row[3],
-            "url": row[4],
-            "text": row[5],
-            "snippet": row[6],
-        }
-        for row in rows
-    ]
-    for hit in hits:
-        hit.update(index["extra"].get((hit["source"], hit["document_id"], hit["id"]), {}))
-        heading, within = index["placed"].get((hit["source"], hit["document_id"], hit["id"]), (None, []))
-        hit["heading"], hit["within"] = heading, list(within)
+        rows = _dutch_search(index, queries, rows, limit, scoped, fill)
+        hits = [
+            {
+                "source": row[0],
+                "document_id": row[1],
+                "id": row[2],
+                "label": row[3],
+                "url": row[4],
+                "text": row[5],
+                "snippet": row[6],
+            }
+            for row in rows
+        ]
+        for hit in hits:
+            hit.update(index["extra"].get((hit["source"], hit["document_id"], hit["id"]), {}))
+            heading, within = index["placed"].get((hit["source"], hit["document_id"], hit["id"]), (None, []))
+            hit["heading"], hit["within"] = heading, list(within)
+        counted = _matched_counts_json(index, queries, match_expr, extra, extra_params, scoped, fill)
     documents, provisions = index["documents"], index["provisions"]
     if scoped is not None:  # counted and reported inside the scope, as the index path does
         skipped = [entry for entry in skipped if _skipped_in_scope(entry, scoped)]
@@ -781,14 +933,13 @@ def _search_locked(queries, source, limit, scoped=None):
         documents = len(inside)
         provisions = connection.execute(
             f"SELECT count(*) FROM units WHERE 1{extra}", extra_params).fetchone()[0]
-    return _answer(source, hits, documents, provisions, skipped, scoped,
-                   _matched_counts_json(index, queries, match_expr, extra, extra_params, scoped))
+    return _answer(source, hits, documents, provisions, skipped, scoped, counted)
 
 
-def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scoped):
+def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scoped, fill=True):
     """index.matched_counts for the JSON path: the same set (phrase matches, defining units, prefix matches), counted per document."""
     connection = memory["connection"]
-    prefixed = sorted(_prefixed_sources())
+    prefixed = sorted(_prefixed_sources()) if fill else []
     marks = ",".join("?" * len(prefixed))
     repeats = memory["repeats"]
     per_document = {(source, document_id): count for source, document_id, count in connection.execute(

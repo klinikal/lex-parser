@@ -672,3 +672,80 @@ def test_ie_divisions_end_on_a_parent_loop_and_survive_a_malformed_node():
     loop = [{**part, "parent": "C"}, {"type": "chapter", "id": "C", "number": "1", "parent": "PART4", "sections": ["S2"]}]
     assert _ie_section(loop) == {"S1": ["Chapter 1", "Part 4"], "S2": ["Part 4", "Chapter 1"]}  # a two-node cycle: each once
     assert _ie_section([{"id": "X", "sections": ["S3"]}, {"parent": "X", "sections": ["S4"]}]) == {"S3": [""], "S4": ["", ""]}
+
+
+# ---------------------------------------------------------------- mode "auto" (#78 part 4)
+
+def _auto(indexed, queries, **where):
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        return verbs.search(queries, mode="auto", **where)
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+def _legs(answer):
+    return [(leg["name"], leg["ran"], leg["matched"]) for leg in answer["result"]["legs"]]
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_auto_is_answered_by_the_first_leg_that_holds_something(corpus, indexed):
+    """citation, else phrase, else every word, else prefix: each answers alone, and says so (facets are the leg's own)."""
+    _placed_corpus(corpus)
+    # a citation: the article and what sits beneath it, in document order, whatever else the words would match
+    cited = _auto(indexed, ["Wft artikel 1:21"], limit=100)
+    assert cited["result"]["answered_by"] == "citation"
+    assert [h["id"] for h in cited["provisions"]] == [
+        "artikel-1:21/p1", "artikel-1:21/p1/a", "artikel-1:21/p1/a/1°", "artikel-1:21/p1/a/2°", "artikel-1:21/p1/a/3°", "artikel-1:21/p1/b"]
+    assert {h["match_kind"] for h in cited["provisions"]} == {"citation"}
+    assert _legs(cited) == [("citation", True, 6), ("phrase", False, 0), ("all_words", False, 0), ("prefix", False, 0)]
+    assert cited["result"]["total"] == 6 and cited["result"]["facets"]["documents"] == [
+        {"source": "nl", "document_id": "BWBR0020368", "count": 6}]
+    assert cited["result"]["facets"]["layer"] == {"legislation": 6}
+    assert all("heading" in h and "within" in h and h["layer"] == "legislation" for h in cited["provisions"])
+    assert _auto(indexed, ["Wft artikel 1:21"], limit=2)["result"]["total"] == 6  # the limit cuts the page, never the count
+    # a Handbook citation carries its type, as a search hit does
+    assert _auto(indexed, ["COBS 4.1.1"])["provisions"][0]["provision_type"] == "Rules"
+    # outside the filters it is not a citation: the leg matches nothing and the words are searched instead
+    for outside in ({"layer": "rules"}, {"jurisdiction": "uk"}, {"source": "uk"}, {"document": "uksi/2099/1"}):
+        r = _auto(indexed, ["Wft artikel 1:21"], **outside)
+        assert r["result"]["answered_by"] is None and _legs(r)[0] == ("citation", True, 0), outside
+    assert _auto(indexed, ["Wft artikel 1:21"], jurisdiction="nl", layer="legislation")["result"]["answered_by"] == "citation"
+    # a phrase that is present
+    phrase = _auto(indexed, ["client money"], document="uksi/2099/1")
+    assert phrase["result"]["answered_by"] == "phrase" and phrase["result"]["total"] == 1
+    assert _legs(phrase) == [("citation", True, 0), ("phrase", True, 1), ("all_words", False, 0), ("prefix", False, 0)]
+    assert phrase["provisions"][0]["match_kind"] == "phrase"
+    # a phrase absent, its words all present in one provision, in another order
+    words = _auto(indexed, ["money client"], limit=100)
+    expected = {(u["document_id"], u["id"]) for d in ("uksi-2099-1", "uksi-2099-2") for u in uk.provisions(d.replace("uksi-2099-", "uksi/2099/"))
+                if {"money", "client"} <= set(u["text"].lower().replace(".", "").split())}
+    assert words["result"]["answered_by"] == "all_words" and expected
+    assert {(h["document_id"], h["id"]) for h in words["provisions"]} == expected
+    assert words["result"]["total"] == len(expected) and {h["match_kind"] for h in words["provisions"]} == {"all_words"}
+    assert _legs(words)[:3] == [("citation", True, 0), ("phrase", True, 0), ("all_words", True, len(expected))]
+    # nothing anywhere: every leg that can run has, and none answered
+    nothing = _auto(indexed, ["zzzz qqqq"])
+    assert nothing["status"] == "not_found" and nothing["provisions"] == [] and nothing["result"]["answered_by"] is None
+    assert _legs(nothing) == [("citation", True, 0), ("phrase", True, 0), ("all_words", True, 0), ("prefix", True, 0)]
+    # a prefix of a Dutch word: only after the phrase and the words found nothing, and only where a source has it
+    prefix = _auto(indexed, ["aanbie"])
+    assert prefix["result"]["answered_by"] == "prefix" and {h["match_kind"] for h in prefix["provisions"]} == {"prefix"}
+    assert _legs(prefix) == [("citation", True, 0), ("phrase", True, 0), ("all_words", False, 0), ("prefix", True, prefix["result"]["total"])]
+    assert _auto(indexed, ["aanbie"], source="uk")["result"]["answered_by"] is None  # a source without prefix search: no leg 4
+    assert _legs(_auto(indexed, ["aanbie"], source="uk"))[3] == ("prefix", False, 0)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_the_default_mode_is_untouched_by_auto(corpus, indexed):
+    _placed_corpus(corpus)
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        plain = verbs.search(["client money"])
+        assert verbs.search(["client money"], mode="default") == plain
+        assert "answered_by" not in plain["result"] and "legs" not in plain["result"]
+        assert all("match_kind" not in h for h in plain["provisions"])
+        bad = verbs.search(["client money"], mode="fuzzy")
+        assert bad["status"] == "error" and "known: default, auto" in bad["error"]
+    finally:
+        os.environ.pop("LEX_INDEX", None)

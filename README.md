@@ -55,6 +55,9 @@ One interface over every source: give it a reference and it finds the source and
 # e.g. "layer": {"guidance": 292, "rules": 191, "legislation": 55}; result.capped says an internal cap cut the count.
 # Each hit also has heading (its own heading or null) and within (divisions, outermost first, e.g. ["Part 4", "Chapter 1"]);
 # result.not_searched names what is in scope but not held (FCA Handbook chapters not cached): no hit is not proof no rule exists.
+.venv/bin/python -m gateway.cli search "COBS 4.12A.1" --mode auto      # a citation is answered as one (the provision and what sits beneath it)
+.venv/bin/python -m gateway.cli search "money client" --mode auto      # else the exact phrase, else every word in any order, else the prefix match
+# result.answered_by names the leg (citation, phrase, all_words, prefix), result.legs lists each {name, ran, matched}, each hit has match_kind.
 ```
 
 Every call prints one JSON envelope (`status`, `source`, `provisions`, `document`, `result`, `error`, `hint`) and exits `0` on `ok`, `2` on `partial`, `1` otherwise. Always read `label` for the citation, and read each source's warnings: a Swedish provision awaiting amendment appears twice, Canadian and Dutch units carry a repealed or not-yet-in-force `status`, Irish statutory instruments are as made, not consolidated. Full reference: [`gateway/README.md`](gateway/README.md).

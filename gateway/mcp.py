@@ -49,7 +49,12 @@ def create_server():
             "Each hit also carries heading (the provision's own heading, null if the source gives none) and "
             "within (the divisions it stands in, outermost first, [] if none); result.not_searched lists what "
             "the search was asked to cover but does not hold (FCA Handbook chapters not cached), so an empty "
-            "answer is not proof that no rule exists."
+            "answer is not proof that no rule exists. "
+            "search takes mode=\"auto\" to let the cascade choose: a query that is a citation (\"COBS 4.12A.1\") is answered as one, "
+            "the provision and what sits beneath it; else the exact phrase; only if nothing holds it, every word in any order; only "
+            "if nothing holds those, the prefix match where a source has it. result.answered_by names the leg, result.legs lists "
+            "each {name, ran, matched}, and each hit carries match_kind (citation, phrase, all_words or prefix). "
+            "Without mode, search is as it always was."
         ),
         log_level="WARNING",
     )
@@ -86,6 +91,7 @@ def create_server():
         jurisdiction: str | list[str] | None = None,
         issuer: str | list[str] | None = None,
         layer: str | list[str] | None = None,
+        mode: str | None = None,
     ) -> dict:
         """Full-text search across the cached sources.
 
@@ -107,6 +113,21 @@ def create_server():
         Example: facets.layer = {"guidance": 292, "rules": 191,
         "legislation": 55} says narrow with layer="rules".
 
+        mode="auto" lets the search choose how to read the queries; without it
+        search is unchanged. The first leg that matches anything answers: (1) if
+        every query is a citation to a provision inside the filters ("COBS
+        4.12A.1", "Wft 3:17a"), the provision and what sits beneath it, in
+        document order; (2) the queries as exact phrases; (3) only if no phrase
+        is held, each query's words all present, in any order; (4) only then the
+        prefix match, where a source has it (Dutch). result.answered_by names the
+        leg (null if none matched), result.legs lists {name, ran, matched} for
+        citation, phrase, all_words, prefix, each hit carries match_kind, and
+        total, capped and facets describe the answering leg. Filters apply inside
+        every leg: a citation outside them is not answered as one. Example:
+        queries=["COBS 4.12A.1"], mode="auto", jurisdiction="uk" gives
+        answered_by "citation"; queries=["money client"], mode="auto" gives
+        "all_words" where no provision holds the exact phrase.
+
         Each hit carries heading (the provision's own heading, null where the
         source gives none) and within (labels of the divisions it stands in,
         outermost first, [] where none), e.g. heading "Wholesale client money",
@@ -126,7 +147,7 @@ def create_server():
                 hint='for example jurisdiction="uk", jurisdiction=["uk", "eu"] or jurisdiction="all"')
         return gateway.search(
             queries, source=source, limit=limit,
-            document=document, jurisdiction=jurisdiction, issuer=issuer, layer=layer,
+            document=document, jurisdiction=jurisdiction, issuer=issuer, layer=layer, mode=mode,
         )
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
