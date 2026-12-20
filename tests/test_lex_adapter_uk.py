@@ -388,3 +388,38 @@ def test_containment_is_per_unit_not_pooled_across_units(monkeypatch):
     assert uk.unserved_text(tree, units) == []
     dropped = [dict(u, text="") if u["id"] == "regulation-2-1" else u for u in units]
     assert uk.unserved_text(tree, dropped) == [("regulation-2-1.text", "The payer must consent.")]
+
+
+def test_a_title_reaches_the_cached_act_with_that_exact_title_only(monkeypatch, tmp_path):
+    import json
+    from gateway import registry, verbs
+    monkeypatch.setattr(uk, "UK_OUTPUT_DIR", tmp_path)
+    for stem, title in (("ukpga-2000-8", "Widgets Act 2000"), ("uksi-2017-5", "The Gadget Regulations 2017"),
+                        ("ukpga-2018-12", "Data Protection Act 2018"),
+                        ("ukpga-2001-1", "Twin Act 2001"), ("ukpga-2002-1", "Twin Act 2001")):
+        (tmp_path / f"{stem}.json").write_text(json.dumps({"document": {"title": title}, "articles": []}))
+    # A point-in-time copy shares its act's title and must neither clash with it nor be picked.
+    (tmp_path / "ukpga-2000-8@2020-01-01.json").write_text(json.dumps({"document": {"title": "Widgets Act 2000"}}))
+    for ref in ("widgets act 2000", "The Widgets Act 2000", " Widgets  ACT 2000 "):
+        assert registry.detect(ref)[1:] == ("ukpga/2000/8", None)
+    assert registry.detect("Gadget Regulations 2017")[1] == "uksi/2017/5"
+    assert verbs._resolve("The Gadget Regulations 2017", "uk")[1] == "uksi/2017/5"
+    for ref in ("Widgets Act", "Widgets Act 2000 (Amendment) Regulations 2001", "Twin Act 2001"):
+        assert registry.detect(ref) is None  # a prefix, a longer title, two cached documents
+    assert registry.detect("Data Protection Act 2018")[0].NAME == "ie"  # Ireland's rule, not ours
+    assert uk.resolve_loose("Data Protection Act 2018") is None
+
+
+def test_a_title_another_source_also_holds_is_not_resolved_to_uk(monkeypatch, tmp_path):
+    import json
+    from gateway import registry
+    from gateway.adapters import au
+    uk_dir, au_dir = tmp_path / "uk", tmp_path / "au"
+    uk_dir.mkdir(), au_dir.mkdir()
+    monkeypatch.setattr(uk, "UK_OUTPUT_DIR", uk_dir)
+    monkeypatch.setattr(au, "AU_OUTPUT_DIR", au_dir)
+    for name, title in (("ukpga-2002-29", "Proceeds of Crime Act 2002"), ("ukpga-2000-8", "Widgets Act 2000")):
+        (uk_dir / f"{name}.json").write_text(json.dumps({"document": {"title": title}}))
+    (au_dir / "C2002A00086.json").write_text(json.dumps({"document": {"title": "PROCEEDS OF CRIME ACT 2002."}}))
+    assert registry.detect("Proceeds of Crime Act 2002") is None
+    assert registry.detect("widgets act 2000")[1] == "ukpga/2000/8"

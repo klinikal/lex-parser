@@ -40,6 +40,7 @@ Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md`
 # An EU CELEX or official citation reaches the cached act under any id ("mica"), via the `celex`
 # each parsed EU document records; older outputs without it need `scripts/regen_eu_outputs.py`.
 # An EU short name is case-insensitive (`MiCA` reaches `mica`) unless two cached ids differ only by case.
+# A UK title is exact (`Financial Services and Markets Act 2000`, `The Payment Services Regulations 2017` reach the cached act), ignoring case and a leading "The"; never a prefix, never when another cached document shares it (sources that record a title; not EU or FCA).
 .venv/bin/python -m gateway.cli get "EBA/GL/2022/15, paragraph 14"       # guidance and its points (EBA)
 .venv/bin/python -m gateway.cli get "ESMA35-43-3448, paragraph 19(b)"    # ESMA
 .venv/bin/python -m gateway.cli get "PS25/12, paragraph 2.1"             # FCA guidance (FG/PS/CP)
