@@ -184,7 +184,7 @@ arguments take one value or a list):
 
 | Argument | Value | Effect |
 |---|---|---|
-| `document` | a reference, resolved exactly as `get` resolves it (`gdpr`, `Regulation (EU) 2016/679`, `uksi/2017/692`, `JMLSG Part I`) | search reads those documents only (a pinpoint in the reference is ignored) |
+| `document` | a reference, resolved exactly as `get` resolves it (`gdpr`, `Regulation (EU) 2016/679`, `uksi/2017/692`, `JMLSG Part I`) | search reads those documents only (a reference that names a provision, such as `..., Article 5`, is an `error`: `document` takes a whole document, use `get` for a provision) |
 | `jurisdiction` | a name `gateway/schema.py` stamps on provisions (`United Kingdom`, `European Union`, `Sweden`, ...) or a code (`uk`, `eu`, `se`, `nl`, `ie`, `ca`, `au`), any case | every source and guidance publisher of that jurisdiction |
 | `issuer` | `eba`, `esma`, `fca` or `jmlsg`, any case | guidance of those publishers only |
 
@@ -212,7 +212,9 @@ ranks against that source's own relevance table, as `--source` does. A scope
 that reaches several (`--jurisdiction uk` covers `uk`, `fca` and `guidance`) ranks
 against everything indexed and is then narrowed, as several `--source` values
 do. Unlike plain `source`, the JSON fallback follows the same rule for these
-three arguments, so the index and the JSON return the same envelope.
+three arguments, so the index and the JSON return the same envelope; a scope that
+reaches several sources first brings the whole index up to date, so it is current
+before it ranks.
 
 ### The index
 

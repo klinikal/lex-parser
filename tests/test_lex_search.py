@@ -331,7 +331,8 @@ def _scope_adapter(name, files, issuers=None):
 
         @staticmethod
         def resolve(ref):
-            return (ref, None) if ref in files else None
+            base, _, label = ref.split(",")[0].partition("#")  # drops a ", Article 5" pinpoint, as the EU adapter does
+            return (base, label or None) if base in files else None
 
         @staticmethod
         def provisions(document_id):
@@ -408,6 +409,9 @@ def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypat
     empty = verbs.search(["custody"], jurisdiction="eu", issuer="jmlsg")
     assert empty["status"] == "not_found" and "jurisdiction=['eu']" in empty["error"] and "issuer=['jmlsg']" in empty["error"]
     assert verbs.search(["custody"], document="eudoc", source="uk")["status"] == "not_found"
+    pinpoint = verbs.search(["custody"], document="eudoc#Article 5")  # a provision is not a document: never widened
+    assert pinpoint["status"] == "error" and "'eudoc#Article 5'" in pinpoint["error"] and "get" in pinpoint["error"]
+    assert "whole document" in verbs.search(["custody"], document="eudoc, Article 5")["error"]
     # without any of the three arguments the envelope is the old one: no scope key
     assert "scope" not in ask()["result"]
     verbs.index._close()

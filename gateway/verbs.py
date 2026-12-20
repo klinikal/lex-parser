@@ -415,7 +415,7 @@ def _dutch_search(index, queries, rows, limit, scope=None):
         for row in connection.execute(
             "SELECT source, document_id, citation_id, label, url, "
             "snippet(units, 5, '', '', '...', 12), snippet(units, 5, '**', '**', '...', 12) "
-            f"FROM units WHERE units MATCH ? AND source IN ({marks}){extra} ORDER BY rank LIMIT ?",
+            f"FROM units WHERE units MATCH ? AND source IN ({marks}){extra} ORDER BY rank{', rowid' if scope else ''} LIMIT ?",
             (expr, *sorted(prefixed), *extra_params, limit),
         ):
             add(row)
@@ -430,6 +430,11 @@ def _names(source):
     if source is None:
         return None
     return (source,) if isinstance(source, str) else tuple(source)
+
+
+# a provision named after a document: "..., Article 5", "uksi/2017/692 reg 3(1)", "gdpr art 5"
+_PINPOINT = re.compile(r"(?:^|[\s,;])(?:art(?:icle|ikel)?|sections?|reg(?:ulation)?|paragraphs?|para|recital|annex|schedule|rule|kap|§)\.?\s*\d[\w().:-]*\s*$",
+                       re.IGNORECASE)
 
 
 def _applied(names, document, jurisdiction, issuer):
@@ -456,7 +461,12 @@ def _scope(names, source, document, jurisdiction, issuer):
             resolved = _resolve(ref, None)
             if isinstance(resolved, dict):
                 return None, resolved  # not_found, naming the reference
-            adapter, document_id, _label = resolved
+            adapter, document_id, label = resolved
+            if label is not None or _PINPOINT.search(ref):  # not every adapter reports the pinpoint it dropped
+                return None, response(
+                    "error", source=adapter.NAME,
+                    error=f"document takes a whole document, but {ref!r} names a provision; "
+                          "name the document alone, or use get for a provision")
             try:
                 cached = document_id in adapter.documents()
             except Exception as error:
@@ -535,7 +545,8 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     why = None
     if all(index.indexed(registry.ADAPTERS[name]) for name in scope):
         with index.LOCK:
-            connection = index.ready(set(scope))
+            # a narrowed search over several sources ranks against everything indexed, so all of it must be current
+            connection = index.ready(None if scoped is not None and len(scope) > 1 else set(scope))
             if connection is not None:
                 try:
                     found = _search_indexed(connection, queries, source, scope, names, limit, scoped)
@@ -630,7 +641,7 @@ def _search_locked(queries, source, limit, scoped=None):
             "SELECT source, document_id, citation_id, label, url, "
             "snippet(units, 5, '', '', '...', 12), "
             "snippet(units, 5, '**', '**', '...', 12) "
-            f"FROM units WHERE units MATCH ?{extra} ORDER BY rank LIMIT ?",
+            f"FROM units WHERE units MATCH ?{extra} ORDER BY rank{', rowid' if scoped is not None else ''} LIMIT ?",
             (match_expr, *extra_params, limit),
         ).fetchall()
     except sqlite3.Error as error:
