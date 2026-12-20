@@ -185,5 +185,9 @@ def test_export_records_the_acts_own_celex_from_its_title():
     assert act_celex(soup("REGULATION (EU) 2023/1114 OF THE EUROPEAN PARLIAMENT")) == "32023R1114"
     assert act_celex(soup("COMMISSION DELEGATED REGULATION (EU) 2025/292")) == "32025R0292"
     assert act_celex(soup("DIRECTIVE 2009/110/EC OF THE EUROPEAN PARLIAMENT")) == "32009L0110"
+    assert act_celex(soup("Corrigendum to Regulation (EU) 2023/1114 of the European Parliament")) is None
+    assert act_celex(soup("REGULATION (EEC) No 2092/91 of 24 June 1991")) is None  # two-digit year: not guessed
+    assert act_celex(soup("COUNCIL REGULATION (EU) No 575/2013")) is None  # unsupported issuer prefix: not guessed
+    assert act_celex(soup("REGULATION (EU) No 575/2013 OF THE EUROPEAN PARLIAMENT")) == "32013R0575"
     assert act_celex(soup("Not a citation")) is None
     assert act_celex(BeautifulSoup("<p>no title</p>", "html.parser")) is None
