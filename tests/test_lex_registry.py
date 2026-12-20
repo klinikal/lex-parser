@@ -444,10 +444,9 @@ def test_fca_guidance_is_served_through_the_gateway(tmp_path, monkeypatch):
     assert hits["status"] == "ok" and any(p["id"].startswith("p10.") for p in hits["provisions"])
 
 
-def test_fcg_paragraphs_are_served_as_fcg_comma_paragraph(tmp_path, monkeypatch):
-    """The Financial Crime Guide cites "FCG 3.2.1". The bare form is a sourcebook citation and the
-    Handbook adapter (sources/fca) claims it first, so it does NOT reach the PDF adapter; the form
-    that works is "FCG, paragraph 3.2.1", which returns the provision labelled "FCG 3.2.1"."""
+def test_fcg_paragraphs_are_served_as_fcg_bare_or_comma_paragraph(tmp_path, monkeypatch):
+    """The Financial Crime Guide cites "FCG 3.2.1". Both "FCG 3.2.1" and "FCG, paragraph 3.2.1"
+    reach the PDF adapter (the Handbook adapter cannot ingest FCG) and return the provision labelled "FCG 3.2.1"."""
     import json
     from pathlib import Path
     from gateway import verbs
@@ -457,7 +456,8 @@ def test_fcg_paragraphs_are_served_as_fcg_comma_paragraph(tmp_path, monkeypatch)
 
     adapter, document_id, label = registry.detect("FCG, paragraph 3.2.1")
     assert (adapter.NAME, document_id, label) == ("guidance", "fca-fcg", "FCG 3.2.1")
-    assert registry.detect("FCG 3.2.1")[0].NAME == "fca"  # the Handbook adapter, not this one
+    assert registry.detect("FCG 3.2.1")[0].NAME == "guidance" and registry.detect("FCG 3.2.1")[1:] == ("fca-fcg", "FCG 3.2.1")
+    assert registry.detect("COBS 4.12A.1")[0].NAME == "fca"
     assert registry.detect("FCG, paragraph 7.2.-1")[2] == "FCG 7.2.-1"
     assert registry.detect("FCG, paragraph 3.2.5A")[2] == "FCG 3.2.5A"
 
@@ -471,6 +471,7 @@ def test_fcg_paragraphs_are_served_as_fcg_comma_paragraph(tmp_path, monkeypatch)
     got = verbs.get("FCG, paragraph 3.2.1")
     assert got["status"] == "ok" and [p["label"] for p in got["provisions"]] == ["FCG 3.2.1"]
     assert got["provisions"][0]["text"].startswith("The guidance in FCG 2.2.1G on governance")
+    assert verbs.get("FCG 3.2.1")["provisions"] == got["provisions"]
     assert verbs.get("FCG, paragraph 7.2.-1")["status"] == "ok"
     # good gives ok, bad gives not_found (never a different source's answer)
     for bad in ("FCG, paragraph 7.1.3", "FCG, paragraph 99.9.9"):
