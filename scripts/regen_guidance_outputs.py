@@ -62,5 +62,8 @@ def regen(source_dir: Path = SOURCE_DIR, output_dir: Path = OUTPUT_DIR) -> tuple
 
 
 if __name__ == "__main__":
+    from gateway import index
+
     written, failed = regen()
+    index.refresh()  # the gateway's index follows the files just written
     sys.exit(1 if failed or written == 0 else 0)

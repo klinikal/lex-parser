@@ -47,6 +47,16 @@ def cache_files():
     return files
 
 
+def cache_paths():
+    """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
+    return _paths()
+
+
+def shared_files():
+    """Files every EU document's units depend on (the slug -> CELEX map gives each its URL)."""
+    return [CONVERSION_INDEX_PATH] if CONVERSION_INDEX_PATH.exists() else []
+
+
 def _index_entries():
     """Base-regulation entries from the optional private conversion index.
 

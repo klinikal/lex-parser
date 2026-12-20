@@ -163,15 +163,54 @@ unread documents in `result.skipped`); no matches and anything skipped is
 `error`, because absence cannot be established reliably; no matches and
 nothing skipped is `not_found`.
 
-The index is built in memory (never written to disk) by reading every cached
-document, which takes a few seconds on a large cache. Within one process, an
-MCP session for example, it is reused, but only after checking that every
-output file has the size and modification time it had when the index was
-built; a regenerated, added or removed file means a rebuild before anything
-is answered. An index built while a document could not be read is not kept.
-`LEX_SEARCH_NO_CACHE=1` rebuilds on every call. A new adapter must define
-`cache_files()` (the files its `documents()` and `provisions()` read), or
-nothing is reused.
+`source` may be repeated (`--source uk --source nl`) to search several sources;
+the envelope then lists them in `source`.
+One source is ranked against that source alone, as before. Several sources
+are ranked against everything indexed and then narrowed, so their order is the
+order an unscoped search would give them. The JSON fallback (index off or
+unusable) ranks several sources against those sources only, so the same hits
+can come back in a different order there.
+
+### The index
+
+Every read verb answers from one SQLite file, `output/.index/lex.sqlite`
+(`LEX_INDEX_PATH` moves it), so a call costs milliseconds whatever the size of
+the cache: `search` is an FTS5 query, `get` and `validate` look the provision up
+without opening its document, `define` is a lookup, and nothing but the open
+connection is kept in memory. The JSON files stay the record of each parse.
+The index is derived from them by calling each adapter's `provisions()`,
+`warnings()` and `definitions()`, so adapters remain the only code that turns a
+document into units, and it can be deleted at any time: it is rebuilt on the
+next call (a full build of the whole cache takes about 12 s and 360 MB).
+Answers are identical to reading the JSON, byte for byte (`tests/test_index.py`).
+
+It is brought up to date, per document, when that document's file differs in
+size or modification time from what the index recorded (only that document is
+re-read), at these moments:
+
+- once, the first time a process reads a source;
+- after every `ingest`, and at the end of every `scripts/regen_*_outputs.py`;
+- on demand: `.venv/bin/python -m gateway.cli reindex` (`--full` drops the
+  file and rebuilds it).
+
+`LEX_INDEX_CHECK=always` checks before every call (for someone who edits `output/`
+while a server runs); `never` skips the first-use check (an index with nothing
+for a source is still filled). `LEX_INDEX=off` reads the JSON on every call.
+`sources` reports `result.index`: whether it is built, how many documents and
+units it holds and when it was last brought up to date.
+
+A missing, damaged or locked index never reaches the caller: it is rebuilt, or
+the call reads the JSON and says why in `result.index` (`not used: ...`). A
+document that cannot be read is left out and listed in `result.skipped`, as
+before, and read again at the next check. The old `LEX_SEARCH_NO_CACHE=1` now
+affects only that JSON fallback; `LEX_INDEX_CHECK=always` is its replacement.
+
+**A new adapter** defines `cache_paths()` (`{document_id: file}` for every id
+in `documents()`; optionally `shared_files()` for files all of its documents
+depend on, and `facts(document_id)` for small facts its `resolve` would
+otherwise open every file to read). Without `cache_paths()` the adapter is read
+from its JSON as before, and a search that includes it reads the JSON for every
+source.
 
 Unscoped `search`, `define` and the `sources` document count cover each
 source's **current** text only: a UK point-in-time version

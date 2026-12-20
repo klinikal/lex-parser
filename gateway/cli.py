@@ -15,7 +15,7 @@ import argparse
 import json
 import sys
 
-from gateway import verbs
+from gateway import index, verbs
 
 
 def _build_parser():
@@ -53,7 +53,7 @@ def _build_parser():
 
     p_search = sub.add_parser("search", help="full-text search across every cached source")
     p_search.add_argument("queries", nargs="+", help="multiple queries are ORed; expansion is yours to do")
-    p_search.add_argument("--source")
+    p_search.add_argument("--source", action="append", help="one source; repeat it to search several")
     p_search.add_argument("--limit", type=int, default=20)
 
     p_define = sub.add_parser("define", help="exact glossary lookup")
@@ -79,6 +79,11 @@ def _build_parser():
     p_ingest.add_argument("--source")
     p_ingest.add_argument("--force", action="store_true")
 
+    p_reindex = sub.add_parser(
+        "reindex", help="bring the index (output/.index/lex.sqlite) up to date with output/; it is rebuilt on demand anyway"
+    )
+    p_reindex.add_argument("--full", action="store_true", help="drop the index and rebuild it from nothing")
+
     sub.add_parser("sources", help="which sources exist and which verbs each answers")
     return parser
 
@@ -96,7 +101,8 @@ def main(argv=None):
             provision=args.provision,
         )
     elif args.command == "search":
-        result = verbs.search(args.queries, source=args.source, limit=args.limit)
+        source = args.source[0] if args.source and len(args.source) == 1 else args.source
+        result = verbs.search(args.queries, source=source, limit=args.limit)
     elif args.command == "define":
         result = verbs.define(args.term, source=args.source)
     elif args.command == "validate":
@@ -105,6 +111,10 @@ def main(argv=None):
         )
     elif args.command == "ingest":
         result = verbs.ingest(args.ref, source=args.source, force=args.force)
+    elif args.command == "reindex":
+        result = index.reindex(full=args.full)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0 if result["indexed"] else 1
     else:
         result = verbs.list_sources()
 

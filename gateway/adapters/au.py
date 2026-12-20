@@ -33,6 +33,11 @@ def cache_files():
     return sorted(AU_OUTPUT_DIR.glob("*.json")) if AU_OUTPUT_DIR.exists() else []
 
 
+def cache_paths():
+    """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
+    return {document_id: _path_for(document_id) for document_id in documents()}
+
+
 def documents():
     if not AU_OUTPUT_DIR.exists():
         return []
@@ -40,6 +45,13 @@ def documents():
 
 
 def _cached():
+    """(document id, its `document` header) for every cached file, from the index when it can say."""
+    from gateway import index  # not at import: the index imports the registry, which imports this module
+
+    known = index.facts(NAME)
+    if known is not None:
+        yield from known.items()
+        return
     if not AU_OUTPUT_DIR.exists():
         return
     for path in sorted(AU_OUTPUT_DIR.glob("*.json")):
@@ -47,6 +59,12 @@ def _cached():
             yield path.stem, json.loads(path.read_text(encoding="utf-8"))["document"]
         except (ValueError, KeyError):
             continue
+
+
+def facts(document_id):
+    """What resolve() needs from a document: its register id and title."""
+    header = document(document_id)["document"]
+    return {"register_id": header.get("register_id"), "title": header.get("title", "")}
 
 
 def resolve(ref):

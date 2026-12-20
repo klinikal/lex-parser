@@ -62,7 +62,7 @@ def create_server():
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     def search(
         queries: list[str],
-        source: str | None = None,
+        source: str | list[str] | None = None,
         limit: int = 20,
     ) -> dict:
         """Full-text search across every cached source at once.

@@ -47,6 +47,16 @@ def cache_files():
     return sorted(_paths().values())
 
 
+def cache_paths():
+    """{document_id: the file documents() lists it from}: the index re-reads a document when its file changes."""
+    return _paths()
+
+
+def shared_files():
+    """A document's units depend on other cached guidance (the amending document's targets), so any change re-reads all."""
+    return sorted(_paths().values())
+
+
 def documents():
     return sorted(_paths())
 

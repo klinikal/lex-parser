@@ -1,0 +1,456 @@
+"""The persistent index (gateway/index.py): it answers exactly as reading the JSON does, and stays current.
+
+The equivalence test is the contract: a recorded set of calls (tests/gateway_calls.py) answered with
+the index off and on must be identical byte for byte. It runs on made-up documents in the per-change
+tier and on the real cache in the `documents` tier. The rest check what the issue asks of the file
+itself: the rows follow one changed, added or removed file, a rebuild gives the same rows, a damaged
+or locked index never reaches the caller, two processes can share it, and a warm call is fast.
+"""
+
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import gateway_calls
+from common.paths import OUTPUT_DIR
+from gateway import index, registry, verbs
+from gateway.adapters import au, ca, eu, fca, guidance, ie, nl, se, uk
+from sources.fca import crawl
+from sources.nl import export
+
+ROOT = Path(__file__).resolve().parent.parent
+NL_FIXTURE = ROOT / "sources" / "nl" / "tests" / "fixtures" / "wft_slice.xml"
+
+
+def _node(id, label, text, trailing=None, **kids):
+    node = {"id": id, "label": label, "text": text, **kids}
+    if trailing:
+        node["trailing_text"] = trailing
+    return node
+
+
+def _uk_doc(*extra, term="the 2099 Act"):
+    return {
+        "document": {"source_url": "http://example.test/uksi/2099/1", "title": "The Example Regulations 2099"},
+        "articles": [{"paragraphs": [
+            _node("regulation-1", "regulation 1", "A client must keep client money apart.",
+                  points=[_node("regulation-1-a", "regulation 1(a)", "in a separate account;"),
+                          _node("regulation-1-b", "regulation 1(b)", "safeguarding it,")]),
+            _node("regulation-2", "regulation 2", "Safeguarding of   custody assets."),
+            _node("regulation-2", "regulation 2", "A second regulation printed with the same number."),
+            *extra,
+        ]}],
+        "annexes": [],
+        "definitions": [{"term": term, "aliases": ["the Act"], "text": "means the Example Act 2099"},
+                        {"term": "client", "aliases": [], "text": "means a person"}],
+    }
+
+
+def _write(directory, name, data):
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def corpus(tmp_path, monkeypatch):
+    """Made-up UK and Dutch documents, every other source empty, nothing of the real cache in sight."""
+    for module, name, directory in ((uk, "UK_OUTPUT_DIR", "uk"), (nl, "NL_OUTPUT_DIR", "nl"), (au, "AU_OUTPUT_DIR", "au"),
+                                    (ca, "CA_OUTPUT_DIR", "ca"), (ie, "IE_OUTPUT_DIR", "ie"), (se, "SE_OUTPUT_DIR", "se"),
+                                    (fca, "FCA_CACHE_DIR", "fca"), (crawl, "FCA_CACHE_DIR", "fca"),
+                                    (guidance, "GUIDANCE_DIR", "guidance")):
+        monkeypatch.setattr(module, name, tmp_path / directory)
+    monkeypatch.setattr(eu, "OUTPUT_DIR", tmp_path / "eu")
+    monkeypatch.setattr(eu, "_ONDEMAND", tmp_path / "eu" / "ondemand")
+    monkeypatch.setattr(eu, "CONVERSION_INDEX_PATH", tmp_path / "none.json")
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "index" / "lex.sqlite"))
+    monkeypatch.setenv("LEX_INDEX_CHECK", "always")
+    index._close()
+    _write(tmp_path / "uk", "uksi-2099-1.json", _uk_doc())
+    _write(tmp_path / "uk", "uksi-2099-2.json", _uk_doc(term="the second Act"))
+    _write(tmp_path / "nl", "BWBR0020368.json", export.to_json(NL_FIXTURE))
+    yield tmp_path
+    index._close()
+
+
+def _answers(calls, indexed):
+    os.environ["LEX_INDEX"] = "" if indexed else "off"
+    try:
+        return gateway_calls.run(calls)
+    finally:
+        os.environ.pop("LEX_INDEX", None)
+
+
+def _same(calls):
+    """Answer `calls` from the JSON and from the index; the two lists must be identical."""
+    before, after = _answers(calls, indexed=False), _answers(calls, indexed=True)
+    different = []
+    for call, a, b in zip(calls, before, after):
+        if call[0] == "sources":  # the one deliberate difference: `sources` also says how current the index is
+            old, new = json.loads(a), json.loads(b)
+            assert old["result"].pop("index") == {"enabled": False} and new["result"].pop("index")["enabled"] is True
+            a, b = json.dumps(old), json.dumps(new)
+        if a != b:
+            different.append((call, a, b))
+    assert not different, f"{len(different)} of {len(calls)} calls differ; first: {different[0][0]}\n{different[0][1][:600]}\n{different[0][2][:600]}"
+    return after
+
+
+def test_the_index_answers_exactly_as_the_json_does_on_made_up_documents(corpus):
+    calls = gateway_calls.build_calls()
+    assert len(calls) > 150
+    answers = _same(calls)
+    statuses = {json.loads(a)["status"] for a in answers if a.startswith("{")}
+    assert {"ok", "not_found", "not_cached"} <= statuses
+    assert not [a for a in answers if a.startswith("RAISED")]
+    # ...and the answers really came from the index, not from a quiet fallback to the JSON
+    assert not [a for a in answers if '"index": "not used' in a]
+
+
+def test_a_repeated_label_a_dated_version_and_too_large_are_answered_alike(corpus):
+    many = [_node(f"regulation-{n}", f"regulation {n}", f"Provision {n} on safeguarding.") for n in range(3, 260)]
+    _write(corpus / "uk", "uksi-2099-3.json", _uk_doc(*many))
+    _write(corpus / "uk", "uksi-2099-3@2025-01-01.json", _uk_doc())  # a dated file is no document of its own
+    calls = [("get", {"ref": "uksi/2099/3"}), ("get", {"ref": "uksi/2099/3", "limit": 0}),
+             ("get", {"ref": "uksi/2099/3", "limit": 5, "offset": -3}),
+             ("get", {"ref": "uksi/2099/1", "provision": "regulation 2"}),
+             ("get", {"ref": "uksi/2099/1", "provision": "regulation-1-a"}),
+             ("get", {"ref": "uksi/2099/1", "provision": "regulation 1", "granularity": "document"}),
+             ("validate", {"citation": "uksi/2099/1", "quote": "client   money apart"}),
+             ("validate", {"citation": "uksi/2099/1", "provision": "regulation 2", "quote": "client money"}),
+             ("search", {"queries": ["safeguarding"], "limit": 4}), ("search", {"queries": ["safeguarding"], "source": ["uk", "nl"]}),
+             ("define", {"term": "THE ACT"})]
+    answers = _same(calls)
+    assert json.loads(answers[0])["status"] == "too_large"
+    assert json.loads(answers[3])["result"]["returned"] == 2  # the number printed twice returns both
+
+
+def test_a_search_over_several_sources_covers_each_of_them(corpus):
+    both = verbs.search(["bank", "safeguarding"], source=["uk", "nl"], limit=50)
+    assert {hit["source"] for hit in both["provisions"]} == {"uk", "nl"}
+    assert both["source"] == ["uk", "nl"]
+    assert {hit["source"] for hit in verbs.search(["safeguarding"], source="uk")["provisions"]} == {"uk"}
+    assert verbs.search(["safeguarding"], source=["uk", "nowhere"])["status"] == "error"
+
+
+def _real_cache_calls(tmp_path, monkeypatch):
+    if len(verbs.registry.ADAPTERS["uk"].documents()) < 3:
+        pytest.skip("the real cache is not populated")
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    index._close()
+    calls = gateway_calls.build_calls()
+    assert len(calls) > 1000
+    return calls
+
+
+@pytest.mark.documents
+def test_the_index_answers_exactly_as_the_json_does_on_the_real_cache(tmp_path, monkeypatch):
+    """A spread of the recorded calls: every search, and about 300 of the rest taken evenly across
+    every source and document. The JSON path re-reads a whole document per call, so replaying all
+    of them takes minutes; that is the `slow` test below, for a change to the index itself.
+    What is left is mostly fixed cost: one full index build and one full read of the JSON."""
+    calls = _real_cache_calls(tmp_path, monkeypatch)
+    # Grouped by source: the JSON path keeps its in-memory index for two source filters only, so
+    # searches that alternate between filters rebuild it (seconds each time) for no extra proof.
+    searches = sorted((call for call in calls if call[0] in ("search", "sources")), key=lambda call: str(call[1].get("source")))
+    others = [call for call in calls if call[0] not in ("search", "sources")]
+    sample = others[:: max(1, len(others) // 300)]
+    # an unscoped define reads every glossary on the JSON path: three of them prove what nine would
+    unscoped = [call for call in sample if call[0] == "define" and call[1].get("source") is None]
+    sample = [call for call in sample if call not in unscoped[3:]]
+    _same(searches + sample)
+
+
+@pytest.mark.slow
+def test_every_recorded_call_is_answered_alike_on_the_real_cache(tmp_path, monkeypatch):
+    _same(_real_cache_calls(tmp_path, monkeypatch))
+
+
+# ---------------------------------------------------------------- what is in the file
+
+def _rows(connection):
+    """Everything the index holds about documents and units, without the clock."""
+    documents = connection.execute(
+        "SELECT source, document_id, seq, path, size, mtime_ns, stamp, units, warnings, facts, error FROM documents ORDER BY id").fetchall()
+    units = connection.execute(
+        "SELECT d.source, d.document_id, u.pos, u.unit_id, u.label, u.url, u.text, u.data FROM units u "
+        "JOIN documents d ON d.id = u.doc ORDER BY u.id").fetchall()
+    return documents, units
+
+
+def _connection():
+    with index.LOCK:
+        return index.connect()
+
+
+def test_building_the_index_twice_from_the_same_output_gives_the_same_rows(corpus):
+    index.reindex(full=True)
+    first = _rows(_connection())
+    assert first[1], "nothing was indexed"
+    index.reindex(full=True)
+    assert _rows(_connection()) == first
+
+
+def test_a_changed_an_added_and_a_removed_file_each_update_exactly_the_affected_rows(corpus):
+    index.reindex()
+    connection = _connection()
+    ids = lambda: dict(connection.execute("SELECT document_id, id FROM documents WHERE source='uk'"))  # noqa: E731
+    units_of = lambda doc: connection.execute(  # noqa: E731
+        "SELECT u.id, u.text FROM units u JOIN documents d ON d.id = u.doc WHERE d.document_id=? ORDER BY u.pos", (doc,)).fetchall()
+    before = {doc: units_of(doc) for doc in ("uksi/2099/1", "uksi/2099/2")}
+    nl_before = connection.execute("SELECT count(*) FROM units u JOIN documents d ON d.id=u.doc WHERE d.source='nl'").fetchone()
+
+    changed = _uk_doc()
+    changed["articles"][0]["paragraphs"][1]["text"] = "Rewritten words about escrow."
+    _write(corpus / "uk", "uksi-2099-2.json", changed)
+    assert index.refresh() == 1
+    assert units_of("uksi/2099/1") == before["uksi/2099/1"], "an untouched document was re-read"
+    assert [text for _id, text in units_of("uksi/2099/2")][3] == "Rewritten words about escrow."
+    assert verbs.search(["escrow"])["provisions"][0]["document_id"] == "uksi/2099/2"
+    assert verbs.search(["custody"], source="uk")["provisions"][0]["document_id"] == "uksi/2099/1", "the old text is still indexed"
+
+    _write(corpus / "uk", "uksi-2099-4.json", _uk_doc())
+    assert index.refresh() == 1
+    assert sorted(ids()) == ["uksi/2099/1", "uksi/2099/2", "uksi/2099/4"]
+
+    (corpus / "uk" / "uksi-2099-1.json").unlink()
+    assert index.refresh() == 1
+    assert sorted(ids()) == ["uksi/2099/2", "uksi/2099/4"]
+    assert units_of("uksi/2099/1") == []
+    assert verbs.get("uksi/2099/1", source="uk")["status"] == "not_cached"
+    assert connection.execute("SELECT count(*) FROM units u JOIN documents d ON d.id=u.doc WHERE d.source='nl'").fetchone() == nl_before
+    assert connection.execute("SELECT count(*) FROM refs WHERE doc NOT IN (SELECT id FROM documents)").fetchone() == (0,)
+    assert index.refresh() == 0, "a second sweep found work where there was none"
+
+
+def test_a_source_that_cannot_be_listed_or_read_is_reported_as_skipped_not_hidden(corpus, monkeypatch):
+    (corpus / "uk" / "uksi-2099-2.json").write_text("{not json", encoding="utf-8")
+    result = verbs.search(["safeguarding"])
+    assert result["status"] == "partial"
+    assert [s["document_id"] for s in result["result"]["skipped"]] == ["uksi/2099/2"]
+    assert verbs.get("uksi/2099/2", source="uk")["status"] == "error"
+    _write(corpus / "uk", "uksi-2099-2.json", _uk_doc())  # repaired: read again at the next sweep
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+
+
+def test_every_indexed_adapter_names_the_file_of_each_document_it_lists():
+    for name, adapter in registry.ADAPTERS.items():
+        assert index.indexed(adapter), f"{name} has no cache_paths(): its reads would never use the index"
+        paths = adapter.cache_paths()
+        assert set(paths) == set(adapter.documents()), name
+
+
+# ---------------------------------------------------------------- when the index cannot be used
+
+def test_a_damaged_index_is_rebuilt_and_the_call_still_answers(corpus):
+    verbs.search(["safeguarding"])
+    index._close()
+    target = index.path()
+    target.write_bytes(b"this is not a database" * 500)
+    result = verbs.get("uksi/2099/1", source="uk", provision="regulation 1")
+    assert result["status"] == "ok" and result["result"]["returned"] == 3  # the regulation and its two points
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    assert sqlite3.connect(str(target)).execute("SELECT count(*) FROM documents").fetchone()[0] == 3
+
+
+def test_a_missing_index_is_built_again_and_an_unwritable_place_reads_the_json(corpus, monkeypatch):
+    verbs.search(["safeguarding"])
+    index._close()
+    index.path().unlink()
+    assert verbs.search(["safeguarding"])["status"] == "ok" and index.path().exists()
+    blocked = corpus / "file"
+    blocked.write_text("in the way")
+    monkeypatch.setenv("LEX_INDEX_PATH", str(blocked / "lex.sqlite"))  # a folder cannot be made inside a file
+    index._close()
+    result = verbs.get("uksi/2099/1", source="uk", provision="regulation 1")
+    assert result["status"] == "ok" and result["result"]["index"].startswith("not used: ")
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    assert verbs.define("client")["status"] == "ok"
+
+
+def test_an_index_locked_by_another_writer_falls_back_to_the_json_and_says_so(corpus, monkeypatch):
+    verbs.search(["safeguarding"])
+    monkeypatch.setattr(index, "BUSY_SECONDS", 0.05)
+    index._close()
+    holder = sqlite3.connect(str(index.path()), isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    try:
+        changed = _uk_doc()
+        changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
+        _write(corpus / "uk", "uksi-2099-1.json", changed)  # work for the index to do, which it cannot write
+        result = verbs.get("uksi/2099/1", source="uk", provision="regulation 1")
+        assert result["status"] == "ok"
+        assert result["provisions"][0]["text"] == "Word about escrow."
+        assert "locked" in result["result"]["index"]
+        assert verbs.search(["escrow"])["provisions"][0]["document_id"] == "uksi/2099/1"
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    index._close()
+    assert "index" not in verbs.get("uksi/2099/1", source="uk", provision="regulation 1")["result"]
+
+
+def test_the_index_can_be_switched_off(corpus, monkeypatch):
+    monkeypatch.setenv("LEX_INDEX", "off")
+    assert verbs.search(["safeguarding"])["status"] == "ok"
+    assert not index.path().exists()
+
+
+def test_the_check_runs_at_start_up_only_unless_asked_to_run_always(corpus, monkeypatch):
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    index._close()
+    assert verbs.search(["escrow"])["status"] == "not_found"
+    changed = _uk_doc()
+    changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
+    _write(corpus / "uk", "uksi-2099-1.json", changed)
+    assert verbs.search(["escrow"])["status"] == "not_found", "the index was re-checked without being asked"
+    assert index.refresh() == 1  # what an ingest or a regen script does
+    assert verbs.search(["escrow"])["status"] == "ok"
+    changed["articles"][0]["paragraphs"][0]["text"] = "Word about trust."
+    _write(corpus / "uk", "uksi-2099-1.json", changed)
+    monkeypatch.setenv("LEX_INDEX_CHECK", "always")
+    assert verbs.search(["trust"])["status"] == "ok"
+    monkeypatch.setenv("LEX_INDEX_CHECK", "never")
+    _write(corpus / "uk", "uksi-2099-5.json", _uk_doc())
+    assert verbs.get("uksi/2099/5", source="uk", limit=1)["status"] == "ok"  # read from the JSON: the index does not have it
+    assert verbs.search(["escrow"])["status"] == "not_found"
+
+
+def test_ingest_brings_the_index_up_to_date(corpus, monkeypatch):
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    index._close()
+    assert verbs.search(["escrow"])["status"] == "not_found"
+
+    def fake_ingest(ref, force=False):
+        changed = _uk_doc()
+        changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
+        _write(corpus / "uk", "uksi-2099-1.json", changed)
+        return {"status": "ok"}
+
+    monkeypatch.setattr(uk, "ingest", fake_ingest)
+    assert verbs.ingest("uksi/2099/1", source="uk")["status"] == "ok"
+    assert verbs.search(["escrow"])["status"] == "ok"
+
+
+def test_sources_reports_when_the_index_was_last_brought_up_to_date(corpus):
+    assert verbs.list_sources()["result"]["index"] == {"enabled": True, "built": False}
+    verbs.search(["safeguarding"])
+    report = verbs.list_sources()["result"]["index"]
+    assert report["built"] and report["documents"] == 3 and report["updated"]
+
+
+def test_the_reindex_command_reports_what_it_did(corpus, capsys):
+    from gateway import cli
+
+    assert cli.main(["reindex"]) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert first["indexed"] and first["documents_changed"] == 3
+    assert cli.main(["reindex"]) == 0 and json.loads(capsys.readouterr().out)["documents_changed"] == 0
+    assert cli.main(["reindex", "--full"]) == 0 and json.loads(capsys.readouterr().out)["documents_changed"] == 3
+
+
+def test_an_adapter_without_index_hooks_is_read_from_its_json(monkeypatch):
+    """A source that does not say which file each document is (a test double, a new source) keeps working."""
+    from gateway.schema import provision
+
+    class Plain:
+        NAME, CAPABILITIES = "plain", {"get", "search", "define", "validate"}
+        documents = staticmethod(lambda: ["d"])
+        resolve = staticmethod(lambda ref: ("d", None))
+        provisions = staticmethod(lambda document_id: [provision("plain", "d", "1", "Article 1", "plain words")])
+        definitions = staticmethod(lambda document_id: [{"term": "plain", "aliases": []}])
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"plain": Plain})
+    assert verbs.search(["plain"])["provisions"][0]["snippet"] == "**plain** words"
+    assert verbs.get("d", source="plain")["provisions"][0]["id"] == "1"
+    assert verbs.define("plain")["result"]["definitions"][0]["document_id"] == "d"
+    assert verbs.validate("d", source="plain", quote="plain words")["result"]["quote_found"] is True
+
+
+# ---------------------------------------------------------------- two processes
+
+_WRITER = """
+import json, os, sys
+from pathlib import Path
+from gateway import index
+target = Path(sys.argv[1])
+for n in range(25):
+    doc = json.loads(target.read_text())
+    doc["articles"][0]["paragraphs"][0]["text"] = f"A client must keep money apart, edition {n}."
+    # whole or not at all: this test is about two processes sharing the index, and a reader that
+    # met a half-written file would report that document unreadable, as it always has
+    part = target.with_suffix(".part")
+    part.write_text(json.dumps(doc))
+    os.replace(part, target)
+    assert index.refresh() is not None
+print("writer done")
+"""
+_READER = """
+from gateway import verbs
+for n in range(60):
+    for result in (verbs.search(["client"]), verbs.get("uksi/2099/1", limit=3), verbs.define("client"), verbs.validate("uksi/2099/1")):
+        assert result["status"] in ("ok", "not_found"), result
+        assert not (result["result"] or {}).get("index"), result  # never had to fall back
+print("reader done")
+"""
+
+
+def test_one_process_ingesting_and_one_searching_neither_errors(tmp_path):
+    output = tmp_path / "output"
+    path = _write(output / "uk", "uksi-2099-1.json", _uk_doc())
+    env = {**os.environ, "LEXPARSER_OUTPUT_DIR": str(output), "LEX_INDEX_PATH": str(tmp_path / "lex.sqlite"),
+           "LEX_INDEX_CHECK": "always", "PYTHONPATH": str(ROOT)}
+    env.pop("LEX_INDEX", None)
+    subprocess.run([sys.executable, "-m", "gateway.cli", "reindex"], env=env, cwd=ROOT, check=True, capture_output=True)
+    writer = subprocess.Popen([sys.executable, "-c", _WRITER, str(path)], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    reader = subprocess.Popen([sys.executable, "-c", _READER], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out = [(p, *p.communicate(timeout=240)) for p in (writer, reader)]
+    for process, stdout, stderr in out:
+        assert process.returncode == 0, stderr[-2000:]
+    assert "writer done" in out[0][1] and "reader done" in out[1][1]
+
+
+# ---------------------------------------------------------------- how fast (the `slow` tier)
+
+@pytest.mark.slow
+def test_a_warm_call_is_fast_whatever_the_size_of_the_cache(tmp_path, monkeypatch):
+    """Generous multiples of the targets in the issue (search 30 ms, get/validate/define 20 ms, start-up sweep
+    100 ms): this fails if a call goes back to reading documents, not if the machine is a little slow."""
+    if sum(len(a.documents()) for a in registry.ADAPTERS.values()) < 100:
+        pytest.skip("needs the full cache in output/")
+    monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    index._close()
+    index.reindex(full=True)
+    index._close()
+
+    def best(call, repeat=5):
+        times = []
+        for _ in range(repeat):
+            started = time.perf_counter()
+            result = call()
+            times.append(time.perf_counter() - started)
+        return min(times), result
+
+    started = time.perf_counter()
+    verbs.get("uksi/2017/752", provision="regulation 1", limit=1)
+    assert time.perf_counter() - started < 1.5, "start-up sweep of an unchanged cache"
+    searches = [(["safeguarding"], {}), (["safeguarding", "custody"], {}), (["bank"], {"source": "nl"}), (["client"], {"source": "uk"})]
+    for queries, kwargs in searches:
+        seconds, result = best(lambda: verbs.search(queries, **kwargs))
+        assert result["status"] in ("ok", "partial") and seconds < 0.15, (queries, seconds)
+    for ref, kwargs in (("C2004A00818", {"source": "au"}), ("ukpga/2000/8", {}), ("Wft 3:17", {}), ("mica", {})):
+        seconds, result = best(lambda: verbs.get(ref, limit=1, **kwargs))
+        assert result["status"] == "ok" and seconds < 0.1, (ref, seconds)
+    seconds, _ = best(lambda: verbs.validate("ukpga/2000/8", provision="section 1A"))
+    assert seconds < 0.1
+    seconds, result = best(lambda: verbs.define("crypto-asset"))
+    assert result["status"] == "ok" and seconds < 0.1

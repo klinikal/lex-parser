@@ -107,8 +107,8 @@ fabricated one.
 top-level `output/*.json` files only; it does not index
 `output/secondary/`, `output/uk/`, FCA or any other source.
 `gateway.verbs.search` covers the whole corpus (every cached
-document from every source, over an in-memory SQLite FTS5 index that is
-rebuilt whenever an output file has changed — see `gateway/gateway.py`), and is the tool to reach for
+document from every source, over the gateway's persistent SQLite FTS5 index,
+which follows each output file as it changes — see `gateway/index.py`), and is the tool to reach for
 when "search everything" is the actual need. `common/query.py`'s
 `define`/`usages` commands are useful for EU-specific glossary and usage
 questions scoped to the documents it covers; it is not the
@@ -364,23 +364,22 @@ picking a version of the law. Graphics with no text alternative are
 dropped but **counted** in `graphics_omitted` (72 corpus-wide), the
 same gap `sources/eu` records for 32024R1503's formula image.
 
-`output/se/` holds 262 documents, not the mirror's 26,214, and the
-bound is **search latency, not disk**. Converting everything is cheap
-(seconds, a few hundred MB), but `gateway.verbs.search` builds its FTS index in
-memory and never writes it to disk — deliberately, so a search cannot serve a stale answer.
-The index is reused inside one process only while every output file is unchanged (each
-adapter's `cache_files()`, compared by size and modification time before every search), so
-corpus size is paid by the first search of a process and by the first after any change: 262 documents
-/ 40,832 provisions take about 0.3s, the whole mirror / 1,043,456 provisions
-13-15s. The scope lives in `sources/se/scope.py`: every FFFS, plus
+`output/se/` holds 262 documents, not the mirror's 26,214. Search cost no longer
+bounds that: the gateway keeps its search index on disk (`output/.index/lex.sqlite`, see
+`gateway/index.py`) and a query reads the index, not the documents, so latency stays
+in milliseconds as documents are added. What the scope still decides is the product
+question below and the one-off cost of indexing: on the 279,000-unit cache indexing
+takes about 12s and the file is about 360MB, so the whole mirror (1,043,456
+provisions) would be roughly four times that `[UNVERIFIED: extrapolated, not built]`,
+paid once and then per changed document. The scope lives in `sources/se/scope.py`: every FFFS, plus
 every statute they are made under (derived from each regulation's
 `bemyndigande` field, so it self-maintains), plus 26 verified framework
 acts — needed because `bemyndigande` names the *förordning* that
 delegates power to FI, never the *lag* above it.
 
-Widening the scope is a one-line change. Full-corpus conversion only becomes sensible if
-the gateway persists its search index on disk, which is its own decision:
-the in-memory index is still built once per process.
+Widening the scope is a one-line change. It is a choice of what to serve, not a
+performance limit: the ~11,000 unrelated statutes would be searchable but would
+also fill `search` results for anyone asking about financial regulation.
 
 ### Everything here is Swedish
 

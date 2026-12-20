@@ -6,14 +6,23 @@ suite's time. A call that only reads a PDF and prints to stdout is a pure functi
 bytes, the arguments and the poppler build, so its output is kept under `.pytest_cache/poppler/`
 and reused. Nothing else is cached: a call that writes a file, fails, or is not in text mode
 runs as before. Set LEXPARSER_NO_POPPLER_CACHE=1 to run poppler every time.
+
+The gateway's index (gateway/index.py) is kept apart too: every process of a run (each xdist worker
+has its own) gets a throwaway index file and checks it before every call, because tests point the
+adapters at temporary folders and expect the next read to see them. A test of the start-up
+behaviour sets LEX_INDEX_CHECK itself. So that ten workers do not each index the real cache from
+nothing, the run first brings one index up to date under `.pytest_cache/lex-index/` (kept between
+runs, so this is a file-date check after the first time) and every process starts from a copy of it.
 """
 
+import atexit
 import functools
 import hashlib
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -86,6 +95,50 @@ def _cached_run(cmd, *args, **kwargs):
     return done
 
 
+_INDEX_DIR = tempfile.mkdtemp(prefix="lex-index-")
+atexit.register(shutil.rmtree, _INDEX_DIR, ignore_errors=True)
+os.environ["LEX_INDEX_PATH"] = str(Path(_INDEX_DIR) / "lex.sqlite")
+os.environ["LEX_INDEX_CHECK"] = "always"
+
+
+_INDEX_SEED = Path(__file__).resolve().parent / ".pytest_cache" / "lex-index" / "lex.sqlite"
+
+
+def _seed_index():
+    """Bring the kept index up to date with the real cache (the controller of a run, once)."""
+    import sqlite3
+
+    from gateway import index
+
+    private = os.environ["LEX_INDEX_PATH"]
+    os.environ["LEX_INDEX_PATH"] = str(_INDEX_SEED)
+    try:
+        index.refresh()
+        index._close()
+        connection = sqlite3.connect(str(_INDEX_SEED))
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # everything in the one file, ready to copy
+        connection.close()
+    except Exception:
+        pass  # no seed: each process builds what it reads, as it would anyway
+    finally:
+        os.environ["LEX_INDEX_PATH"] = private
+        index._close()
+
+
+def _copy(source, target):
+    """A private copy of the seed: a copy-on-write clone where the file system has one (instant)."""
+    try:
+        if sys.platform == "darwin" and _real_run(["cp", "-c", str(source), str(target)], capture_output=True).returncode == 0:
+            return
+        shutil.copyfile(source, target)
+    except OSError:
+        pass
+
+
 def pytest_configure(config):
     if not os.environ.get("LEXPARSER_NO_POPPLER_CACHE"):
         subprocess.run = _cached_run
+    if os.environ.get("LEX_INDEX", "").lower() != "off":
+        if not hasattr(config, "workerinput"):
+            _seed_index()
+        _copy(_INDEX_SEED, os.environ["LEX_INDEX_PATH"])

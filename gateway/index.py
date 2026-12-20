@@ -1,0 +1,626 @@
+"""The persistent index every read verb answers from: one SQLite file, derived from `output/`.
+
+The JSON files stay the record of each parse; this file is a cache of what the adapters
+return from them and can be deleted at any time (it is rebuilt on the next call). The
+indexer never parses a document itself: it calls `adapter.provisions()`, `warnings()` and
+`definitions()`, so the adapters stay the only code that turns a document into units.
+
+An adapter is indexed when it has `cache_paths()` ({document_id: path} for every id in
+`documents()`); one without it (a test double, a future source) is read from its JSON as
+before. `shared_files()` is optional: files every document of that source depends on.
+
+Freshness: a document's rows are replaced when its file's size or modification time differs
+from what `documents` records. That comparison (`sweep`) runs once when a process first reads,
+after `ingest`, at the end of a regen script and on `gateway.cli reindex`. LEX_INDEX_CHECK=always
+runs it before every call; =never skips the start-up run (an index with nothing yet is still
+filled). LEX_INDEX=off reads the JSON on every call; LEX_INDEX_PATH moves the file.
+
+Every function here that a verb calls returns None or a fallback marker rather than raising.
+"""
+
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from common.paths import OUTPUT_DIR
+from gateway import registry
+
+SCHEMA = 1
+BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
+DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
+LOCK = threading.RLock()
+
+_SCHEMA_SQL = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value);
+CREATE TABLE documents (
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL, document_id TEXT NOT NULL, source_ord INTEGER NOT NULL, seq INTEGER NOT NULL,
+    path TEXT, size INTEGER, mtime_ns INTEGER, stamp TEXT,
+    units INTEGER NOT NULL DEFAULT 0, warnings TEXT, facts TEXT,
+    error TEXT, definitions_error TEXT, index_error TEXT,
+    UNIQUE (source, document_id)
+);
+CREATE TABLE source_errors (source TEXT PRIMARY KEY, source_ord INTEGER NOT NULL, error TEXT NOT NULL);
+CREATE TABLE units (
+    id INTEGER PRIMARY KEY, doc INTEGER NOT NULL, pos INTEGER NOT NULL,
+    unit_id, label, url, text, text_at INTEGER NOT NULL, data TEXT NOT NULL, term
+);
+CREATE INDEX units_doc ON units (doc, pos);
+CREATE INDEX units_term ON units (term) WHERE term IS NOT NULL;
+CREATE TABLE refs (doc INTEGER NOT NULL, ref NOT NULL, pos INTEGER NOT NULL);
+CREATE INDEX refs_ref ON refs (doc, ref);
+CREATE TABLE definitions (doc INTEGER NOT NULL, pos INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE definition_keys (doc INTEGER NOT NULL, pos INTEGER NOT NULL, key TEXT NOT NULL);
+CREATE INDEX definition_keys_key ON definition_keys (key);
+CREATE VIRTUAL TABLE units_fts USING fts5(text, content='units', content_rowid='id');
+"""
+
+_connection = None
+_connection_path = None
+_swept = set()  # sources brought up to date by this process (LEX_INDEX_CHECK default)
+_checked = {}  # source -> when this process last found it up to date
+last_error = None
+
+
+def path():
+    override = os.environ.get("LEX_INDEX_PATH")
+    return Path(override) if override else OUTPUT_DIR / ".index" / "lex.sqlite"
+
+
+def enabled():
+    return os.environ.get("LEX_INDEX", "").lower() != "off"
+
+
+def indexed(adapter):
+    return callable(getattr(adapter, "cache_paths", None))
+
+
+def _open(target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(str(target), timeout=BUSY_SECONDS, check_same_thread=False, isolation_level=None)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA synchronous=NORMAL")
+    connection.execute("PRAGMA cache_size=-16000")
+    have = connection.execute("SELECT name FROM sqlite_master WHERE name='meta'").fetchone()
+    if have and (connection.execute("SELECT value FROM meta WHERE key='schema'").fetchone() or (None,))[0] == str(SCHEMA):
+        return connection
+    if have:
+        raise sqlite3.DatabaseError("index schema is another version")
+    connection.execute("BEGIN IMMEDIATE")  # two processes starting together: one builds, the other waits
+    try:
+        if not connection.execute("SELECT name FROM sqlite_master WHERE name='meta'").fetchone():
+            for statement in _SCHEMA_SQL.split(";\n"):
+                if statement.strip():
+                    connection.execute(statement)
+            connection.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
+        connection.execute("COMMIT")
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+    return connection
+
+
+def _remove(target):
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            Path(str(target) + suffix).unlink()
+        except FileNotFoundError:
+            pass
+
+
+def connect():
+    """The one open connection (use under LOCK), or None when the index cannot be used."""
+    global _connection, _connection_path, last_error
+    target = path()
+    if _connection is not None and _connection_path == target and target.exists():
+        return _connection
+    _close()
+    for attempt in (1, 2):
+        try:
+            _connection, _connection_path = _open(target), target
+            _swept.clear()
+            _checked.clear()
+            last_error = None
+            return _connection
+        except (sqlite3.Error, OSError) as error:
+            _close()
+            last_error = f"{type(error).__name__}: {error}"
+            if attempt == 2 or "locked" in str(error):
+                return None
+            try:
+                _remove(target)  # damaged or from another version: derived data, rebuild it
+            except OSError:
+                return None
+    return None
+
+
+def _close():
+    global _connection, _connection_path
+    if _connection is not None:
+        try:
+            _connection.close()
+        except sqlite3.Error:
+            pass
+    _connection = _connection_path = None
+
+
+def _stat(file):
+    try:
+        stat = os.stat(file)
+        return stat.st_size, stat.st_mtime_ns
+    except OSError:
+        return None, None
+
+
+def _shared(adapter):
+    """What every document of a source depends on besides its own file: the files it names, and which
+    functions read it (a replaced reader is a different corpus, as the in-memory search always held)."""
+    readers = [f"{getattr(fn, '__module__', '')}.{getattr(fn, '__qualname__', '')}" for fn in (
+        getattr(adapter, name, None) for name in ("provisions", "warnings", "definitions", "document"))]
+    files = getattr(adapter, "shared_files", None)
+    named = [] if files is None else [(str(f), *_stat(f)) for f in sorted(files(), key=str)]
+    return repr((readers, named))
+
+
+def _error(error):
+    return f"{type(error).__name__}: {error}"
+
+
+def _term(source, unit, prefixed):
+    """Casefolded term a Dutch unit's label defines (`onder "bank"`), which search lists first."""
+    if source in prefixed:
+        found = DEFINED_TERM.search(unit.get("label") or "")
+        if found:
+            return found.group(1).casefold()
+    return None
+
+
+def _index_document(connection, adapter, source, document_id, doc_id, prefixed):
+    """Replace the rows of one document with what the adapter returns for it now."""
+    _clear(connection, doc_id)
+    error = definitions_error = index_error = warnings = None
+    units = []
+    try:
+        units = adapter.provisions(document_id) or []
+    except Exception as failure:
+        error = _error(failure)
+    if error is None:
+        notices = getattr(adapter, "warnings", None)
+        try:
+            warnings = json.dumps(list(notices(document_id)) if notices is not None else [], ensure_ascii=False)
+        except Exception as failure:
+            index_error = _error(failure)  # a read that raises is served from the JSON, as before
+    for pos, unit in enumerate(units):
+        try:
+            keys = list(unit)
+            at = keys.index("text") if "text" in unit else -1
+            data = json.dumps({k: v for k, v in unit.items() if k != "text"}, ensure_ascii=False)
+            cursor = connection.execute(
+                "INSERT INTO units (doc, pos, unit_id, label, url, text, text_at, data, term) VALUES (?,?,?,?,?,?,?,?,?)",
+                (doc_id, pos, unit["id"], unit["label"], unit["url"], unit.get("text"), at, data,
+                 _term(source, unit, prefixed)),
+            )
+            for table in ("units_fts", f"fts_{source}"):
+                connection.execute(f"INSERT INTO {table} (rowid, text) VALUES (?, ?)", (cursor.lastrowid, unit.get("text")))
+            refs = {r for r in (unit["id"], unit["label"], *unit.get("ancestor_refs", ())) if r is not None}
+            connection.executemany("INSERT INTO refs VALUES (?,?,?)", [(doc_id, r, pos) for r in refs])
+        except Exception as failure:
+            index_error = _error(failure)
+            break
+    facts = None
+    reader = getattr(adapter, "facts", None)
+    if reader is not None:
+        try:
+            facts = json.dumps(reader(document_id), ensure_ascii=False)
+        except Exception:
+            facts = None  # not stored: a caller that wants it reads the document, as before
+    if "define" in adapter.CAPABILITIES:
+        try:
+            for pos, entry in enumerate(adapter.definitions(document_id)):
+                connection.execute("INSERT INTO definitions VALUES (?,?,?)", (doc_id, pos, json.dumps(entry, ensure_ascii=False)))
+                keys = {entry["term"].lower(), *(a.lower() for a in entry.get("aliases", []))}
+                connection.executemany("INSERT INTO definition_keys VALUES (?,?,?)", [(doc_id, pos, k) for k in keys])
+        except Exception as failure:
+            definitions_error = _error(failure)
+    if index_error is not None:
+        _clear(connection, doc_id)
+    return len(units) if error is None and index_error is None else 0, warnings, facts, error, definitions_error, index_error
+
+
+def _plan(connection, source_ord, source, adapter):
+    """What bringing one source up to date means, read without writing: a dict of work, empty if none.
+
+    `error` is the text of a failure to list the source at all; `drop` the documents no longer listed;
+    `index` the (seq, document id, file, stamp, row) of every document new or changed; `order` the
+    documents whose place in the listing moved.
+    """
+    work = {"error": None, "drop": [], "index": [], "order": []}
+    has_table = connection.execute("SELECT 1 FROM sqlite_master WHERE name=?", (f"fts_{source}",)).fetchone() is not None
+    try:
+        ids = list(adapter.documents())
+        paths = adapter.cache_paths()
+    except Exception as failure:
+        work["error"] = _error(failure)
+        recorded = connection.execute("SELECT error FROM source_errors WHERE source=?", (source,)).fetchone()
+        work["changed"] = not has_table or recorded is None or recorded[0] != work["error"] or bool(
+            connection.execute("SELECT 1 FROM documents WHERE source=? LIMIT 1", (source,)).fetchone())
+        return work
+    shared = _shared(adapter)
+    known = {row[0]: row[1:] for row in connection.execute(
+        "SELECT document_id, id, stamp, seq, source_ord FROM documents WHERE source=?", (source,))}
+    for seq, document_id in enumerate(ids):
+        file = paths.get(document_id)
+        size, mtime = _stat(file) if file is not None else (None, None)
+        stamp = f"{file}|{size}|{mtime}|{shared}"
+        have = known.pop(document_id, None)
+        if have is not None and have[1] == stamp:
+            if (have[2], have[3]) != (seq, source_ord):
+                work["order"].append((have[0], seq))
+            continue
+        work["index"].append((seq, document_id, file, size, mtime, stamp, have))
+    work["drop"] = [have[0] for have in known.values()]
+    work["ids"] = ids
+    work["changed"] = bool(not has_table or work["drop"] or work["index"] or work["order"] or connection.execute(
+        "SELECT 1 FROM source_errors WHERE source=?", (source,)).fetchone())
+    return work
+
+
+def _apply(connection, source_ord, source, adapter, work):
+    """Write what `_plan` found (inside one transaction). Returns documents re-read or removed."""
+    prefixed = {source} if getattr(adapter, "SEARCH_PREFIX", False) else set()
+    connection.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS fts_{source} USING fts5(text, content='units', content_rowid='id')")
+    connection.execute("DELETE FROM source_errors WHERE source=?", (source,))
+    if work["error"] is not None:
+        connection.execute("INSERT INTO source_errors VALUES (?,?,?)", (source, source_ord, work["error"]))
+        for (doc_id,) in connection.execute("SELECT id FROM documents WHERE source=?", (source,)).fetchall():
+            _drop(connection, doc_id)
+        return 0
+    for doc_id in work["drop"]:
+        _drop(connection, doc_id)
+    for doc_id, seq in work["order"]:
+        connection.execute("UPDATE documents SET seq=?, source_ord=? WHERE id=?", (seq, source_ord, doc_id))
+    for seq, document_id, file, size, mtime, stamp, have in work["index"]:
+        if have is None:
+            doc_id = connection.execute(
+                "INSERT INTO documents (source, document_id, source_ord, seq) VALUES (?,?,?,?)",
+                (source, document_id, source_ord, seq)).lastrowid
+        else:
+            doc_id = have[0]
+        count, warnings, facts, error, definitions_error, index_error = _index_document(
+            connection, adapter, source, document_id, doc_id, prefixed)
+        failed = error or definitions_error or index_error
+        connection.execute(
+            "UPDATE documents SET source_ord=?, seq=?, path=?, size=?, mtime_ns=?, stamp=?, units=?, warnings=?, facts=?, "
+            "error=?, definitions_error=?, index_error=? WHERE id=?",
+            (source_ord, seq, str(file), size, mtime, None if failed else stamp, count, warnings, facts,
+             error, definitions_error, index_error, doc_id))
+    return len(work["drop"]) + len(work["index"])
+
+
+def _clear(connection, doc_id):
+    """Remove every row of one document except its `documents` row."""
+    for (source,) in connection.execute("SELECT source FROM documents WHERE id=?", (doc_id,)).fetchall():
+        for table in ("units_fts", f"fts_{source}"):
+            connection.execute(f"INSERT INTO {table} ({table}, rowid, text) SELECT 'delete', id, text FROM units WHERE doc=?", (doc_id,))
+    for table in ("units", "refs", "definitions", "definition_keys"):
+        connection.execute(f"DELETE FROM {table} WHERE doc=?", (doc_id,))
+
+
+def _drop(connection, doc_id):
+    _clear(connection, doc_id)
+    connection.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+
+
+def sweep(connection, names=None):
+    """Bring the index up to date for `names` (default every indexed source). Returns documents changed.
+
+    A source that is already current is only read, never locked for writing, so a reader is not held up
+    by a writer it does not need.
+    """
+    changed = 0
+    for source_ord, (source, adapter) in enumerate(registry.ADAPTERS.items()):
+        if (names is not None and source not in names) or not indexed(adapter):
+            continue
+        if _plan(connection, source_ord, source, adapter)["changed"]:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                work = _plan(connection, source_ord, source, adapter)  # another process may have done it meanwhile
+                changed += _apply(connection, source_ord, source, adapter, work)
+                connection.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (f"updated:{source}", _now()))
+                connection.execute("COMMIT")
+            except BaseException:
+                connection.execute("ROLLBACK")
+                raise
+        _swept.add(source)
+        _checked[source] = _now()
+    return changed
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ready(names=None):
+    """The connection to answer from, brought up to date as LEX_INDEX_CHECK says, or None (read the JSON).
+
+    Call with LOCK held, and keep holding it while using the connection.
+    """
+    global last_error
+    if not enabled():
+        last_error = None
+        return None
+    connection = connect()
+    if connection is None:
+        return None
+    wanted = {s for s, a in registry.ADAPTERS.items() if indexed(a)} if names is None else set(names)
+    mode = os.environ.get("LEX_INDEX_CHECK", "start").lower()
+    try:
+        if mode == "always":
+            need = wanted
+        else:
+            need = wanted - _swept
+            if mode == "never":
+                recorded = {k[len("updated:"):] for (k,) in connection.execute("SELECT key FROM meta WHERE key LIKE 'updated:%'")}
+                need = need - recorded
+        if need:
+            sweep(connection, need)
+        return connection
+    except sqlite3.Error as failure:
+        last_error = _error(failure)
+        return None
+    except Exception as failure:  # an adapter fault must not take a verb down
+        last_error = _error(failure)
+        return None
+
+
+def refresh(names=None):
+    """Bring the index up to date now (after an ingest or a regen). Never raises."""
+    with LOCK:
+        if not enabled():
+            return None
+        connection = connect()
+        if connection is None:
+            return None
+        try:
+            return sweep(connection, names)
+        except Exception as failure:
+            global last_error
+            last_error = _error(failure)
+            return None
+
+
+def reindex(full=False):
+    """`gateway.cli reindex`: a sweep, or with `full` a rebuild from nothing. Returns a summary dict."""
+    global last_error
+    started = time.perf_counter()
+    with LOCK:
+        if full:
+            _close()
+            _remove(path())
+        connection = connect()
+        if connection is None:
+            return {"indexed": False, "error": last_error}
+        try:
+            changed = sweep(connection)
+        except Exception as failure:
+            last_error = _error(failure)
+            return {"indexed": False, "error": last_error}
+        return {"indexed": True, "path": str(path()), "documents_changed": changed,
+                "seconds": round(time.perf_counter() - started, 3), **status(connection)}
+
+
+def status(connection):
+    documents, units = connection.execute("SELECT count(*), coalesce(sum(units), 0) FROM documents").fetchone()
+    updated = [v for (v,) in connection.execute("SELECT value FROM meta WHERE key LIKE 'updated:%'")]
+    return {"documents": documents, "units": units, "updated": max([*updated, *_checked.values()], default=None)}
+
+
+def describe():
+    """What `sources` reports about the index (never raises, never builds it)."""
+    with LOCK:
+        if not enabled():
+            return {"enabled": False}
+        target = path()
+        if not target.exists():
+            return {"enabled": True, "built": False}
+        connection = connect()
+        if connection is None:
+            return {"enabled": True, "built": False, "error": last_error}
+        try:
+            return {"enabled": True, "built": True, **status(connection)}
+        except sqlite3.Error as failure:
+            return {"enabled": True, "built": False, "error": _error(failure)}
+
+
+# ---------------------------------------------------------------- reading
+
+def fts_table(sources):
+    """The FTS table a search over `sources` reads.
+
+    One source has its own table, so relevance is computed over that source alone (as it always
+    was); no filter or several sources read the table that holds everything.
+    """
+    return f"fts_{sources[0]}" if sources and len(sources) == 1 else "units_fts"
+
+
+def search_rows(connection, expression, sources, limit, only=None):
+    """(source, document_id, id, label, url, text snippet, marked snippet) rows, best first.
+
+    Ties in relevance are broken by corpus order (registry, document, position), so a result does not
+    depend on the order documents were indexed in. `only` narrows to those sources after matching.
+    """
+    if only is not None and not only:
+        return []  # narrowed to no source at all: an empty filter must never read as "every source"
+    names = tuple(only if only is not None else sources or ())
+    where = f" AND d.source IN ({','.join('?' * len(names))})" if names else ""
+    table = fts_table(sources)
+    # Asked of the FTS table alone first: joined to an empty `units` the planner never evaluates MATCH,
+    # and a query FTS5 cannot parse would come back as "no hits" instead of the error it is.
+    connection.execute(f"SELECT rowid FROM {table} WHERE {table} MATCH ? LIMIT 1", (expression,)).fetchone()
+    return connection.execute(
+        f"SELECT d.source, d.document_id, u.unit_id, u.label, u.url, snippet({table}, 0, '', '', '...', 12), "
+        f"snippet({table}, 0, '**', '**', '...', 12) FROM {table} JOIN units u ON u.id = {table}.rowid "
+        f"JOIN documents d ON d.id = u.doc WHERE {table} MATCH ?{where} "
+        "ORDER BY rank, d.source_ord, d.seq, u.pos LIMIT ?",
+        (expression, *names, limit),
+    ).fetchall()
+
+
+def defined_rows(connection, terms, sources):
+    """Units whose label defines one of `terms`, in corpus order, as search rows."""
+    if not terms or not sources:
+        return []
+    return connection.execute(
+        "SELECT d.source, d.document_id, u.unit_id, u.label, u.url, substr(u.text, 1, 120), substr(u.text, 1, 120) "
+        f"FROM units u JOIN documents d ON d.id = u.doc WHERE u.term IN ({','.join('?' * len(terms))}) "
+        f"AND d.source IN ({','.join('?' * len(sources))}) ORDER BY d.source_ord, d.seq, u.pos",
+        (*terms, *sources),
+    ).fetchall()
+
+
+def unit_extras(connection, hits, keys):
+    """For each (source, document_id, id) in `hits`, the named fields of that unit."""
+    out = {}
+    for source, document_id, unit_id in hits:
+        row = connection.execute(
+            "SELECT u.data FROM units u JOIN documents d ON d.id = u.doc "
+            "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.pos LIMIT 1",
+            (source, document_id, unit_id)).fetchone()
+        data = json.loads(row[0])
+        out[(source, document_id, unit_id)] = {key: data[key] for key in keys}
+    return out
+
+
+def counts(connection, sources):
+    """(documents with units, units) among `sources` (all when empty), as the search result reports them."""
+    where = f" WHERE source IN ({','.join('?' * len(sources))})" if sources else ""
+    row = connection.execute(
+        f"SELECT coalesce(sum(units > 0), 0), coalesce(sum(units), 0) FROM documents{where}", tuple(sources or ())).fetchone()
+    return row[0], row[1]
+
+
+def skipped(connection, sources, definitions=False):
+    """Documents (and whole sources) that could not be read, in corpus order, as `result.skipped` lists them."""
+    column = "definitions_error" if definitions else "error"
+    marks = ",".join("?" * len(sources))
+    rows = connection.execute(
+        f"SELECT source_ord, -1, source, NULL, error FROM source_errors WHERE source IN ({marks}) UNION ALL "
+        f"SELECT source_ord, seq, source, document_id, {column} FROM documents WHERE source IN ({marks}) "
+        f"AND {column} IS NOT NULL ORDER BY 1, 2", (*sources, *sources)).fetchall()
+    return [{"source": r[2], "document_id": r[3], "error": r[4]} for r in rows]
+
+
+def unsound(connection, sources):
+    """True if a document in `sources` could not be indexed (the JSON is read instead)."""
+    marks = ",".join("?" * len(sources))
+    return connection.execute(
+        f"SELECT 1 FROM documents WHERE source IN ({marks}) AND index_error IS NOT NULL LIMIT 1", tuple(sources)).fetchone() is not None
+
+
+def definition_rows(connection, key, sources):
+    marks = ",".join("?" * len(sources))
+    return connection.execute(
+        "SELECT d.source, d.document_id, f.data FROM definition_keys k JOIN definitions f ON f.doc = k.doc AND f.pos = k.pos "
+        f"JOIN documents d ON d.id = k.doc WHERE k.key = ? AND d.source IN ({marks}) "
+        "GROUP BY k.doc, k.pos ORDER BY d.source_ord, d.seq, k.pos", (key, *sources)).fetchall()
+
+
+class View:
+    """One indexed document, read without opening its JSON. Hold LOCK while using it."""
+
+    def __init__(self, connection, doc_id, count, warnings):
+        self.connection, self.doc_id, self.count, self.warnings = connection, doc_id, count, warnings
+
+    def select(self, wanted, guidance):
+        """Positions of the units `wanted` names (all of them if None), in document order.
+
+        The same rule as verbs._select: a citation id, a printed label or an ancestor reference
+        matches; for guidance, naming a paragraph also brings in the points beneath it.
+        """
+        if wanted is None:
+            return range(self.count)
+        positions = [p for (p,) in self.connection.execute(
+            "SELECT DISTINCT pos FROM refs WHERE doc=? AND ref=? ORDER BY pos", (self.doc_id, wanted))]
+        if positions and guidance:
+            chosen = set(positions)
+            ids = self.connection.execute("SELECT pos, unit_id FROM units WHERE doc=? ORDER BY pos", (self.doc_id,)).fetchall()
+            prefixes = tuple(unit_id + "." for pos, unit_id in ids if pos in chosen)
+            positions = [pos for pos, unit_id in ids if pos in chosen or unit_id.startswith(prefixes)]
+        return positions
+
+    def load(self, positions):
+        """The unit dicts at `positions`, exactly as the adapter returned them."""
+        positions = list(positions)
+        units = []
+        for start in range(0, len(positions), 500):
+            part = positions[start:start + 500]
+            rows = {row[0]: row[1:] for row in self.connection.execute(
+                f"SELECT pos, text, text_at, data FROM units WHERE doc=? AND pos IN ({','.join('?' * len(part))})",
+                (self.doc_id, *part))}
+            units += [_unit(*rows[pos]) for pos in part]
+        return units
+
+    def texts(self, positions):
+        """(position, text) of each unit in `positions`, in order, without building the units."""
+        if isinstance(positions, range) and positions.step == 1 and positions.start == 0 and len(positions) == self.count:
+            yield from self.connection.execute("SELECT pos, text FROM units WHERE doc=? ORDER BY pos", (self.doc_id,))
+            return
+        positions = list(positions)
+        for start in range(0, len(positions), 500):
+            part = positions[start:start + 500]
+            yield from self.connection.execute(
+                f"SELECT pos, text FROM units WHERE doc=? AND pos IN ({','.join('?' * len(part))}) ORDER BY pos",
+                (self.doc_id, *part))
+
+
+def _unit(text, text_at, data):
+    unit = json.loads(data)
+    if text_at < 0:
+        return unit
+    items = list(unit.items())
+    items.insert(text_at, ("text", text))
+    return dict(items)
+
+
+def view(adapter, document_id, connection):
+    """The View of a document the index holds in full, or None (not cached, unreadable, not yet indexed)."""
+    row = connection.execute(
+        "SELECT id, units, warnings FROM documents WHERE source=? AND document_id=? AND stamp IS NOT NULL",
+        (adapter.NAME, document_id)).fetchone()
+    if row is None or row[2] is None:
+        return None
+    return View(connection, row[0], row[1], json.loads(row[2]))
+
+
+def fault(error):
+    """Remember why the index could not answer, and return the text for result.index."""
+    global last_error
+    last_error = _error(error)
+    return last_error
+
+
+def reason():
+    return last_error
+
+
+def facts(source):
+    """{document_id: the small facts the source's adapter reads from each document} in corpus order, or None.
+
+    Lets a `resolve` that would open every cached file (Australian titles and register ids) read one table.
+    None means the index cannot say (off, damaged, not built): the caller reads the files.
+    """
+    with LOCK:
+        connection = ready({source})
+        if connection is None:
+            return None
+        try:
+            return {document_id: json.loads(text) for document_id, text in connection.execute(
+                "SELECT document_id, facts FROM documents WHERE source=? AND facts IS NOT NULL ORDER BY seq", (source,))}
+        except sqlite3.Error as failure:
+            fault(failure)
+            return None
