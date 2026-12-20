@@ -557,3 +557,27 @@ def test_get_does_not_drop_the_provision_named_beside_an_act(tmp_path, monkeypat
     assert [u["id"] for u in verbs.get("eudoc", provision="label 2")["provisions"]] == ["2"]  # provision= wins
     missing = verbs.get("eudoc Article 9")
     assert missing["status"] == "not_found" and "Article 9" in missing["error"] and not missing["provisions"]
+
+
+def test_get_does_not_split_a_whole_document_reference_with_a_year_or_number_in_it(monkeypatch):
+    docs = {"uksi/2017/752": "Payment Services Regulations 2017", "2017:11": "FFFS 2017:11"}
+
+    class Adapter:
+        NAME = "uk"
+        CAPABILITIES = {"get"}
+        LAYERS = ("legislation",)
+        documents = staticmethod(lambda: sorted(docs))
+        provisions = staticmethod(lambda document_id: [provision("uk", document_id, "1", "1", "text"), provision("uk", document_id, "2", "2", "more")])
+
+        @staticmethod
+        def resolve(ref):
+            return next(((d, None) for d, title in docs.items() if ref.strip() in (d, title)), None)
+
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"uk": Adapter})
+    monkeypatch.setenv("LEX_INDEX", "off")
+    for ref in ("Payment Services Regulations 2017", "FFFS 2017:11"):
+        found = verbs.get(ref)
+        assert found["status"] == "ok" and len(found["provisions"]) == 2, ref
+    chapter = verbs.get("FFFS 2017:11 3 kap. 1 §")  # the act resolves, the tail names a provision it lacks
+    assert chapter["status"] == "not_found" and "3 kap. 1 §" in chapter["error"]
+    assert verbs.get("FFFS 2017:11 Chapter 3")["status"] == "not_found"

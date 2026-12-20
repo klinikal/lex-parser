@@ -143,8 +143,9 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
 
 
 # the tail of a reference that names a provision of an act ("Article 6", "s 21"): what `get` must not drop
-_PROVISION_TAIL = re.compile(r"^(?:art(?:icle)?|ss?|sec(?:tion)?|reg(?:ulation)?|rule|para(?:graph)?|recital|annex|sch(?:edule)?)\.?\s*\d",
-                             re.IGNORECASE)
+_PROVISION_TAIL = re.compile(
+    r"^(?:(?:art(?:icle|ikel)?|ss?|sec(?:tion)?|reg(?:ulation)?|rule|para(?:graph)?|recital|annex|sch(?:edule)?|chapter|part|title)"
+    r"\.?\s*\d|\d+\s*(?:kap\.?|§))", re.IGNORECASE)
 
 
 def _split_reference(ref, source):
