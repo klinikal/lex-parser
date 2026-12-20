@@ -10,6 +10,8 @@ sources/fca/query.py::_iter_cached_provisions (FCA) independently
 arrived at the same tuple.
 """
 
+import re
+
 # "partial" is a corpus-wide read (search/define) that found something but
 # could not read every document; the unread ones are in result.skipped.
 # "unsupported" is a status, not an error: `define` against FCA is a
@@ -99,3 +101,28 @@ def response(status, source=None, provisions=None, document=None, result=None, e
         "error": error,
         "hint": hint,
     }
+
+
+# Sources whose labels are never matched by a looser spelling: Swedish and Dutch labels carry letters that
+# are part of the number ("8 a §", "3:17a"), and a guidance label is an issuer's own paragraph number.
+EXACT_LABEL_ONLY = ("se", "nl", "guidance")
+
+_ABBREVIATED_LABEL = re.compile(r"^(art|sec|s|reg)(?:\.\s*|\s+)(?=\S)")
+_LABEL_WORD = {"art": "article", "sec": "section", "s": "section", "reg": "regulation"}
+
+
+def label_key(label):
+    """A label with case, spacing and a leading standard abbreviation (art, art., s, s., sec, reg, reg.) folded away.
+
+    Only the first word is expanded, and only before something else: "s 5" is "section 5" and never "schedule 5",
+    and "Article 5(1)" keeps its "(1)" so it never folds to "Article 5"."""
+    key = " ".join(str(label).casefold().split())
+    return _ABBREVIATED_LABEL.sub(lambda m: _LABEL_WORD[m.group(1)] + " ", key)
+
+
+def folded_ref(refs, wanted):
+    """The one reference in `refs` (ids, labels, ancestor references) that `wanted` names by case or abbreviation
+    alone, else None (none, or more than one different spelling)."""
+    key = label_key(wanted)
+    found = {ref for ref in refs if isinstance(ref, str) and label_key(ref) == key}
+    return found.pop() if len(found) == 1 else None

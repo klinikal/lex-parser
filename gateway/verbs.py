@@ -59,7 +59,7 @@ def _spell(adapter, provision):
     return provision
 
 
-def _select(units, provision_label, provision):
+def _select(units, provision_label, provision, adapter_name=None):
     """Narrow `units` to a single named provision.
 
     Returns (units, wanted) where `wanted` is None if no provision was
@@ -67,6 +67,8 @@ def _select(units, provision_label, provision):
     argument wins over whatever the reference itself resolved to, and
     matches either the citation id ("006.001") or the printed label
     ("Article 6(1)"), because a caller reasonably holds one or the other.
+    Only when nothing matches, a reference differing by case or a standard abbreviation
+    ("art. 6" for "Article 6") is taken, if it is the only one.
     """
     wanted = provision if provision is not None else provision_label
     if wanted is None:
@@ -75,6 +77,9 @@ def _select(units, provision_label, provision):
         u for u in units
         if u["id"] == wanted or u["label"] == wanted or wanted in u.get("ancestor_refs", ())
     ]
+    if not selected and adapter_name not in schema.EXACT_LABEL_ONLY:
+        ref = schema.folded_ref((r for u in units for r in (u["id"], u["label"], *u.get("ancestor_refs", ()))), wanted)
+        selected = [u for u in units if ref is not None and ref in (u["id"], u["label"], *u.get("ancestor_refs", ()))]
     # Guidance paragraphs own their points; selecting a parent includes its
     # descendants, but selecting a point never admits a sibling paragraph.
     if selected and selected[0]["source"] == "guidance":
@@ -169,13 +174,13 @@ def _get_from_json(adapter, document_id, ref, provision_label, provision, granul
             hint=f"call ingest with ref={ref!r}",
         )
 
-    units, wanted = _select(units, provision_label, provision)
+    units, wanted = _select(units, provision_label, provision, adapter.NAME)
     return _get_envelope(adapter, document_id, units, wanted, len(units), list, granularity, limit, offset, found=None)
 
 
 def _get_from(adapter, document_id, view, provision_label, provision, granularity, limit, offset):
     wanted = provision if provision is not None else provision_label
-    selected = view.select(wanted, adapter.NAME == "guidance")
+    selected = view.select(wanted, adapter.NAME)
     return _get_envelope(
         adapter, document_id, selected, wanted, len(selected), view.load, granularity, limit, offset, found=list(view.warnings)
     )
@@ -805,7 +810,7 @@ def validate(citation, quote=None, source=None, provision=None):
         if view is not None:
             try:
                 wanted = provision if provision is not None else provision_label
-                selected = view.select(wanted, adapter.NAME == "guidance")
+                selected = view.select(wanted, adapter.NAME)
                 return _validate_envelope(
                     adapter, document_id, wanted, len(selected), quote,
                     find=lambda text: _find_quote(view, selected, text),
@@ -831,7 +836,7 @@ def validate(citation, quote=None, source=None, provision=None):
             hint=f"call ingest with ref={citation!r}",
         )
 
-    units, wanted = _select(units, provision_label, provision)
+    units, wanted = _select(units, provision_label, provision, adapter.NAME)
     return _note_fallback(
         _validate_envelope(
             adapter, document_id, wanted, len(units), quote,

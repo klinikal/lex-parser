@@ -103,6 +103,33 @@ def _same(calls):
     return after
 
 
+def test_a_provision_differing_by_case_or_abbreviation_resolves_only_to_the_one_it_names(corpus):
+    # #71 part 4: "reg 1" for "regulation 1", never another provision, and the index agrees with the JSON
+    _write(corpus / "uk", "uksi-2099-3.json", _uk_doc(
+        _node("section-7", "section 7", "A section."), _node("schedule-7", "Schedule 7", "A schedule."),
+        _node("section-9", "section 9", "One."), _node("section-9b", "Section 9", "Printed twice, in two cases.")))
+
+    def labels(provision, document="uksi/2099/3"):
+        found = []
+        for indexed in (False, True):
+            os.environ["LEX_INDEX"] = "" if indexed else "off"
+            try:
+                answer = verbs.get(document, provision=provision)
+            finally:
+                os.environ.pop("LEX_INDEX", None)
+            found.append((answer["status"], [p["id"] for p in answer["provisions"]]))
+        assert found[0] == found[1]
+        return found[0]
+
+    assert labels("reg. 1(a)") == ("ok", ["regulation-1-a"])
+    assert labels("Reg 1") == labels("regulation 1") == ("ok", ["regulation-1", "regulation-1-a", "regulation-1-b"])
+    assert labels("s 7") == ("ok", ["section-7"])      # not "Schedule 7"
+    assert labels("sch 7")[0] == "not_found"            # only art, s, sec and reg are abbreviations
+    assert labels("s 9")[0] == "not_found"              # two spellings differ only by case: never guess
+    assert labels("art 1(a)")[0] == "not_found"        # "article" is not "regulation"
+    assert labels("reg1")[0] == "not_found"
+
+
 def test_the_index_answers_exactly_as_the_json_does_on_made_up_documents(corpus):
     calls = gateway_calls.build_calls()
     assert len(calls) > 150

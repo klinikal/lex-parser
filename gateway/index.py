@@ -558,17 +558,24 @@ class View:
     def __init__(self, connection, doc_id, count, warnings):
         self.connection, self.doc_id, self.count, self.warnings = connection, doc_id, count, warnings
 
-    def select(self, wanted, guidance):
+    def select(self, wanted, source):
         """Positions of the units `wanted` names (all of them if None), in document order.
 
         The same rule as verbs._select: a citation id, a printed label or an ancestor reference
-        matches; for guidance, naming a paragraph also brings in the points beneath it.
+        matches; failing that, the one reference that differs only by case or a standard abbreviation.
+        For guidance, naming a paragraph also brings in the points beneath it.
         """
         if wanted is None:
             return range(self.count)
         positions = [p for (p,) in self.connection.execute(
             "SELECT DISTINCT pos FROM refs WHERE doc=? AND ref=? ORDER BY pos", (self.doc_id, wanted))]
-        if positions and guidance:
+        if not positions and source not in schema.EXACT_LABEL_ONLY:
+            ref = schema.folded_ref((r for (r,) in self.connection.execute(
+                "SELECT DISTINCT ref FROM refs WHERE doc=?", (self.doc_id,))), wanted)
+            if ref is not None:
+                positions = [p for (p,) in self.connection.execute(
+                    "SELECT DISTINCT pos FROM refs WHERE doc=? AND ref=? ORDER BY pos", (self.doc_id, ref))]
+        if positions and source == "guidance":
             chosen = set(positions)
             ids = self.connection.execute("SELECT pos, unit_id FROM units WHERE doc=? ORDER BY pos", (self.doc_id,)).fetchall()
             prefixes = tuple(unit_id + "." for pos, unit_id in ids if pos in chosen)

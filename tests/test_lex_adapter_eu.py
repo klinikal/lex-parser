@@ -132,7 +132,8 @@ def test_closing_id_avoids_real_ids(monkeypatch):
 def test_document_returns_the_rich_tree():
     require_output_json("mica")
     tree = eu.document("mica")
-    assert set(tree) == {"recitals", "articles", "annexes", "definitions"}
+    core = {"recitals", "articles", "annexes", "definitions"}
+    assert core <= set(tree) <= core | {"celex"}  # `celex` is recorded by newer parses (part 1 of #71)
 
 
 def test_definitions_are_exposed():
