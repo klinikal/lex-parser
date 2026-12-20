@@ -257,6 +257,57 @@ def test_the_index_is_reused_only_while_every_file_it_was_built_from_is_unchange
     assert verbs.search(["segregation"])["status"] == "not_found"
 
 
+def test_a_document_read_for_one_source_filter_is_not_read_again_for_another_until_a_file_changes(tmp_path, monkeypatch):
+    """The JSON path builds one table per source filter; each document is read once between changes, never answered stale."""
+    path, calls = tmp_path / "doc.json", []
+    path.write_text("safeguarding of client funds", encoding="utf-8")
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": _file_backed_adapter(path, calls)})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.setattr(verbs, "_DIGESTS", (None, {}))
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+
+    assert verbs.search(["safeguarding"], source="filed")["status"] == "ok"
+    verbs._INDEX_CACHE.clear()  # another filter, or an evicted table: the table is built again
+    assert verbs.search(["client"])["status"] == "ok"
+    assert len(calls) == 1, "an unchanged document was read again"
+
+    path.write_text("segregation of customer money", encoding="utf-8")
+    verbs._INDEX_CACHE.clear()
+    assert verbs.search(["safeguarding"], source="filed")["status"] == "not_found", "answered from the old text"
+    assert verbs.search(["segregation"])["status"] == "ok"
+    assert len(calls) == 2
+
+
+def test_a_file_changed_while_the_index_is_built_leaves_no_stale_rows_and_another_sources_change_drops_them_too(tmp_path, monkeypatch):
+    path, other, calls = tmp_path / "doc.json", tmp_path / "other.json", []
+    path.write_text("safeguarding of client funds", encoding="utf-8")
+    other.write_text("unrelated", encoding="utf-8")
+    adapter, sibling = _file_backed_adapter(path, calls), _file_backed_adapter(other, [])
+    sibling.NAME = "sibling"
+    read = adapter.provisions
+
+    def mutating(document_id):  # the file is rewritten after it was read, inside the build
+        units = read(document_id)
+        path.write_text("segregation of customer money", encoding="utf-8")
+        return units
+
+    monkeypatch.setattr(adapter, "provisions", staticmethod(mutating))
+    monkeypatch.setattr(verbs.registry, "ADAPTERS", {"filed": adapter, "sibling": sibling})
+    monkeypatch.setattr(verbs, "_INDEX_CACHE", {})
+    monkeypatch.setattr(verbs, "_DIGESTS", (None, {}))
+    monkeypatch.delenv("LEX_SEARCH_NO_CACHE", raising=False)
+    verbs.search(["safeguarding"])
+    monkeypatch.setattr(adapter, "provisions", staticmethod(read))
+    assert verbs.search(["segregation"])["status"] == "ok", "rows read before the change were kept"
+    assert verbs.search(["safeguarding"])["status"] == "not_found"
+
+    verbs._INDEX_CACHE.clear()
+    before = len(calls)
+    other.write_text("a different sibling text", encoding="utf-8")  # another source's file
+    assert verbs.search(["sibling"])["status"] == "ok"
+    assert len(calls) == before + 1, "a change in another source did not drop the kept rows"
+
+
 def test_the_index_is_not_reused_when_staleness_cannot_be_checked(tmp_path, monkeypatch):
     path, calls = tmp_path / "doc.json", []
     path.write_text("safeguarding", encoding="utf-8")
