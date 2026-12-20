@@ -135,6 +135,14 @@ cached ids differ only by case, only the exact spelling resolves. (`PSD2` is
 claimed by the FCA Handbook as a chapter and still is; use `psd2` or
 `Directive (EU) 2015/2366`.)
 
+A cached UK act or instrument is also reached by its exact title
+(`Financial Services and Markets Act 2000`, `The Payment Services Regulations
+2017`), ignoring case, spacing and a leading "The", and only after every
+source has declined the reference as typed. Never a prefix or a near match; a
+title shared by two cached documents resolves to neither; a point-in-time copy
+is not a separate match; and "Data Protection Act 2018" stays the Irish Act, with
+its warning, as today.
+
 **The `limit`/`offset` gate.** This is the one piece of behaviour worth
 reading twice: **omitting `limit` does not return a truncated
 answer — it gates an oversized document behind `status: "too_large"`

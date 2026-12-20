@@ -58,6 +58,39 @@ def resolve(ref):
     return slug.replace("-", "/", 2), None
 
 
+def _title_key(title):
+    """A title folded for comparison: case, runs of spaces and a leading "The" ignored; nothing else."""
+    words = " ".join(title.split()).casefold()
+    return words[4:] if words.startswith("the ") else words
+
+
+def _title_of(document_id):
+    """The cached document's own `document.title` (read from the head of its file), or None."""
+    try:
+        with _path_for(document_id).open(encoding="utf-8") as f:
+            head = f.read(8192)
+    except OSError:
+        return None
+    found = re.search(r'"title":\s*("(?:[^"\\]|\\.)*")', head)
+    return json.loads(found.group(1)) if found else None
+
+
+def resolve_loose(ref):
+    """A cached UK document named by its exact title (`Financial Services and Markets Act 2000`).
+
+    Tried by the registry only after every adapter has declined `ref` as typed, so it never changes
+    what already resolves. Exact title only (case, spacing and a leading "The" ignored), never a
+    prefix. Current texts only (a point-in-time copy shares its act's title). Two documents with one
+    title are not guessed between, and a title Ireland also uses is left to the Irish rule."""
+    from sources.ie.resolve import AMBIGUOUS_TITLES
+
+    wanted = _title_key(ref)
+    if not wanted or wanted in AMBIGUOUS_TITLES:
+        return None
+    ids = [i for i in documents() if (t := _title_of(i)) and _title_key(t) == wanted]
+    return (ids[0], None) if len(ids) == 1 else None
+
+
 def document(document_id):
     path = _path_for(document_id)
     if not path.exists():
