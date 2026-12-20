@@ -303,10 +303,11 @@ lagen.nu's PDF extraction puts U+0BC5 where FFFS 2015:10 and 2015:21 have an en 
 
 Some FFFS formulas come out of the PDF's own text layer as symbol-font codes or U+FFFD, so the characters carry no recoverable meaning and are served as read (nothing is guessed):
 
-- FFFS 2015:8 23 § (the `T = { ... }` volatility formula, plus two formulas on pp. 19-20): Syriac, Malayalam, Greek and Ethiopic letters and C1 control codes. `pdftotext` on FI's PDF gives the same garbage.
-- FFFS 2019:21 (formulas in 12 § and the appendix, 26 times) and FFFS 2019:22 (one integral formula): U+FFFD where the PDF has an extensible bracket or operator. In 2019:21 the PDF's own text layer also holds U+FFFD. FFFS 2019:22's PDF could not be found on fi.se, so it is unchecked.
+- FFFS 2015:8: 4 kap. 23 § fjärde stycket (the `T = { ... }` formula) carries Syriac, Malayalam and Ethiopic letters and C1 control codes; 7 kap. 3 § andra stycket and 7 kap. 7 § andra stycket carry `¦` and U+0098 in their summation formulas. `pdftotext` on FI's PDF gives the same characters (pp. 15 and 19-20).
+- FFFS 2019:21: U+FFFD (26 times) in formulas in 4 kap. 12-15, 18 and 19 §§ and 7 kap. 3, 4, 6, 19, 26, 27 and 39-41 §§, where the PDF has an extensible bracket or operator. The PDF's own text layer also holds U+FFFD.
+- FFFS 2019:22: one U+FFFD in a row of the annex form (`tail_468_3`). Its PDF could not be found on fi.se, so it is unchecked.
 
-Everything else non-Latin in these documents is legitimate text (math italics, ⎧⎨⎩ braces and μ in FFFS 2007:24, λ, ☐ and □ check boxes) and is left alone.
+Everything else non-Latin in these documents is legitimate text and is left alone: math italics; ⎧⎨⎩ braces and μ in FFFS 2007:24; λ and the ☐ and □ check boxes in FFFS 2019:21; the U+0706 check-box glyph in FFFS 2015:8's annex forms.
 
 #### Nested points keep their parent's number (#22)
 
