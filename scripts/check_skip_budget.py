@@ -65,7 +65,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # modules, moved to the `documents` tier and an exhaustive repeat or two to `slow` (pytest.ini; both deselected by default).
 # Deselected tests are not skips, so every licensed FCA/JMLSG document they parametrised over no longer adds one here.
 # 593 (-3): the poppler-dependent guidance tests moved to the documents tier (CI no longer installs poppler); the 3 that skipped for an absent licensed PDF are now deselected instead.
-SKIP_BUDGET = 593
+# 594 (+1): tests/test_index.py::test_every_cached_ie_and_au_instrument_is_classified_explicitly, gated on the
+# gitignored output/ tree (it checks every cached ie/au instrument has a declared layer, #78).
+SKIP_BUDGET = 594
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
 
