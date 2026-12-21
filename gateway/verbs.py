@@ -325,6 +325,22 @@ _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "res
 # what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
 _HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
 _OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
+_STATUS_KEYS = ("status", "in_force_from", "ceases")
+
+
+def _known_status(unit):
+    return {key: unit[key] for key in _STATUS_KEYS if key in unit and unit[key] not in (None, "")}
+
+
+def _append_hit_status(verb):
+    """Add source facts last, after every pre-existing key (including auto's match_kind)."""
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        envelope = verb(*args, **kwargs)
+        for hit in envelope.get("provisions") or []:
+            hit.update(hit.pop("_status", {}))
+        return envelope
+    return wrapped
 
 
 def _prefixed_sources():
@@ -380,7 +396,11 @@ def _digest(units):
                 excerpt = unit["text"][:120]
                 defined.append((position, found.group(1).casefold(), (*key, unit["label"], unit["url"], excerpt, excerpt)))
         if unit["source"] in _HIT_KEYS:
-            extra[key] = {k: (unit.get(k) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[k]) for k in _HIT_KEYS[unit["source"]]}
+            extra.setdefault(key, {}).update({k: (unit.get(k) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[k])
+                                               for k in _HIT_KEYS[unit["source"]]})
+        status = _known_status(unit)
+        if status or ids[key] > 1:
+            extra.setdefault(key, {}).setdefault("_status", status)
     return {"rows": rows, "defined": defined, "extra": extra, "where": where, "placed": placed,
             "repeats": any(count > 1 for count in ids.values())}
 
@@ -563,7 +583,7 @@ def _applied(names, document, jurisdiction, issuer, layer):
     return ", ".join(f"{key}={list(value)}" for key, value in given if value is not None)
 
 
-def _scope(names, source, document, jurisdiction, issuer, layer):
+def _scope(names, source, document, jurisdiction, issuer, layer, reader="search"):
     """(scope, None), or (None, envelope) when a filter is unknown, names a document that is not there, or the
     filters cannot overlap. Never widens: a bad value is refused, not dropped."""
     try:
@@ -599,7 +619,7 @@ def _scope(names, source, document, jurisdiction, issuer, layer):
             if not cached:
                 return None, response(
                     "not_cached", source=adapter.NAME,
-                    error=f"{ref!r} ({document_id}) is not among the cached documents search reads",
+                    error=f"{ref!r} ({document_id}) is not among the cached documents {reader} reads",
                     hint=f"call ingest with ref={ref!r}")
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
@@ -682,6 +702,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
     return response(_status(found, skipped), source=source, provisions=hits, result=result, error=error)
 
 
+@_append_hit_status
 @_carry_licence
 def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None):
     """Full-text search across every cached source at once.
@@ -928,6 +949,7 @@ def _cited(queries, names, scoped):
                    "url": unit.get("url"), "text": text, "snippet": text}
             for name in _HIT_KEYS.get(unit["source"], ()):
                 hit[name] = unit.get(name) if unit["source"] in _OPTIONAL_HIT_KEYS else unit[name]
+            hit["_status"] = _known_status(unit)
             hit["heading"], hit["within"] = unit.get("_place") or (None, [])
             hits.append(hit)
             where = (unit["source"], unit["document_id"], schema.jurisdiction_for(unit),
@@ -1030,6 +1052,10 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
         placed = index.places(connection, [(h["source"], h["document_id"], h["id"]) for h in hits])
         for hit in hits:
             hit["heading"], hit["within"] = placed[(hit["source"], hit["document_id"], hit["id"])]
+        statuses = index.unit_extras(connection, [(h["source"], h["document_id"], h["id"]) for h in hits],
+                                     _STATUS_KEYS, present_only=True)
+        for hit in hits:
+            hit["_status"] = _known_status(statuses[(hit["source"], hit["document_id"], hit["id"])])
         words = [q for q in queries if re.fullmatch(r"\w+", q.strip())]
         counted = index.matched_counts(
             connection, match_expr, names, scoped, sorted({q.strip().casefold() for q in queries}) if fill else [], prefixed,
@@ -1155,7 +1181,7 @@ def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scope
     return [(*key, *memory["where"][key], count) for key, count in per_document.items()]
 
 
-def define(term, source=None):
+def define(term, source=None, jurisdiction=None, document=None):
     """Exact glossary lookup — canonical term or any alias. Not fuzzy.
 
     A source that has no glossary reports `unsupported`, not `error`:
@@ -1171,6 +1197,19 @@ def define(term, source=None):
     else:
         adapters = list(registry.ADAPTERS.values())
 
+    scoped = None
+    if any(str(v).strip().casefold() == "all" for v in scoping.as_list(jurisdiction) or ()):
+        jurisdiction = None
+    if document is not None or jurisdiction is not None:
+        scoped, refusal = _scope(_names(source), source, document, jurisdiction, None, None, reader="define")
+        if refusal is not None:
+            return refusal
+        if scoped["documents"] is not None:
+            scoped["documents"] = list(dict.fromkeys(
+                (name, _definition_document(registry.ADAPTERS[name], doc)) for name, doc in scoped["documents"]))
+            scoped["report"]["documents"] = list(dict.fromkeys(doc for _, doc in scoped["documents"]))
+        adapters = [a for a in adapters if a.NAME in scoped["sources"]]
+
     usable = [a for a in adapters if "define" in a.CAPABILITIES]
     if not usable:
         return response("unsupported", source=source)
@@ -1184,30 +1223,47 @@ def define(term, source=None):
                 try:
                     names = tuple(a.NAME for a in usable)
                     found = [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
-                             for r in index.definition_rows(connection, wanted, names)]
-                    skipped = index.skipped(connection, names, definitions=True)
+                             for r in index.definition_rows(connection, wanted, names, scope=scoped)]
+                    skipped = index.skipped(connection, names, definitions=True, scope=scoped)
                 except sqlite3.Error as error:
                     found, why = None, index.fault(error)
             else:
                 why = index.reason()
     if found is None:
-        found, skipped = _definitions_from_json(usable, wanted)
+        found, skipped = _definitions_from_json(usable, wanted, scoped)
+
+    canonical = {}
+
+    def canonical_id(entry):
+        key = (entry["source"], entry["document_id"])
+        if key not in canonical:
+            canonical[key] = _definition_document(registry.ADAPTERS[key[0]], key[1])
+        return canonical[key]
+    found = [entry for entry in found if entry["document_id"] == canonical_id(entry)]
 
     # An entry that only points elsewhere ("has the meaning given by section 766C": `kind` "signpost", set by
     # sources/au) goes after the real definitions; every other entry keeps its order (the sort is stable).
     found.sort(key=lambda entry: entry.get("kind") == "signpost")
+    result = {"definitions": found, "skipped": skipped}
+    if scoped is not None:
+        result["scope"] = scoped["report"]
     return _note_fallback(
         response(
             _status(bool(found), skipped),
             source=source,
-            result={"definitions": found, "skipped": skipped},
+            result=result,
             error=_incomplete_error("definition lookup", bool(found), skipped),
         ),
         why,
     )
 
 
-def _definitions_from_json(usable, wanted):
+def _definition_document(adapter, document_id):
+    hook = getattr(adapter, "definition_document_id", None)
+    return hook(document_id) if hook else document_id
+
+
+def _definitions_from_json(usable, wanted, scoped=None):
     found = []
     skipped = []
     for adapter in usable:
@@ -1218,6 +1274,8 @@ def _definitions_from_json(usable, wanted):
                             "error": f"{type(error).__name__}: {error}"})
             continue
         for document_id in document_ids:
+            if scoped is not None and not _in_scope(adapter, document_id, None, scoped):
+                continue
             try:
                 entries = adapter.definitions(document_id)
             except Exception as error:

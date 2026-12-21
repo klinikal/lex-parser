@@ -66,6 +66,8 @@ def _build_parser():
     p_define = sub.add_parser("define", help="exact glossary lookup")
     p_define.add_argument("term")
     p_define.add_argument("--source")
+    p_define.add_argument("--document", action="append", help="one whole-document reference; repeatable")
+    p_define.add_argument("--jurisdiction", action="append", help="a jurisdiction name or short code; repeatable")
 
     p_validate = sub.add_parser("validate", help="check a citation exists, and optionally a quote")
     p_validate.add_argument("citation")
@@ -114,7 +116,7 @@ def main(argv=None):
             document=args.document, jurisdiction=args.jurisdiction, issuer=args.issuer, layer=args.layer, mode=args.mode,
         )
     elif args.command == "define":
-        result = verbs.define(args.term, source=args.source)
+        result = verbs.define(args.term, source=args.source, document=args.document, jurisdiction=args.jurisdiction)
     elif args.command == "validate":
         result = verbs.validate(
             args.citation, quote=args.quote, source=args.source, provision=args.provision

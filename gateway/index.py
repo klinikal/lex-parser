@@ -571,8 +571,8 @@ def defined_rows(connection, terms, sources, scope=None):
     ).fetchall()
 
 
-def unit_extras(connection, hits, keys, optional=False):
-    """For each (source, document_id, id) in `hits`, the named fields of that unit (`optional`: None for one it lacks)."""
+def unit_extras(connection, hits, keys, optional=False, present_only=False):
+    """Named fields per hit: `optional` supplies None for absent keys; `present_only` omits absent keys."""
     out = {}
     for source, document_id, unit_id in hits:
         row = connection.execute(
@@ -580,7 +580,8 @@ def unit_extras(connection, hits, keys, optional=False):
             "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.pos LIMIT 1",
             (source, document_id, unit_id)).fetchone()
         data = json.loads(row[0])
-        out[(source, document_id, unit_id)] = {key: (data.get(key) if optional else data[key]) for key in keys}
+        out[(source, document_id, unit_id)] = {key: (data.get(key) if optional else data[key]) for key in keys
+                                             if not present_only or key in data}
     return out
 
 
@@ -637,12 +638,13 @@ def unsound(connection, sources):
         f"SELECT 1 FROM documents WHERE source IN ({marks}) AND index_error IS NOT NULL LIMIT 1", tuple(sources)).fetchone() is not None
 
 
-def definition_rows(connection, key, sources):
+def definition_rows(connection, key, sources, scope=None):
     marks = ",".join("?" * len(sources))
+    extra, params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
     return connection.execute(
         "SELECT d.source, d.document_id, f.data FROM definition_keys k JOIN definitions f ON f.doc = k.doc AND f.pos = k.pos "
-        f"JOIN documents d ON d.id = k.doc WHERE k.key = ? AND d.source IN ({marks}) "
-        "GROUP BY k.doc, k.pos ORDER BY d.source_ord, d.seq, k.pos", (key, *sources)).fetchall()
+        f"JOIN documents d ON d.id = k.doc WHERE k.key = ? AND d.source IN ({marks}){extra} "
+        "GROUP BY k.doc, k.pos ORDER BY d.source_ord, d.seq, k.pos", (key, *sources, *params)).fetchall()
 
 
 class View:
