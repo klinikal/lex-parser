@@ -19,7 +19,7 @@ It indexes the top-level EU regulation outputs only — not `output/secondary/` 
 
 ## Three commands, not one generic search
 
-**1. `define <term>` — exact glossary lookup.** Use for "how is X defined" questions. Matches the canonical term or any alias (e.g. "DLT" resolves to "distributed ledger technology"). Near-100% precision — if it returns a result, that's the actual legal definition with its citation.
+**1. `define <term>` — glossary lookup.** Use for "how is X defined" questions. Matches the canonical term or any alias (e.g. "DLT" resolves to "distributed ledger technology"); an exact match wins, and a variant, short-form or typo match says so in `result.matched`. Near-100% precision — if it returns a result, that's the actual legal definition with its citation.
 
 ```bash
 .venv/bin/python -m common.query define crypto-asset

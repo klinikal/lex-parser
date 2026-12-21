@@ -127,17 +127,38 @@ def names_document(document_id, label):
     return label is not None and label.replace(" ", "").casefold() == document_id
 
 
+def _held():
+    """(chapter ids, sourcebook codes, whole): the cached Handbook chapters (not the Glossary), and whether the bulk
+    loader filed them (it is the only thing that writes the Glossary, sources/fca/bulk.py)."""
+    paths = cache_paths()
+    chapters = {d: p for d, p in paths.items() if d != GLOSSARY_ID}
+    return sorted(chapters), sorted({p.parent.name.upper() for p in chapters.values()}), GLOSSARY_ID in paths
+
+
 def not_searched():
-    """The gap in what a search of this source reads, for result.not_searched: the Handbook chapters not cached."""
-    paths = {d: p for d, p in cache_paths().items() if d != GLOSSARY_ID}
-    cached = sorted(paths)
-    books = sorted({path.parent.name.upper() for path in paths.values()})
-    held = (f"only {len(cached)} chapter(s) are cached, of {', '.join(books)}" if cached else "no chapter is cached")
+    """The gap in what a search of this source reads, for result.not_searched. After the bulk load the Handbook
+    chapters are all held and the gap is the Technical Standards (docs/sources.md); otherwise it is every chapter not cached."""
+    chapters, books, whole = _held()
+    if whole:
+        return [{"document_id": None, "reason": "not_held",
+                 "detail": f"FCA Handbook: {len(chapters)} chapters of {len(books)} sourcebooks are held (the bulk load). "
+                           "Technical Standards are not loaded, so they are not searched. A search reads the cache and never fetches."}]
+    held = f"only {len(chapters)} chapter(s) are cached, of {', '.join(books)}" if chapters else "no chapter is cached"
     return [{
         "document_id": None, "reason": "not_cached",
         "detail": f"FCA Handbook: {held}. A search reads the cache and never fetches, so every other chapter is not "
                   "searched: no hit here is not proof that no rule exists. Ingest a chapter to include it.",
     }]
+
+
+def scope_warning():
+    """result.warnings text for a narrowed search of this source: the same facts as `not_searched`."""
+    chapters, _books, whole = _held()
+    if whole:
+        return (f"FCA Handbook: search reads the {len(chapters)} loaded chapters and never fetches; "
+                "Technical Standards are not loaded")
+    return (f"FCA Handbook: search reads the {len(chapters)} cached chapter(s) only and never fetches; "
+            "an uncached chapter is not searched (ingest it to include it)")
 
 
 def document(document_id):

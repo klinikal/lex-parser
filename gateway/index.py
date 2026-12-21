@@ -647,6 +647,14 @@ def definition_rows(connection, key, sources, scope=None):
         "GROUP BY k.doc, k.pos ORDER BY d.source_ord, d.seq, k.pos", (key, *sources, *params)).fetchall()
 
 
+def definition_terms(connection, sources, scope=None):
+    """Every key (lower-cased term or alias) a definition is held under, among `sources` and inside `scope`."""
+    extra, params = scoping.sql(scope, DOCUMENT_COLUMNS) if scope else ("", [])
+    return [k for (k,) in connection.execute(
+        "SELECT DISTINCT k.key FROM definition_keys k JOIN documents d ON d.id = k.doc "
+        f"WHERE d.source IN ({','.join('?' * len(sources))}){extra}", (*sources, *params))]
+
+
 class View:
     """One indexed document, read without opening its JSON. Hold LOCK while using it."""
 

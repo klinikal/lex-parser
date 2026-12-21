@@ -1,0 +1,17 @@
+{
+  "about": "Forms of a defined term that mean the same thing: a short and a long form, and the spellings a source uses for either. `define` (and the term leg of search mode auto) reads every form of a group as one term, so a lookup by any form finds the definition held under another, and says it did. List the long form first. A form is read whole (a word or run of words, case and hyphens ignored); a source's own Glossary entry for a form always wins over this table. Add a pair here and nowhere else; lex-hub reads this file.",
+  "groups": [
+    ["electronic money", "e-money"],
+    ["electronic money institution", "e-money institution", "EMI"],
+    ["payment institution", "PI"],
+    ["payment service provider", "PSP"],
+    ["account information service provider", "AISP"],
+    ["payment initiation service provider", "PISP"],
+    ["crypto-asset service provider", "CASP"],
+    ["anti-money laundering", "AML"],
+    ["customer due diligence", "CDD"],
+    ["enhanced due diligence", "EDD"],
+    ["strong customer authentication", "SCA"],
+    ["politically exposed person", "PEP"]
+  ]
+}

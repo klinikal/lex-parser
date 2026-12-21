@@ -22,7 +22,7 @@ Legislation and guidance are published as long documents in HTML, XML or PDF, an
 
 - **Citation-level records** with a stable id and the label you would cite (`Article 5(1)(a)`, `regulation 5(1)(a)`, `section 21(2)`).
 - **One shape for every source**, so one prompt or one piece of code works across them.
-- **Search, glossary and validation.** `search` spans everything you have ingested, `define` gives exact glossary lookups where a source has one, `validate` confirms a citation exists and a quote really appears in it.
+- **Search, glossary and validation.** `search` spans everything you have ingested, `define` gives glossary lookups where a source has one (exact match first, then stated variant, short-form and typo matches), `validate` confirms a citation exists and a quote really appears in it.
 - **Checked against the published text.** Each parse runs mechanical checks for invented and dropped content before it is written. A clean run is evidence, not proof of a byte-for-byte match; each source README says what its check cannot see.
 - **Provenance.** Output records its source, dates, checksums and licence, and says plainly when a source is not official.
 

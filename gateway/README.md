@@ -550,17 +550,20 @@ its own id through `get` and `validate`.
 
 Search hits append `status`, `in_force_from` and `ceases` after their existing keys when the served source unit provides a non-empty value. These fields pass through unchanged on both read paths and every search mode; absent dates or statuses are omitted, never inferred.
 
-### `define` — exact glossary lookup
+### `define` — glossary lookup, exact first
+
+An exact term or alias always wins. Otherwise (#93) the term is read as the same words with other hyphens, spaces or case (`emoney`, `E-Money`); as the short or long form of a term (`EMI` = `electronic money institution` = `e-money institution`; `e-money` = `electronic money`; the pairs are `common/term_abbreviations.json`, which lex-hub reads); then with a small typo (`emonye`; the rules of `search`'s corrected leg). `result.matched` lists `{asked, term, reason, detail}` with reason `variant`, `short_long_form` or `typo`, and `hint` repeats it. More than one distinct plausible term is `ambiguous` with `result.candidates`, no pick. Nothing close is `not_found` with `result.reason` `no_term_match`, `result.nearest` and a hint. In `search(mode="auto")` a single short query is also read as a term: `result.definitions` (and `matched`) are added beside the hits, and answer a search that found nothing (`answered_by` `term`) when no filter narrowed it.
+
 
 ```bash
 .venv/bin/python -m gateway.cli define crypto-asset
 .venv/bin/python -m gateway.cli define DLT --source eu
 .venv/bin/python -m gateway.cli define "relevant person" --document uksi/2017/692
 .venv/bin/python -m gateway.cli define "payment account" --jurisdiction eu
-.venv/bin/python -m gateway.cli define client --source fca   # -> status: unsupported
+.venv/bin/python -m gateway.cli define "e-money" --source fca   # FCA Glossary "electronic money"; result.matched says how
 ```
 
-Matches the canonical term or any alias, not fuzzy. Searches every source with a glossary unless `source`, `document` or `jurisdiction` narrows it. Document references and jurisdiction names/codes follow `search`'s rules, accept one value or a list (repeat the CLI flag), and intersect; unknown, uncached or conflicting filters never widen the lookup. `jurisdiction="all"` means no jurisdiction filter. A narrowed answer appends `result.scope`.
+Matches the canonical term or any alias exactly, then forgivingly (see above); exact entries come first. Searches every source with a glossary unless `source`, `document` or `jurisdiction` narrows it. Document references and jurisdiction names/codes follow `search`'s rules, accept one value or a list (repeat the CLI flag), and intersect; unknown, uncached or conflicting filters never widen the lookup. `jurisdiction="all"` means no jurisdiction filter. A narrowed answer appends `result.scope`.
 
 Every distinct definition site is returned in the existing order, with its source and document. EU slug/CELEX cache aliases appear only under their canonical cached document ID; original and explicitly consolidated versions remain separate. `get` keeps its existing document IDs. FCA has no glossary: `source="fca"` returns `unsupported`, while a broad lookup uses sources that support definitions. `result.skipped` reports read failures; matches with failures are `partial`, and no matches with a failure are `error`.
 

@@ -51,7 +51,7 @@ Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md`
 .venv/bin/python -m gateway.cli search "data transfer" --document gdpr    # inside one document (repeatable)
 .venv/bin/python -m gateway.cli search custody --jurisdiction uk           # one jurisdiction: uk, eu, se, nl, ie, ca, au or its name
 .venv/bin/python -m gateway.cli search custody --jurisdiction uk --issuer jmlsg   # guidance publisher: eba, esma, fca, jmlsg
-.venv/bin/python -m gateway.cli define crypto-asset                        # exact glossary lookup, canonical term or alias
+.venv/bin/python -m gateway.cli define crypto-asset                        # glossary lookup: exact first, then stated variants and short forms
 .venv/bin/python -m gateway.cli validate "mica" --quote "..."              # citation + quote check before asserting as fact
 .venv/bin/python -m gateway.cli ingest "Regulation (EU) 2019/2088"         # fetch + parse + cache — the ONLY verb with side effects
 .venv/bin/python -m gateway.cli sources                                    # capability discovery: which source answers which verb, how much is cached

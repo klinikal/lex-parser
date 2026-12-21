@@ -16,6 +16,7 @@ import sqlite3
 import threading
 
 from common import instrument_aliases
+from common import term_abbreviations as abbreviations
 from gateway import common_words
 from gateway import defaults
 from gateway import forgiving
@@ -23,6 +24,7 @@ from gateway import index
 from gateway import names as names_module
 from gateway import registry
 from gateway import schema
+from gateway import terms as terms_module
 from gateway import scope as scoping
 from gateway.schema import response
 
@@ -765,11 +767,9 @@ def _scope_result(result, scope):
     """What result.scope and result.warnings add to a search that was narrowed by document, jurisdiction or issuer."""
     result["scope"] = scope["report"]
     if "fca" in scope["sources"]:
-        try:
-            cached = f"the {len(registry.ADAPTERS['fca'].documents())} cached chapter(s)"
-        except Exception:
-            cached = "cached chapters"
-        result["warnings"] = [f"FCA Handbook: search reads {cached} only and never fetches; "
+        hook = getattr(registry.ADAPTERS["fca"], "scope_warning", None)
+        result["warnings"] = [hook() if hook is not None else
+                              "FCA Handbook: search reads the cached chapters only and never fetches; "
                               "an uncached chapter is not searched (ingest it to include it)"]
 
 
@@ -902,6 +902,7 @@ def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdicti
     scope = names or tuple(registry.ADAPTERS)
     if mode == "auto":
         answer = _search_auto(queries, source, scope, names, limit, scoped)
+        answer = _term_leg(answer, queries, source) if scoped is None else answer
     else:
         usable, ignored = _split_queries(queries)
         if not usable:
@@ -1325,6 +1326,33 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     return _note_ignored(answer, ignored, dropped)
 
 
+def _term_leg(answer, queries, source):
+    """The term leg of mode "auto": a short single query read as a defined term, forgivingly (`define`: variant, short or
+    long form, small typo). Found, it adds `result.definitions` (up to five: source, document_id, term, a 300-letter
+    start of the text) and `result.matched` saying how the term was read, beside whatever the other legs found. A
+    search that found nothing else is answered by it (`answered_by` "term", status ok, no hit invented). Not run
+    when a filter narrowed the search (`define` takes its own)."""
+    result = answer.get("result")
+    if not isinstance(result, dict) or answer.get("status") not in ("ok", "partial", "not_found"):
+        return answer
+    usable, _ignored = _split_queries(queries)
+    if len(usable) != 1 or len(usable[0].split()) > 4 or _citation_shaped(usable[0]):
+        return answer
+    looked = define(usable[0].strip().strip('"'), source=source)
+    found = (looked.get("result") or {}).get("definitions")
+    if looked.get("status") not in ("ok", "partial") or not found:
+        return answer
+    result["definitions"] = [{"source": d["source"], "document_id": d["document_id"], "term": d["term"],
+                              "text": (d.get("text") or "")[:300]} for d in found[:5]]
+    result["definitions_total"] = len(found)
+    result["matched"] = looked["result"].get("matched", [])
+    if answer["status"] == "not_found" and result.get("answered_by") is None:
+        result.update({"answered_by": "term", "total": len(found), "reason": None})
+        result["legs"] = [*result.get("legs", []), {"name": "term", "ran": True, "matched": len(found)}]
+        answer["status"], answer["error"], answer["hint"] = "ok", None, looked.get("hint")
+    return answer
+
+
 _CITATION_SHAPED = re.compile(r"\b(art(icle)?|section|reg(ulation)?|rule|s)\b\.?\s*\d|\b\d+(\.\d+)+\w*\b|^\d{5}[A-Z]\d{4}\b", re.I)
 
 
@@ -1625,11 +1653,10 @@ def catalogue(instrument=None, firm_type=None, topic=None):
 
 
 def define(term, source=None, jurisdiction=None, document=None):
-    """Exact glossary lookup — canonical term or any alias. Not fuzzy.
+    """Glossary lookup: the exact term or any alias, and also its variants, short or long forms and small typos
+    (gateway/terms.py), each reported in result.matched; an exact entry comes first.
 
-    A source that has no glossary reports `unsupported`, not `error`:
-    FCA's Glossary endpoint isn't built, and that is a capability it
-    lacks rather than a failure.
+    A source that has no glossary reports `unsupported`, not `error`: a capability it lacks, not a failure.
     """
     if source is not None:
         adapter = registry.adapter_for(source)
@@ -1655,10 +1682,11 @@ def define(term, source=None, jurisdiction=None, document=None):
 
     usable = [a for a in adapters if "define" in a.CAPABILITIES]
     if not usable:
-        return response("unsupported", source=source)
+        return response("unsupported", source=source, result={"reason": "no_glossary"},
+                        hint="no source in scope holds definitions; drop source or jurisdiction to look in every source that does")
 
     wanted = term.lower()
-    found, skipped, why = None, None, None
+    found, skipped, why, held, matched, candidates = None, None, None, None, [], None
     if all(index.indexed(a) for a in usable):
         with index.LOCK:
             connection = index.ready({a.NAME for a in usable})
@@ -1668,13 +1696,22 @@ def define(term, source=None, jurisdiction=None, document=None):
                     found = [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
                              for r in index.definition_rows(connection, wanted, names, scope=scoped)]
                     skipped = index.skipped(connection, names, definitions=True, scope=scoped)
+                    if not found or len(usable) > 1:  # read it too as a variant, short or long form (a typo only if nothing is exact)
+                        held = index.definition_terms(connection, names, scoped)
+                        found, matched, candidates = _forgiven_terms(
+                            term, held, found, lambda key: [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
+                                                     for r in index.definition_rows(connection, key, names, scope=scoped)])
                 except sqlite3.Error as error:
                     found, why = None, index.fault(error)
             else:
                 why = index.reason()
     if found is None:
-        found, skipped = _definitions_from_json(usable, wanted, scoped)
-
+        found, skipped = _definitions_from_json(usable, {wanted}, scoped)
+        if not found or len(usable) > 1:
+            every, _ = _definitions_from_json(usable, None, scoped)
+            held = [e["term"].lower() for e in every] + [a.lower() for e in every for a in e.get("aliases", [])]
+            found, matched, candidates = _forgiven_terms(
+                term, held, found, lambda key: [e for e in every if key == e["term"].lower() or key in [a.lower() for a in e.get("aliases", [])]])
     canonical = {}
 
     def canonical_id(entry):
@@ -1690,15 +1727,56 @@ def define(term, source=None, jurisdiction=None, document=None):
     result = {"definitions": found, "skipped": skipped}
     if scoped is not None:
         result["scope"] = scoped["report"]
+    status, hint = _status(bool(found), skipped), None
+    if matched:  # the answer came through a variant, a short or long form or a typo: never a silent substitution
+        result["matched"] = matched
+        hint = "; ".join(f"{m['asked']!r} answered by {m['term']!r} ({m['reason']}: {m['detail']})" for m in matched[:3])
+    elif candidates:
+        status, result["candidates"], result["reason"] = "ambiguous", candidates, "ambiguous_term"
+        hint = "several terms are plausible; repeat define with the exact term of one: " + ", ".join(repr(c["term"]) for c in candidates[:5])
+    elif not found and not skipped:
+        result["reason"] = "no_term_match"
+        near = terms_module.nearest(term, held or [])
+        result["nearest"] = near
+        hint = (f"no defined term is {term!r} or a variant, short or long form or small typo of it"
+                + (f"; nearest held terms: {', '.join(repr(n) for n in near)}; call define with one of them" if near else
+                   "; no held term is close. search the words with mode='auto' to find provisions that use them"))
     return _note_fallback(
         response(
-            _status(bool(found), skipped),
+            status,
             source=source,
             result=result,
             error=_incomplete_error("definition lookup", bool(found), skipped),
+            hint=hint,
         ),
         why,
     )
+
+
+def _forgiven_terms(term, held, have, lookup):
+    """(entries, matched, candidates): the entries `have` (held under the exact term) plus those `terms.match` reads the
+    term as, in other sources or under other forms. Exact entries come first.
+
+    `lookup(key)` is the entries held under one key. With no exact entry, more than one distinct term (short and long
+    forms read as one) gives no entries and the candidates, one per term; a single term gives its entries and
+    `matched`, a {asked, term, reason, detail} for each key found. With an exact entry a typo is never read, and an
+    entry already held is not added twice."""
+    hits = terms_module.match(term, held)
+    if have:
+        hits = [h for h in hits if h[1] != "typo" and h[0] != term.lower()]
+    if not hits:
+        return have, [], None
+    distinct = {abbreviations.canonical(key) for key, _r, _d in hits}
+    entries = {key: lookup(key) for key, _r, _d in hits}
+    if len(distinct) > 1 and not have:
+        picked = [(key, entry) for key, rows in entries.items() for entry in rows[:1]]
+        return [], [], [{"term": entry["term"], "source": entry["source"], "document_id": entry["document_id"],
+                         "reason": next(r for k, r, _d in hits if k == key)} for key, entry in picked]
+    seen = {(e["source"], e["document_id"], e["term"]) for e in have}
+    new = [e for rows in entries.values() for e in rows if (e["source"], e["document_id"], e["term"]) not in seen]
+    return (have + new,
+            [{"asked": term, "term": key, "reason": reason, "detail": detail} for key, reason, detail in hits if entries[key]],
+            None)
 
 
 def _definition_document(adapter, document_id):
@@ -1707,6 +1785,7 @@ def _definition_document(adapter, document_id):
 
 
 def _definitions_from_json(usable, wanted, scoped=None):
+    """Every definition entry of the usable adapters whose term or alias is in `wanted` (all of them if None)."""
     found = []
     skipped = []
     for adapter in usable:
@@ -1727,7 +1806,7 @@ def _definitions_from_json(usable, wanted, scoped=None):
                 continue
             for entry in entries:
                 aliases = [a.lower() for a in entry.get("aliases", [])]
-                if entry["term"].lower() == wanted or wanted in aliases:
+                if wanted is None or entry["term"].lower() in wanted or wanted.intersection(aliases):
                     found.append({"source": adapter.NAME, "document_id": document_id, **entry})
     return found, skipped
 
