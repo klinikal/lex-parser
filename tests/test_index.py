@@ -685,7 +685,8 @@ def _auto(indexed, queries, **where):
 
 
 def _legs(answer):
-    return [(leg["name"], leg["ran"], leg["matched"]) for leg in answer["result"]["legs"]]
+    """The first four legs (the exact ones); `test_auto_forgives_*` reads the looser ones."""
+    return [(leg["name"], leg["ran"], leg["matched"]) for leg in answer["result"]["legs"]][:4]
 
 
 @pytest.mark.parametrize("indexed", [True, False])
@@ -734,6 +735,38 @@ def test_auto_is_answered_by_the_first_leg_that_holds_something(corpus, indexed)
     assert _legs(prefix) == [("citation", True, 0), ("phrase", True, 0), ("all_words", False, 0), ("prefix", True, prefix["result"]["total"])]
     assert _auto(indexed, ["aanbie"], source="uk")["result"]["answered_by"] is None  # a source without prefix search: no leg 4
     assert _legs(_auto(indexed, ["aanbie"], source="uk"))[3] == ("prefix", False, 0)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_auto_forgives_a_misspelling_and_a_question_and_says_why_when_it_finds_nothing(corpus, indexed):
+    """A typo is read as the held word, a question with no all-words match is ranked on its rarer words, and a search
+    that finds nothing carries a reason code and a hint: the same on the index and on the JSON path (#93)."""
+    _placed_corpus(corpus)
+    typo = _auto(indexed, ["cliant money"], document="uksi/2099/1")  # 'cliant' is held nowhere
+    assert typo["result"]["answered_by"] == "corrected" and typo["result"]["corrections"] == [{"from": "cliant", "to": "client"}]
+    assert typo["provisions"] and {h["match_kind"] for h in typo["provisions"]} == {"corrected"} and "read" in typo["hint"]
+    swapped = _auto(indexed, ["clinet money"], document="uksi/2099/1")  # two neighbouring letters swapped is one edit
+    assert swapped["result"]["corrections"] == [{"from": "clinet", "to": "client"}]
+    # no provision holds all of these words, two of the rarer ones are in one: ranked, labelled looser
+    loose = _auto(indexed, ["what must a client keep about gamma beta"], limit=100)
+    assert loose["result"]["answered_by"] == "any_words" and loose["result"]["matched_on"]
+    assert {h["match_kind"] for h in loose["provisions"]} == {"any_words"} and "ranked" in loose["hint"]
+    # a citation inside a question is read as the citation
+    embedded = _auto(indexed, ["is Wft artikel 1:21 in force and what does it say"])
+    assert embedded["result"]["answered_by"] == "embedded" and embedded["result"]["cited_within"][0]["read_as"] == "Wft artikel 1:21"
+    # nothing: a code to count and a hint to act on
+    nothing = _auto(indexed, ["zzzzqqqq"])
+    assert (nothing["status"], nothing["result"]["reason"]) == ("not_found", "no_token_match")
+    assert nothing["result"]["unmatched_terms"] == ["zzzzqqqq"] and "zzzzqqqq" in nothing["hint"]
+    # a filter that excluded matches that exist
+    excluded = _auto(indexed, ["gamma"], jurisdiction="nl")
+    assert excluded["result"]["reason"] == "filtered_out" and excluded["result"]["unfiltered"]["total"] and "jurisdiction" in excluded["hint"]
+    # a provision of an act that is not named
+    unnamed = _auto(indexed, ["Article 5"])
+    assert unnamed["result"]["reason"] == "no_act_named" and "MiCA" in unnamed["hint"]
+    assert _auto(indexed, ["the"])["result"]["reason"] == "only_common_words"
+    assert [leg["name"] for leg in nothing["result"]["legs"]] == [
+        "citation", "phrase", "all_words", "prefix", "embedded", "corrected", "any_words"]
 
 
 @pytest.mark.parametrize("indexed", [True, False])

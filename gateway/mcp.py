@@ -10,6 +10,7 @@ import os
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from gateway import defaults
 from gateway import scope as scoping
 from gateway import verbs as gateway
 from gateway.schema import response
@@ -36,8 +37,8 @@ def create_server():
             "or run search with limit=0 and read result.facets (layer, jurisdiction, issuer, topic, firm_type, instrument, top documents). "
             "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document, topic, firm_type or instrument is given) and narrows, by "
             "intersection, with layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg), document, and the guidance tags "
-            "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode=\"auto\" tries a citation, then the exact phrase, "
-            "then all words. result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
+            "topic, firm_type, instrument. Queries are ORed and expansion is yours; use mode=\"auto\": it forgives (a citation, the exact "
+            "phrase, all words, a spelling correction, then a ranked looser match, each labelled). result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
             "answer is not proof that no rule exists. "
             "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. A title or abbreviation "
             "(MLR 2017, PSRs, FSMA 2000, UK GDPR; sources lists them) can name more than one cached act (the UK and Irish Data Protection Act 2018): "
@@ -47,7 +48,9 @@ def create_server():
             "FG17/6 and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
             "returns the hits; get(\"Electronic Money Regulations 2011 regulation 20\") reads the rule; validate checks the quote. "
             "FCA Handbook hits carry provision_type (rules, guidance, evidential): none is filtered. A query of only common words "
-            "(the, of, and) is not run; quote an exact phrase of two or more words."
+            "(the, of, and) is not run; quote an exact phrase of two or more words. "
+            "A search never ends bare: a not_found or not_run answer carries result.reason (a code) and a hint naming the next call. "
+            + defaults.TEXT
         ),
         log_level="WARNING",
     )
@@ -93,7 +96,7 @@ def create_server():
     def search(
         queries: list[str],
         source: str | list[str] | None = None,
-        limit: int = 20,
+        limit: int = defaults.LIMIT,
         document: str | list[str] | None = None,
         jurisdiction: str | list[str] | None = None,
         issuer: str | list[str] | None = None,
@@ -135,7 +138,7 @@ def create_server():
         is held, each query's words all present, in any order; (4) only then the
         prefix match, where a source has it (Dutch). result.answered_by names the
         leg (null if none matched), result.legs lists {name, ran, matched} for
-        citation, phrase, all_words, prefix, each hit carries match_kind, and
+        citation, phrase, all_words, prefix, embedded, corrected, any_words, each hit carries match_kind, and
         total, capped and facets describe the answering leg. Filters apply inside
         every leg: a citation outside them is not answered as one. Example:
         queries=["COBS 4.12A.1"], mode="auto", jurisdiction="uk" gives
@@ -146,6 +149,17 @@ def create_server():
         result.candidates (jurisdiction or source choose). A query that cites a
         provision whose act is not recognised says so in result.legs[0].unplaced and
         the hint. document takes a title or abbreviation too, with the same ambiguous answer.
+
+        Auto forgives, and says so. After prefix: (5) embedded: a citation written inside a longer question ("is MiCA
+        Article 143 in force") answers as that citation (result.cited_within); (6) corrected: a word held nowhere
+        is read as the nearest held word (result.corrections lists each); (7) any_words: provisions holding at least
+        two of the rarer words, ranked best first (result.matched_on lists the words), within the act the question
+        names if it names one (result.named_documents). The last three are looser than asked: the hint says so.
+        A double-quoted phrase inside a query is searched as that phrase. result.unmatched_terms lists words held nowhere.
+
+        Nothing found is never bare. status not_found or not_run carries result.reason, one of only_common_words,
+        filtered_out (the filters excluded matches that exist: result.unfiltered), not_held, provision_not_found,
+        no_act_named, no_token_match, and a hint with the next call. Defaults: gateway/README.md "Search defaults".
 
         A query made only of common words (the, and, of, to, a, in, or, for, is, with) is not run.
         status is then not_run, result.ignored_terms and result.ignored_queries

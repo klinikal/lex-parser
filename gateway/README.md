@@ -305,10 +305,20 @@ error); `not_searched` is what the cache does not hold at all. Nothing is in bot
 unchanged. Other sources are searched over their cached documents (`documents_indexed` counts them); they do not name
 the laws not cached.
 
+##### Search defaults
+
+<!-- defaults:start -->
+Search defaults: mode is unset, which searches the queries as exact phrases, ORed, best match first. mode="auto" tries, in order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word held nowhere read as the nearest held word: 5+ letters, one edit up to seven letters, two beyond) and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; result.answered_by and each hit's match_kind say which, and the last three are looser than the words asked for. limit is 20 (limit=0 counts without listing hits). With no filter, every source, jurisdiction and layer held is searched (over MCP, say jurisdiction="all"). Ignored words: the, and, of, to, a, in, or, for, is, with; a query of only these is not run. A search that finds nothing, or does not run, carries result.reason (only_common_words, filtered_out, not_held, provision_not_found, no_act_named, no_token_match) and a hint naming the next call.
+<!-- defaults:end -->
+
+The MCP instructions quote the block above (`gateway/defaults.py`); `tests/test_lex_search.py` fails if either differs from the code.
+
 ##### `mode: "auto"`: a cascade that says what it did
 
 `search` without `mode` is as it always was. `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
-tries four legs in order; the first that matches anything answers and the rest do not run:
+tries seven legs in order; the first that matches anything answers and the rest do not run. The first four are exact; the
+last three are looser than the words you gave, are labelled, and never run for a short query written as a citation
+(`Article 5`, `PRIN 2.1.1`), which would only find some other provision:
 
 | Leg | Runs | Answers with |
 |---|---|---|
@@ -316,6 +326,9 @@ tries four legs in order; the first that matches anything answers and the rest d
 | `phrase` | if the citation leg did not answer | the queries as exact phrases, ORed, best match first |
 | `all_words` | if no phrase is held, and a query has two or more words | each such query's words all present in one provision, in any order |
 | `prefix` | if nothing above matched, and a source in scope searches by prefix (today the Dutch one) | the existing prefix behaviour: units defining the word, and words that begin with it |
+| `embedded` | if nothing above matched, and the question holds a citation | a citation written inside a longer question (`is MiCA Article 143 in force and what does it say`): the longest run of up to 8 words, with the provision at one end, that resolves as a citation. `result.cited_within` lists `{query, read_as}`; the other words are not searched |
+| `corrected` | if a word of the query is held nowhere | each such word of 5 or more letters read as the nearest held word (one edit up to 7 letters, two from 8; a swap of two neighbours is one edit; ties go to the commoner word), then all the words. `result.corrections` lists `{from, to}`. A word that is a number is never corrected |
+| `any_words` | if nothing above matched | a ranked looser match (BM25, the index's own): provisions holding at least two of the query's rarer words (the six rarest, words in more than 10% of provisions left out), best first; for fewer than three words, any one of them. A quoted phrase is searched as that phrase, and the words around it are not. If the question names a cached act (`DORA and NIS2 overlap on incident reporting`) the act is searched first (`result.named_documents`). `result.matched_on` lists the words |
 
 ```json
 {"result": {"answered_by": "all_words", "total": 22, "capped": false, "facets": {"...": "..."},
@@ -324,8 +337,8 @@ tries four legs in order; the first that matches anything answers and the rest d
  "provisions": [{"label": "Article 10(3)(b)", "match_kind": "all_words", "heading": "...", "within": ["..."]}]}
 ```
 
-- `answered_by` is `citation`, `phrase`, `all_words`, `prefix`, or `null` when nothing matched anywhere (then every leg that
-  could run has, with `matched: 0`). `legs` always lists the four, in order. `ran` is false for a leg not reached, and for
+- `answered_by` is `citation`, `phrase`, `all_words`, `prefix`, `embedded`, `corrected`, `any_words`, or `null` when nothing
+  matched anywhere (then every leg that could run has, with `matched: 0`). `legs` always lists the seven, in order. `ran` is false for a leg not reached, and for
   one that cannot apply (`all_words` when no query has two words; `prefix` when no source in scope searches by prefix);
   `matched` is that leg's own total (0 when it did not run).
 - Each hit carries `match_kind`: the leg that found it. `total`, `capped` and `facets` describe the answering leg's
@@ -352,11 +365,35 @@ tries four legs in order; the first that matches anything answers and the rest d
 
 Examples (`jurisdiction` is required over MCP, as for any search):
 
+##### When nothing is found: `result.reason` and `hint`
+
+A `not_found` or `not_run` search never ends bare (either mode). `result.reason` is a short code a host can count and group
+(many of one reason is a defect to fix, not a user error); `hint` names the next call. `result.unmatched_terms` lists words
+held nowhere, whatever the outcome.
+
+| `reason` | Meaning | `hint` says |
+|---|---|---|
+| `only_common_words` | `not_run`: every query is common words | add a distinctive word, or quote a phrase |
+| `filtered_out` | the filters excluded matches that exist; `result.unfiltered` has `total` and `facets` | how many match without them, where most, and to repeat without or with that `jurisdiction` |
+| `not_held` | a cited document is not cached, so it is not searched | the ingest call |
+| `provision_not_found` | the cited document is held, the provision is not | to find it by subject with `search(document=...)` |
+| `no_act_named` | a provision was cited with no act held here | to put the act first (`MiCA Article 59`) |
+| `no_token_match` | no cached text has these words | which words, and to search the rest alone |
+
+The default mode gives the same codes and, for `no_token_match`, says to try `mode="auto"`.
+
+##### Index on and off
+
+Both paths run the same FTS5 expressions over the same table and read the same vocabulary (an `fts5vocab` view of it, made
+and dropped inside the call; nothing is stored, so no `index.SCHEMA` change). Answers are identical with `LEX_INDEX=off`: the
+66 comparison questions of #92 are byte-identical on both. No declared difference.
+
 ```bash
 .venv/bin/python -m gateway.cli search "Wft 3:17a" --mode auto                    # answered_by "citation"
 .venv/bin/python -m gateway.cli search "client money" --mode auto --jurisdiction uk   # "phrase" if some provision says it
 .venv/bin/python -m gateway.cli search "money client" --mode auto --jurisdiction uk   # "all_words": the phrase is nowhere, the words are
-.venv/bin/python -m gateway.cli search "zzzz qqqq" --mode auto                    # answered_by null, status not_found
+.venv/bin/python -m gateway.cli search "safegarding client funds" --mode auto     # "corrected": safegarding read as safeguarding
+.venv/bin/python -m gateway.cli search "zzzz qqqq" --mode auto                    # answered_by null, status not_found, reason no_token_match
 ```
 
 ##### Common words

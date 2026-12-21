@@ -55,7 +55,7 @@ def _build_parser():
     p_search = sub.add_parser("search", help="full-text search across every cached source")
     p_search.add_argument("queries", nargs="+", help="multiple queries are ORed; expansion is yours to do")
     p_search.add_argument("--source", action="append", help="one source; repeat it to search several")
-    p_search.add_argument("--limit", type=int, default=20)
+    p_search.add_argument("--limit", type=int, default=verbs.defaults.LIMIT)
     p_search.add_argument("--document", action="append", help="one reference, as get takes it; repeat it to search several documents only")
     p_search.add_argument("--jurisdiction", action="append", help="a jurisdiction name or short code (uk, eu, se, ...); repeatable")
     p_search.add_argument("--issuer", action="append", help="a guidance publisher (eba, esma, fca, jmlsg); repeatable")
@@ -64,8 +64,8 @@ def _build_parser():
         p_search.add_argument(f"--{facet.replace('_', '-')}", dest=facet, action="append",
                               help=f"a guidance {facet.replace('_', ' ')} tag (see `catalogue`); repeatable")
     p_search.add_argument("--layer", action="append", help="legislation, rules or guidance; repeatable")
-    p_search.add_argument("--mode", choices=verbs.MODES, help="'auto': a citation, else the exact phrase, else every word, else the prefix match; "
-                          "result.answered_by says which. Default: today's search.")
+    p_search.add_argument("--mode", choices=verbs.MODES, help="'auto': a citation, else the exact phrase, else every word, else the prefix match, else a citation inside the "
+                          "question, a spelling correction, a ranked looser match; result.answered_by says which. Default: today's search.")
 
     p_cat = sub.add_parser("catalogue", help="what guidance is held: reference, title, about, tags, and the tag vocabulary")
     for facet in ("instrument", "firm_type", "topic"):

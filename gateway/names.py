@@ -55,6 +55,19 @@ def titles():
     return out
 
 
+def known_keys():
+    """Every folded name `named` could answer for, and a few it cannot (a superset, to rule a phrase out cheaply):
+    the aliases, the recorded titles with and without an SFS number, and Ireland's short titles."""
+    keys = {title_key(a) for d in instrument_aliases.documents() for a in d["aliases"]}
+    for _name, _document_id, title in _recorded_titles():
+        keys.update((title_key(title), title_key(_SFS_NUMBER.sub("", title))))
+    try:
+        from sources.ie.resolve import ALIASES
+    except ImportError:  # pragma: no cover
+        ALIASES = {}
+    return keys | set(ALIASES)
+
+
 def title_of(source, document_id):
     """The title a cached document records, else None."""
     adapter = _adapters().get(source)

@@ -128,3 +128,12 @@ def test_mcp_search_needs_a_jurisdiction_unless_a_document_is_given():
     """The agent-facing tool makes the reach a choice; the verb and CLI keep their broad default (#78)."""
     [(_, refused, _)] = _payloads(create_server(), [("search", {"queries": ["x"]}, None)])
     assert refused["status"] == "error" and '"all"' in refused["error"] and "United Kingdom" in refused["error"]
+
+
+def test_the_search_defaults_are_quoted_by_the_mcp_instructions_and_the_readme():
+    """The defaults are written once (gateway/defaults.py); the MCP help and the README must carry that text, not a copy that drifted (#93)."""
+    from pathlib import Path
+    from gateway import defaults
+    assert defaults.TEXT in create_server().instructions
+    readme = (Path(__file__).resolve().parent.parent / "gateway" / "README.md").read_text(encoding="utf-8")
+    assert f"<!-- defaults:start -->\n{defaults.TEXT}\n<!-- defaults:end -->" in readme
