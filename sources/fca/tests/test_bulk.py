@@ -1,0 +1,136 @@
+"""Bulk loader on a four-provision, seven-term snapshot built from real Handbook text."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from sources.fca import bulk, glossary
+from sources.fca.units import structure
+
+SNAPSHOT = Path(__file__).parent / "fixtures" / "snapshot"
+
+
+@pytest.fixture
+def snap(tmp_path):
+    """A writable copy of the fixture snapshot, outside the repo (a snapshot may not live in it)."""
+    target = tmp_path / "snapshot"
+    shutil.copytree(SNAPSHOT, target)
+    return target
+
+
+def _chapter(out, chapter_id):
+    return json.loads(next(out.glob(f"*/{chapter_id}.json")).read_text(encoding="utf-8"))
+
+
+def _provision(doc, name):
+    return next(p for p in doc["provision"] if p["ProvisionName"] == name)
+
+
+def test_sub_paragraphs_have_stable_ids_and_keep_citations(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    provision = _provision(_chapter(out, "cobs4"), "COBS 4.5.2")
+    ids = [u["id"] for u in provision["units"]]
+    assert ids[:3] == ["COBS 4.5.2(1)", "COBS 4.5.2(1A)", "COBS 4.5.2(2)"]
+    assert len(set(ids)) == len(ids)
+    assert provision["type_code"] == "R"
+    assert "G430" in provision["glossary_term_ids"]  # "firm"
+    xref = next(link for link in provision["links"] if link["kind"] == "handbook")
+    assert (xref["text"], xref["target"]) == ("COBS 4.10.9AR(3)(a)", "COBS 4.10.9A")
+
+
+def test_existing_cache_format_is_kept_and_untyped_provisions_are_loaded(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    doc = _chapter(out, "cobs22")
+    provision = _provision(doc, "COBS 22.1")
+    assert provision["ProvisionType"] == "" and provision["type_code"] is None
+    raw = json.loads((snap / "chapters" / "cobs22.json").read_text())["provision"][0]
+    assert all(provision[key] == value for key, value in raw.items())  # the API's record, unchanged
+    assert doc["_meta"]["provision_count"] == 1
+
+
+def test_count_report_explains_every_difference(snap, tmp_path):
+    counts = bulk.load(snap, tmp_path / "out")["counts"]
+    cobs = counts["sourcebooks"]["COBS"]
+    assert (cobs["snapshot_provisions"], cobs["loaded_provisions"]) == (4, 4)
+    assert cobs["untyped"] == 1
+    assert cobs["chapters_without_provisions"] == ["cobssch4"]
+    assert not any("UNEXPLAINED" in d for d in cobs["differences"])
+    assert counts["glossary"]["snapshot_terms"] == counts["glossary"]["loaded_terms"] == 7
+
+
+def test_glossary_terms_link_to_the_terms_they_use():
+    raw = json.loads((SNAPSHOT / "glossary.json").read_text())["glossary"]
+    entries = {e["term"]: e for e in glossary.definitions(raw)}
+    uses = {u["term"] for u in entries["chief executive"]["uses"]}
+    assert {"United Kingdom", "person"} <= uses
+    assert entries["firm"]["term_id"] == "G430" and entries["firm"]["text"]
+    unresolved = glossary.unresolved_links(list(entries.values()))
+    assert all(u["term"] is None for e in entries.values() for u in e["uses"] if (e["term_id"], u["term_id"]) in unresolved)
+
+
+def test_refresh_reports_a_delta_and_rewrites_only_what_changed(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    again = bulk.load(snap, out, dry_run=True)
+    assert again["would_write"] == []
+
+    path = snap / "chapters" / "cobs4.json"
+    data = json.loads(path.read_text())
+    changed = next(p for p in data["provision"] if p["ProvisionName"] == "COBS 4.12A.1")
+    changed["Content"] = changed["Content"].replace("rules", "RULES", 1)
+    removed = data["provision"].pop(0)
+    added = {**data["provision"][0], "ProvisionName": "COBS 4.99.1", "ProvisionId": "p1"}
+    data["provision"].append(added)
+    path.write_text(json.dumps(data))
+    glossary_path = snap / "glossary.json"
+    terms = json.loads(glossary_path.read_text())
+    terms["glossary"].pop()
+    glossary_path.write_text(json.dumps(terms))
+
+    untouched = next(out.glob("*/cobs22.json"))
+    stamp = untouched.stat().st_mtime_ns
+    before = {p: p.read_bytes() for p in out.glob("*/*.json")}
+    dry = bulk.load(snap, out, dry_run=True)
+    assert {p: p.read_bytes() for p in out.glob("*/*.json")} == before  # --dry-run writes nothing
+    row = dry["delta"]["COBS"]
+    assert (row["added"], row["removed"], row["changed"]) == (["COBS 4.99.1"], [removed["ProvisionName"]], ["COBS 4.12A.1"])
+    assert len(dry["glossary_delta"]["removed"]) == 1
+
+    real = bulk.load(snap, out)
+    assert sorted(Path(p).name for p in real["written"]) == ["cobs4.json", "glossary.json"]
+    assert untouched.stat().st_mtime_ns == stamp
+
+
+def test_a_snapshot_inside_the_repo_is_refused():
+    with pytest.raises(bulk.SnapshotInsideRepo):
+        bulk.check_snapshot_location(Path(__file__).parent)
+
+
+def test_define_answers_with_the_fca_definition(snap, tmp_path, monkeypatch):
+    import gateway.adapters.fca as adapter
+    import sources.fca.crawl as crawl
+    from gateway import verbs
+
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    for module in (adapter, crawl):
+        monkeypatch.setattr(module, "FCA_CACHE_DIR", out)
+    monkeypatch.setenv("LEX_INDEX", "off")
+    result = verbs.define("Chief Executive", source="fca")
+    assert result["status"] == "ok"
+    entry = result["result"]["definitions"][0]
+    assert (entry["source"], entry["document_id"], entry["term_id"]) == ("fca", "glossary", "G146")
+    units = adapter.provisions("glossary")
+    assert len(units) == 7 and len({u["label"] for u in units}) == 7
+
+
+def test_structure_flags_deleted_and_unlabelled_items():
+    html = ('<ol><li class="subpara1 deleted">(1) gone</li><li class="subpara1">no label</li>'
+            '<li class="subpara1">(2) <ol><li class="subpara2">(a) deep</li></ol></li></ol>')
+    units = structure({"ProvisionName": "X 1.1.1", "Content": html})["units"]
+    assert [u["id"] for u in units] == ["X 1.1.1(1)", "X 1.1.1[2]", "X 1.1.1(2)", "X 1.1.1(2)(a)"]
+    assert units[0]["deleted"] is True

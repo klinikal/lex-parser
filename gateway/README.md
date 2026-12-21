@@ -100,7 +100,7 @@ exactly these seven keys, always, never raises:
 | `too_large` | The full result is bigger than the default page (see "The limit/offset gate" below) and was refused rather than silently truncated. | Read `hint` — it names `limit=0` (everything) or a paging pattern. |
 | `blocked` | The underlying fetch/ingest was blocked (e.g. a WAF challenge that couldn't be solved). | Not a cache gap and not a bad reference — an infrastructure problem on the `ingest` path. |
 | `not_run` | A `search` whose every query was made only of common words: it was refused before it ran, so nothing was looked for (not `not_found`, which says a search found nothing). `result.ignored_terms` and `result.ignored_queries` name them. | Read `hint`: add a distinctive word, or quote an exact phrase of two or more words. |
-| `unsupported` | **Not an error.** The source genuinely doesn't offer this verb — e.g. FCA has no glossary endpoint, so `define --source fca` always returns this. | Don't retry; the capability doesn't exist for this source. Check `sources` for what each source actually supports. |
+| `unsupported` | **Not an error.** The source genuinely doesn't offer this verb — e.g. Sweden has no glossary, so `define --source se` always returns this. | Don't retry; the capability doesn't exist for this source. Check `sources` for what each source actually supports. |
 | `error` | Something broke that isn't one of the above — a bad argument, an unexpected exception while checking. | Read `error` for detail. This is the only status that represents a genuine failure rather than a legitimate outcome. |
 
 The distinction that matters most: `not_cached`, `not_found`,
@@ -756,7 +756,7 @@ served unchanged; their uniqueness is checked at ingest.
 |---|---|---|---|---|---|---|---|
 | `eu` | yes | yes | yes | yes | yes | yes | EUR-Lex, via `sources.eu`. `ingest` needs a real browser (Playwright) to clear EUR-Lex's WAF. |
 | `uk` | yes | yes | yes | yes | yes | yes | legislation.gov.uk, via `sources.uk`. `ingest` is a plain HTTP fetch, no browser needed. |
-| `fca` | yes | yes | **no** | yes | yes | **no** | FCA Handbook API, via `sources/fca`. |
+| `fca` | yes | yes | yes | yes | yes | **no** | FCA Handbook API, via `sources/fca`. `define` needs the bulk-loaded Glossary. |
 | `se` | yes | yes | **no** | yes | yes | yes | Swedish statutes (SFS) and Finansinspektionen's FFFS code, via `sources/se`. Reads a **local mirror of a third-party corpus** — `ingest` makes no network call. |
 | `nl` | yes | yes | **no** | yes | yes | yes | Dutch legislation (BWB, wetten.overheid.nl), in Dutch, via `sources/nl`. `ingest` fetches BWB XML over plain HTTP (SRU search plus the publications repository). |
 | `ie` | yes | yes | yes | yes | yes | yes | Irish Acts and S.I.s (Irish Statute Book, Law Reform Commission revised Acts), via `sources/ie`. |
@@ -764,12 +764,10 @@ served unchanged; their uniqueness is checked at ingest.
 | `au` | yes | yes | yes | yes | yes | yes | Australian Commonwealth Acts and instruments (Federal Register of Legislation, APRA, AUSTRAC), via `sources/au`. |
 | `guidance` | yes | yes | **no** | yes | yes | yes | Guidance from EBA, ESMA, the FCA (FG/PS/CP) and JMLSG, via `sources/eba`, `sources/esma`, `sources/fca_guidance`, `sources/jmlsg`. |
 
-**FCA has no `define` and no tier-2 tree** — both are real, permanent
-properties of this source, not gaps waiting to be filled: the
-Handbook's Glossary endpoint isn't built (its `filter_by` param 500s
-regardless of value, an upstream API bug — see
-`sources/fca/README.md`), and the API itself returns a flat provision
-list with no document hierarchy, so there is no tree to expose.
+**FCA has no tier-2 tree**: the API returns a flat provision list with no
+document hierarchy, so there is no tree to expose. Its `define` reads the
+Glossary, held as the document `glossary` by the bulk loader
+(`sources/fca/README.md`); before a bulk load `define` finds nothing.
 
 **Sweden has no `define`, and its text is third-party-derived.**
 Swedish statutes do define terms ("I denna lag avses med ..."), but the

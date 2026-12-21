@@ -52,7 +52,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 
 ### fca
 - `chapter_id` is `sourcebook.lower() + chapter number` (`COBS 4.12A.1` is `cobs4`). Needs `FCA_HANDBOOK_API_TOKEN`. Default scope is COBS 4 and all of CASS.
-- The gateway returns `not_cached` (with an `ingest` hint) for uncached chapters; only `sources.fca.lookup` goes live. No `define` (no Glossary support). FG/PS/CP guidance is `sources/fca_guidance`, not this.
+- The gateway returns `not_cached` (with an `ingest` hint) for uncached chapters; only `sources.fca.lookup` goes live. `define` (Glossary) and the whole Handbook need `sources/fca/scripts/bulk.py`. FG/PS/CP guidance is `sources/fca_guidance`, not this.
 
 ### se
 - A provision awaiting amendment appears **twice** (in force now, `ceases`; replacing it, `in_force_from`): check the dates before quoting.

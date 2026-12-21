@@ -1,0 +1,47 @@
+{
+ "generated_at": "2026-12-21",
+ "tree": [
+  {
+   "id": 1,
+   "name": "Business Standards",
+   "type": "blocks",
+   "contains": "x",
+   "entityId": "b",
+   "parts": [
+    {
+     "id": 2,
+     "name": "COBS",
+     "type": "sourcebook",
+     "contains": "COBS",
+     "entityId": "cobs",
+     "parts": [
+      {
+       "id": 3,
+       "name": "COBS 4",
+       "type": "chapter",
+       "contains": "COBS 4",
+       "entityId": "cobs4",
+       "parts": []
+      },
+      {
+       "id": 4,
+       "name": "COBS 22",
+       "type": "chapter",
+       "contains": "COBS 22",
+       "entityId": "cobs22",
+       "parts": []
+      },
+      {
+       "id": 5,
+       "name": "COBS Sch 4",
+       "type": "chapter",
+       "contains": "COBS Sch 4",
+       "entityId": "cobssch4",
+       "parts": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
