@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- FCA Handbook citations accept trailing R, G, E, D and UK type markers in `get`, `validate` and the citation leg of `search(mode="auto")`. A mismatched recorded type adds a warning while returning the same provision; matching types leave the answer unchanged (#94).
+
 ## [1.3.0] - search you can target
 
 ### Added

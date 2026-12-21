@@ -26,6 +26,31 @@ LAYERS = ("rules",)  # what every document of this source is (gateway/README.md,
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 
 _CHAPTER_RE = re.compile(r"^([a-z]+)(\d+[a-z]?)$")
+_TYPED_CITATION = re.compile(r"^([A-Z]+\s*[1-9]\d*[A-Z]?(?:\.\d+[A-Z]?){2,})\s*(UK|[RGED])$", re.I)
+_TYPE_CODES = {"rules": "R", "guidance": "G", "evidential provisions": "E",
+               "directions": "D", "uk legislative provisions": "UK"}
+
+
+def normalise_provision(ref):
+    """Ignore a type suffix only after a numbered provision, preserving chapter/section letters."""
+    match = _TYPED_CITATION.fullmatch(ref.strip())
+    return derive_chapter_id(match[1].strip())[1] if match else ref
+
+
+def citation_warnings(ref, units):
+    match = _TYPED_CITATION.fullmatch(ref.strip())
+    if not match:
+        return []
+    wanted = derive_chapter_id(normalise_provision(ref))[1].casefold()
+    warnings = []
+    for unit in units:
+        if unit["source"] != NAME or unit["id"].casefold() != wanted:
+            continue
+        actual = unit.get("provision_type")
+        code = _TYPE_CODES.get((actual or "").casefold())
+        if code and code != match[2].upper():
+            warnings.append(f"{ref}: requested type {match[2].upper()}, but {unit['label']} is {actual} ({code}).")
+    return warnings
 
 
 def _url_for(chapter_id):
@@ -73,7 +98,7 @@ def resolve(ref):
 def resolve_explicit(ref):
     """Any letters-then-digits code, for an explicit source="fca": a new sourcebook is never unreachable."""
     try:
-        chapter_id, provision_name = derive_chapter_id(ref)
+        chapter_id, provision_name = derive_chapter_id(normalise_provision(ref))
     except UnparsableCitation:
         return None
     return chapter_id, provision_name

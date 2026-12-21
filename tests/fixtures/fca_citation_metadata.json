@@ -1,0 +1,16 @@
+{
+  "provision": [
+    {
+      "ProvisionName": "CASS 7A.2.6C",
+      "ProvisionType": "Evidential Provisions"
+    },
+    {
+      "ProvisionName": "COBS 4.1.1",
+      "ProvisionType": "Rules"
+    },
+    {
+      "ProvisionName": "COBS 4.12A.1",
+      "ProvisionType": "Guidance"
+    }
+  ]
+}
