@@ -7,7 +7,7 @@ import json
 import pytest
 
 from gateway import registry, verbs
-from gateway.adapters import ie, uk
+from gateway.adapters import eu, ie, uk
 
 
 def _act(title, text):
@@ -62,9 +62,12 @@ def test_common_names_resolve_and_an_unknown_one_still_fails(caches):
     assert unplaced["result"]["legs"][0]["unplaced"] == ["MLX 2017 section 1"] and "cites a provision" in unplaced["hint"]
 
 
-def test_bare_gdpr_stays_the_eu_act():
-    if "gdpr" not in registry.ADAPTERS["eu"].documents():
-        pytest.skip("output/gdpr.json not cached")
+def test_bare_gdpr_stays_the_eu_act(caches, monkeypatch, tmp_path):
+    eu_dir = tmp_path / "eu"
+    eu_dir.mkdir()
+    monkeypatch.setattr(eu, "OUTPUT_DIR", eu_dir)
+    monkeypatch.setattr(eu, "_ONDEMAND", eu_dir / "ondemand")
+    (eu_dir / "gdpr.json").write_text(json.dumps(_act("General Data Protection Regulation", "EU text.")))
     assert registry.detect("GDPR")[:2] == (registry.ADAPTERS["eu"], "gdpr")
 
 

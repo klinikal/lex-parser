@@ -1,0 +1,52 @@
+{
+ "provision": [
+  {
+   "Id": 95467,
+   "ProvisionName": "COBS 4.5.2",
+   "ProvisionType": "Rules",
+   "ProvisionId": "p23283",
+   "Content": "<div class=\"section-content\"><div class=\"rule\"><p>A <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> must ensure that information:</p><ol>\n<li class=\"subpara1\" id=\"D106\"><a name=\"D339\"></a>(1) <p>includes the name of the <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> (and also, where relevant, the name of the <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> that has confirmed the compliance of the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> for the purposes of <span class=\"xref\"><span class=\"xrefout\"><a href=\"/handbook/cobs4/cobs4s10#p42893\">COBS 4.10.9AR(3)(a)</a></span></span>);</p></li>\n<li class=\"subpara1\" id=\"D463212\">(1A) <p>where relevant, includes the date on which the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> was <a class=\"autodeftext\" href=\"/glossary/G55\">approved</a>;</p></li>\n<li class=\"subpara1\" id=\"D107\"><a name=\"D340\"></a>(2) <p>is accurate and always gives a fair and prominent indication of any relevant risks when referencing any potential benefits of <a class=\"autodeftext\" href=\"/glossary/G990\">relevant business</a> or a <a class=\"autodeftext\" href=\"/glossary/G1001\">relevant investment</a>; </p></li>\n<li class=\"subpara1\" id=\"D108\"><a name=\"D341\"></a>(3) <p>is sufficient for, and presented in a way that is likely to be understood by, the average member of the group to whom it is directed, or by whom it is likely to be received; </p></li>\n<li class=\"subpara1\" id=\"D109\"><a name=\"D342\"></a>(4) <p>does not disguise, diminish or obscure important items, statements or warnings.</p></li>\n<li class=\"subpara1\" id=\"D461830\">(5) <p>uses a font size in the indication of relevant risks that is at least equal to the predominant font size used throughout the information provided, as well as a layout that ensures that such indication is prominent;</p></li>\n<li class=\"subpara1\" id=\"D461831\">(6) <p>is consistently presented in the same language throughout all forms of information and marketing materials that are provided to each <a class=\"autodeftext\" href=\"/glossary/G156\">client</a>, unless the <a class=\"autodeftext\" href=\"/glossary/G156\">client</a> has agreed to receive information in more than one language; and</p></li>\n<li class=\"subpara1\" id=\"D461832\">(7) <p>is up-to-date and relevant to the means of communication used.</p></li>\n</ol></div><div class=\"note\"><p></p></div></div>",
+   "ProvisionDate": "2023-02-01",
+   "SubSectionName": "General rule",
+   "SectionName": "COBS 4.5 Communicating with retail clients (non-MiFID provisions)",
+   "ChapterName": "COBS 4 Communicating with clients, including financial promotions",
+   "SourcebookName": "COBS Conduct of Business Sourcebook",
+   "BlockName": "Business Standards",
+   "HandbookTreeHierarchy": "Business Standards | COBS Conduct of Business Sourcebook | COBS 4 Communicating with clients, including financial promotions | COBS 4.5 Communicating with retail clients (non-MiFID provisions)",
+   "TimeLine": "2018-01-03",
+   "metaData": []
+  },
+  {
+   "Id": 100096,
+   "ProvisionName": "COBS 4.10.9A",
+   "ProvisionType": "Rules",
+   "ProvisionId": "p42893",
+   "Content": "<div class=\"section-content\"><div class=\"rule\"><ol>\n<li class=\"subpara1\" id=\"D462626\">(1) <p>A <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> must not <a class=\"autodeftext\" href=\"/glossary/G186\">communicate</a> or <a class=\"autodeftext\" href=\"/glossary/G55\">approve</a> a <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> unless the <a class=\"autodeftext\" href=\"/glossary/G3173\">individual</a> or <a class=\"autodeftext\" href=\"/glossary/G3173\">individuals</a> responsible for the compliance of the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> with the <a class=\"autodeftext\" href=\"/glossary/G423\">financial promotion rules</a> has or have appropriate competence and expertise.</p></li>\n<li class=\"subpara1\" id=\"D462627\">(2) <p>Appropriate competence and expertise for the purposes of (1) means competence and expertise in the <a class=\"autodeftext\" href=\"/glossary/G588\">investment</a> or financial service to which the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> relates. It does not necessarily, for example, require competence or expertise in the day-to-day commercial activities of a <a class=\"autodeftext\" href=\"/glossary/G190\">company</a> issuing <a class=\"autodeftext\" href=\"/glossary/G1061\">securities</a> for the purposes of raising capital.</p></li>\n<li class=\"subpara1\" id=\"D462628\">(3) <p>If a <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> (A) determines that it lacks appropriate competence and expertise in relation to a <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a>, it must:</p><ol>\n<li class=\"subpara2\" id=\"D462629\">(a) <p>have another <a class=\"autodeftext\" href=\"/glossary/G430\">firm</a> (B) confirm that the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> complies with the <a class=\"autodeftext\" href=\"/glossary/G423\">financial promotion rules</a> before A <a class=\"autodeftext\" href=\"/glossary/G186\">communicates</a> that <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a>; or</p></li>\n<li class=\"subpara2\" id=\"D462630\">(b) <p>decline to <a class=\"autodeftext\" href=\"/glossary/G55\">approve</a> that <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a>.</p></li>\n</ol></li>\n<li class=\"subpara1\" id=\"D463254\">(4) <p>A <a class=\"autodeftext\" href=\"/glossary/G3603r\">registered person</a> is not permitted to confirm the compliance of a <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> for the purpose of <span class=\"xref\"><span class=\"xrefout\"><a href=\"/handbook/cobs4/cobs4s10#p42893\">COBS 4.10.9AR(3)</a></span></span>.</p></li>\n</ol></div></div>",
+   "ProvisionDate": "2023-10-08",
+   "SubSectionName": "Competence and expertise",
+   "SectionName": "COBS 4.10 Approving and confirming compliance of financial promotions",
+   "ChapterName": "COBS 4 Communicating with clients, including financial promotions",
+   "SourcebookName": "COBS Conduct of Business Sourcebook",
+   "BlockName": "Business Standards",
+   "HandbookTreeHierarchy": "Business Standards | COBS Conduct of Business Sourcebook | COBS 4 Communicating with clients, including financial promotions | COBS 4.10 Approving and confirming compliance of financial promotions",
+   "TimeLine": "2023-02-01",
+   "metaData": []
+  },
+  {
+   "Id": 100648,
+   "ProvisionName": "COBS 4.12A.1",
+   "ProvisionType": "Guidance",
+   "ProvisionId": "p42929",
+   "Content": "<div class=\"section-content\"><div class=\"guidance\"><p>The <a class=\"autodeftext\" href=\"/glossary/G1036\">rules</a> in this section:</p><ol>\n<li class=\"subpara1\" id=\"D462713\">(1) <p>require that any <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> relating to a <a class=\"autodeftext\" href=\"/glossary/G3598r\">restricted mass market investment</a> includes a prescribed form of risk warning;</p></li>\n<li class=\"subpara1\" id=\"D462714\">(2) <p>restrict the <a class=\"autodeftext\" href=\"/glossary/G186\">communication</a> and <a class=\"autodeftext\" href=\"/glossary/G55\">approval</a> of <a class=\"autodeftext\" href=\"/glossary/G294\">direct offer financial promotions</a> in relation to <a class=\"autodeftext\" href=\"/glossary/G3598r\">restricted mass market investments</a> except where certain conditions are satisfied; and</p></li>\n<li class=\"subpara1\" id=\"D463289\">(3) <p>require that a <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a> which relates to a <a class=\"autodeftext\" href=\"/glossary/G3598r\">restricted mass market investment</a> does not offer to any <a class=\"autodeftext\" href=\"/glossary/G1980\">retail client</a> any form of incentive. The purpose of this <a class=\"autodeftext\" href=\"/glossary/G1036\">rule</a> (<span class=\"xref\"><span class=\"xrefout\"><a href=\"/handbook/cobs4/cobs4s17#p42932\">COBS 4.12A.7R</a></span></span>) is to ensure that <a class=\"autodeftext\" href=\"/glossary/G1980\">retail clients</a> are not persuaded or incited to <a class=\"autodeftext\" href=\"/glossary/G375\">engage in investment activity</a> relating to a <a class=\"autodeftext\" href=\"/glossary/G3598r\">restricted mass market investment</a> other than by reference to the features of the investment activity that is the subject of the <a class=\"autodeftext\" href=\"/glossary/G421\">financial promotion</a>.</p></li>\n</ol></div></div>",
+   "ProvisionDate": "2024-04-02",
+   "SubSectionName": "Purpose",
+   "SectionName": "COBS 4.12A Promotion of restricted mass market investments",
+   "ChapterName": "COBS 4 Communicating with clients, including financial promotions",
+   "SourcebookName": "COBS Conduct of Business Sourcebook",
+   "BlockName": "Business Standards",
+   "HandbookTreeHierarchy": "Business Standards | COBS Conduct of Business Sourcebook | COBS 4 Communicating with clients, including financial promotions | COBS 4.12A Promotion of restricted mass market investments",
+   "TimeLine": "2023-02-01",
+   "metaData": []
+  }
+ ]
+}

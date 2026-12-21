@@ -8,9 +8,9 @@ legislation ones, all of them real properties of the source:
   * There is no rich tree — the API returns a flat provision list with
     HTML Content blobs — so document() is always None. This is exactly
     what tier 2 being optional is for.
-  * `define` is absent from CAPABILITIES: the Glossary endpoint isn't
-    built, and its filter_by parameter 500s regardless of value (see
-    sources/fca/README.md).
+  * `define` reads the Glossary, held as the one document `glossary`
+    (output/fca/glossary/glossary.json; one unit per term) by the bulk loader
+    (sources/fca/README.md).
 """
 
 import re
@@ -18,12 +18,13 @@ import re
 from gateway.schema import place, provision
 from sources.fca.citation import UnparsableCitation, derive_chapter_id, sourcebook_of
 from sources.fca.crawl import FCA_CACHE_DIR, cached_chapter
+from sources.fca.glossary import GLOSSARY_ID
 from sources.fca.query import strip_html
 from sources.fca.sourcebooks import is_sourcebook
 
 NAME = "fca"
 LAYERS = ("rules",)  # what every document of this source is (gateway/README.md, "Layers")
-CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
+CAPABILITIES = frozenset({"get", "search", "validate", "ingest", "define"})
 
 _CHAPTER_RE = re.compile(r"^([a-z]+)(\d+[a-z]?)$")
 _TYPED_CITATION = re.compile(r"^([A-Z]+\s*[1-9]\d*[A-Z]?(?:\.\d+[A-Z]?){2,})\s*(UK|[RGED])$", re.I)
@@ -128,8 +129,9 @@ def names_document(document_id, label):
 
 def not_searched():
     """The gap in what a search of this source reads, for result.not_searched: the Handbook chapters not cached."""
-    cached = documents()
-    books = sorted({sourcebook_of(chapter).upper() for chapter in cached})
+    paths = {d: p for d, p in cache_paths().items() if d != GLOSSARY_ID}
+    cached = sorted(paths)
+    books = sorted({path.parent.name.upper() for path in paths.values()})
     held = (f"only {len(cached)} chapter(s) are cached, of {', '.join(books)}" if cached else "no chapter is cached")
     return [{
         "document_id": None, "reason": "not_cached",
@@ -143,10 +145,18 @@ def document(document_id):
     return None
 
 
+def definitions(document_id=None):
+    data = cached_chapter(document_id) if document_id == GLOSSARY_ID else None
+    return list(data.get("definitions", [])) if data else []
+
+
 def provisions(document_id):
     data = cached_chapter(document_id)
     if data is None:
         return None
+    if document_id == GLOSSARY_ID:  # one unit per defined term, so a term can be got and searched like a provision
+        return [provision(NAME, document_id, e["term_id"], f"Glossary: {e['term']}", e["text"], None, provision_type="Glossary")
+                for e in data.get("definitions", [])]
     url = _url_for(document_id)
     out = []
     for item in data.get("provision", []):

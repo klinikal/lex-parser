@@ -35,6 +35,7 @@ _ALLOWED_HOSTS = {"legislation.gov.uk", "www.legislation.gov.uk"}
 # they share the CLML body structure, but are unclaimed and untested.
 _TYPES = (
     "ukpga|ukla|uksi|ukcm|ukmo|uksro|"      # UK-wide
+    "eur|eudr|eudn|"                        # retained EU law (UK GDPR is eur/2016/679)
     "asp|ssi|asc|anaw|mwa|wsi|"             # Scotland, Wales
     "nia|aosp|aep|apgb|aip|nisi|nisr|nir|mnia"  # NI, historic
 )

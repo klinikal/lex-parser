@@ -17,7 +17,9 @@ from common.schema import Definition
 # ("'waste electrical and electronic equipment' ('WEEE') means..." — found
 # via the generic-invariants test suite on MiCA secondary legislation, 2026;
 # the alias is sometimes quoted, sometimes bare, e.g. "(STOR)"), then an
-# optional qualifier clause ("'consent' OF THE DATA SUBJECT means..."), then
+# optional qualifier clause ("'consent' OF THE DATA SUBJECT means...", or one
+# set off by a comma: "'SMEs' FOR THE PURPOSES OF THIS DIRECTIVE, means...",
+# "'relevant person' IN RELATION TO AN INVESTMENT FIRM, means..."), then
 # either "means" (or "includes": "'family members' includes the following:"),
 # or, for a term that's itself grammatically plural, "are means of"
 # ("'electronic means' are means of electronic equipment...").
@@ -26,7 +28,7 @@ from common.schema import Definition
 _DEF_RE = re.compile(
     r"^(?P<terms>[‘'\"][^’'\"]+[’'\"](?:\s+or\s+[‘'\"][^’'\"]+[’'\"])?)"
     r"(?:\s*\((?P<alias>[‘'\"]?[^)]+?[’'\"]?)\))?"
-    r"(?:\s+of\s+[^,]+)?"
+    r"(?:\s+(?:of|for|in)\s+[^,]+)?,?"
     r"\s+(?:means\b|includes\b|are\s+means\s+of\b)"
 )
 _TERM_RE = re.compile(r"[‘'\"]([^’'\"]+)[’'\"]")

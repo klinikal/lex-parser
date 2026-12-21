@@ -16,7 +16,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from common.paths import OUTPUT_DIR
-from sources.fca.citation import sourcebook_of
+from sources.fca.citation import UnparsableCitation, sourcebook_of
 from sources.fca.fetch import post_json
 from sources.fca.tree import chapter_ids_for_sourcebook
 
@@ -45,7 +45,13 @@ def _validated(chapter_id: str) -> str:
 
 
 def _chapter_path(chapter_id: str) -> Path:
-    return FCA_CACHE_DIR / sourcebook_of(_validated(chapter_id)) / f"{chapter_id}.json"
+    _validated(chapter_id)
+    try:
+        return FCA_CACHE_DIR / sourcebook_of(chapter_id) / f"{chapter_id}.json"
+    except UnparsableCitation:
+        # nine Handbook chapters (e.g. `dispintro`, `ipruinvannexa`) have no digit, so no derivable folder:
+        # the bulk loader files them under their sourcebook, found here by name
+        return next(iter(sorted(FCA_CACHE_DIR.glob(f"*/{chapter_id}.json"))), FCA_CACHE_DIR / "_other" / f"{chapter_id}.json")
 
 
 def cached_chapter(chapter_id: str) -> dict | None:

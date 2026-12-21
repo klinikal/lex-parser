@@ -43,7 +43,7 @@ def test_name_and_capabilities(name):
 
 # Which sources answer `define`, declared here: the check above is symmetric, so a source that lost both `define` and
 # `definitions()` would pass it. FCA has no Glossary endpoint built, Sweden's statutes mark up no terms, guidance has none.
-DEFINES = {"eu", "uk", "ca", "au", "ie"}
+DEFINES = {"eu", "uk", "ca", "au", "ie", "fca"}
 
 
 @pytest.mark.parametrize("name", ADAPTERS)
