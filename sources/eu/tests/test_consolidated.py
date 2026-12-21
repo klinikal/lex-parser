@@ -376,3 +376,16 @@ def test_method_heading_and_text_lines_make_one_bullet_with_its_list():
     pts = art.paragraphs[0].points
     assert [(p.key, p.text) for p in pts] == [("bullet_1", "Method A text A"), ("bullet_2", "Method B text B")]
     assert [s.key for s in pts[1].sub_points] == ["a", "b"] and not pts[0].sub_points
+
+
+def test_every_point_of_a_list_after_text_is_namespaced_not_only_the_colliding_ones():
+    # 35a(1): points (a)-(c); text; a list (a)-(c) and (d). Without namespacing, (d) would read as (1)(d) of the first list.
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>')
+        + '<p class="norm">For the purposes of point (a):</p>' + grid("a", '<p class="norm">A2</p>') + grid("d", '<p class="norm">D2</p>'),
+    )
+    (art,) = parse(article("35a", body))
+    assert [p.id for p in art.paragraphs[0].points] == [
+        "035a.001.point_a", "035a.001.point_b", "035a.001.grp1.point_a", "035a.001.grp1.point_d",
+    ]

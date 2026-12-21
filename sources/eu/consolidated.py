@@ -220,15 +220,13 @@ class _Body:
             self._text_since_points = False
         bullets = sum(1 for p in self.points if p.key.startswith("bullet_"))
         owner = self.owner_id
-        start_state = self.markers.state
+        if self._run:
+            # A list that follows text of its own (35a(1): "For the purposes of point (a): (a) ... (b) ...") is a
+            # different list from the first, so every one of its points is namespaced, not only those that collide.
+            owner = f"{owner}.grp{self._run}"
         point = _parse_point(tag, owner, bullets + 1, self.markers)
         if point.id in self._ids:
-            if self._run == 0:
-                raise ValueError(f"{owner}: duplicate point id {point.id}")
-            self.markers.state = start_state
-            point = _parse_point(tag, f"{owner}.grp{self._run}", bullets + 1, self.markers)
-            if point.id in self._ids:
-                raise ValueError(f"{owner}: duplicate point id {point.id}")
+            raise ValueError(f"{owner}: duplicate point id {point.id}")
         self._ids.add(point.id)
         self.points.append(point)
 
