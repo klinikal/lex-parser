@@ -1,10 +1,13 @@
 """get() and list_sources() — the read path."""
 
+from pathlib import Path
+
 import pytest
 
 from common.paths import OUTPUT_DIR
 from conftest import require_output_json
 from gateway import verbs
+from gateway.adapters import guidance
 
 
 def _require_cobs4():
@@ -196,8 +199,8 @@ def test_a_bare_jmlsg_paragraph_number_validates(indexed, monkeypatch):
 @pytest.mark.parametrize("indexed", ["", "off"])
 def test_a_number_that_is_also_an_annex_paragraph_is_ambiguous(indexed, monkeypatch):
     """Never a silent pick: main-text p1 and Annex I p1 both exist."""
-    if not (OUTPUT_DIR / "guidance" / "eba" / "eba-gl-2021-05.json").exists():
-        pytest.skip("EBA/GL/2021/05 not cached")
+    # EBA text is freely reusable: a two-paragraph excerpt (main p1 and Annex I p1) stands in for the cached document.
+    monkeypatch.setattr(guidance, "GUIDANCE_DIR", Path(__file__).parent / "fixtures" / "guidance")
     monkeypatch.setenv("LEX_INDEX", indexed)
     for call in (verbs.get, verbs.validate):
         clash = call("eba-gl-2021-05", provision="1")

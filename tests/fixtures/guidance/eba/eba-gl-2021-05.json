@@ -1,0 +1,94 @@
+{
+ "document": {
+  "issuer": "EBA",
+  "reference": "EBA/GL/2021/05",
+  "title": "Guidelines on internal governance under Directive 2013/36/EU",
+  "doc_type": "guideline",
+  "legal_weight": "comply_or_explain",
+  "language": "en",
+  "tags": {
+   "instruments": [],
+   "firm_types": [],
+   "topics": []
+  },
+  "version": "Final Report, 2 July 2021",
+  "lifecycle": {
+   "status": "in_force",
+   "status_as_of": "2026-11-21",
+   "published": "2021-07-02",
+   "applies_from": "2021-12-31",
+   "compliance_deadline": null,
+   "supersedes": [
+    "EBA/GL/2017/11"
+   ],
+   "superseded_by": [],
+   "amends": [],
+   "amends_targets": {},
+   "amended_by": []
+  },
+  "source_url": "https://www.eba.europa.eu/sites/default/files/document_library/Publications/Guidelines/2021/1016721/Final%20report%20on%20Guidelines%20on%20internal%20governance%20under%20CRD.pdf",
+  "landing_url": "https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/internal-governance/guidelines-internal-governance-under-crd",
+  "retrieved_at": "2026-11-22T00:06:56Z",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "text_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "licence": {
+   "holder": "European Banking Authority",
+   "terms": "Reproduction of all EBA material on this site is authorised, provided the source is acknowledged, save where otherwise stated.",
+   "terms_url": "https://www.eba.europa.eu/legal-notice",
+   "attribution": "\u00a9 European Banking Authority"
+  }
+ },
+ "articles": [
+  {
+   "type": "section",
+   "number": "",
+   "id": "s-status-of-these-guidelines",
+   "title": "Status of these guidelines",
+   "paragraphs": [
+    {
+     "id": "p1",
+     "number": "1",
+     "text": "These guidelines are issued pursuant to Article 16 of Regulation (EU) No 1093/2010. In accordance with Article 16(3) of ",
+     "points": [],
+     "trailing_text": "",
+     "terms_used": [],
+     "label": "paragraph 1",
+     "amendments": [],
+     "ordinal": 1
+    }
+   ],
+   "label": "Status of these guidelines",
+   "amendments": [],
+   "ordinal": 2,
+   "trailing_text": "",
+   "in_force_from": "",
+   "ceases": ""
+  },
+  {
+   "type": "annex",
+   "number": "I",
+   "id": "sannex-I",
+   "title": "Aspects to take into account when developing an internal governance policy",
+   "paragraphs": [
+    {
+     "id": "annex-I.p1",
+     "number": "1",
+     "text": "Shareholder structure",
+     "points": [],
+     "trailing_text": "",
+     "terms_used": [],
+     "label": "Annex I, paragraph 1",
+     "amendments": [],
+     "ordinal": 2
+    }
+   ],
+   "label": "Annex I",
+   "amendments": [],
+   "ordinal": 62,
+   "trailing_text": "",
+   "in_force_from": "",
+   "ceases": ""
+  }
+ ],
+ "extraction": {}
+}
