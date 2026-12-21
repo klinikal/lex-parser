@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- MCP `search` defaults to `mode="auto"` (forgiving by default); pass `mode="default"` for the plain search. The verb and CLI default is unchanged, so the recorded 1.3.0 calls are as before.
 - `search(mode="auto")` answers `result.legs` with seven entries, not four, and a query that found nothing at all as typed may now answer through a looser leg (`status` `ok`, `answered_by` `corrected` or `any_words`). A `not_run` answer gains `result.reason`.
 
 ### Fixed

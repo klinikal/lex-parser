@@ -308,14 +308,14 @@ the laws not cached.
 ##### Search defaults
 
 <!-- defaults:start -->
-Search defaults: mode is unset, which searches the queries as exact phrases, ORed, best match first. mode="auto" tries, in order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word held nowhere read as the nearest held word: 5+ letters, one edit up to seven letters, two beyond) and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; result.answered_by and each hit's match_kind say which, and the last three are looser than the words asked for. limit is 20 (limit=0 counts without listing hits). With no filter, every source, jurisdiction and layer held is searched (over MCP, say jurisdiction="all"). Ignored words: the, and, of, to, a, in, or, for, is, with; a query of only these is not run. A search that finds nothing, or does not run, carries result.reason (only_common_words, filtered_out, not_held, provision_not_found, no_act_named, no_token_match) and a hint naming the next call.
+Search defaults: over MCP mode is "auto"; in the verb and CLI it is unset (also mode="default"), the plain search of the queries as exact phrases, ORed, best match first, and over MCP mode="default" opts out. mode="auto" tries, in order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word held nowhere read as the nearest held word: 5+ letters, one edit up to seven letters, two beyond) and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; result.answered_by and each hit's match_kind say which, and the last three are looser than the words asked for. limit is 20 (limit=0 counts without listing hits). With no filter, every source, jurisdiction and layer held is searched (over MCP, say jurisdiction="all"). Ignored words: the, and, of, to, a, in, or, for, is, with; a query of only these is not run. A search that finds nothing, or does not run, carries result.reason (only_common_words, filtered_out, not_held, provision_not_found, no_act_named, no_token_match) and a hint naming the next call.
 <!-- defaults:end -->
 
 The MCP instructions quote the block above (`gateway/defaults.py`); `tests/test_lex_search.py` fails if either differs from the code.
 
 ##### `mode: "auto"`: a cascade that says what it did
 
-`search` without `mode` is as it always was. `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
+`search` without `mode` is as it always was in the verb and CLI; over MCP `mode` defaults to `auto` (pass `mode="default"` for the plain search). `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
 tries seven legs in order; the first that matches anything answers and the rest do not run. The first four are exact; the
 last three are looser than the words you gave, are labelled, and never run for a short query written as a citation
 (`Article 5`, `PRIN 2.1.1`), which would only find some other provision:

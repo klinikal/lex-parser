@@ -37,7 +37,7 @@ def create_server():
             "or run search with limit=0 and read result.facets (layer, jurisdiction, issuer, topic, firm_type, instrument, top documents). "
             "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document, topic, firm_type or instrument is given) and narrows, by "
             "intersection, with layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg), document, and the guidance tags "
-            "topic, firm_type, instrument. Queries are ORed and expansion is yours; use mode=\"auto\": it forgives (a citation, the exact "
+            "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode defaults to \"auto\" over MCP (mode=\"default\" is the plain search): it forgives (a citation, the exact "
             "phrase, all words, a spelling correction, then a ranked looser match, each labelled). result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
             "answer is not proof that no rule exists. "
             "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. A title or abbreviation "
@@ -101,7 +101,7 @@ def create_server():
         jurisdiction: str | list[str] | None = None,
         issuer: str | list[str] | None = None,
         layer: str | list[str] | None = None,
-        mode: str | None = None,
+        mode: str | None = "auto",
         instrument: str | list[str] | None = None,
         firm_type: str | list[str] | None = None,
         topic: str | list[str] | None = None,
@@ -130,8 +130,8 @@ def create_server():
         Example: facets.layer = {"guidance": 292, "rules": 191,
         "legislation": 55} says narrow with layer="rules".
 
-        mode="auto" lets the search choose how to read the queries; without it
-        search is unchanged. The first leg that matches anything answers: (1) if
+        Over MCP the default is mode="auto" (the verb and CLI default is the plain search, unchanged since 1.3.0);
+        pass mode="default" for the plain search. mode="auto" lets the search choose how to read the queries. The first leg that matches anything answers: (1) if
         every query is a citation to a provision inside the filters ("COBS
         4.12A.1", "Wft 3:17a", or an act and provision such as "MiCA Article 59"), the provision and what sits beneath it, in
         document order; (2) the queries as exact phrases; (3) only if no phrase
