@@ -69,6 +69,25 @@ def layers(values):
     return out
 
 
+def tagged_documents(adapter, wanted):
+    """[("guidance", document_id)] of the cached guidance documents that carry any wanted id of every facet given.
+    `wanted` is {facet: [ids] or None}. Raises ValueError for an id outside the vocabulary."""
+    from common import guidance_tags
+    vocab = guidance_tags.vocabulary()
+    for facet, values in wanted.items():
+        for value in values or ():
+            if value not in vocab[facet]:
+                raise ValueError(f"unknown {facet} tag {value!r} (known: {', '.join(vocab[facet])})")
+    if adapter is None or not hasattr(adapter, "tags_of"):
+        return []
+    found = []
+    for document_id in adapter.documents():
+        have = adapter.tags_of(document_id) or {}
+        if all(v is None or set(v) & set(have.get(facet, ())) for facet, v in wanted.items()):
+            found.append(("guidance", document_id))
+    return found
+
+
 def combine(names, documents, wanted_jurisdictions, wanted_issuers, issuer_of, wanted_layers=None):
     """The scope dict. `names` is the `source` argument as a tuple (or None), `documents` [(source, id)] or None,
     `issuer_of(document_id)` the publisher of a guidance document."""

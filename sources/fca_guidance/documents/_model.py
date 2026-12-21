@@ -5,6 +5,8 @@ Kept apart from __init__ so a document module can import it without importing th
 
 from dataclasses import dataclass
 
+from common.guidance_tags import GuidanceTags
+
 from common.narrative import NumberingScheme
 from sources.fca_guidance.extract import FcaLayout
 
@@ -62,3 +64,5 @@ class GuidanceDocument:
     applies_note: str | None = None
     # what the PDF contains outside the body region and is therefore NOT served
     not_modelled: tuple = ()
+    # Topic tags (common/guidance_tags.py); None until a person tags the document (see TAGGING.md).
+    tags: GuidanceTags | None = None

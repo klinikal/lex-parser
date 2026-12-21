@@ -1,6 +1,7 @@
 """fca-ps26-9: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_9
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -31,5 +32,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 2 Abbreviations used in this paper (pp 73-74)",
         "Annex 3 Compatibility statement (pp 75-80)",
         "Appendix 1 Made rules (legal instrument) (pp 81-214)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules on cryptoasset admissions, disclosures and the market abuse regime.',
+        instruments=("uk-cryptoassets-regs-2026",),
+        firm_types=('cryptoasset-firm',),
+        topics=("market-abuse", "admissions-disclosures"),
+        source_note='Title and chapter headings (admissions and disclosures, market abuse for cryptoassets).',
     ),
 )

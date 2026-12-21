@@ -1,6 +1,7 @@
 """fca-fg25-3: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg25_3
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -23,5 +24,12 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg25_3.SCHEME,
     not_modelled=(
         "the cover block at the top of page 1 (document type, title, dates and the note on the revision): six lines",
+    ),
+    tags=GuidanceTags(
+        about='FCA guidance on how firms treat politically exposed persons (PEPs) for enhanced customer due diligence under the MLRs 2017.',
+        instruments=("uk-mlrs-2017",),
+        firm_types=("all-regulated-firms",),
+        topics=("aml", "customer-due-diligence"),
+        source_note="Ch 1 Summary and 'Who should be treated as a PEP' section.",
     ),
 )

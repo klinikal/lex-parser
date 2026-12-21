@@ -1,6 +1,7 @@
 """fca-fg26-7: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg26_7
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -25,6 +26,13 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg26_7.SCHEME,
     not_modelled=(
         "the cover block at the top of page 1 (document type, title, reference and date): five lines",
+    ),
+    tags=GuidanceTags(
+        about='FCA guidance on its approach to international cryptoasset firms and when they need a UK legal entity.',
+        instruments=("uk-cryptoassets-regs-2026",),
+        firm_types=("cryptoasset-firm",),
+        topics=("perimeter", "authorisation"),
+        source_note='Title, chapters 1-9 and the md notes (glossary of UK legal entity; legislation table).',
     ),
 )
 

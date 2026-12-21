@@ -1,6 +1,7 @@
 """fca-fg24-6: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg24_6
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -22,6 +23,13 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg24_6.SCHEME,
     not_modelled=(
         "the cover block at the top of page 1 (document type, title, reference and date): five lines",
+    ),
+    tags=GuidanceTags(
+        about='Guidance for payment service providers on delaying outbound authorised push payments where they reasonably suspect fraud.',
+        instruments=('uk-psrs-2017',),
+        firm_types=('payment-institution', 'e-money-institution', 'bank'),
+        topics=('fraud', 'conduct-of-business'),
+        source_note='Ch 1 Summary (Payment Services (Amendment) Regulations 2024, delaying outbound APP payments on suspected fraud).',
     ),
 )
 

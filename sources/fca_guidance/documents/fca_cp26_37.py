@@ -1,6 +1,7 @@
 """fca-cp26-37: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_cp26_37
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -29,6 +30,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 4 Compatibility statement (pp 67-71)",
         "Annex 5 Abbreviations used in this paper (pp 72-73)",
         "Appendix 1 Draft Handbook text (pp 74-429)",
+    ),
+    tags=GuidanceTags(
+        about='FCA consultation (phase 2) on changes to the Senior Managers and Certification Regime, for all SM&CR firms.',
+        instruments=("uk-fsma-2000", "fca-sysc"),
+        firm_types=("all-regulated-firms", "bank", "insurer"),
+        topics=("smcr", "governance"),
+        source_note='Title page and ch 1-2 (phase 2 of the SM&CR review) plus the contents list; the md notes on scope.',
     ),
 )
 

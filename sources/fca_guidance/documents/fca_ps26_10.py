@@ -1,6 +1,7 @@
 """fca-ps26-10: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_10
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -30,6 +31,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of non-confidential responses (p58)",
         "Annex 2 Abbreviations used in this paper (pp 59-60)",
         "Appendix 1 Made rules (legal instrument) (pp 61-158)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules for issuing UK stablecoins under the crypto regime.',
+        instruments=("uk-cryptoassets-regs-2026",),
+        firm_types=("cryptoasset-firm",),
+        topics=("stablecoin", "safeguarding", "outsourcing"),
+        source_note='Title and ch 1 (stablecoin issuance in the crypto regime, FCA and Bank of England roles).',
     ),
 )
 

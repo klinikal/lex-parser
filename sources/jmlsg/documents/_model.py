@@ -5,6 +5,8 @@ Kept apart from __init__ so a document module can import it without importing th
 
 from dataclasses import dataclass
 
+from common.guidance_tags import GuidanceTags
+
 from common.narrative import NumberingScheme
 
 # https://www.jmlsg.org.uk/disclaimers/ (disclaimer bars reproduction and derivative works
@@ -56,5 +58,7 @@ class GuidanceDocument:
     # into the lifecycle, and the sections it says do NOT carry it. Empty = the PDF says nothing: hmt_approval not_stated.
     hmt_statements: tuple = ()
     hmt_excludes: tuple = ()
+    # Topic tags (common/guidance_tags.py); None until a person tags the document (see TAGGING.md).
+    tags: GuidanceTags | None = None
 
 LANDING = "https://www.jmlsg.org.uk/guidance/current-guidance/"

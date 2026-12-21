@@ -369,7 +369,7 @@ def test_every_registered_adapter_says_which_files_it_reads():
 
 # ---------------------------------------------------------------- document, jurisdiction and issuer
 
-def _scope_adapter(name, files, issuers=None):
+def _scope_adapter(name, files, issuers=None, tags=None):
     """A source of made-up documents ({document_id: [(unit id, text)]}) written to `files`, indexable like a real one."""
     paths = {}
 
@@ -394,12 +394,22 @@ def _scope_adapter(name, files, issuers=None):
         @staticmethod
         def provisions(document_id):
             extra = dict(issuer=issuers[document_id], doc_type="guidelines", legal_weight="x", lifecycle_status="in_force",
-                         responses_close=None, title=document_id, references=[]) if issuers else {}
+                         responses_close=None, title=document_id, references=[],
+                         tags=(tags or {}).get(document_id, {"instruments": [], "firm_types": [], "topics": []})) if issuers else {}
             return [provision(name, document_id, uid, f"label {uid}", text, **extra) for uid, text in files[document_id]]
 
         @staticmethod
         def issuer_of(document_id):
             return issuers.get(document_id) if issuers else None
+
+        @staticmethod
+        def document(document_id):
+            return {"document": {"reference": document_id, "title": document_id, "issuer": (issuers or {}).get(document_id),
+                                 "doc_type": "guidelines", "tags": (tags or {}).get(document_id, {})}}
+
+        @staticmethod
+        def tags_of(document_id):
+            return (tags or {}).get(document_id, {"instruments": [], "firm_types": [], "topics": []})
 
     Adapter.paths = paths
     return Adapter
@@ -416,7 +426,8 @@ def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypat
     }
     adapters = {}
     for name, files in corpus.items():
-        adapters[name] = _scope_adapter(name, files, {"eba-g": "EBA", "jmlsg-g": "JMLSG"} if name == "guidance" else None)
+        adapters[name] = _scope_adapter(name, files, {"eba-g": "EBA", "jmlsg-g": "JMLSG"} if name == "guidance" else None,
+                                  {"eba-g": {"instruments": ["eu-psd2"], "firm_types": ["bank"], "topics": ["safeguarding", "aml"]}} if name == "guidance" else None)
         for document_id in files:
             path = tmp_path / name / f"{document_id}.json"
             path.parent.mkdir(exist_ok=True)
@@ -442,6 +453,8 @@ def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypat
         ({"jurisdiction": "uk"}, lambda h: h["jurisdiction"] == "United Kingdom"),
         ({"jurisdiction": ["EU", "United Kingdom"]}, lambda h: h["jurisdiction"] in ("European Union", "United Kingdom")),
         ({"issuer": "Eba"}, lambda h: h["document_id"] == "eba-g"),
+        ({"topic": "safeguarding"}, lambda h: h["document_id"] == "eba-g" and "safeguarding" in h["tags"]["topics"]),
+        ({"topic": ["fraud", "aml"], "firm_type": "bank", "instrument": "eu-psd2"}, lambda h: h["document_id"] == "eba-g"),
         ({"jurisdiction": "uk", "issuer": ["eba", "jmlsg"]}, lambda h: h["document_id"] == "jmlsg-g"),
         ({"jurisdiction": "eu", "source": "guidance"}, lambda h: h["document_id"] == "eba-g"),
     ]:
@@ -462,6 +475,11 @@ def test_search_narrowed_by_document_jurisdiction_and_issuer(tmp_path, monkeypat
     assert verbs.search(["custody"], jurisdiction="narnia")["status"] == "error"
     assert "known" in verbs.search(["custody"], issuer="sec")["error"]
     assert verbs.search(["custody"], document="nosuch")["status"] == "not_found"
+    assert "known" in verbs.search(["custody"], topic="nosuch")["error"]  # a tag outside the vocabulary is refused
+    assert verbs.search(["custody"], topic="safeguarding", firm_type="payment-institution")["status"] == "not_found"
+    assert verbs.search(["custody"], topic="fraud")["status"] == "not_found"  # the untagged jmlsg-g never matches
+    listed = verbs.catalogue(topic="aml")["result"]
+    assert [d["document_id"] for d in listed["documents"]] == ["eba-g"] and "safeguarding" in listed["vocabulary"]["topics"]
     assert "nosuch" in verbs.search(["custody"], document=["eudoc", "nosuch"])["error"]
     empty = verbs.search(["custody"], jurisdiction="eu", issuer="jmlsg")
     assert empty["status"] == "not_found" and "jurisdiction=['eu']" in empty["error"] and "issuer=['jmlsg']" in empty["error"]

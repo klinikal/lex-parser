@@ -351,7 +351,7 @@ def _incomplete_error(verb, found, skipped):
 # has changed: (signature, index). See _index().
 _INDEX_CACHE = {}
 _DEFINED_TERM = index.DEFINED_TERM
-_GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references")
+_GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "responses_close", "title", "references", "tags")
 # what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
 _HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
 _OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
@@ -587,13 +587,14 @@ _PINPOINT = re.compile(r"(?:^|[\s,;])(?:art(?:icle|ikel)?|sections?|reg(?:ulatio
                        re.IGNORECASE)
 
 
-def _applied(names, document, jurisdiction, issuer, layer):
+def _applied(names, document, jurisdiction, issuer, layer, tags=None):
     given = [("source", names), ("document", scoping.as_list(document)), ("jurisdiction", scoping.as_list(jurisdiction)),
-             ("issuer", scoping.as_list(issuer)), ("layer", scoping.as_list(layer))]
+             ("issuer", scoping.as_list(issuer)), ("layer", scoping.as_list(layer)),
+             *[(facet, values) for facet, values in (tags or {}).items() if values is not None]]
     return ", ".join(f"{key}={list(value)}" for key, value in given if value is not None)
 
 
-def _scope(names, source, document, jurisdiction, issuer, layer):
+def _scope(names, source, document, jurisdiction, issuer, layer, tags=None):
     """(scope, None), or (None, envelope) when a filter is unknown, names a document that is not there, or the
     filters cannot overlap. Never widens: a bad value is refused, not dropped."""
     try:
@@ -633,10 +634,22 @@ def _scope(names, source, document, jurisdiction, issuer, layer):
                     hint=f"call ingest with ref={ref!r}")
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
+    if any(v is not None for v in (tags or {}).values()):
+        try:
+            tagged = scoping.tagged_documents(registry.ADAPTERS.get("guidance"), tags)
+        except ValueError as error:
+            return None, response("error", source=source, error=str(error))
+        documents = tagged if documents is None else [d for d in documents if d in tagged]
+        if not documents:
+            return None, response(
+                "not_found", source=source,
+                error="no cached guidance document carries these tags"
+                      + (" among the documents named" if refs is not None else "")
+                      + f": {_applied(names, document, jurisdiction, issuer, layer, tags)}")
     guidance = getattr(registry.ADAPTERS.get("guidance"), "issuer_of", lambda _id: None)
     scope = scoping.combine(names, documents, wanted_jurisdictions, wanted_issuers, lambda _id: (guidance(_id) or "").casefold(),
                              wanted_layers)
-    scope["applied"] = _applied(names, document, jurisdiction, issuer, layer)
+    scope["applied"] = _applied(names, document, jurisdiction, issuer, layer, tags)
     if not scope["sources"]:
         return None, response(
             "not_found", source=source, result={"scope": scope["report"]},
@@ -678,7 +691,25 @@ def _facets(counted, cap=None):
         out[name] = dict(sorted(tally.items(), key=lambda item: (-item[1], item[0])))
     top = sorted(counted, key=lambda row: (-row[5], row[0], row[1]))[:10]
     out["documents"] = [{"source": row[0], "document_id": row[1], "count": row[5]} for row in top]
+    out.update(_tag_facets(counted))
     return {"total": total, "capped": False, "facets": out}
+
+
+def _tag_facets(counted):
+    """{"instrument": {id: n}, "firm_type": ..., "topic": ...}: matched provisions counted by guidance tag (a document
+    with no tag adds to none; the keys are absent when no matched document is tagged)."""
+    reader = getattr(registry.ADAPTERS.get("guidance"), "tags_of", None)
+    if reader is None:
+        return {}
+    tallies = {"instrument": {}, "firm_type": {}, "topic": {}}
+    for row in counted:
+        if row[0] != "guidance":
+            continue
+        tags = reader(row[1]) or {}
+        for key, facet in (("instrument", "instruments"), ("firm_type", "firm_types"), ("topic", "topics")):
+            for tag in tags.get(facet, ()):
+                tallies[key][tag] = tallies[key].get(tag, 0) + row[5]
+    return {k: dict(sorted(v.items(), key=lambda item: (-item[1], item[0]))) for k, v in tallies.items() if v}
 
 
 def _not_searched(source, scope):
@@ -714,7 +745,8 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
 
 @_warn_fca_suffix
 @_carry_licence
-def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None):
+def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None,
+           instrument=None, firm_type=None, topic=None):
     """Full-text search across every cached source at once.
 
     `queries` is a list: query expansion is the caller's job (an agent
@@ -725,6 +757,10 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     `document` (references, resolved as `get` resolves them), `jurisdiction` (names or short codes, or "all") and
     `issuer` (guidance publishers) and `layer` (legislation, rules, guidance) each take one value or a list and narrow the search before `limit`
     applies. They combine by intersection, with each other and with `source`; result.scope says what ran.
+
+    `instrument`, `firm_type` and `topic` (guidance tags, the controlled vocabulary in common/guidance_vocabulary.json)
+    each take one id or a list; they keep only guidance documents carrying ANY listed id of a facet and ALL facets given,
+    and combine with the other filters by intersection. An untagged document never matches; an unknown id is refused.
 
     `mode` is None (or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
     `_search_auto`): a citation, else the exact phrase, else every word, else the prefix match.
@@ -748,8 +784,10 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
             known = ", ".join(sorted(registry.ADAPTERS))
             return response("error", error=f"unknown source {name!r} (known: {known})")
     scoped = None
-    if document is not None or jurisdiction is not None or issuer is not None or layer is not None:
-        scoped, refusal = _scope(names, source, document, jurisdiction, issuer, layer)
+    tags = {"instruments": scoping.as_list(instrument), "firm_types": scoping.as_list(firm_type), "topics": scoping.as_list(topic)}
+    if (document is not None or jurisdiction is not None or issuer is not None or layer is not None
+            or any(v is not None for v in tags.values())):
+        scoped, refusal = _scope(names, source, document, jurisdiction, issuer, layer, tags)
         if refusal is not None:
             return refusal
         names = scoped["sources"]
@@ -1184,6 +1222,36 @@ def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scope
         for source, document_id, _id in keys:
             per_document[(source, document_id)] = per_document.get((source, document_id), 0) + 1
     return [(*key, *memory["where"][key], count) for key, count in per_document.items()]
+
+
+def catalogue(instrument=None, firm_type=None, topic=None):
+    """What guidance is held: every cached guidance document with reference, title, issuer, about and tags, and the
+    tag vocabulary. `instrument`, `firm_type` and `topic` narrow it as they narrow `search` (any id of a facet, all
+    facets given); an unknown id is refused. Read from the cached documents, never fetches. An untagged document is
+    listed (with empty tags) only when no filter is given."""
+    from common import guidance_tags
+    adapter = registry.ADAPTERS.get("guidance")
+    wanted = {"instruments": scoping.as_list(instrument), "firm_types": scoping.as_list(firm_type), "topics": scoping.as_list(topic)}
+    try:
+        if any(v is not None for v in wanted.values()):
+            ids = [d[1] for d in scoping.tagged_documents(adapter, wanted)]
+        else:
+            ids = list(adapter.documents())
+    except ValueError as error:
+        return response("error", source="guidance", error=str(error))
+    listed = []
+    for document_id in ids:
+        meta = adapter.document(document_id)["document"]
+        tags = meta.get("tags") or {}
+        listed.append({"document_id": document_id, "reference": meta["reference"], "title": meta["title"],
+                       "issuer": meta["issuer"], "doc_type": meta["doc_type"], "about": tags.get("about"),
+                       "tags": {f: tags.get(f, []) for f in guidance_tags.FACETS}})
+    result = {"total": len(listed), "documents": listed,
+              "vocabulary": {f: ({k: v["name"] for k, v in vals.items()} if f == "instruments" else dict(vals))
+                             for f, vals in guidance_tags.vocabulary().items()}}
+    return response("ok" if listed else "not_found", source="guidance", result=result,
+                    error=None if listed else "no cached guidance document carries these tags",
+                    hint="filter search with the same instrument, firm_type or topic")
 
 
 def define(term, source=None):

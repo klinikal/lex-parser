@@ -1,6 +1,7 @@
 """eba-gl-2021-02: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2021_02
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -43,4 +44,11 @@ DOCUMENT = GuidanceDocument(
                  "EBA's French translation of EBA/GL/2023/03 prints 03.10.2023 as the notification deadline and 03.11.2023 "
                  "as the application date (an inference, not printed in the English PDF: translations published 3 August "
                  "2023 plus 2 and plus 3 months), so the true application date may be 2023-11-03"),),
+    tags=GuidanceTags(
+        about="EBA's ML/TF risk factors guidelines: how credit and financial institutions (banks, e-money issuers, money remitters, investment firms, insurers and others) assess customer risk and apply due diligence (consolidated version).",
+        instruments=("eu-amld",),
+        firm_types=("bank", "e-money-institution", "payment-institution", "money-service-business", "investment-firm", "insurer", "competent-authority"),
+        topics=("aml", "customer-due-diligence"),
+        source_note="Title page, scope/addressees (paras 5-10), and Guidelines 1-20 headings (general Title I; sectoral Title II: correspondent banking, retail banks, e-money, remitters, wealth, trade finance, life insurance, investment firms and funds, crowdfunding, PISPs, corporate finance).",
+    ),
 )

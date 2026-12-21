@@ -8,7 +8,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from gateway import verbs as gateway
 from gateway.mcp import create_server
 
-READ_ONLY = {"get", "search", "define", "validate"}
+READ_ONLY = {"get", "search", "catalogue", "define", "validate"}
 
 # Refs that resolve to an envelope without touching the network or cache.
 _MISS = "what is the meaning of life"
@@ -39,7 +39,7 @@ def _payloads(server, calls):
     return asyncio.run(run())
 
 
-def test_tools_list_handshake_is_four_read_only_tools_by_default(monkeypatch):
+def test_tools_list_handshake_is_the_read_only_tools_by_default(monkeypatch):
     monkeypatch.delenv("LEX_MCP_ALLOW_INGEST", raising=False)
     assert _names(create_server()) == READ_ONLY
 

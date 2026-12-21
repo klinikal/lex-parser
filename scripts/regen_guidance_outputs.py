@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from common import guidance_tags
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.eba import documents as eba_documents
 from sources.eba import fetch as eba_fetch
@@ -38,6 +39,7 @@ PUBLISHERS = (
 
 def regen(source_dir: Path = SOURCE_DIR, output_dir: Path = OUTPUT_DIR) -> tuple[int, int]:
     written = failed = 0
+    guidance_tags.write_vocabulary(output_dir)  # the vocabulary document.tags is read against, exported with the outputs
     for issuer, source_name, documents, fetcher, write_output in PUBLISHERS:
         for doc in documents.values():
             if getattr(doc, "layout", True) is None:

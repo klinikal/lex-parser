@@ -1,6 +1,7 @@
 """eba-gl-2017-11: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2017_11
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -29,4 +30,11 @@ DOCUMENT = GuidanceDocument(
     layout=scheme_gl_2017_11.LAYOUT,
     scheme=scheme_gl_2017_11.SCHEME,
     superseded_by=("EBA/GL/2021/05",),
+    tags=GuidanceTags(
+        about="EBA's 2017 internal-governance guidelines for banks and investment firms under CRD IV: management body, committees, risk culture, internal controls, outsourcing policy and business continuity (replaced by EBA/GL/2021/05).",
+        instruments=("eu-crd", "eu-crr"),
+        firm_types=("bank", "investment-firm", "competent-authority"),
+        topics=("governance", "outsourcing", "operational-resilience"),
+        source_note="Title page, full contents (Titles I-VII, Annex I), Subject matter/Addressees/Scope (ch.2); outsourcing policy (section 8) and Title VI business continuity.",
+    ),
 )

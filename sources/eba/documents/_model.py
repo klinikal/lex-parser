@@ -5,6 +5,8 @@ Kept apart from __init__ so a document module can import it without importing th
 
 from dataclasses import dataclass
 
+from common.guidance_tags import GuidanceTags
+
 from common.narrative import NumberingScheme
 from common.narrative_pdf import PdfLayout
 
@@ -58,3 +60,5 @@ class GuidanceDocument:
     # no contents page for its body: the sections check compares the parse against them. Read off the PDF by a
     # person (and checked against poppler by a test), never from the parser's own output. Empty = none declared.
     declared_sections: tuple[str, ...] = ()
+    # Topic tags (common/guidance_tags.py); None until a person tags the document (see TAGGING.md).
+    tags: GuidanceTags | None = None

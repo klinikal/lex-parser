@@ -32,7 +32,7 @@ from common.paths import OUTPUT_DIR
 from gateway import registry, schema
 from gateway import scope as scoping
 
-SCHEMA = 6  # 5: units.data carries `_place` (heading and within; see schema.place). 6: index units_doc_unit
+SCHEMA = 7  # 5: units.data carries `_place` (heading and within; see schema.place). 6: index units_doc_unit. 7: guidance units carry `tags`
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()

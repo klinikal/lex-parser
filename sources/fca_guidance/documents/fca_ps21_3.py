@@ -1,6 +1,7 @@
 """fca-ps21-3: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps21_3
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -31,6 +32,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 2 Examples of relevant existing FCA requirements (pp 50-55)",
         "Annex 3 Abbreviations used in this paper (pp 56-57)",
         "Appendix 1 Made rules (legal instrument) (pp 58-76)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules on operational resilience: important business services and impact tolerances, for banks, building societies, investment firms, insurers, payment and e-money firms.',
+        instruments=("fca-sysc",),
+        firm_types=("insurer", "bank", "investment-firm", "payment-institution", "e-money-institution"),
+        topics=("operational-resilience",),
+        source_note="Ch 1 'Who this applies to' (banks, building societies, designated investment firms, insurers, RIEs) and summary.",
     ),
 )
 

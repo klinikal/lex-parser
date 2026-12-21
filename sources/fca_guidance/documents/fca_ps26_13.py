@@ -1,6 +1,7 @@
 """fca-ps26-13: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_13
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -30,6 +31,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of non-confidential respondents (p91)",
         "Annex 2 Abbreviations used in this paper (pp 92-95)",
         "Appendix 1 Made rules (legal instruments) (pp 96-252)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules applying the wider Handbook (conduct, governance, resilience, redress, reporting) to regulated cryptoasset activities.',
+        instruments=("uk-cryptoassets-regs-2026",),
+        firm_types=("cryptoasset-firm",),
+        topics=("governance", "conduct-of-business", "complaints", "reporting", "ict-risk", "consumer-duty", "operational-resilience", "aml", "smcr", "safeguarding"),
+        source_note="Intro and 'Who this guidance applies to' (cross-cutting Handbook rules: conduct, governance, resilience, redress, reporting).",
     ),
 )
 

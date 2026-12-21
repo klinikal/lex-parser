@@ -62,6 +62,23 @@ def documents():
     return sorted(_paths())
 
 
+EMPTY_TAGS = {'instruments': [], 'firm_types': [], 'topics': []}
+
+
+def tags_of(document_id):
+    """The `document.tags` block of a cached document (empty lists when untagged), None if it is not cached."""
+    path = _paths().get(document_id)
+    if path is None:
+        return None
+    key = (path, path.stat().st_mtime_ns)
+    if key not in _TAGS:
+        _TAGS[key] = json.loads(path.read_text(encoding='utf-8'))['document'].get('tags') or EMPTY_TAGS
+    return _TAGS[key]
+
+
+_TAGS = {}  # (path, mtime) -> tags: a search counts them for every matched document, so the JSON is read once
+
+
 def issuer_of(document_id):
     """The publisher (`eba`, `esma`, `fca`, `jmlsg`) of a cached document: the folder its file is in."""
     path = _paths().get(document_id)
@@ -178,7 +195,8 @@ def provisions(document_id):
     extras = dict(issuer=meta['issuer'], doc_type=meta['doc_type'],
                   legal_weight=meta['legal_weight'],
                   lifecycle_status=meta['lifecycle']['status'],
-                  responses_close=meta['lifecycle'].get('responses_close'))
+                  responses_close=meta['lifecycle'].get('responses_close'),
+                  tags=meta.get('tags') or EMPTY_TAGS)
     numbered = {p['id'] for art in data.get('articles', []) for p in art.get('paragraphs', [])}
 
     def pending_for(article, para):

@@ -5,6 +5,8 @@ Kept apart from __init__ so a document module can import it without importing th
 
 from dataclasses import dataclass
 
+from common.guidance_tags import GuidanceTags
+
 from common.narrative import NumberingScheme
 from common.narrative_pdf import PdfLayout
 
@@ -61,3 +63,5 @@ class GuidanceDocument:
     # committed test and in scripts/ingest_guidance.py, so the two cannot disagree. Read off the PDF by a person.
     poppler_table_blocks: tuple = ()
     legal_weight: str = "comply_or_explain"
+    # Topic tags (common/guidance_tags.py); None until a person tags the document (see TAGGING.md).
+    tags: GuidanceTags | None = None
