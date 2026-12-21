@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- EU on-demand outputs are now included in regeneration, so a stale explicitly ingested act cannot retain missing provision labels after the base acts are refreshed. CELEX and official-citation Article 10 lookups work after regeneration; an uncached EU instrument with a cached same-number Directive, Regulation or Decision names those alternatives in the hint without substituting them (#91).
+
 ## [1.3.0] - search you can target
 
 ### Added
