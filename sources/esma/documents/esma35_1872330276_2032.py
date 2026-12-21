@@ -1,6 +1,7 @@
 """esma35-1872330276-2032: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_2032
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -33,4 +34,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=25,
     layout=scheme_2032.LAYOUT,
     scheme=scheme_2032.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA guidelines on policies and client rights for crypto-asset transfer services under MiCA; for CASPs and regulators.',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm',),
+        topics=('conduct-of-business',),
+        source_note='Title page, Scope (Who/What), contents list.',
+    ),
 )

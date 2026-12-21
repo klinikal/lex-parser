@@ -1,6 +1,7 @@
 """fca-cp26-38: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_cp26_38
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -27,5 +28,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 Questions in this paper (p15): the same five questions, printed in chapters 2 and 3",
         "Annexes 2-4: cost benefit analysis, compatibility statement, abbreviations (pp 16-22)",
         "Appendix 1 Draft Handbook text (pp 23-91)",
+    ),
+    tags=GuidanceTags(
+        about='FCA consultation on updating the Financial Crime Guide (FCG), for firms assessing financial crime systems and controls.',
+        instruments=('uk-mlrs-2017',),
+        firm_types=('all-regulated-firms',),
+        topics=('aml', 'fraud', 'sanctions'),
+        source_note='Title page, contents and ch 1 Summary (financial crime systems and controls).',
     ),
 )

@@ -1,6 +1,7 @@
 """fca-ps26-18: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_18
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -31,5 +32,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 3 Compatibility statement (p35)",
         "Annex 4 Abbreviations used in this paper (pp 36-37)",
         "Appendix 1 Made rules (legal instrument) (pp 38-140)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final perimeter guidance (PERG) on which cryptoasset activities need authorisation.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('cryptoasset-firm',),
+        topics=('authorisation',),
+        source_note="Ch 1 (PERG purpose) and 'Who this affects'.",
     ),
 )

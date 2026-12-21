@@ -1,6 +1,7 @@
 """fca-fcg: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fcg
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -20,6 +21,13 @@ DOCUMENT = GuidanceDocument(
     not_modelled=(
         "cover (p1) and contents (pp 2-3)",
         "Annex 1 Common terms (pp 138-159): a two-column Term | Meaning table",
+    ),
+    tags=GuidanceTags(
+        about="The FCA's Financial Crime Guide: good and poor practice on countering money laundering, sanctions, fraud and other financial crime, for all regulated firms.",
+        instruments=('uk-mlrs-2017', 'uk-poca-2002'),
+        firm_types=('all-regulated-firms',),
+        topics=('aml', 'sanctions', 'fraud', 'governance'),
+        source_note='Status and scope text at the start of the Guide (applies to firms with financial crime systems and controls duties) and its chapter headings.',
     ),
 )
 

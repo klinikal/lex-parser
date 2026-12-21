@@ -1,6 +1,7 @@
 """eba-gl-2019-04: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2019_04
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -24,4 +25,11 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_gl_2019_04.SCHEME,
     # the consolidation carries the amendment; the amended text is the EBA's, not ours
     amended_by=(("EBA/GL/2025/02", "incorporated", "2025-05-20"),),
+    tags=GuidanceTags(
+        about="EBA's ICT and security risk management guidelines for payment service providers (consolidated, as amended 2025).",
+        instruments=('eu-psd2', 'eu-emd2'),
+        firm_types=('payment-institution', 'e-money-institution'),
+        topics=('ict-risk', 'governance', 'outsourcing'),
+        source_note='Cover page and Addressees (para 8: PSPs under PSD2, incl. exempt persons and EMD2 exempt entities).',
+    ),
 )

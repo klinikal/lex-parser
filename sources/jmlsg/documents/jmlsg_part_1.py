@@ -1,5 +1,6 @@
 """jmlsg-part-1: one document of the registry (see documents/__init__.py)."""
 
+from common.guidance_tags import GuidanceTags
 from sources.jmlsg import scheme_part_1
 from sources.jmlsg.documents._model import GuidanceDocument, LANDING
 
@@ -19,5 +20,12 @@ DOCUMENT = GuidanceDocument(
         "cover and contents (pp 1-6)",
         "Glossary of terms (pp 202-207)",
         "Appendix I and Appendix II (pp 208-216)",
+    ),
+    tags=GuidanceTags(
+        about="The main JMLSG guide to UK anti-money laundering and counter-terrorist financing rules for all financial sector firms: governance, MLRO, risk assessment and customer due diligence.",
+        instruments=("uk-mlrs-2017", "uk-poca-2002",),
+        firm_types=("all-regulated-firms",),
+        topics=("aml","governance","sanctions","reporting","outsourcing",),
+        source_note="Title page and contents list (chapters 1-5+): senior management responsibility, internal controls, MLRO, risk-based approach, customer due diligence.",
     ),
 )

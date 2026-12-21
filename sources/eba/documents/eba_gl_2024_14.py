@@ -1,6 +1,7 @@
 """eba-gl-2024-14: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2024_14
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -50,5 +51,12 @@ DOCUMENT = GuidanceDocument(
         '4.2 Conducting a restrictive measures exposure assessment',
         '4.3 Ensuring the ongoing effectiveness of restrictive measures policies, procedures and controls',
         '4.4 Training',
+    ),
+    tags=GuidanceTags(
+        about='EBA guidelines on internal policies and controls for implementing EU and national sanctions (restrictive measures) at banks, payment and e-money firms.',
+        instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
+        firm_types=('bank', 'payment-institution', 'e-money-institution'),
+        topics=('sanctions', 'governance'),
+        source_note='Title, contents and Addressees (para 6) of the first of two guidelines in the report.',
     ),
 )

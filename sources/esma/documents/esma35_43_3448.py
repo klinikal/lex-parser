@@ -1,6 +1,7 @@
 """esma35-43-3448: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme as scheme_3448
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -28,4 +29,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=96,
     layout=scheme_3448.LAYOUT,
     scheme=scheme_3448.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA guidelines on MiFID II product governance; for firms making or distributing products, and regulators.',
+        instruments=('eu-mifid2',),
+        firm_types=('investment-firm',),
+        topics=('governance', 'conduct-of-business'),
+        source_note='Title, Scope (Who/What), contents list (Arts 16(3), 16(6), 24(2) MiFID II).',
+    ),
 )

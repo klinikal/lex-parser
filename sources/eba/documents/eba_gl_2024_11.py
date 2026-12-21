@@ -1,6 +1,7 @@
 """eba-gl-2024-11: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2024_11
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -78,5 +79,12 @@ DOCUMENT = GuidanceDocument(
         '4.8.4. Transfers above EUR 1 000 and proof of ownership or controllership of a self-hosted address',
         '4.8.5. Mitigating measures to put in place regarding transfers from or to a self-hosted address',
         '4.5. Obligations on the payer’s PSP, payee’s PSP and IPSPs where a transfer is a direct debit',
+    ),
+    tags=GuidanceTags(
+        about="EBA's Travel Rule guidelines: what information must accompany funds and crypto-asset transfers and how to handle missing data.",
+        instruments=('eu-tfr', 'eu-amld'),
+        firm_types=('cryptoasset-firm', 'payment-institution', 'bank', 'e-money-institution'),
+        topics=('travel-rule', 'aml', 'reporting'),
+        source_note='Title, contents and Executive Summary (Regulation (EU) 2023/1113; PSPs, IPSPs, CASPs, ICASPs).',
     ),
 )

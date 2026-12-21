@@ -1,6 +1,7 @@
 """eba-gl-2024-01: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2024_01
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -32,4 +33,11 @@ DOCUMENT = GuidanceDocument(
     layout=scheme_gl_2024_01.LAYOUT,
     scheme=scheme_gl_2024_01.SCHEME,
     amends=("EBA/GL/2021/02",),
+    tags=GuidanceTags(
+        about='EBA amendments to the ML/TF risk factors guidelines adding crypto-asset and CASP money laundering risk factors.',
+        instruments=('eu-amld', 'eu-mica'),
+        firm_types=('cryptoasset-firm', 'bank', 'payment-institution', 'e-money-institution'),
+        topics=('aml', 'authorisation'),
+        source_note='Title, contents and Executive Summary (amends EBA/GL/2021/02 to add crypto-asset/CASP risk factors).',
+    ),
 )

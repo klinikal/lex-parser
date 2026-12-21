@@ -1,6 +1,7 @@
 """eba-gl-2024-15: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2024_15
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -61,5 +62,12 @@ DOCUMENT = GuidanceDocument(
         '4.3.3 Reporting measures',
         '4.3.4 Procedures for exemptions or when restrictive measures are lifted',
         '4.4 Ensuring the ongoing effectiveness of restrictive measures screening policies, procedures and systems',
+    ),
+    tags=GuidanceTags(
+        about='EBA guidelines on sanctions (restrictive measures) controls for PSPs and crypto-asset service providers under the Travel Rule regulation.',
+        instruments=('eu-tfr',),
+        firm_types=('cryptoasset-firm', 'payment-institution', 'e-money-institution', 'bank'),
+        topics=('sanctions', 'travel-rule'),
+        source_note='Title and contents of the report (second set, EBA/GL/2024/15, under Regulation 2023/1113).',
     ),
 )

@@ -1,6 +1,7 @@
 """eba-gl-2019-02: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme_gl_2019_02
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -29,4 +30,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=119,
     layout=scheme_gl_2019_02.LAYOUT,
     scheme=scheme_gl_2019_02.SCHEME,
+    tags=GuidanceTags(
+        about="EBA's outsourcing guidelines: how banks, investment firms, payment and e-money institutions govern and control outsourced functions.",
+        instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
+        firm_types=('bank', 'investment-firm', 'payment-institution', 'e-money-institution'),
+        topics=('outsourcing', 'governance', 'ict-risk'),
+        source_note='Title page, contents, Addressees/Scope (ch.2) and Titles I-IV headings.',
+    ),
 )

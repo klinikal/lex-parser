@@ -1,6 +1,7 @@
 """esma75-453128700-1048: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1048
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -25,4 +26,11 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_1048.SCHEME,
     doc_type="opinion",
     legal_weight="non_binding",
+    tags=GuidanceTags(
+        about='ESMA July 2024 opinion on convergent MiCA supervision, esp. multifunction crypto-asset intermediaries and trading platforms; for regulators.',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm',),
+        topics=('authorisation', 'governance'),
+        source_note='Opinion legal basis and background (pp 1-2).',
+    ),
 )

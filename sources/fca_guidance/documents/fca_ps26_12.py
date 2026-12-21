@@ -1,6 +1,7 @@
 """fca-ps26-12: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_12
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -30,5 +31,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of non-confidential respondents (p75)",
         "Annex 2 Abbreviations used in this paper (pp 76-78)",
         "Appendix 1 Made rules (legal instruments) (pp 79-244)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final prudential rules (capital and liquidity) for cryptoasset firms.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('cryptoasset-firm',),
+        topics=('prudential',),
+        source_note='Ch 1 and 2 (CRYPTOPRU, COREPRU, qualifying stablecoin issuers).',
     ),
 )

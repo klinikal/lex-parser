@@ -1,6 +1,7 @@
 """fca-ps22-9: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps22_9
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -30,5 +31,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of non-confidential respondents to CP21/36 (pp 86-89)",
         "Annex 2 Abbreviations used in this paper (pp 90-91)",
         "Appendix 1 Made rules (legal instrument) (pp 92-161)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules introducing the Consumer Duty for retail customers.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('all-regulated-firms',),
+        topics=('consumer-duty', 'conduct-of-business'),
+        source_note="Title, ch 1 summary and 'who this applies to'.",
     ),
 )

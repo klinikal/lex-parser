@@ -1,6 +1,7 @@
 """esma75-223375936-6099: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_6099
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -22,4 +23,11 @@ DOCUMENT = GuidanceDocument(
     legal_weight="non_binding",
     layout=scheme_6099.LAYOUT,
     scheme=scheme_6099.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA January 2025 statement on CASP services in non-MiCA-compliant ARTs and EMTs (stablecoins).',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm',),
+        topics=('stablecoin',),
+        source_note='Statement text (pp 1-2).',
+    ),
 )

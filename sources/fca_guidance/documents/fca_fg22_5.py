@@ -1,6 +1,7 @@
 """fca-fg22-5: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg22_5
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -24,6 +25,13 @@ DOCUMENT = GuidanceDocument(
     not_modelled=(
         "cover and contents (pp 1-2)",
         "back cover (p121)",
+    ),
+    tags=GuidanceTags(
+        about="FCA's guidance on how firms should apply the Consumer Duty (Principle 12, PRIN 2A) to retail customers.",
+        instruments=('uk-fsma-2000',),
+        firm_types=('all-regulated-firms',),
+        topics=('consumer-duty', 'conduct-of-business'),
+        source_note='Title and summary of the Consumer Duty guidance; scope chapter.',
     ),
 )
 

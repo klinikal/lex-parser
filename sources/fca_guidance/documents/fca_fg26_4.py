@@ -1,6 +1,7 @@
 """fca-fg26-4: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg26_4
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -25,6 +26,13 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg26_4.SCHEME,
     not_modelled=(
         "cover (p1) and contents (p2)",
+    ),
+    tags=GuidanceTags(
+        about='FCA guidance on reporting material third-party arrangements, with the notification and register templates.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('all-regulated-firms', 'payment-institution'),
+        topics=('reporting', 'outsourcing', 'ict-risk'),
+        source_note='Title, contents and the md notes (chapters 1-7, notification and register templates); read with PS26/2 1.15-1.16 for scope.',
     ),
 )
 

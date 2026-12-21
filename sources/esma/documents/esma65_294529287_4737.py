@@ -1,6 +1,7 @@
 """esma65-294529287-4737: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_4737
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -31,4 +32,11 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_4737.SCHEME,
     # the references and abbreviations/definitions tables: poppler reads them column by column
     poppler_table_blocks=(("ESMA Regulation", "95/46/EC", False), ("function means", "UCITS”).", False)),
+    tags=GuidanceTags(
+        about='ESMA guidelines on outsourcing to cloud providers, for AIF and UCITS depositaries outside DORA, and regulators.',
+        instruments=(),
+        firm_types=('investment-firm',),
+        topics=('outsourcing', 'ict-risk'),
+        source_note='Title, Scope (Who/What), contents list.',
+    ),
 )

@@ -1,6 +1,7 @@
 """fca-fg26-5: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg26_5
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -28,5 +29,12 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg26_5.SCHEME,
     not_modelled=(
         "the cover block at the top of page 1 (document type, title, reference and date): five lines",
+    ),
+    tags=GuidanceTags(
+        about='FCA guidance on how cryptoasset firms apply the Consumer Duty to retail customers.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('cryptoasset-firm',),
+        topics=('consumer-duty', 'conduct-of-business'),
+        source_note='Ch 1 Summary and ch 2 Scope of the Guidance.',
     ),
 )

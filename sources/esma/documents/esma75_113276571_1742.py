@@ -1,6 +1,7 @@
 """esma75-113276571-1742: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1742
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -32,4 +33,11 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_1742.SCHEME,
     doc_type="opinion",
     legal_weight="non_binding",
+    tags=GuidanceTags(
+        about='ESMA October 2026 opinion on crypto services for non-MiCA-compliant asset-referenced and e-money tokens; for regulators and CASPs.',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm',),
+        topics=('stablecoin',),
+        source_note='Opinion intro, legal basis and background (pp 1-2).',
+    ),
 )

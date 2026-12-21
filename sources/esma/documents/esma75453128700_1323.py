@@ -1,6 +1,7 @@
 """esma75453128700-1323: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1323
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -39,4 +40,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=76,
     layout=scheme_1323.LAYOUT,
     scheme=scheme_1323.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA guidelines on when a crypto-asset counts as a financial instrument (MiCA vs MiFID II); for regulators and crypto and investment firms.',
+        instruments=('eu-mica', 'eu-mifid2'),
+        firm_types=('cryptoasset-firm', 'investment-firm'),
+        topics=('authorisation',),
+        source_note='Title, Scope (Who/What), contents list.',
+    ),
 )

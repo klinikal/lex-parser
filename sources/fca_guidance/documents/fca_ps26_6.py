@@ -1,6 +1,7 @@
 """fca-ps26-6: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_6
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -28,5 +29,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of respondents (pp 19-22)",
         "Annex 2 Abbreviations used in this paper (pp 23-24)",
         "Appendix 1 Made rules (legal instrument) (pp 25-104)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final changes to the Senior Managers and Certification Regime (phase 1), for all SM&CR firms.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('all-regulated-firms',),
+        topics=('governance',),
+        source_note="Ch 1, 'Who this applies to' (1.2: SM&CR firms).",
     ),
 )

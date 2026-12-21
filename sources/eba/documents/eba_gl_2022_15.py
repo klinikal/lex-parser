@@ -1,6 +1,7 @@
 """eba-gl-2022-15: one document of the registry (see documents/__init__.py)."""
 
 from sources.eba import scheme as scheme_gl_2022_15
+from common.guidance_tags import GuidanceTags
 from sources.eba.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -28,4 +29,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=54,
     layout=scheme_gl_2022_15.LAYOUT,
     scheme=scheme_gl_2022_15.SCHEME,
+    tags=GuidanceTags(
+        about="EBA's guidelines on remote customer onboarding: what credit and financial institutions must do for digital identity checks under AML rules.",
+        instruments=('eu-amld',),
+        firm_types=('bank', 'payment-institution', 'e-money-institution', 'investment-firm'),
+        topics=('aml', 'data-protection'),
+        source_note='Title, contents, Executive Summary and Addressees (credit and financial institutions under Directive 2015/849).',
+    ),
 )

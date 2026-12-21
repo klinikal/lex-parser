@@ -1,6 +1,7 @@
 """fca-ps26-11: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_11
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -29,6 +30,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 List of non-confidential respondents (pp 98-99)",
         "Annex 2 Abbreviations used in this paper (pp 100-102)",
         "Appendix 1 Made rules (legal instruments) (pp 103-265)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules on regulated cryptoasset activities such as custody, trading platforms and staking.',
+        instruments=('uk-fsma-2000',),
+        firm_types=('cryptoasset-firm',),
+        topics=('authorisation', 'conduct-of-business'),
+        source_note='Title and ch 1 (regulated cryptoasset activities).',
     ),
 )
 

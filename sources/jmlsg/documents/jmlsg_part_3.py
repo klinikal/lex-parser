@@ -1,5 +1,6 @@
 """jmlsg-part-3: one document of the registry (see documents/__init__.py)."""
 
+from common.guidance_tags import GuidanceTags
 from sources.jmlsg import scheme_part_3
 from sources.jmlsg.documents._model import GuidanceDocument, LANDING
 
@@ -30,4 +31,11 @@ DOCUMENT = GuidanceDocument(
     under_review="The current-guidance page lists Part III as 'under review' (checked 2026-11-21): in force until JMLSG "
                  "publishes the update, which will replace it",
     not_modelled=("cover (p 1)",),
+    tags=GuidanceTags(
+        about="Specialist JMLSG guidance on wire transfer information, financial sanctions compliance and CT Act directions, for firms making or receiving payments.",
+        instruments=("uk-mlrs-2017", "eu-tfr",),
+        firm_types=("all-regulated-firms",),
+        topics=("aml","sanctions","travel-rule",),
+        source_note="Cover note and contents (wire transfers, equivalent markets, UK sanctions regime, Counter-Terrorism Act directions) and section 1 background.",
+    ),
 )
