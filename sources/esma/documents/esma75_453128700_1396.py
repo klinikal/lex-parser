@@ -1,6 +1,7 @@
 """esma75-453128700-1396: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1396
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -22,4 +23,11 @@ DOCUMENT = GuidanceDocument(
     legal_weight="non_binding",
     layout=scheme_1396.LAYOUT,
     scheme=scheme_1396.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA December 2024 statement on MiCA transitional measures for CASPs, which differ by Member State.',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm',),
+        topics=("transitional-regime",),
+        source_note='Statement text (p 1).',
+    ),
 )

@@ -1,6 +1,7 @@
 """esma75-453128700-1039: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1039
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -41,4 +42,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=39,
     layout=scheme_1039.LAYOUT,
     scheme=scheme_1039.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA guidelines for regulators on supervisory practices to prevent and detect market abuse in crypto-assets under MiCA.',
+        instruments=('eu-mica',),
+        firm_types=('cryptoasset-firm', 'competent-authority'),
+        topics=("market-abuse",),
+        source_note='Full contents list re-read. Title, Scope (Who/What: Art 92(3) MiCA), contents list.',
+    ),
 )

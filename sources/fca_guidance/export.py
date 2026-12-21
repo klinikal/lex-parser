@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import asdict
 from pathlib import Path
 
+from common import guidance_tags
 from common.narrative import split
 from sources.fca_guidance.documents import LICENCE, GuidanceDocument
 from sources.fca_guidance.extract import extract_body
@@ -34,6 +35,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None):
             "doc_type": doc.doc_type,
             "legal_weight": LEGAL_WEIGHT[doc.doc_type],
             "language": "en",
+            "tags": guidance_tags.as_block(doc.tags),
             "version": doc.version,
             "lifecycle": {
                 "status": doc.status,

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Topic tags for guidance (#90, wave 1): a controlled vocabulary (`common/guidance_vocabulary.json`: `instruments`, `firm_types`, `topics`), a `tags` field on the guidance registries (`GuidanceTags`: tags, `source_note`, one-line `about`), `python -m common.guidance_tags untagged`, and `document.tags` in each guidance output (regenerate to pick it up). Guidance provisions and search hits carry `tags`. `search` takes `topic`, `firm_type` and `instrument` (any id of a facet, all facets given; an unknown id is refused) and `result.facets` counts them. New read verb `catalogue` (CLI and MCP): the guidance held with reference, title, about and tags, filterable, plus the vocabulary. The MCP instructions now teach a four-step research path. All 56 guidance documents are tagged and a test requires it; the vocabulary grew to cover the crypto, SM&CR, resilience and market-abuse documents. `index.SCHEMA` is 7 (guidance units carry `tags`), so existing indexes rebuild once. Tags, `about` and the vocabulary are exported data (`document.tags`, `common/guidance_vocabulary.json`) for lex-hub to read. `scripts/regen_guidance_outputs.py` also writes the vocabulary to `output/guidance/vocabulary.json`; lex-hub reads `document.tags` in each guidance JSON plus that file. Four FCA outputs (CP26/37, FG26/3, FG26/4, FG26/7) were written from the hand-placed licensed fixtures, so their `retrieved_at` is null until fetched. A tag filter on MCP `search` replaces the need for `jurisdiction`. See `common/TAGGING.md`.
+
 ### Fixed
 
 - `define` accepts document and jurisdiction filters through the verb, CLI and MCP, preserving every distinct definition site in order. EU definitions use one canonical cache identity per act/version; duplicate slug/CELEX entries are removed. Search hits append source-provided `status`, `in_force_from` and `ceases` when known, across both read paths and all search modes (#95).

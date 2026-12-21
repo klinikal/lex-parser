@@ -1,6 +1,7 @@
 """fca-ps26-2: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps26_2
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -29,6 +30,13 @@ DOCUMENT = GuidanceDocument(
         "Annex 3 Material third party templates for the register and notifications (p40)",
         "Annex 4 Abbreviations used in this paper (p41)",
         "Appendix 1 Made rules (legal instrument) (pp 42-71)",
+    ),
+    tags=GuidanceTags(
+        about='FCA final rules on reporting operational incidents and material third-party arrangements, with a single incident definition and portal.',
+        instruments=("uk-fsma-2000", "uk-psrs-2017"),
+        firm_types=("all-regulated-firms", "payment-institution"),
+        topics=("incident-reporting", "outsourcing", "operational-resilience"),
+        source_note="Ch 1 summary and 'Who this applies to' (1.16).",
     ),
 )
 

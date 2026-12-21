@@ -1,6 +1,7 @@
 """fca-fg17-6: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme as scheme_fg17_6
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -26,6 +27,16 @@ DOCUMENT = GuidanceDocument(
         "Annexes 1-5 (pp 278-285): links, contacts, sample statements, merchant acquiring, payment process",
         "Glossary of Terms and Abbreviations and Acronyms (pp 286-291)",
         "Figure 1 (p164): a vector flow chart whose labels are outlined paths; only its title is text",
+    ),
+    tags=GuidanceTags(
+        about="The FCA's guide to how it applies the PSRs 2017 and EMRs 2011 to payment and e-money firms: "
+              "authorisation, safeguarding, conduct, complaints and reporting.",
+        instruments=("uk-psrs-2017", "uk-emrs-2011"),
+        firm_types=("payment-institution", "e-money-institution"),
+        topics=("authorisation", "safeguarding", "conduct-of-business", "complaints", "prudential", "ict-risk", "aml", "reporting"),
+        source_note="Title and Introduction (the PSRs 2017 and EMRs 2011 regime); scope chapter (Parts I and II name the "
+                    "PIs and EMIs covered); topics from the chapter headings (authorisation, conduct of business, capital, "
+                    "safeguarding, complaints, operational and security risks, financial crime, authentication).",
     ),
 )
 

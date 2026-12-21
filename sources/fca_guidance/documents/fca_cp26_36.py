@@ -1,6 +1,7 @@
 """fca-cp26-36: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_cp26_36
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -28,5 +29,12 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 Questions in this paper (pp 15-16): the same questions, printed in chapters 2-6",
         "Annexes 2-4: cost benefit analysis, compatibility statement, abbreviations (pp 17-23)",
         "Appendix 1 Draft Handbook text (pp 24-61)",
+    ),
+    tags=GuidanceTags(
+        about='FCA consultation on perimeter guidance (PERG) for the UK cryptoasset regime: what activities need authorisation, and the proposed exclusions.',
+        instruments=("uk-cryptoassets-regs-2026",),
+        firm_types=("cryptoasset-firm",),
+        topics=("perimeter", "stablecoin", "crypto-asset-services", "safeguarding"),
+        source_note='Title page, contents (decentralisation, safeguarding exclusions, qualifying stablecoins, proprietary trading, technical service providers) and ch 1 Background.',
     ),
 )

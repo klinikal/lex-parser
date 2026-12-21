@@ -1,6 +1,7 @@
 """esma35-36-1952: one document of the registry (see documents/__init__.py)."""
 
 from sources.esma import scheme_1952
+from common.guidance_tags import GuidanceTags
 from sources.esma.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -31,4 +32,11 @@ DOCUMENT = GuidanceDocument(
     numbered_paragraphs=92,
     layout=scheme_1952.LAYOUT,
     scheme=scheme_1952.SCHEME,
+    tags=GuidanceTags(
+        about='ESMA guidelines on the MiFID II compliance function; for investment firms and national regulators.',
+        instruments=('eu-mifid2',),
+        firm_types=('investment-firm', 'competent-authority'),
+        topics=('governance', 'conduct-of-business'),
+        source_note='Full contents list re-read. Title, Scope (Who/What/When, paras 1-4), contents list.',
+    ),
 )

@@ -1,6 +1,7 @@
 """fca-fg26-3: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_fg26_3
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -25,5 +26,12 @@ DOCUMENT = GuidanceDocument(
     scheme=scheme_fg26_3.SCHEME,
     not_modelled=(
         "cover (p1) and contents (p2)",
+    ),
+    tags=GuidanceTags(
+        about='FCA guidance on how firms report operational incidents, with the reporting templates.',
+        instruments=("uk-fsma-2000", "uk-psrs-2017"),
+        firm_types=("all-regulated-firms", "payment-institution"),
+        topics=("incident-reporting", "reporting", "operational-resilience"),
+        source_note='Title, contents and the md notes (chapters 1-7, reporting templates); read with PS26/2 1.15-1.16 for scope.',
     ),
 )

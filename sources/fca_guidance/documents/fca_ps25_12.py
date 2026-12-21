@@ -1,6 +1,7 @@
 """fca-ps25-12: one document of the registry (see documents/__init__.py)."""
 
 from sources.fca_guidance import scheme_ps25_12
+from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
@@ -32,5 +33,15 @@ DOCUMENT = GuidanceDocument(
         "Annex 2 Cost benefit analysis detailed methodology (pp 50-56)",
         "Annex 3 Abbreviations used in this paper (pp 57-58)",
         "Appendix 1 Made rules (legal instrument) (pp 59-176)",
+    ),
+    tags=GuidanceTags(
+        about="The FCA's policy statement on its changes to the safeguarding rules for payment and e-money firms "
+              "(books and records, monitoring and reporting, resolution packs); the made rules themselves are not served.",
+        instruments=("uk-psrs-2017", "uk-emrs-2011"),
+        firm_types=("payment-institution", "e-money-institution", "credit-union"),
+        topics=("safeguarding", "governance", "reporting"),
+        source_note="Title and chapter 1 (summary, 'Who this affects': payments and e-money firms safeguarding "
+                    "relevant funds under the PSRs 2017 and EMRs 2011); 'What we are changing' (books and records, "
+                    "monitoring and reporting, safeguarding).",
     ),
 )

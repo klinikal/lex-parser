@@ -28,37 +28,24 @@ def create_server():
     server = FastMCP(
         "lex",
         instructions=(
-            "Gateway to primary legal text and regulator guidance: EU "
-            "legislation, UK legislation, the FCA Handbook, Swedish law "
-            "(statutes and Finansinspektionen regulations) and guidance "
-            "from the EBA, ESMA, the FCA and JMLSG. Every tool returns the "
-            "same seven-key envelope: status, source, provisions, "
-            "document, result, error, hint. "
-            "search is broad by default and you choose its reach: give jurisdiction "
-            "(one, several, or \"all\"; not needed when document is given), e.g. "
-            "jurisdiction=\"uk\" or [\"uk\", \"eu\"]. Narrow further, only if you want to, with "
-            "layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) or document "
-            "(a reference such as \"gdpr\"). Every provision carries its jurisdiction and layer. "
-            "FCA Handbook rules, guidance and evidential provisions are all returned, each "
-            "labelled in provision_type; none is filtered out. "
-            "Every search answer also counts the whole matched set, not just the page: "
-            "result.total, result.capped and result.facets (by layer, jurisdiction, issuer, "
-            "and the ten documents with most hits), e.g. facets.layer = {\"guidance\": 292, "
-            "\"rules\": 191}; use them to see where the hits are and narrow with layer, "
-            "issuer or document. "
-            "Each hit also carries heading (the provision's own heading, null if the source gives none) and "
-            "within (the divisions it stands in, outermost first, [] if none); result.not_searched lists what "
-            "the search was asked to cover but does not hold (FCA Handbook chapters not cached), so an empty "
+            "Gateway to primary legal text and regulator guidance: EU and UK legislation, the FCA Handbook, Swedish law, "
+            "and guidance from the EBA, ESMA, the FCA and JMLSG. Every tool returns one envelope: status, source, "
+            "provisions, document, result, error, hint. Research path: "
+            "(1) DISCOVER which law and guidance apply: catalogue lists the guidance held (reference, title, about, tags) and "
+            "the tag vocabulary (instrument = the law it is on, firm_type = who it is for, topic = subject), filterable by any; "
+            "or run search with limit=0 and read result.facets (layer, jurisdiction, issuer, topic, firm_type, instrument, top documents). "
+            "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document, topic, firm_type or instrument is given) and narrows, by "
+            "intersection, with layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg), document, and the guidance tags "
+            "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode=\"auto\" tries a citation, then the exact phrase, "
+            "then all words. result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
             "answer is not proof that no rule exists. "
-            "search takes mode=\"auto\" to let the cascade choose: a query that is a citation (\"COBS 4.12A.1\") is answered as one, "
-            "the provision and what sits beneath it; else the exact phrase; only if nothing holds it, every word in any order; only "
-            "if nothing holds those, the prefix match where a source has it. result.answered_by names the leg, result.legs lists "
-            "each {name, ran, matched}, and each hit carries match_kind (citation, phrase, all_words or prefix). "
-            "Without mode, search is as it always was. "
-            "A query made only of common words (the, and, of, to, a, in, or, for, is, with: \"the\", \"of the\") "
-            "is not run: status not_run, with result.ignored_terms and result.ignored_queries, and the hint says to add a distinctive "
-            "word or quote an exact phrase of two or more words. \"duty of care\" is searched exactly; \"\\\"shall not\\\"\" "
-            "(in quotes) is searched as written."
+            "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. "
+            "(4) CHECK quotes with validate before you cite. "
+            "Example, UK e-money institution safeguarding: catalogue(topic=\"safeguarding\", firm_type=\"e-money-institution\") finds "
+            "FG17/6 and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
+            "returns the hits; get(\"Electronic Money Regulations 2011 regulation 20\") reads the rule; validate checks the quote. "
+            "FCA Handbook hits carry provision_type (rules, guidance, evidential): none is filtered. A query of only common words "
+            "(the, of, and) is not run; quote an exact phrase of two or more words."
         ),
         log_level="WARNING",
     )
@@ -99,11 +86,14 @@ def create_server():
         issuer: str | list[str] | None = None,
         layer: str | list[str] | None = None,
         mode: str | None = None,
+        instrument: str | list[str] | None = None,
+        firm_type: str | list[str] | None = None,
+        topic: str | list[str] | None = None,
     ) -> dict:
         """Full-text search across the cached sources.
 
         queries are ORed; query expansion is the caller's job. jurisdiction is
-        required unless document is given: one name or code (uk, eu, se, nl,
+        required unless document, topic, firm_type or instrument is given: one name or code (uk, eu, se, nl,
         ie, ca, au), a list, or "all" to search everything. layer
         (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) and
         document (references, as get takes them) are optional; all narrow
@@ -156,17 +146,35 @@ def create_server():
         result.skipped (documents held but unreadable); an empty list means no
         known gap. An empty answer is not proof that no rule exists.
         """
-        if document is None and not scoping.as_list(jurisdiction):
+        if document is None and not scoping.as_list(jurisdiction) and not (instrument or firm_type or topic):
             return response(
                 "error",
-                error="search needs a jurisdiction (or a document): choose one, several, or \"all\" to search "
+                error="search needs a jurisdiction (or a document, topic, firm_type or instrument): choose one, several, or \"all\" to search "
                       f"everything. Held: {', '.join(scoping.known_jurisdictions())} "
                       f"(codes: {', '.join(scoping.CODES)})",
                 hint='for example jurisdiction="uk", jurisdiction=["uk", "eu"] or jurisdiction="all"')
         return gateway.search(
             queries, source=source, limit=limit,
             document=document, jurisdiction=jurisdiction, issuer=issuer, layer=layer, mode=mode,
+            instrument=instrument, firm_type=firm_type, topic=topic,
         )
+
+    @server.tool(annotations=_READ_ONLY, structured_output=False)
+    def catalogue(
+        instrument: str | list[str] | None = None,
+        firm_type: str | list[str] | None = None,
+        topic: str | list[str] | None = None,
+    ) -> dict:
+        """What regulator guidance is held, and what each document is about.
+
+        Lists every cached guidance document (EBA, ESMA, FCA, JMLSG) with
+        reference, title, issuer, a one-line about and its tags, and returns
+        the tag vocabulary in result.vocabulary: instruments (the laws the
+        guidance is on), firm_types (who it is for) and topics (subject areas).
+        Filter by any facet: topic="safeguarding", firm_type="e-money-institution".
+        Then get a document by its reference, or pass the same tags to search.
+        """
+        return gateway.catalogue(instrument=instrument, firm_type=firm_type, topic=topic)
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     def define(term: str, source: str | None = None, jurisdiction: str | list[str] | None = None,

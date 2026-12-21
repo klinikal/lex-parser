@@ -59,9 +59,16 @@ def _build_parser():
     p_search.add_argument("--jurisdiction", action="append", help="a jurisdiction name or short code (uk, eu, se, ...); repeatable")
     p_search.add_argument("--issuer", action="append", help="a guidance publisher (eba, esma, fca, jmlsg); repeatable")
 
+    for facet in ("instrument", "firm_type", "topic"):
+        p_search.add_argument(f"--{facet.replace('_', '-')}", dest=facet, action="append",
+                              help=f"a guidance {facet.replace('_', ' ')} tag (see `catalogue`); repeatable")
     p_search.add_argument("--layer", action="append", help="legislation, rules or guidance; repeatable")
     p_search.add_argument("--mode", choices=verbs.MODES, help="'auto': a citation, else the exact phrase, else every word, else the prefix match; "
                           "result.answered_by says which. Default: today's search.")
+
+    p_cat = sub.add_parser("catalogue", help="what guidance is held: reference, title, about, tags, and the tag vocabulary")
+    for facet in ("instrument", "firm_type", "topic"):
+        p_cat.add_argument(f"--{facet.replace('_', '-')}", dest=facet, action="append", help=f"filter by {facet.replace('_', ' ')} tag; repeatable")
 
     p_define = sub.add_parser("define", help="exact glossary lookup")
     p_define.add_argument("term")
@@ -114,7 +121,10 @@ def main(argv=None):
         result = verbs.search(
             args.queries, source=source, limit=args.limit,
             document=args.document, jurisdiction=args.jurisdiction, issuer=args.issuer, layer=args.layer, mode=args.mode,
+            instrument=args.instrument, firm_type=args.firm_type, topic=args.topic,
         )
+    elif args.command == "catalogue":
+        result = verbs.catalogue(instrument=args.instrument, firm_type=args.firm_type, topic=args.topic)
     elif args.command == "define":
         result = verbs.define(args.term, source=args.source, document=args.document, jurisdiction=args.jurisdiction)
     elif args.command == "validate":
