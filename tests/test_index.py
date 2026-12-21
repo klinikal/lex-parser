@@ -685,7 +685,8 @@ def _auto(indexed, queries, **where):
 
 
 def _legs(answer):
-    return [(leg["name"], leg["ran"], leg["matched"]) for leg in answer["result"]["legs"]]
+    """The first four legs (the exact ones); `test_auto_forgives_*` reads the looser ones."""
+    return [(leg["name"], leg["ran"], leg["matched"]) for leg in answer["result"]["legs"]][:4]
 
 
 @pytest.mark.parametrize("indexed", [True, False])
@@ -737,16 +738,48 @@ def test_auto_is_answered_by_the_first_leg_that_holds_something(corpus, indexed)
 
 
 @pytest.mark.parametrize("indexed", [True, False])
+def test_auto_forgives_a_misspelling_and_a_question_and_says_why_when_it_finds_nothing(corpus, indexed):
+    """A typo is read as the held word, a question with no all-words match is ranked on its rarer words, and a search
+    that finds nothing carries a reason code and a hint: the same on the index and on the JSON path (#93)."""
+    _placed_corpus(corpus)
+    typo = _auto(indexed, ["cliant money"], document="uksi/2099/1")  # 'cliant' is held nowhere
+    assert typo["result"]["answered_by"] == "corrected" and typo["result"]["corrections"] == [{"from": "cliant", "to": "client"}]
+    assert typo["provisions"] and {h["match_kind"] for h in typo["provisions"]} == {"corrected"} and "read" in typo["hint"]
+    swapped = _auto(indexed, ["clinet money"], document="uksi/2099/1")  # two neighbouring letters swapped is one edit
+    assert swapped["result"]["corrections"] == [{"from": "clinet", "to": "client"}]
+    # no provision holds all of these words, two of the rarer ones are in one: ranked, labelled looser
+    loose = _auto(indexed, ["what must a client keep about gamma beta"], limit=100)
+    assert loose["result"]["answered_by"] == "any_words" and loose["result"]["matched_on"]
+    assert {h["match_kind"] for h in loose["provisions"]} == {"any_words"} and "ranked" in loose["hint"]
+    # a citation inside a question is read as the citation
+    embedded = _auto(indexed, ["is Wft artikel 1:21 in force and what does it say"])
+    assert embedded["result"]["answered_by"] == "embedded" and embedded["result"]["cited_within"][0]["read_as"] == "Wft artikel 1:21"
+    # nothing: a code to count and a hint to act on
+    nothing = _auto(indexed, ["zzzzqqqq"])
+    assert (nothing["status"], nothing["result"]["reason"]) == ("not_found", "no_token_match")
+    assert nothing["result"]["unmatched_terms"] == ["zzzzqqqq"] and "zzzzqqqq" in nothing["hint"]
+    # a filter that excluded matches that exist
+    excluded = _auto(indexed, ["gamma"], jurisdiction="nl")
+    assert excluded["result"]["reason"] == "filtered_out" and excluded["result"]["unfiltered"]["total"] and "jurisdiction" in excluded["hint"]
+    # a provision of an act that is not named
+    unnamed = _auto(indexed, ["Article 5"])
+    assert unnamed["result"]["reason"] == "no_act_named" and "MiCA" in unnamed["hint"]
+    assert _auto(indexed, ["the"])["result"]["reason"] == "only_common_words"
+    assert [leg["name"] for leg in nothing["result"]["legs"]] == [
+        "citation", "phrase", "all_words", "prefix", "embedded", "corrected", "any_words"]
+
+
+@pytest.mark.parametrize("indexed", [True, False])
 def test_the_default_mode_is_untouched_by_auto(corpus, indexed):
     _placed_corpus(corpus)
     os.environ["LEX_INDEX"] = "" if indexed else "off"
     try:
         plain = verbs.search(["client money"])
-        assert verbs.search(["client money"], mode="default") == plain
+        assert verbs.search(["client money"], mode="default") == plain == verbs.search(["client money"], mode="plain")
         assert "answered_by" not in plain["result"] and "legs" not in plain["result"]
         assert all("match_kind" not in h for h in plain["provisions"])
         bad = verbs.search(["client money"], mode="fuzzy")
-        assert bad["status"] == "error" and "known: default, auto" in bad["error"]
+        assert bad["status"] == "error" and "known: default, plain, auto" in bad["error"]
     finally:
         os.environ.pop("LEX_INDEX", None)
 

@@ -56,7 +56,7 @@ One interface over every source: give it a reference and it finds the source and
 # Each hit also has heading (its own heading or null) and within (divisions, outermost first, e.g. ["Part 4", "Chapter 1"]);
 # result.not_searched names what is in scope but not held (FCA Handbook chapters not cached): no hit is not proof no rule exists.
 .venv/bin/python -m gateway.cli search "COBS 4.12A.1" --mode auto      # a citation is answered as one (the provision and what sits beneath it)
-.venv/bin/python -m gateway.cli search "money client" --mode auto      # else the exact phrase, else every word in any order, else the prefix match
+.venv/bin/python -m gateway.cli search "money client" --mode auto      # else the exact phrase, else every word in any order, else the prefix match, else it forgives (typos, a ranked looser match)
 # result.answered_by names the leg (citation, phrase, all_words, prefix), result.legs lists each {name, ran, matched}, each hit has match_kind.
 # A query made only of common words (the, and, of, to, a, in, or, for, is, with: the list is gateway/common_words.py) is not run:
 .venv/bin/python -m gateway.cli search "the"                           # status not_run: add a distinctive word, or quote an exact phrase of two or more words

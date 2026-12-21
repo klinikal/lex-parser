@@ -17,7 +17,10 @@ import threading
 
 from common import instrument_aliases
 from gateway import common_words
+from gateway import defaults
+from gateway import forgiving
 from gateway import index
+from gateway import names as names_module
 from gateway import registry
 from gateway import schema
 from gateway import scope as scoping
@@ -819,7 +822,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
 @_append_hit_status
 @_warn_fca_suffix
 @_carry_licence
-def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None,
+def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdiction=None, issuer=None, layer=None, mode=None,
            instrument=None, firm_type=None, topic=None):
     """Full-text search across every cached source at once.
 
@@ -836,8 +839,10 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
     each take one id or a list; they keep only guidance documents carrying ANY listed id of a facet and ALL facets given,
     and combine with the other filters by intersection. An untagged document never matches; an unknown id is refused.
 
-    `mode` is None (or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
-    `_search_auto`): a citation, else the exact phrase, else every word, else the prefix match.
+    `mode` is None (or "plain", or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
+    `_search_auto`): a citation, else the exact phrase, else every word, else the prefix match, else (looser, labelled) a
+    citation inside the question, a spelling correction, a ranked match on the rarer words. A search that finds nothing carries
+    result.reason and a hint (see `_explain`); the defaults are in gateway/defaults.py.
 
     Answered from the index (gateway/index.py), which is brought up to date when a process
     first reads and after an ingest. A source without index hooks, or an index that cannot be
@@ -868,11 +873,15 @@ def search(queries, source=None, limit=20, document=None, jurisdiction=None, iss
 
     scope = names or tuple(registry.ADAPTERS)
     if mode == "auto":
-        return _search_auto(queries, source, scope, names, limit, scoped)
-    usable, ignored = _split_queries(queries)
-    if not usable:
-        return _not_run(source, ignored)
-    return _note_ignored(_search_dispatch(usable, source, scope, names, limit, scoped), ignored, [])
+        answer = _search_auto(queries, source, scope, names, limit, scoped)
+    else:
+        usable, ignored = _split_queries(queries)
+        if not usable:
+            return _not_run(source, ignored)
+        answer = _note_ignored(_search_dispatch(usable, source, scope, names, limit, scoped), ignored, [])
+    given = {"source": source, "document": document, "jurisdiction": jurisdiction, "issuer": issuer, "layer": layer,
+             "instrument": instrument, "firm_type": firm_type, "topic": topic}
+    return _explain(answer, queries, mode, [k for k, v in given.items() if v is not None])
 
 
 # ---- common words. A query made only of the words in gateway/common_words.py is not run.
@@ -916,11 +925,71 @@ def _words_of(texts):
     return list(dict.fromkeys(w.lower() for text in texts for w in _WORD.findall(str(text))))
 
 
+def _explain(answer, queries, mode, filters):
+    """Say why on an answer that found nothing: result.reason (a short code a host can count and group) and a hint that
+    names the next call. Codes: only_common_words (not run), filtered_out (the filters in `filters` excluded matches
+    that exist: result.unfiltered says how many and where), not_held (a cited document is not cached),
+    provision_not_found (the cited document is held, the provision is not), no_act_named (a provision without an
+    act), no_token_match (no cached text has the words: result.unmatched_terms). An answer that found something is
+    returned as it is."""
+    result = answer.get("result")
+    if answer.get("status") != "not_found" or not isinstance(result, dict):
+        return answer
+    again = {"mode": "auto"} if mode != "auto" else {}
+    reason, hint = None, None
+    if filters:
+        wider = search(queries, mode=mode, limit=0)
+        total = (wider.get("result") or {}).get("total", 0) if wider.get("status") == "ok" else 0
+        if total:
+            facets = wider["result"]["facets"] or {}
+            where = sorted((facets.get("jurisdiction") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+            reason = "filtered_out"
+            result["unfiltered"] = {"total": total, "facets": {k: facets.get(k) for k in ("jurisdiction", "layer", "issuer", "documents")}}
+            hint = (f"{total} provisions match without {', '.join(filters)}"
+                    + (f", most in {where[0][0]} ({where[0][1]})" if where else "")
+                    + ": repeat the search without it" + (f", or with jurisdiction={where[0][0]!r}" if where else ""))
+    for query in ([] if reason else queries):
+        if not _citation_shaped(query):
+            continue
+        looked = get(query)
+        if looked.get("status") == "not_cached":
+            reason, hint = "not_held", f"{looked.get('error')}; it is not searched. {looked.get('hint') or 'Ingest it to search it'}"
+        elif looked.get("status") == "not_found" and "matches no provision" in (looked.get("error") or ""):
+            held = re.match(r"'[^']*' names '([^']+)'", looked["error"])
+            reason, hint = "provision_not_found", looked["error"] + (
+                f". Find the provision by its subject: search([<words>], document={held[1]!r})" if held else "")
+        elif looked.get("status") == "not_found":
+            reason, hint = "no_act_named", (f"{query!r} cites a provision but names no act held here: put the act first, by title, "
+                                            "abbreviation or id (\"MiCA Article 59\"); sources lists what is held")
+        if reason:
+            break
+    if reason is None and result.get("single_term"):
+        reason = "one_distinctive_word"
+        hint = (f"only {result['single_term']!r} is left once question words are left out, and a ranked match needs two; "
+                f"search it alone with mode=\"plain\", or add a second distinctive word")
+    if reason is None:
+        reason = "no_token_match"
+        missing = result.get("unmatched_terms")
+        if missing:
+            rest = [w for w in dict.fromkeys(w for q in queries for w in _tokens(q)) if w not in missing and w not in common_words.COMMON]
+            hint = (f"no cached text contains {', '.join(missing)}"
+                    + (f"; search {' '.join(rest)!r} alone" if rest else "; try another word for it, or sources to see what is held"))
+        else:
+            hint = ("no cached text matches these words together" + ("" if mode == "auto" else
+                    '; mode="auto" also tries every word in any order, a looser ranked match and a spelling correction')
+                    + "; try fewer or other words, or a quoted phrase of two words")
+    result["reason"] = reason
+    answer["hint"] = hint
+    if not answer.get("error"):
+        answer["error"] = f"nothing found ({reason})"
+    return answer
+
+
 def _not_run(source, ignored):
     words = _words_of(ignored)
     return response(
         "not_run", source=source,
-        result={"ignored_terms": words, "ignored_queries": list(ignored)},
+        result={"ignored_terms": words, "ignored_queries": list(ignored), "reason": "only_common_words"},
         error=f"no search ran: {'every query is' if len(ignored) > 1 else 'the query is'} made only of common words "
               f"({', '.join(words)}), which match most provisions and tell you nothing",
         hint='add a distinctive word, or quote an exact phrase of two or more words, for example "shall not"')
@@ -937,9 +1006,9 @@ def _note_ignored(answer, ignored, dropped):
     return answer
 
 
-def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cited=None):
+def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cited=None, expr=None):
     """One search over the index, or over the JSON where the index cannot answer. `leg` (None is the default
-    mode) and `cited` are the ones of `_search_auto`."""
+    mode), `cited` and `expr` (the match expression of a looser leg) are the ones of `_search_auto`."""
     why = None
     if all(index.indexed(registry.ADAPTERS[name]) for name in scope):
         with index.LOCK:
@@ -947,7 +1016,7 @@ def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cit
             connection = index.ready(None if scoped is not None and len(scope) > 1 else set(scope))
             if connection is not None:
                 try:
-                    found = _search_indexed(connection, queries, source, scope, names, limit, scoped, leg, cited)
+                    found = _search_indexed(connection, queries, source, scope, names, limit, scoped, leg, cited, expr)
                     if found is not None:
                         return found
                 except sqlite3.Error as error:
@@ -955,11 +1024,11 @@ def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cit
             else:
                 why = index.reason()
     with _INDEX_LOCK:
-        return _note_fallback(_search_locked(queries, source, limit, scoped, leg, cited), why)
+        return _note_fallback(_search_locked(queries, source, limit, scoped, leg, cited, expr), why)
 
 
-MODES = ("default", "auto")
-LEGS = ("citation", "phrase", "all_words", "prefix")  # the legs of mode "auto", in the order they are tried
+MODES = ("default", "plain", "auto")  # "plain" is the plain search; "default" is the same, kept from 1.3.0
+LEGS = ("citation", "phrase", "all_words", "prefix", "embedded", "corrected", "any_words")  # the legs of mode "auto", in the order they are tried
 
 
 def _match_expr(queries, leg=None):
@@ -967,6 +1036,8 @@ def _match_expr(queries, leg=None):
     query of two or more words as those words ANDed, in any order, the queries ORed (common words left out, see `_all_words`).
     None when no query has two words."""
     if leg != "all_words":
+        if leg == "phrase":
+            queries = [forgiving.quoted_phrase(q) or q for q in queries]  # `exact phrase: "x y" in law` is the phrase x y
         # FTS5's own quoting rule: a literal " inside a quoted phrase must be doubled.
         return " OR ".join(f'"{q.replace(chr(34), chr(34) * 2)}"' for q in queries)
     groups = []
@@ -1035,6 +1106,29 @@ def _resolve_citation(query, names, scoped):
     return None
 
 
+_PROVISION_MARKED = re.compile(r"\b(art(icle)?|section|reg(ulation)?|rule|sch(edule)?|para(graph)?|s|ss)\b\.?\s*\d|\d\s*(kap\b|§)|\d+(\.\d+)+|\d\s*:\s*\d", re.I)
+
+
+def _resolve_embedded(query, names, scoped, within):
+    """The units of a citation written inside a longer question ("is MiCA Article 143 in force and what does it say"),
+    or None: the longest run of the question's words (up to `_SPLIT_WORDS`, with a number in it, never the whole question)
+    that `_resolve_citation` reads as a citation. `within[query]` is set to the words read."""
+    words = [w.strip("?!,;:()[]\"'\u201c\u201d") for w in query.split()]
+    words = [w for w in words if w]
+    for size in range(min(len(words) - 1, _SPLIT_WORDS), 1, -1):
+        for start in range(len(words) - size + 1):
+            window = " ".join(words[start:start + size])
+            # the provision is at one end of the words: "MiCA Article 143" or "Article 143 of MiCA"
+            if not _PROVISION_MARKED.search(window) or not (any(c.isdigit() for c in words[start + size - 1])
+                                                              or _PROVISION_MARKED.match(window)):
+                continue
+            units = _resolve_citation(window, names, scoped)
+            if units:
+                within[query] = window
+                return units
+    return None
+
+
 def _narrowing(names, scoped):
     """(sources, jurisdictions) the filters of a search leave a name to choose between; None where they do not narrow."""
     if scoped is None:
@@ -1063,7 +1157,7 @@ def _act_and_provision(query, detect=registry.detect):
             yield resolved[0], resolved[1], tail.strip(",;")
 
 
-def _cited(queries, names, scoped):
+def _cited(queries, names, scoped, resolve=None):
     """(hits, counted) when EVERY query resolves as a citation to a provision inside the filters, else None.
 
     A query that names a document only (no provision), a document outside the filters, one not cached, or a
@@ -1071,10 +1165,9 @@ def _cited(queries, names, scoped):
     query order, each in document order, a provision named twice once; `counted` is as for `index.matched_counts`."""
     hits, seen, per_document = [], set(), {}
     for query in queries:
-        found = _resolve_citation(query, names, scoped)
-        if found is None:
+        units = (resolve or _resolve_citation)(query, names, scoped)
+        if units is None:
             return None
-        units = found
         for unit in units:
             key = (unit["source"], unit["document_id"], unit["id"])
             if key in seen:
@@ -1095,25 +1188,29 @@ def _cited(queries, names, scoped):
 
 
 def _search_auto(queries, source, scope, names, limit, scoped):
-    """mode "auto": the first of four legs that matches anything answers, and the answer says which.
+    """mode "auto": the first of seven legs that matches anything answers, and the answer says which.
 
     1. citation: every query resolves as a citation to a provision inside the filters; answered as `get` would, the
        provision and what sits beneath it, in document order (a citation outside the filters is not answered as one);
     2. phrase: the queries as exact phrases, ORed;
     3. all_words: only if nothing holds a phrase, each query of two or more words as all its words, in any order;
-    4. prefix: only if nothing holds those, today's prefix behaviour, where a source in scope has it.
+    4. prefix: only if nothing holds those, today's prefix behaviour, where a source in scope has it;
+    5. embedded: a citation written inside a longer question, answered as that citation;
+    6. corrected: a word held nowhere read as the nearest held word (`forgiving.plan`), all words required;
+    7. any_words: a ranked match (bm25) on at least two of the rarer words, in the act the question names if it names one.
+    Legs 5-7 are looser than the words asked for and never run for a short query written as a citation (`_citation_shaped`).
 
     result.answered_by names the leg (null when none matched); result.legs lists {name, ran, matched} for each, in
     that order, where matched is what the leg's own total says (0 for a leg that did not run); each hit carries
     match_kind, the leg that found it. total, capped and facets describe the answering leg's matches, whatever the
     legs before it did not find. Filters apply inside every leg."""
-    legs, answer, answered_by, dropped = [], None, None, []
+    legs, answer, answered_by, dropped, forgiven = [], None, None, [], None
     usable, ignored = _split_queries(queries)  # the text legs run on these; a citation is answered whatever its words
     for leg in LEGS:
         if answered_by is not None or (not usable and leg != "citation"):
             legs.append({"name": leg, "ran": False, "matched": 0})
             continue
-        cited = None
+        cited, expr = None, None
         if leg == "citation":
             try:
                 cited = _cited(queries, names, scoped)
@@ -1123,6 +1220,21 @@ def _search_auto(queries, source, scope, names, limit, scoped):
             if not ran:
                 legs.append({"name": leg, "ran": True, "matched": 0})
                 continue
+        elif leg == "embedded":
+            within = {}
+            try:
+                cited = _cited(queries, names, scoped, lambda q, n, sc: _resolve_embedded(q, n, sc, within))
+            except registry.AmbiguousReference as error:
+                return _ambiguous(error)
+            ran = cited is not None
+            if not ran:
+                legs.append({"name": leg, "ran": False, "matched": 0})
+                continue
+        elif leg in ("corrected", "any_words"):
+            if forgiven is None:
+                forgiven = _forgive(usable, source, scope, names, scoped) or {}
+            expr = forgiven.get("corrected" if leg == "corrected" else "loose")
+            ran = expr is not None and not (leg == "any_words" and all(_citation_shaped(q) for q in usable))
         elif leg == "all_words":
             ran = _match_expr(usable, leg) is not None
             if ran:
@@ -1134,7 +1246,11 @@ def _search_auto(queries, source, scope, names, limit, scoped):
         if not ran:
             legs.append({"name": leg, "ran": False, "matched": 0})
             continue
-        envelope = _search_dispatch(usable, source, scope, names, limit, scoped, leg, cited)
+        envelope = None
+        if leg == "any_words" and expr is not None and scoped is None:
+            envelope = _search_named(usable, source, names, limit, leg)  # the act the question names, before every act
+        if envelope is None:
+            envelope = _search_dispatch(usable, source, scope, names, limit, scoped, "citation" if leg == "embedded" else leg, cited, expr)
         if not isinstance(envelope.get("result"), dict) or "total" not in envelope["result"]:
             return envelope  # a request that could not run (a bad query), as the default mode answers it
         matched = envelope["result"]["total"]
@@ -1148,6 +1264,13 @@ def _search_auto(queries, source, scope, names, limit, scoped):
         return _not_run(source, ignored) if ignored else response("error", source=source, error="search ran no leg")
     answer["result"]["answered_by"] = answered_by
     answer["result"]["legs"] = legs
+    if forgiven:
+        _note_forgiven(answer, forgiven, answered_by)
+    if answered_by == "embedded":
+        answer["result"]["cited_within"] = [{"query": q, "read_as": w} for q, w in within.items()]
+        answer["hint"] = answer.get("hint") or (
+            f"the question holds the citation {next(iter(within.values()))!r}, so this answers that provision; the other words "
+            "were not searched. Search them on their own for the rest")
     unplaced = [q for q in queries if answered_by != "citation" and _PINPOINT.search(q)]
     if answered_by != "citation":  # a query that is the name of one cached act: say which, since a text search ranks by words
         sources, jurisdictions = _narrowing(names, scoped)
@@ -1174,11 +1297,113 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     return _note_ignored(answer, ignored, dropped)
 
 
-def _search_indexed(connection, queries, source, scope, names, limit, scoped=None, leg=None, cited=None):
+_CITATION_SHAPED = re.compile(r"\b(art(icle)?|section|reg(ulation)?|rule|s)\b\.?\s*\d|\b\d+(\.\d+)+\w*\b|^\d{5}[A-Z]\d{4}\b", re.I)
+
+
+def _citation_shaped(query):
+    """True for a short query that is written as a citation (`Article 5`, `PRIN 2.1.1`, `32015L2366 Article 10`): a text
+    match on its words would answer some other provision, so the looser legs leave it alone and the answer says
+    what is wrong with the citation."""
+    return bool(_CITATION_SHAPED.search(query)) and len(query.split()) <= _SPLIT_WORDS
+
+
+def _named_documents(queries, names):
+    """The cached documents a question names (an alias or exact title among its words, up to five in a row), in order,
+    as [(source, document_id)]. A name several documents carry names none."""
+    found, known = [], names_module.known_keys()
+    for query in queries:
+        words = [w.strip("?!,;:()[]\"'\u201c\u201d") for w in query.split()]
+        for size in range(min(len(words), 5), 0, -1):
+            for start in range(len(words) - size + 1):
+                window = words[start:start + size]
+                if instrument_aliases.fold(" ".join(window)) not in known:
+                    continue
+                try:
+                    named = registry.resolve_named(" ".join(window), set(names) if names else None)
+                except registry.AmbiguousReference:
+                    continue
+                if named is not None and (named[0].NAME, named[1]) not in found:
+                    found.append((named[0].NAME, named[1]))
+    return found
+
+
+def _search_named(queries, source, names, limit, leg):
+    """The ranked looser match inside the cached documents the question names, or None (none named, or nothing
+    matched there): the question "DORA and NIS2 overlap on incident reporting" is read in DORA, not in every act.
+    The answer carries result.scope (the documents), as `search(document=...)` does."""
+    documents = _named_documents(queries, names)
+    if not documents:
+        return None
+    scoped, refusal = _scope(names, source, [d for _s, d in documents], None, None, None)
+    if refusal is not None:
+        return None
+    scope = scoped["sources"]
+    expr = (_forgive(queries, source, scope, scope, scoped) or {}).get("loose")
+    if expr is None:
+        return None
+    envelope = _search_dispatch(queries, source, scope, scope, limit, scoped, leg, None, expr)
+    result = envelope.get("result")
+    if not isinstance(result, dict) or not result.get("total"):
+        return None
+    result["named_documents"] = [{"source": s_, "document_id": d} for s_, d in documents]
+    return envelope
+
+
+def _on_connection(source, scope, names, scoped, read):
+    """`read(connection, fts table)` on the connection a search over this scope reads: the index, else the JSON's
+    in-memory table. None if the index could not answer and the JSON path was not asked."""
+    if all(index.indexed(registry.ADAPTERS[name]) for name in scope):
+        with index.LOCK:
+            connection = index.ready(None if scoped is not None and len(scope) > 1 else set(scope))
+            if connection is not None:
+                try:
+                    return read(connection, index.fts_table(names))
+                except sqlite3.Error as error:
+                    index.fault(error)
+    with _INDEX_LOCK:
+        wanted = _names(source)
+        if scoped is not None:
+            wanted = scoped["sources"] if len(scoped["sources"]) == 1 else None
+        return read(_index(wanted)[0]["connection"], "units")
+
+
+def _forgive(queries, source, scope, names, scoped):
+    """`forgiving.plan` for these queries over the table a search of this scope reads (None if it cannot be read)."""
+    try:
+        return _on_connection(source, scope, names, scoped, lambda connection, table: forgiving.plan(connection, table, queries))
+    except sqlite3.Error:
+        return None
+
+
+def _note_forgiven(answer, forgiven, answered_by):
+    """What the looser legs found out, on the answer: result.unmatched_terms (words held nowhere), and, where a looser leg
+    answered, result.corrections (a word read as a nearby word that is held) and result.matched_on (the words a ranked
+    match is ranked on, with a hint saying it is looser than the search asked for)."""
+    result = answer["result"]
+    if forgiven["unmatched"]:
+        result["unmatched_terms"] = forgiven["unmatched"]
+    if forgiven["loose"] is None and len(forgiven["loose_terms"]) == 1:
+        result["single_term"] = forgiven["loose_terms"][0]
+    if answered_by == "corrected":
+        result["corrections"] = forgiven["corrections"]
+        words = ", ".join(f"{c['from']!r} as {c['to']!r}" for c in forgiven["corrections"])
+        answer["hint"] = answer.get("hint") or f"no provision holds the words as typed; read {words}. Check the spelling if that is not what you meant"
+    elif answered_by == "any_words":
+        result["matched_on"] = forgiven["loose_terms"]
+        result["weak_match"] = True
+        if forgiven["corrections"]:
+            result["corrections"] = forgiven["corrections"]
+        answer["hint"] = answer.get("hint") or (
+            "no provision holds all the words, so these are the best matches on some of them, ranked "
+            f"({', '.join(forgiven['loose_terms'])}). Quote a phrase, name the act or add a filter to narrow")
+
+
+def _search_indexed(connection, queries, source, scope, names, limit, scoped=None, leg=None, cited=None, expr=None):
     """The search answer from the index, or None if it holds no sound answer (the JSON is read).
 
     `leg` is None for the default mode; in mode "auto" it is "citation" (the hits are `cited`, already read),
-    "phrase", "all_words" (neither fills by prefix) or "prefix" (which is the default search itself)."""
+    "phrase", "all_words", "corrected", "any_words" (none fills by prefix; the last two run `expr`, from `forgiving.plan`) or
+    "prefix" (which is the default search itself)."""
     if index.unsound(connection, scope):
         return None
     fill = leg in (None, "prefix")
@@ -1186,7 +1411,7 @@ def _search_indexed(connection, queries, source, scope, names, limit, scoped=Non
     if leg == "citation":
         hits, counted = cited[0][:limit] if limit >= 0 else cited[0], cited[1]
     else:
-        match_expr = _match_expr(queries, leg)
+        match_expr = expr if expr is not None else _match_expr(queries, leg)
         try:
             rows = index.search_rows(connection, match_expr, names, limit, scope=scoped)
         except sqlite3.OperationalError as error:
@@ -1257,7 +1482,7 @@ def _skipped_in_scope(entry, scoped):
                          index._layer(entry["source"], entry["document_id"]), keep_unclassified=True)
 
 
-def _search_locked(queries, source, limit, scoped=None, leg=None, cited=None):
+def _search_locked(queries, source, limit, scoped=None, leg=None, cited=None, expr=None):
     """The JSON path: read every document into an in-memory index (kept while nothing changed). `leg` and `cited` as in `_search_indexed`."""
     names = _names(source)
     if scoped is not None:  # one source ranks against itself; several against everything, as the index does
@@ -1270,7 +1495,7 @@ def _search_locked(queries, source, limit, scoped=None, leg=None, cited=None):
     if leg == "citation":
         hits, counted = cited[0][:limit] if limit >= 0 else cited[0], cited[1]
     else:
-        match_expr = _match_expr(queries, leg)
+        match_expr = expr if expr is not None else _match_expr(queries, leg)
         try:
             rows = connection.execute(
                 "SELECT source, document_id, citation_id, label, url, "
