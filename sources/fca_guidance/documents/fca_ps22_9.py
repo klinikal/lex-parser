@@ -34,9 +34,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final rules introducing the Consumer Duty for retail customers.',
-        instruments=('uk-fsma-2000',),
-        firm_types=('all-regulated-firms',),
-        topics=('consumer-duty', 'conduct-of-business'),
+        instruments=("uk-fsma-2000",),
+        firm_types=("all-regulated-firms",),
+        topics=("consumer-duty", "conduct-of-business", "product-governance", "governance"),
         source_note="Title, ch 1 summary and 'who this applies to'.",
     ),
 )

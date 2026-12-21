@@ -81,10 +81,10 @@ DOCUMENT = GuidanceDocument(
         '4.5. Obligations on the payer’s PSP, payee’s PSP and IPSPs where a transfer is a direct debit',
     ),
     tags=GuidanceTags(
-        about="EBA's Travel Rule guidelines: what information must accompany funds and crypto-asset transfers and how to handle missing data.",
-        instruments=('eu-tfr', 'eu-amld'),
-        firm_types=("competent-authority",),
-        topics=('travel-rule', 'aml', 'reporting'),
-        source_note='Title, contents and Executive Summary (Regulation (EU) 2023/1113; PSPs, IPSPs, CASPs, ICASPs).',
+        about="EBA's Travel Rule guidelines: what information must accompany funds and crypto-asset transfers and how PSPs and CASPs (and their supervisors) handle missing data.",
+        instruments=("eu-tfr", "eu-amld"),
+        firm_types=("bank", "payment-institution", "e-money-institution", "cryptoasset-firm", "competent-authority"),
+        topics=("travel-rule", "aml", "reporting", "crypto-asset-services"),
+        source_note="Title, contents, Executive Summary, Addressees (para 8: PSPs, IPSPs, CASPs, ICASPs, supervisors) and section 4 headings (4.1-4.7 incl. repeatedly failing providers).",
     ),
 )

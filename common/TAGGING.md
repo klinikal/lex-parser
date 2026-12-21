@@ -27,3 +27,8 @@ tags=GuidanceTags(
 - `.venv/bin/python -m common.guidance_tags untagged` lists documents still untagged; a test fails if any is left.
 - `pytest common/tests/test_guidance_tags.py`.
 - Regenerate the output (`scripts/regen_guidance_outputs.py`) so `document.tags` reaches the gateway; then `gateway.cli catalogue --topic <t>`.
+
+## Two rules learned from the first spot-check
+
+1. **`firm_types` names the firms the guidance governs**, not only who it is addressed to. EBA and ESMA guidelines addressed to competent authorities that set expectations for banks, payment institutions, EMIs, investment firms or CASPs carry those firm types **and** `competent-authority`. Use `competent-authority` alone only when the document governs supervisors and no firm.
+2. **Topics come from the whole contents list**, not the first pages. Every topic the vocabulary has that a chapter or section heading plainly names is tagged (for example, FCG's insider-dealing chapter gives `market-abuse`). The `about` line and the tags must agree: if `about` names a firm type or topic, the tags carry it.

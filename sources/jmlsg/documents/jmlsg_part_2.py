@@ -19,10 +19,10 @@ DOCUMENT = GuidanceDocument(
     updated="2025-12-01",  # the cover: "June 2023 (Updated December 2025)"
     not_modelled=("cover and contents (pp 1-2)",),
     tags=GuidanceTags(
-        about="Sector-by-sector JMLSG anti-money laundering guidance, read with Part I, for banks, e-money, investment, credit and cryptoasset firms.",
+        about="Sector-by-sector JMLSG anti-money laundering guidance, read with Part I, for banks, e-money, credit, investment, insurance and cryptoasset firms, including CDD and the cryptoasset travel rule.",
         instruments=("uk-mlrs-2017",),
         firm_types=("bank", "e-money-institution", "investment-firm", "money-service-business", "cryptoasset-firm", "insurer", "credit-union", "consumer-credit-firm"),
-        topics=("aml",),
-        source_note="Cover and contents list of 22 sectors (retail banking, MSBs, e-money, wealth, markets, cryptoasset providers) plus sector 1 opening paragraphs.",
+        topics=("aml", "customer-due-diligence", "crypto-asset-services", "travel-rule", "reporting"),
+        source_note="Cover and contents list of 22 sectors, sector 1 opening paragraphs, and sector 22 headings (CDD, suspicious transactions, inter-cryptoasset transfer information, unhosted wallets).",
     ),
 )

@@ -38,7 +38,7 @@ DOCUMENT = GuidanceDocument(
         about="The FCA's policy statement on its changes to the safeguarding rules for payment and e-money firms "
               "(books and records, monitoring and reporting, resolution packs); the made rules themselves are not served.",
         instruments=("uk-psrs-2017", "uk-emrs-2011"),
-        firm_types=("payment-institution", "e-money-institution"),
+        firm_types=("payment-institution", "e-money-institution", "credit-union"),
         topics=("safeguarding", "governance", "reporting"),
         source_note="Title and chapter 1 (summary, 'Who this affects': payments and e-money firms safeguarding "
                     "relevant funds under the PSRs 2017 and EMRs 2011); 'What we are changing' (books and records, "

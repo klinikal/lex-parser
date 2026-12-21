@@ -30,8 +30,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='FCA guidance on its approach to international cryptoasset firms and when they need a UK legal entity.',
         instruments=("uk-cryptoassets-regs-2026",),
-        firm_types=('cryptoasset-firm',),
-        topics=("perimeter",),
+        firm_types=("cryptoasset-firm",),
+        topics=("perimeter", "authorisation"),
         source_note='Title, chapters 1-9 and the md notes (glossary of UK legal entity; legislation table).',
     ),
 )

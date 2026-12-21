@@ -26,10 +26,10 @@ DOCUMENT = GuidanceDocument(
     # the consolidation carries the amendment; the amended text is the EBA's, not ours
     amended_by=(("EBA/GL/2025/02", "incorporated", "2025-05-20"),),
     tags=GuidanceTags(
-        about="EBA's ICT and security risk management guidelines for payment service providers (consolidated, as amended 2025).",
-        instruments=('eu-psd2', 'eu-emd2'),
-        firm_types=("competent-authority",),
-        topics=('ict-risk', 'governance', 'outsourcing'),
-        source_note='Cover page and Addressees (para 8: PSPs under PSD2, incl. exempt persons and EMD2 exempt entities).',
+        about="EBA's ICT and security risk management guidelines for payment service providers (consolidated, as amended 2025; read with DORA).",
+        instruments=("eu-psd2", "eu-emd2", "eu-dora"),
+        firm_types=("payment-institution", "e-money-institution", "competent-authority"),
+        topics=("ict-risk", "operational-resilience"),
+        source_note="Full text (short consolidated version): cover, Subject matter/Scope/Addressees (paras 5-8, PSPs under PSD2 incl. exempt persons and EMD2 exempt entities; complements DORA).",
     ),
 )

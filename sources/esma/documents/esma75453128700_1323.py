@@ -43,8 +43,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on when a crypto-asset counts as a financial instrument (MiCA vs MiFID II); for regulators and crypto and investment firms.',
         instruments=('eu-mica', 'eu-mifid2'),
-        firm_types=("competent-authority",),
-        topics=('authorisation',),
-        source_note='Title, Scope (Who/What), contents list.',
+        firm_types=('cryptoasset-firm', 'investment-firm', 'competent-authority'),
+        topics=('authorisation', 'perimeter'),
+        source_note='Full contents list re-read. Title, Scope (Who/What), contents list.',
     ),
 )

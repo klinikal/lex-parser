@@ -33,8 +33,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='FCA consultation on perimeter guidance (PERG) for the UK cryptoasset regime: what activities need authorisation, and the proposed exclusions.',
         instruments=("uk-cryptoassets-regs-2026",),
-        firm_types=('cryptoasset-firm',),
-        topics=("perimeter",),
+        firm_types=("cryptoasset-firm",),
+        topics=("perimeter", "stablecoin", "crypto-asset-services", "safeguarding"),
         source_note='Title page, contents (decentralisation, safeguarding exclusions, qualifying stablecoins, proprietary trading, technical service providers) and ch 1 Background.',
     ),
 )

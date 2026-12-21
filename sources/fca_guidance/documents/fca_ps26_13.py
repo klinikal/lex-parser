@@ -35,8 +35,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='FCA final rules applying the wider Handbook (conduct, governance, resilience, redress, reporting) to regulated cryptoasset activities.',
         instruments=("uk-cryptoassets-regs-2026",),
-        firm_types=('cryptoasset-firm',),
-        topics=('governance', 'conduct-of-business', 'complaints', 'reporting', 'ict-risk'),
+        firm_types=("cryptoasset-firm",),
+        topics=("governance", "conduct-of-business", "complaints", "reporting", "ict-risk", "consumer-duty", "operational-resilience", "aml", "smcr", "safeguarding"),
         source_note="Intro and 'Who this guidance applies to' (cross-cutting Handbook rules: conduct, governance, resilience, redress, reporting).",
     ),
 )

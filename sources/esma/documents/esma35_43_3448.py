@@ -32,8 +32,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on MiFID II product governance; for firms making or distributing products, and regulators.',
         instruments=('eu-mifid2',),
-        firm_types=("competent-authority",),
+        firm_types=('investment-firm', 'competent-authority'),
         topics=("product-governance",),
-        source_note='Title, Scope (Who/What), contents list (Arts 16(3), 16(6), 24(2) MiFID II).',
+        source_note='Full contents list re-read. Title, Scope (Who/What), contents list (Arts 16(3), 16(6), 24(2) MiFID II).',
     ),
 )

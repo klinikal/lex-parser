@@ -45,8 +45,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines for regulators on supervisory practices to prevent and detect market abuse in crypto-assets under MiCA.',
         instruments=('eu-mica',),
-        firm_types=("competent-authority",),
+        firm_types=('cryptoasset-firm', 'competent-authority'),
         topics=("market-abuse",),
-        source_note='Title, Scope (Who/What: Art 92(3) MiCA), contents list.',
+        source_note='Full contents list re-read. Title, Scope (Who/What: Art 92(3) MiCA), contents list.',
     ),
 )

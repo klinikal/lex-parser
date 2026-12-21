@@ -22,10 +22,10 @@ DOCUMENT = GuidanceDocument(
         "Appendix I and Appendix II (pp 208-216)",
     ),
     tags=GuidanceTags(
-        about="The main JMLSG guide to UK anti-money laundering and counter-terrorist financing rules for all financial sector firms: governance, MLRO, risk assessment and customer due diligence.",
-        instruments=("uk-mlrs-2017", "uk-poca-2002",),
+        about="The main JMLSG guide to UK anti-money laundering and counter-terrorist financing rules for all financial sector firms: senior management (SMF) duties, controls, MLRO, risk assessment, customer due diligence, suspicious activity reporting and data protection.",
+        instruments=("uk-mlrs-2017", "uk-poca-2002", "uk-saml-2018", "uk-ctact-2008", "fca-sysc"),
         firm_types=("all-regulated-firms",),
-        topics=("aml", "governance", "sanctions", "reporting", "outsourcing", "customer-due-diligence"),
-        source_note="Title page and contents list (chapters 1-5+): senior management responsibility, internal controls, MLRO, risk-based approach, customer due diligence.",
+        topics=("aml", "governance", "smcr", "sanctions", "reporting", "outsourcing", "customer-due-diligence", "data-protection"),
+        source_note="Title page and full contents list (chapters 1-8, glossary, Appendices I-II): Senior Manager Regime (1.33), outsourcing (2.16), CDD, financial sanctions (5.3.54), SARs and data protection (ch.6).",
     ),
 )

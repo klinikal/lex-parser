@@ -33,7 +33,7 @@ DOCUMENT = GuidanceDocument(
               "authorisation, safeguarding, conduct, complaints and reporting.",
         instruments=("uk-psrs-2017", "uk-emrs-2011"),
         firm_types=("payment-institution", "e-money-institution"),
-        topics=("authorisation", "safeguarding", "conduct-of-business", "complaints", "prudential", "ict-risk", "aml"),
+        topics=("authorisation", "safeguarding", "conduct-of-business", "complaints", "prudential", "ict-risk", "aml", "reporting"),
         source_note="Title and Introduction (the PSRs 2017 and EMRs 2011 regime); scope chapter (Parts I and II name the "
                     "PIs and EMIs covered); topics from the chapter headings (authorisation, conduct of business, capital, "
                     "safeguarding, complaints, operational and security risks, financial crime, authentication).",

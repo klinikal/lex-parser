@@ -27,9 +27,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA guidance on how firms treat politically exposed persons (PEPs) for enhanced customer due diligence under the MLRs 2017.',
-        instruments=('uk-mlrs-2017',),
-        firm_types=('all-regulated-firms',),
-        topics=('aml',),
+        instruments=("uk-mlrs-2017",),
+        firm_types=("all-regulated-firms",),
+        topics=("aml", "customer-due-diligence"),
         source_note="Ch 1 Summary and 'Who should be treated as a PEP' section.",
     ),
 )

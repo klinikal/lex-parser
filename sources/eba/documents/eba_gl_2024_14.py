@@ -53,10 +53,10 @@ DOCUMENT = GuidanceDocument(
         '4.4 Training',
     ),
     tags=GuidanceTags(
-        about='EBA guidelines on internal policies and controls for implementing EU and national sanctions (restrictive measures) at banks, payment and e-money firms.',
-        instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
-        firm_types=("competent-authority",),
-        topics=('sanctions', 'governance'),
-        source_note='Title, contents and Addressees (para 6) of the first of two guidelines in the report.',
+        about="EBA guidelines on internal policies and controls for implementing EU and national sanctions (restrictive measures) at banks, payment and e-money firms.",
+        instruments=("eu-crd", "eu-psd2", "eu-emd2"),
+        firm_types=("bank", "payment-institution", "e-money-institution", "competent-authority"),
+        topics=("sanctions", "governance"),
+        source_note="Title, contents, Addressees (para 6) and section 4 headings (governance, exposure assessment, ongoing effectiveness, training) of the first of two guidelines in the report.",
     ),
 )

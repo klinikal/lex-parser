@@ -28,9 +28,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about="FCA's guidance on how firms should apply the Consumer Duty (Principle 12, PRIN 2A) to retail customers.",
-        instruments=('uk-fsma-2000',),
-        firm_types=('all-regulated-firms',),
-        topics=('consumer-duty', 'conduct-of-business'),
+        instruments=("uk-fsma-2000",),
+        firm_types=("all-regulated-firms",),
+        topics=("consumer-duty", "conduct-of-business", "product-governance", "governance"),
         source_note='Title and summary of the Consumer Duty guidance; scope chapter.',
     ),
 )

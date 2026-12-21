@@ -23,10 +23,10 @@ DOCUMENT = GuidanceDocument(
         "Annex 1 Common terms (pp 138-159): a two-column Term | Meaning table",
     ),
     tags=GuidanceTags(
-        about="The FCA's Financial Crime Guide: good and poor practice on countering money laundering, sanctions, fraud and other financial crime, for all regulated firms.",
-        instruments=('uk-mlrs-2017', 'uk-poca-2002'),
-        firm_types=('all-regulated-firms',),
-        topics=('aml', 'sanctions', 'fraud', 'governance'),
+        about="The FCA's Financial Crime Guide: good and poor practice on money laundering, sanctions, fraud, insider dealing and market manipulation, data security and other financial crime, for all regulated firms.",
+        instruments=("uk-mlrs-2017", "uk-poca-2002", "uk-saml-2018"),
+        firm_types=("all-regulated-firms",),
+        topics=("aml", "sanctions", "fraud", "governance", "market-abuse", "data-protection"),
         source_note='Status and scope text at the start of the Guide (applies to firms with financial crime systems and controls duties) and its chapter headings.',
     ),
 )

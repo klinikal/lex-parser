@@ -37,8 +37,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on policies and client rights for crypto-asset transfer services under MiCA; for CASPs and regulators.',
         instruments=('eu-mica',),
-        firm_types=("competent-authority",),
-        topics=("crypto-asset-services",),
-        source_note='Title page, Scope (Who/What), contents list.',
+        firm_types=('cryptoasset-firm', 'competent-authority'),
+        topics=('crypto-asset-services', 'conduct-of-business'),
+        source_note='Full contents list re-read. Title page, Scope (Who/What), contents list.',
     ),
 )

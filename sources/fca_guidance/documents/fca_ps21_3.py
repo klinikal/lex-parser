@@ -34,9 +34,9 @@ DOCUMENT = GuidanceDocument(
         "Appendix 1 Made rules (legal instrument) (pp 58-76)",
     ),
     tags=GuidanceTags(
-        about='FCA final rules on operational resilience: important business services, impact tolerances, for banks, investment firms, insurers and similar.',
+        about='FCA final rules on operational resilience: important business services and impact tolerances, for banks, building societies, investment firms, insurers, payment and e-money firms.',
         instruments=("fca-sysc",),
-        firm_types=("insurer",),
+        firm_types=("insurer", "bank", "investment-firm", "payment-institution", "e-money-institution"),
         topics=("operational-resilience",),
         source_note="Ch 1 'Who this applies to' (banks, building societies, designated investment firms, insurers, RIEs) and summary.",
     ),

@@ -26,8 +26,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA supervisory briefing for regulators on authorising CASPs under MiCA: risk, substance, governance and outsourcing.',
         instruments=('eu-mica',),
-        firm_types=("competent-authority",),
+        firm_types=('cryptoasset-firm', 'competent-authority'),
         topics=('authorisation', 'governance', 'outsourcing'),
-        source_note='Title page and contents list (risk-based approach, substance and governance, outsourcing).',
+        source_note='Full contents list re-read. Title page and contents list (risk-based approach, substance and governance, outsourcing).',
     ),
 )

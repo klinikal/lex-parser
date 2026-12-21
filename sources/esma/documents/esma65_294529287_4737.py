@@ -36,7 +36,7 @@ DOCUMENT = GuidanceDocument(
         about='ESMA guidelines on outsourcing to cloud providers, for AIF and UCITS depositaries outside DORA, and regulators.',
         instruments=("eu-aifmd", "eu-ucits"),
         firm_types=("depositary", "competent-authority"),
-        topics=('outsourcing', 'ict-risk'),
-        source_note='Title, Scope (Who/What), contents list.',
+        topics=('outsourcing', 'ict-risk', 'governance'),
+        source_note='Full contents list re-read. Title, Scope (Who/What), contents list.',
     ),
 )

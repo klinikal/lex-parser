@@ -35,8 +35,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on the MiFID II compliance function; for investment firms and national regulators.',
         instruments=('eu-mifid2',),
-        firm_types=("competent-authority",),
+        firm_types=('investment-firm', 'competent-authority'),
         topics=('governance', 'conduct-of-business'),
-        source_note='Title, Scope (Who/What/When, paras 1-4), contents list.',
+        source_note='Full contents list re-read. Title, Scope (Who/What/When, paras 1-4), contents list.',
     ),
 )

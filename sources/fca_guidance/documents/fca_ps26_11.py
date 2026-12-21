@@ -34,8 +34,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='FCA final rules on regulated cryptoasset activities such as custody, trading platforms and staking.',
         instruments=("uk-cryptoassets-regs-2026",),
-        firm_types=('cryptoasset-firm',),
-        topics=('authorisation', 'conduct-of-business'),
+        firm_types=("cryptoasset-firm",),
+        topics=("authorisation", "conduct-of-business", "crypto-asset-services", "safeguarding"),
         source_note='Title and ch 1 (regulated cryptoasset activities).',
     ),
 )

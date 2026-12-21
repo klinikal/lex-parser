@@ -34,8 +34,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="Specialist JMLSG guidance on wire transfer information, financial sanctions compliance and CT Act directions, for firms making or receiving payments.",
         instruments=("uk-mlrs-2017", "eu-tfr-2015", "uk-ctact-2008", "uk-saml-2018"),
-        firm_types=("all-regulated-firms",),
-        topics=("aml","sanctions","travel-rule",),
-        source_note="Cover note and contents (wire transfers, equivalent markets, UK sanctions regime, Counter-Terrorism Act directions) and section 1 background.",
+        firm_types=("all-regulated-firms", "bank", "payment-institution"),
+        topics=("aml", "sanctions", "travel-rule", "reporting"),
+        source_note="Cover note, contents and section 1 (wire transfers, PSPs), section 4 (UK financial sanctions incl. freezing and reporting) and section 5 (CT Act Sch 7 directions).",
     ),
 )

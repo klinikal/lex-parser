@@ -31,10 +31,10 @@ DOCUMENT = GuidanceDocument(
     layout=scheme_gl_2019_02.LAYOUT,
     scheme=scheme_gl_2019_02.SCHEME,
     tags=GuidanceTags(
-        about="EBA's outsourcing guidelines: how banks, investment firms, payment and e-money institutions govern and control outsourced functions.",
-        instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
-        firm_types=("competent-authority",),
-        topics=('outsourcing', 'governance', 'ict-risk'),
-        source_note='Title page, contents, Addressees/Scope (ch.2) and Titles I-IV headings.',
+        about="EBA's outsourcing guidelines: how banks, investment firms, payment and e-money institutions govern and control outsourced functions, plus supervisory conditions and expectations for competent authorities.",
+        instruments=("eu-crd", "eu-psd2", "eu-emd2"),
+        firm_types=("bank", "investment-firm", "payment-institution", "e-money-institution", "competent-authority"),
+        topics=("outsourcing", "governance", "ict-risk", "operational-resilience", "authorisation"),
+        source_note="Title page, full contents (Titles I-V incl. due diligence, sub-outsourcing, data and systems security, exit strategies), Addressees/Scope (ch.2) and background paras 15-46.",
     ),
 )

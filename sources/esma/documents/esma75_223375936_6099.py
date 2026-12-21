@@ -27,7 +27,7 @@ DOCUMENT = GuidanceDocument(
         about='ESMA January 2025 statement on CASP services in non-MiCA-compliant ARTs and EMTs (stablecoins).',
         instruments=('eu-mica',),
         firm_types=('cryptoasset-firm',),
-        topics=("crypto-asset-services",),
-        source_note='Statement text (pp 1-2).',
+        topics=('crypto-asset-services', 'stablecoin'),
+        source_note='Full contents list re-read. Statement text (pp 1-2).',
     ),
 )
