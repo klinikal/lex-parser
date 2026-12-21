@@ -114,6 +114,8 @@ def _select(units, provision_label, provision, adapter_name=None):
     if not selected and adapter_name not in schema.EXACT_LABEL_ONLY:
         ref = schema.folded_ref((r for u in units for r in (u["id"], u["label"], *u.get("ancestor_refs", ()))), wanted)
         selected = [u for u in units if ref is not None and ref in (u["id"], u["label"], *u.get("ancestor_refs", ()))]
+    if not selected and adapter_name == "guidance" and schema.paragraph_id(wanted):
+        selected = [u for u in units if u["id"] == schema.paragraph_id(wanted)]
     # Guidance paragraphs own their points; selecting a parent includes its
     # descendants, but selecting a point never admits a sibling paragraph.
     if selected and selected[0]["source"] == "guidance":
@@ -320,6 +322,8 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
             "not_found",
             source=adapter.NAME,
             error=f"no provision {wanted!r} in {document_id!r}",
+            hint=("guidance paragraphs are cited by number (\"10.7\", \"paragraph 10.7\") or id (\"p10.7\"); "
+                  "points are \"p10.7.a\"; numbering that restarts is \"Annex I, paragraph 4\"") if adapter.NAME == "guidance" else None,
         )
 
     if limit is None and total > DEFAULT_PROVISION_LIMIT:

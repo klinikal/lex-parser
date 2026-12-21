@@ -160,3 +160,20 @@ def test_list_sources_survives_an_adapter_documents_failure(monkeypatch):
     assert result["result"]["sources"]["fca"]["documents"] is None
     # other sources still reported
     assert "eu" in result["result"]["sources"]
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
+    # #102: agents asked for provision="10.7" and only "p10.7" worked. All four spellings, on the
+    # index and the JSON path, answer the same paragraph in get and validate; a number the
+    # document lacks stays not_found and the hint names the forms.
+    if not (OUTPUT_DIR / "guidance" / "fca" / "fca-fg17-6.json").exists():
+        pytest.skip("FG17/6 not cached")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    for answer in (verbs.get("FG17/6 10.7"), verbs.get("FG17/6", provision="10.7"),
+                   verbs.get("FG17/6", provision="p10.7"), verbs.get("FG17/6, paragraph 10.7"),
+                   verbs.validate("FG17/6", provision="10.7")):
+        assert answer["status"] == "ok"
+        assert answer["provisions"][0]["id"] == "p10.7"
+    missing = verbs.get("FG17/6", provision="10.9999")
+    assert missing["status"] == "not_found" and "p10.7" in missing["hint"]

@@ -121,9 +121,10 @@ def resolve(ref):
     if found is None:
         # "FCG 3.2.1": a document that cites its paragraphs in its own noun (not "paragraph")
         # is also addressed by that label, which is how the Financial Crime Guide is cited.
+        # and "FG17/6 10.7" (any document and a bare number) is that document's paragraph 10.7.
         bare = re.fullmatch(r'(\S+)\s+(\d[\w.()-]*)', ref.strip())
         found = _publisher(bare[1]) if bare else None
-        if found is None or found[1].scheme.noun in (None, 'paragraph'):
+        if found is None or found[1].scheme.noun is None:
             return None
         return resolve(f'{bare[1]}, paragraph {bare[2]}')
     slug = found[1].slug

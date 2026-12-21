@@ -151,6 +151,19 @@ def label_key(label):
     return _ABBREVIATED_LABEL.sub(lambda m: _LABEL_WORD[m.group(1)] + " ", key)
 
 
+_BARE_PARAGRAPH = re.compile(r"\d[\w.]*")
+
+
+def paragraph_id(wanted):
+    """The guidance paragraph id a bare paragraph number names ("10.7" -> "p10.7"), else None.
+
+    Guidance paragraphs are ids "p<number>" and labels "paragraph <number>"; a caller holding only the
+    number is taken to mean the id. Ids are unique in a document, so this names at most one paragraph:
+    a number that is also an Annex paragraph still means the main-text one ("Annex I, paragraph 1" is
+    the Annex's), and a number the main text lacks stays not_found."""
+    return "p" + wanted if isinstance(wanted, str) and _BARE_PARAGRAPH.fullmatch(wanted) else None
+
+
 def folded_ref(refs, wanted):
     """The one reference in `refs` (ids, labels, ancestor references) that `wanted` names by case or abbreviation
     alone, else None (none, or more than one different spelling)."""

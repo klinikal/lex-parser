@@ -41,7 +41,11 @@ documents are ingested is listed in each publisher's README
 .venv/bin/python -m gateway.cli search "Next steps" --source guidance --limit 5
 ```
 
-A paragraph lookup includes its points. Headings are also searchable units, and
+A paragraph lookup includes its points. A bare paragraph number is enough: `get "FG17/6 10.7"`,
+`get "FG17/6" --provision 10.7` and `provision="p10.7"` answer the same paragraph, in `get` and `validate`.
+A bare number is read as the main-text id `p<number>` (ids are unique in a document, so it names one
+paragraph); a paragraph under a restarting heading is cited with it (`"Annex I, paragraph 4"`). A
+number the document lacks is `not_found` and the `hint` names the forms. Headings are also searchable units, and
 so are parent headings (a Part or chapter title above its sub-headings): their
 article id is `h-<n>` and the unit is served as `h-<n>-title`. Reach them with
 `get "<document>" --limit 0` or `search`; they have no paragraph citation. Ids are stable citations:
