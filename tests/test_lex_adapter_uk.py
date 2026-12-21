@@ -404,9 +404,13 @@ def test_a_title_reaches_the_cached_act_with_that_exact_title_only(monkeypatch, 
         assert registry.detect(ref)[1:] == ("ukpga/2000/8", None)
     assert registry.detect("Gadget Regulations 2017")[1] == "uksi/2017/5"
     assert verbs._resolve("The Gadget Regulations 2017", "uk")[1] == "uksi/2017/5"
-    for ref in ("Widgets Act", "Widgets Act 2000 (Amendment) Regulations 2001", "Twin Act 2001"):
-        assert registry.detect(ref) is None  # a prefix, a longer title, two cached documents
-    assert registry.detect("Data Protection Act 2018")[0].NAME == "ie"  # Ireland's rule, not ours
+    for ref in ("Widgets Act", "Widgets Act 2000 (Amendment) Regulations 2001"):
+        assert registry.detect(ref) is None  # a prefix, a longer title
+    with pytest.raises(registry.AmbiguousReference):
+        registry.detect("Twin Act 2001")  # two cached documents carry it: never a pick
+    if "act/2018/7" in registry.ADAPTERS["ie"].documents():  # the Irish Act shares the title: never a silent pick
+        with pytest.raises(registry.AmbiguousReference):
+            registry.detect("Data Protection Act 2018")
     assert uk.resolve_loose("Data Protection Act 2018") is None
 
 
@@ -421,5 +425,8 @@ def test_a_title_another_source_also_holds_is_not_resolved_to_uk(monkeypatch, tm
     for name, title in (("ukpga-2002-29", "Proceeds of Crime Act 2002"), ("ukpga-2000-8", "Widgets Act 2000")):
         (uk_dir / f"{name}.json").write_text(json.dumps({"document": {"title": title}}))
     (au_dir / "C2002A00086.json").write_text(json.dumps({"document": {"title": "PROCEEDS OF CRIME ACT 2002."}}))
-    assert registry.detect("Proceeds of Crime Act 2002") is None
+    with pytest.raises(registry.AmbiguousReference) as raised:  # a UK and an Australian Act: neither is picked
+        registry.detect("Proceeds of Crime Act 2002")
+    assert {c["source"] for c in raised.value.candidates} == {"uk", "au"}
+    assert registry.detect("Proceeds of Crime Act 2002", jurisdictions=["Australia (Commonwealth)"])[1] == "C2002A00086"
     assert registry.detect("widgets act 2000")[1] == "ukpga/2000/8"

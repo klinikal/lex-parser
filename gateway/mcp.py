@@ -39,7 +39,9 @@ def create_server():
             "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode=\"auto\" tries a citation, then the exact phrase, "
             "then all words. result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
             "answer is not proof that no rule exists. "
-            "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. "
+            "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. A title or abbreviation "
+            "(MLR 2017, PSRs, FSMA 2000, UK GDPR; sources lists them) can name more than one cached act (the UK and Irish Data Protection Act 2018): "
+            "the status is then ambiguous, with result.candidates and a hint; repeat the call with jurisdiction or source, or the id. Never assume a pick. "
             "(4) CHECK quotes with validate before you cite. "
             "Example, UK e-money institution safeguarding: catalogue(topic=\"safeguarding\", firm_type=\"e-money-institution\") finds "
             "FG17/6 and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
@@ -58,6 +60,7 @@ def create_server():
         limit: int | None = None,
         offset: int = 0,
         provision: str | None = None,
+        jurisdiction: str | list[str] | None = None,
     ) -> dict:
         """Cache-only read of a citation. Never fetches.
 
@@ -66,6 +69,15 @@ def create_server():
         An act and a provision side by side ("MiCA Article 59", "Article 6
         GDPR") return that provision; a tail the act lacks is not_found, never
         the whole act. An explicit provision wins.
+
+        A title or abbreviation can name the act of more than one country
+        ("Data Protection Act 2018", "DPA 2018": a UK and an Irish Act; `sources`
+        lists the abbreviations held). When more than one cached document
+        carries the name the status is ambiguous: nothing is returned,
+        result.candidates lists each (id, title, jurisdiction, year) and hint
+        says how to choose. Choose with jurisdiction (a name or code: uk, ie, ...)
+        or source, or cite by id (ukpga/2018/12). A reference by id is never
+        ambiguous.
         """
         return gateway.get(
             ref,
@@ -74,6 +86,7 @@ def create_server():
             limit=limit,
             offset=offset,
             provision=provision,
+            jurisdiction=jurisdiction,
         )
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
@@ -127,7 +140,12 @@ def create_server():
         every leg: a citation outside them is not answered as one. Example:
         queries=["COBS 4.12A.1"], mode="auto", jurisdiction="uk" gives
         answered_by "citation"; queries=["money client"], mode="auto" gives
-        "all_words" where no provision holds the exact phrase.
+        "all_words" where no provision holds the exact phrase. A citation or document
+        named by a title or abbreviation ("MLR 2017 regulation 28") resolves; a name
+        more than one cached document carries answers status ambiguous with
+        result.candidates (jurisdiction or source choose). A query that cites a
+        provision whose act is not recognised says so in result.legs[0].unplaced and
+        the hint. document takes a title or abbreviation too, with the same ambiguous answer.
 
         A query made only of common words (the, and, of, to, a, in, or, for, is, with) is not run.
         status is then not_run, result.ignored_terms and result.ignored_queries
@@ -194,14 +212,18 @@ def create_server():
         quote: str | None = None,
         source: str | None = None,
         provision: str | None = None,
+        jurisdiction: str | list[str] | None = None,
     ) -> dict:
         """Does this citation exist, and is this quote genuine?
 
         Name a provision (id or printed label) or the quote is checked
-        against the whole document; result.scope says which ran.
+        against the whole document; result.scope says which ran. A name that
+        more than one cached document carries ("Data Protection Act 2018") is
+        status ambiguous, with result.candidates: a quote is never checked
+        against a document you did not choose. jurisdiction or source choose.
         """
         return gateway.validate(
-            citation, quote=quote, source=source, provision=provision
+            citation, quote=quote, source=source, provision=provision, jurisdiction=jurisdiction
         )
 
     if os.environ.get(_ALLOW_INGEST) == "1":

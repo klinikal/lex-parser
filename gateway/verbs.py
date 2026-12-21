@@ -15,6 +15,7 @@ import re
 import sqlite3
 import threading
 
+from common import instrument_aliases
 from gateway import common_words
 from gateway import index
 from gateway import registry
@@ -28,17 +29,45 @@ from gateway.schema import response
 DEFAULT_PROVISION_LIMIT = 200
 
 
-def _resolve(ref, source):
+def _ambiguous(error):
+    """The `ambiguous` envelope for a name that several cached documents carry: the candidates and how to choose one.
+
+    Nothing is read and no provision is returned, so no answer can come from a document the caller did not choose."""
+    candidates = error.candidates
+    codes = [c["source"] for c in candidates]
+    by_jurisdiction = len(set(codes)) == len(codes) and all(code in scoping.CODES for code in codes)
+    for c in candidates:
+        c["use"] = f'jurisdiction="{c["source"]}"' if by_jurisdiction else f'the id {c["document_id"]!r} in place of the name'
+    choices = "; ".join(f"{c['use']} for {c['document_id']} ({c['jurisdiction']}, {c['title'] or 'untitled'})" for c in candidates)
+    return response(
+        "ambiguous", result={"candidates": candidates},
+        error=f"{error.reference!r} names {len(candidates)} cached documents; none was chosen",
+        hint=f"repeat the call with {choices}" + ("; source= works too" if by_jurisdiction else ""))
+
+
+def _resolve(ref, source, jurisdictions=None, sources=None):
     """(adapter, document_id, provision_label), or an error envelope.
 
     Callers check the return with isinstance(result, dict) — an envelope
-    means resolution failed and should be returned to the caller as-is.
+    means resolution failed and should be returned to the caller as-is. A name several cached documents carry
+    ("Data Protection Act 2018") is the `ambiguous` envelope unless `source`, `sources` or `jurisdictions` (full names)
+    leave exactly one.
     """
+    try:
+        return _resolve_one(ref, source, jurisdictions, sources)
+    except registry.AmbiguousReference as error:
+        return _ambiguous(error)
+
+
+def _resolve_one(ref, source, jurisdictions, sources):
     if source is not None:
         adapter = registry.adapter_for(source)
         if adapter is None:
             known = ", ".join(sorted(registry.ADAPTERS))
             return response("error", error=f"unknown source {source!r} (known: {known})")
+        named = registry.resolve_named(ref, {source}, jurisdictions)
+        if named is not None:
+            return named
         resolved = registry.resolve_in(adapter, ref)
         if resolved is None:
             return response(
@@ -47,7 +76,7 @@ def _resolve(ref, source):
         document_id, provision_label = resolved
         return adapter, document_id, provision_label
 
-    detected = registry.detect(ref)
+    detected = registry.detect(ref, sources, jurisdictions)
     if detected is None:
         known = ", ".join(sorted(registry.ADAPTERS))
         return response("not_found", error=f"no source recognised {ref!r} (tried: {known})")
@@ -140,7 +169,7 @@ def _warn_fca_suffix(verb):
 
 @_warn_fca_suffix
 @_carry_licence
-def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None):
+def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None, jurisdiction=None):
     """Cache-only read. Never fetches — a miss returns the ingest call to make.
 
     Oversized results are gated, not truncated: with no explicit `limit`, a
@@ -149,10 +178,17 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     `limit=0` returns everything; `limit=N`/`offset=M` pages. Returning the
     first 200 of 1,247 unasked would be an answer that looks complete and
     isn't — the exact failure this codebase is built to refuse.
+
+    A reference by a name several cached documents carry ("Data Protection Act 2018", "DPA 2018") is `ambiguous`,
+    with the candidates, unless `source` or `jurisdiction` (a name or short code, or a list) leaves exactly one.
+    A reference by id is never ambiguous.
     """
-    resolved = _resolve(ref, source)
+    jurisdictions, refusal = _jurisdictions(jurisdiction, source)
+    if refusal is not None:
+        return refusal
+    resolved = _resolve(ref, source, jurisdictions)
     if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
-        split = _split_reference(ref, source)
+        split = _split_reference(ref, source, jurisdictions)
         if split is not None:
             resolved = split
     if isinstance(resolved, dict):
@@ -179,25 +215,39 @@ _PROVISION_TAIL = re.compile(
     r"\.?\s*\d|\d+\s*(?:kap\.?|§))", re.IGNORECASE)
 
 
-def _split_reference(ref, source):
+def _jurisdictions(jurisdiction, source):
+    """(full jurisdiction names or None, None), or (None, error envelope) for a name that is not one. "all" is no narrowing."""
+    values = [v for v in scoping.as_list(jurisdiction) or () if str(v).strip().casefold() != "all"]
+    try:
+        return (scoping.jurisdictions(values) if values else None), None
+    except ValueError as error:
+        return None, response("error", source=source, error=str(error))
+
+
+def _split_reference(ref, source, jurisdictions=None):
     """(adapter, document_id, provision_label) when `ref` is an act and a provision side by side ("MiCA Article 59",
     "Article 6 GDPR", "Financial Services and Markets Act 2000 s 21"), as `search` mode auto splits a citation; or a
     not_found envelope when the act resolves and the tail names a provision it lacks; else None (the reference stands
-    as `_resolve` took it). Never the whole act in place of a provision the reference names."""
+    as `_resolve` took it); or an `ambiguous` envelope when the act is a name several cached documents carry.
+    Never the whole act in place of a provision the reference names."""
     if source is None:
-        detect = registry.detect
+        detect = lambda text: registry.detect(text, None, jurisdictions)
     else:
         adapter = registry.adapter_for(source)
         if adapter is None:
             return None
-        detect = lambda text: (lambda r: None if r is None else (adapter, *r))(registry.resolve_in(adapter, text))
+        detect = lambda text: (registry.resolve_named(text, {source}, jurisdictions)
+                               or (lambda r: None if r is None else (adapter, *r))(registry.resolve_in(adapter, text)))
     unmatched = None
-    for adapter, document_id, tail in _act_and_provision(ref, detect):
-        wanted = _spell(adapter, tail)
-        if _cited_units(adapter, document_id, wanted):
-            return adapter, document_id, wanted
-        if unmatched is None and _PROVISION_TAIL.match(tail):
-            unmatched = (adapter, document_id, tail)
+    try:
+        for adapter, document_id, tail in _act_and_provision(ref, detect):
+            wanted = _spell(adapter, tail)
+            if _cited_units(adapter, document_id, wanted):
+                return adapter, document_id, wanted
+            if unmatched is None and _PROVISION_TAIL.match(tail):
+                unmatched = (adapter, document_id, tail)
+    except registry.AmbiguousReference as error:
+        return _ambiguous(error)
     if unmatched is None:
         return None
     adapter, document_id, tail = unmatched
@@ -321,10 +371,13 @@ def list_sources():
                 "error": f"{type(error).__name__}: {error}",
             }
             continue
+        held = set(adapter.documents())
         sources[name] = {
             "verbs": sorted(adapter.CAPABILITIES),
             "jurisdiction": schema.JURISDICTIONS.get(name, "per publisher (EU or UK)"),
             "documents": document_count,
+            "aliases": {d["document_id"]: d["aliases"] for d in instrument_aliases.documents()
+                        if d["source"] == name and d["document_id"] in held},
         }
     return response("ok", result={"sources": sources, "index": index.describe()})
 
@@ -630,9 +683,9 @@ def _scope(names, source, document, jurisdiction, issuer, layer, tags=None, read
             return None, response("error", source=source, error="document names no reference")
         documents = []
         for ref in refs:
-            resolved = _resolve(ref, None)
+            resolved = _resolve(ref, None, wanted_jurisdictions, set(names) if names else None)
             if isinstance(resolved, dict):
-                return None, resolved  # not_found, naming the reference
+                return None, resolved  # not_found, naming the reference; or ambiguous, listing the documents it names
             adapter, document_id, label = resolved
             names_document = getattr(adapter, "names_document", None)
             if names_document is not None and names_document(document_id, label):
@@ -963,19 +1016,33 @@ def _resolve_citation(query, names, scoped):
     resolves (as `get` resolves it, no looser) to a whole document, the tail, spelled as `get` spells it, selects
     units in it, and the document is inside the filters. A query that resolves to a whole document and has no such
     split is not a citation: the document is never answered in place of the provision the query names."""
-    detected = registry.detect(query)
+    sources, jurisdictions = _narrowing(names, scoped)
+    try:
+        detected = registry.detect(query, sources, jurisdictions)
+    except registry.AmbiguousReference:
+        detected = None  # a name alone is a document, not a citation: the text legs search it. A name and a provision is below
     if detected is not None and detected[2] is not None:
         adapter, document_id, label = detected
         if not _in_scope(adapter, document_id, names, scoped):
             return None
         return _cited_units(adapter, document_id, label) or None
-    for adapter, document_id, tail in _act_and_provision(query):
+    for adapter, document_id, tail in _act_and_provision(query, lambda text: registry.detect(text, sources, jurisdictions)):
         if not _in_scope(adapter, document_id, names, scoped):
             continue
         units = _cited_units(adapter, document_id, _spell(adapter, tail))
         if units:
             return units
     return None
+
+
+def _narrowing(names, scoped):
+    """(sources, jurisdictions) the filters of a search leave a name to choose between; None where they do not narrow."""
+    if scoped is None:
+        return (set(names) if names else None), None
+    sources = set(scoped["sources"])
+    if scoped["documents"] is not None:
+        sources &= {source for source, _id in scoped["documents"]}
+    return sources, scoped["jurisdictions"]
 
 
 def _act_and_provision(query, detect=registry.detect):
@@ -1048,7 +1115,10 @@ def _search_auto(queries, source, scope, names, limit, scoped):
             continue
         cited = None
         if leg == "citation":
-            cited = _cited(queries, names, scoped)
+            try:
+                cited = _cited(queries, names, scoped)
+            except registry.AmbiguousReference as error:
+                return _ambiguous(error)  # a name several cached documents carry, and a provision: no leg may pick one
             ran = cited is not None
             if not ran:
                 legs.append({"name": leg, "ran": True, "matched": 0})
@@ -1078,6 +1148,27 @@ def _search_auto(queries, source, scope, names, limit, scoped):
         return _not_run(source, ignored) if ignored else response("error", source=source, error="search ran no leg")
     answer["result"]["answered_by"] = answered_by
     answer["result"]["legs"] = legs
+    unplaced = [q for q in queries if answered_by != "citation" and _PINPOINT.search(q)]
+    if answered_by != "citation":  # a query that is the name of one cached act: say which, since a text search ranks by words
+        sources, jurisdictions = _narrowing(names, scoped)
+        named = []
+        for q in queries:
+            try:
+                found = registry.resolve_named(q, sources, jurisdictions)
+            except registry.AmbiguousReference:
+                continue
+            if found is not None:
+                named.append({"query": q, "source": found[0].NAME, "document_id": found[1]})
+        if named:
+            answer["result"]["names_document"] = named
+            answer["hint"] = answer.get("hint") or (
+                f"{named[0]['query']!r} names the cached document {named[0]['document_id']}: read it with get, "
+                f"or search it alone with document={named[0]['document_id']!r}")
+    if unplaced:  # a provision was cited but its act was not recognised: say so rather than let the text legs pass for a citation
+        legs[0]["unplaced"] = unplaced
+        answer["hint"] = answer.get("hint") or (
+            f"{unplaced[0]!r} cites a provision but no cached act could be placed from the words before it, so this is a text "
+            "search, not that provision. Name the act by its title, a common abbreviation (see sources) or its id, or use get")
     if answered_by == "citation":
         ignored, dropped = [], []  # every query was read as a citation: none was left out
     return _note_ignored(answer, ignored, dropped)
@@ -1390,7 +1481,7 @@ def _definitions_from_json(usable, wanted, scoped=None):
 
 @_warn_fca_suffix
 @_carry_licence
-def validate(citation, quote=None, source=None, provision=None):
+def validate(citation, quote=None, source=None, provision=None, jurisdiction=None):
     """Does this citation exist, and is this quote genuine?
 
     Three outcomes must stay distinct:
@@ -1401,10 +1492,16 @@ def validate(citation, quote=None, source=None, provision=None):
     The third is not the first. Reporting exists:False for a read failure
     is the bug sources/fca/lookup.py was corrected for; the same mistake
     one layer up would be just as misleading.
+
+    A citation by a name several cached documents carry ("Data Protection Act 2018") is `ambiguous`: a quote is
+    never reported found or not found in a document the caller did not choose. `source` or `jurisdiction` choose.
     """
     if quote is not None and not quote.strip():
         return response("error", source=source, error="quote must contain non-whitespace text")
-    resolved = _resolve(citation, source)
+    jurisdictions, refusal = _jurisdictions(jurisdiction, source)
+    if refusal is not None:
+        return refusal
+    resolved = _resolve(citation, source, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved

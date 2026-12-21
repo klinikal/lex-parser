@@ -21,6 +21,7 @@ reference shape contains — EU uses a slash or a bare CELEX, UK uses
 tests/test_lex_registry.py in both directions, not assumed.
 """
 
+from gateway import names, schema
 from gateway.adapters import au, ca, eu, fca, guidance, ie, nl, se, uk
 
 ADAPTERS = {
@@ -45,14 +46,45 @@ def resolve_in(adapter, ref):
     return resolved
 
 
-def detect(ref):
+class AmbiguousReference(Exception):
+    """`reference` is a name (an abbreviation or a title) carried by more than one cached document, and nothing the
+    caller gave (`source`, `jurisdiction`) leaves exactly one. `candidates` lists them, as `names.candidate` shapes them."""
+
+    def __init__(self, reference, candidates):
+        super().__init__(f"{reference!r} names {len(candidates)} cached documents")
+        self.reference, self.candidates = reference, candidates
+
+
+def resolve_named(ref, sources=None, jurisdictions=None):
+    """(adapter, document_id, None) when `ref` is a name that settles on one cached document, else None.
+
+    A name is an alias from common/instrument_aliases.json or an exact title (see gateway/names.py). `sources` and
+    `jurisdictions` (full names) narrow the holders. Several left raises AmbiguousReference: a name carried by more than
+    one cached document is never answered with one of them. One left is taken when the alias file names it, or when
+    narrowing removed the others; a lone title-holder is left to the adapters, which have always resolved it.
+    Nothing left (or no holder at all) is None, so a name that does not resolve fails as it did."""
+    held = names.named(ref)
+    keep = [h for h in held if (sources is None or h[0] in sources)
+            and (jurisdictions is None or schema.JURISDICTIONS.get(h[0]) in jurisdictions)]
+    if len(keep) > 1:
+        raise AmbiguousReference(ref, [names.candidate(source, document_id) for source, document_id, _ in keep])
+    if len(keep) == 1 and (keep[0][2] or len(held) > 1):
+        return ADAPTERS[keep[0][0]], keep[0][1], None
+    return None
+
+
+def detect(ref, sources=None, jurisdictions=None):
     """(adapter, document_id, provision_label) for `ref`, or None.
 
-    Never raises — every adapter's resolve() swallows its own
+    A name several cached documents carry raises AmbiguousReference (see resolve_named); `sources` and
+    `jurisdictions` narrow that choice. Never raises otherwise: every adapter's resolve() swallows its own
     UnresolvableReference/UnparsableCitation and returns None instead.
     """
     if not ref or not ref.strip():
         return None
+    named = resolve_named(ref, sources, jurisdictions)
+    if named is not None:
+        return named
     for adapter in ADAPTERS.values():
         resolved = adapter.resolve(ref)
         if resolved is not None:
@@ -69,7 +101,6 @@ def detect(ref):
 def check_layers(adapters=None):
     """Raise ValueError unless every adapter declares LAYERS (non-empty, within schema.LAYERS) and, when it declares
     more than one, a `layer_of` hook to tell them apart. Run when this module loads, so a bad adapter fails at once."""
-    from gateway import schema
     for name, adapter in (ADAPTERS if adapters is None else adapters).items():
         layers = getattr(adapter, "LAYERS", None)
         if not layers or not set(layers) <= set(schema.LAYERS):

@@ -45,6 +45,7 @@ def _build_parser():
         "document is gated with status 'too_large' rather than truncated.",
     )
     p_get.add_argument("--offset", type=int, default=0, help="skip this many provisions")
+    p_get.add_argument("--jurisdiction", action="append", help="choose between acts that share a name (uk, ie, ...); repeatable")
     p_get.add_argument(
         "--provision",
         help="narrow to one provision by citation id or printed label, "
@@ -80,6 +81,7 @@ def _build_parser():
     p_validate.add_argument("citation")
     p_validate.add_argument("--quote")
     p_validate.add_argument("--source")
+    p_validate.add_argument("--jurisdiction", action="append", help="choose between acts that share a name (uk, ie, ...); repeatable")
     p_validate.add_argument(
         "--provision",
         help="the provision the quote is claimed to come from (id or label). "
@@ -115,6 +117,7 @@ def main(argv=None):
             limit=args.limit,
             offset=args.offset,
             provision=args.provision,
+            jurisdiction=args.jurisdiction,
         )
     elif args.command == "search":
         source = args.source[0] if args.source and len(args.source) == 1 else args.source
@@ -129,7 +132,7 @@ def main(argv=None):
         result = verbs.define(args.term, source=args.source, document=args.document, jurisdiction=args.jurisdiction)
     elif args.command == "validate":
         result = verbs.validate(
-            args.citation, quote=args.quote, source=args.source, provision=args.provision
+            args.citation, quote=args.quote, source=args.source, provision=args.provision, jurisdiction=args.jurisdiction
         )
     elif args.command == "ingest":
         result = verbs.ingest(args.ref, source=args.source, force=args.force)

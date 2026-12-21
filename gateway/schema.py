@@ -19,11 +19,14 @@ import re
 # teaches consumers to treat real errors as noise.
 # "not_run" is a search that was refused before it ran, because every query was only very common words:
 # not an absence ("not_found") and not a failure; error and hint say what to add.
+# "ambiguous" is a reference by name (a title or an abbreviation) that more than one cached document carries and the
+# call did not choose between: nothing was read, result.candidates lists the documents, hint says how to choose.
 STATUSES = (
     "ok",
     "partial",
     "not_cached",
     "not_found",
+    "ambiguous",
     "too_large",
     "blocked",
     "unsupported",
