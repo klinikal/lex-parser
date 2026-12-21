@@ -191,3 +191,27 @@ def test_export_records_the_acts_own_celex_from_its_title():
     assert act_celex(soup("REGULATION (EU) No 575/2013 OF THE EUROPEAN PARLIAMENT")) == "32013R0575"
     assert act_celex(soup("Not a citation")) is None
     assert act_celex(BeautifulSoup("<p>no title</p>", "html.parser")) is None
+
+
+def test_point_with_two_sub_lists_gets_distinct_sub_point_ids():
+    """MiFID II Art 4(1)(1) has an (a)/(b) list, a sentence, then its own
+    (a)/(b) list inside one point; ids must not repeat (#98)."""
+    from bs4 import BeautifulSoup
+
+    from sources.eu.points import parse_point_table
+
+    def row(key, body):
+        return f"<table><tbody><tr><td><p>({key})</p></td><td><p>{body}</p></td></tr></tbody></table>"
+
+    html = (
+        "<table><tbody><tr><td><p>(1)</p></td><td><p>lead</p>"
+        + row("a", "x") + row("b", "y") + "<p>However,</p>" + row("a", "z") + row("b", "w")
+        + "</td></tr></tbody></table>"
+    )
+    point = parse_point_table(BeautifulSoup(html, "html.parser").table, "004.001")
+    assert [p.id for p in point.sub_points] == [
+        "004.001.point_1.point_a",
+        "004.001.point_1.point_b",
+        "004.001.point_1.grp1.point_a",
+        "004.001.point_1.grp1.point_b",
+    ]

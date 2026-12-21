@@ -152,3 +152,17 @@ def test_longest_match_wins_no_redundant_nested_tag():
     terms = [tu.term for tu in para_9.terms_used]
     assert terms.count("critical ICT third-party service provider") == 1
     assert "ICT third-party service provider" not in terms
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # MiFID II Art 4(1)(13) and Delegated Reg 2017/565 Art 2(1): a qualifier set off by commas.
+        "‘small and medium-sized enterprises’ for the purposes of this Directive, means companies",
+        "‘relevant person’ in relation to an investment firm, means any of the following:",
+    ],
+)
+def test_definition_pattern_allows_comma_qualifier_before_means(text):
+    from sources.eu.definitions import _DEF_RE
+
+    assert _DEF_RE.match(text)
