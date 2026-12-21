@@ -1,0 +1,22 @@
+{
+  "about": "Common names and abbreviations for instruments the gateway holds, kept once here. A name resolves in get, validate, search(document=) and the citation leg of search(mode=auto) only to a document that is cached; a name carried by more than one cached document (here or by an exact title) answers `ambiguous` with the candidates. Add a name here and nowhere else; lex-hub reads this file.",
+  "documents": [
+    {"source": "uk", "document_id": "ukpga/2000/8", "aliases": ["FSMA", "FSMA 2000"]},
+    {"source": "uk", "document_id": "ukpga/2018/12", "aliases": ["DPA 2018"]},
+    {"source": "ie", "document_id": "act/2018/7", "aliases": ["DPA 2018"]},
+    {"source": "uk", "document_id": "eur/2016/679", "aliases": ["UK GDPR", "UK-GDPR", "United Kingdom General Data Protection Regulation"]},
+    {"source": "uk", "document_id": "uksi/2005/1529", "aliases": ["FPO", "FPO 2005", "Financial Promotion Order 2005"]},
+    {"source": "uk", "document_id": "uksi/2011/99", "aliases": ["EMRs", "EMRs 2011", "EMR 2011"]},
+    {"source": "uk", "document_id": "uksi/2017/692", "aliases": ["MLRs", "MLRs 2017", "MLR 2017", "Money Laundering Regulations 2017"]},
+    {"source": "uk", "document_id": "uksi/2017/752", "aliases": ["PSRs", "PSRs 2017", "PSR 2017"]},
+    {"source": "se", "document_id": "2010:751", "aliases": ["betaltjänstlagen", "lagen om betaltjänster", "lag om betaltjänster"]},
+    {"source": "se", "document_id": "2010:1008", "aliases": ["betaltjänstförordningen"]},
+    {"source": "se", "document_id": "2011:755", "aliases": ["lagen om elektroniska pengar"]},
+    {"source": "se", "document_id": "2017:630", "aliases": ["penningtvättslagen"]},
+    {"source": "eu", "document_id": "psd2", "aliases": ["PSD 2"]},
+    {"source": "eu", "document_id": "32009L0110", "aliases": ["EMD2", "EMD 2"]},
+    {"source": "eu", "document_id": "32014L0065", "aliases": ["MiFID II", "MiFID 2"]},
+    {"source": "eu", "document_id": "32014R0600", "aliases": ["MiFIR"]},
+    {"source": "eu", "document_id": "32022L2555", "aliases": ["NIS2", "NIS 2"]}
+  ]
+}

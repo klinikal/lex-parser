@@ -19,6 +19,8 @@ import re
 from functools import lru_cache
 
 from common.paths import OUTPUT_DIR
+from gateway.names import title_key as _title_key
+from gateway.names import titles as _titles
 from gateway.schema import mark_descendants, place, provision
 from sources.uk.resolve import UnresolvableReference
 from sources.uk.resolve import resolve as uk_resolve
@@ -58,40 +60,6 @@ def resolve(ref):
     except UnresolvableReference:
         return None
     return slug.replace("-", "/", 2), None
-
-
-def _title_key(title):
-    """A title folded for comparison: case, runs of spaces, a leading "The" and a final "." ignored; nothing else."""
-    words = " ".join(title.split()).casefold().rstrip(".")
-    return words[4:] if words.startswith("the ") else words
-
-
-@lru_cache(maxsize=None)
-def _head_title(path, mtime_ns):
-    """The `title` a cached file records, read from the head of the file; None if it has none."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            head = f.read(8192)
-    except OSError:
-        return None
-    found = re.search(r'"title":\s*("(?:[^"\\]|\\.)*")', head)
-    return json.loads(found.group(1)) if found else None
-
-
-def _titles():
-    """{folded title: [(source, document_id)]} over every cached document of every source."""
-    from gateway import registry  # not at import: the registry imports this module
-
-    out = {}
-    for name, adapter in registry.ADAPTERS.items():
-        for document_id, path in getattr(adapter, "cache_paths", dict)().items():
-            try:
-                title = _head_title(str(path), path.stat().st_mtime_ns)
-            except OSError:
-                continue
-            if title and "@" not in document_id:
-                out.setdefault(_title_key(title), []).append((name, document_id))
-    return out
 
 
 def resolve_loose(ref):
