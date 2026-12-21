@@ -66,6 +66,9 @@ What is different about the text, and what `consolidated.py` does about it:
 - **No recitals.** A consolidated text omits the preamble.
 - **Letter-suffixed articles** (`18a`, `57b`) keep their printed number in
   `number`, `id` (`art_18a`) and `label`; paragraph ids are `018a.001`.
+- **Repeated letter runs** inside one point (MiFID II Article 4(1)(1) prints
+  two separate (a)/(b) lists) keep the first run's ids; each later run's
+  colliding ids gain a `.grpN` suffix (`.grp1.point_a`), as top-level runs do.
 - **Unnumbered paragraphs** (a definitions article prints none) get `number`
   `""`, so point (1) is cited `Article 3(1)`, not `Article 3(1)(1)`.
 - **Amendment markers (▼B, ▼M1, ...)** are not text of the law and are in

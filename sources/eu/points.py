@@ -162,10 +162,19 @@ def parse_point_table(table, paragraph_id, dash_index=0):
     text = " ".join(t for t in lead_parts if t) if content_children else clean_text(cells[1])
     trailing_text = " ".join(t for t in trailing_parts if t)
 
-    sub_points = [
-        parse_point_table(sub_table, point_id, dash_index=i + 1)
-        for i, sub_table in enumerate(cells[1].find_all("table", recursive=False))
-    ]
+    # A point can carry two separate sub-lists split by a sentence (MiFID II
+    # Art 4(1)(1): an (a)/(b) list, "However, ...", then its own (a)-(d)
+    # list), so group the tables into runs exactly as parse_points does.
+    sub_runs, current_run = [], []
+    for child in content_children:
+        if child.name == "table":
+            current_run.append(child)
+        elif current_run and not (child.get("class") and "oj-note" in child["class"]):
+            sub_runs.append(current_run)
+            current_run = []
+    if current_run:
+        sub_runs.append(current_run)
+    sub_points = _parse_runs(sub_runs, point_id, continuous_bullets=True)
 
     return Point(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text)
 
@@ -202,9 +211,20 @@ def parse_points(paragraph_div, paragraph_id):
     if current_run:
         runs.append(current_run)
 
+    return _parse_runs(runs, paragraph_id)
+
+
+def _parse_runs(runs, paragraph_id, continuous_bullets=False):
+    """Parse each run of point tables; a later run whose keys collide with an
+    earlier run's gets a `.grpN` id suffix (see parse_points). Nested
+    sub-points number dash bullets across the whole list, not per run
+    (`continuous_bullets`), so their ids stay as they were before runs."""
     points = []
     used_keys = set()
+    seen = 0
     for run_index, run in enumerate(runs):
+        base = seen if continuous_bullets else 0
+        seen += len(run)
         # dash_index=i+1 matters when a run's points are themselves
         # top-level dash bullets with no letter/number at all (e.g. GDPR
         # Art 53(1): 4 unlettered "—" items directly under the paragraph,
@@ -213,13 +233,13 @@ def parse_points(paragraph_div, paragraph_id):
         # numbered points, which ignore dash_index entirely. Same
         # enumerate-based indexing already used for nested sub_points.
         run_points = [
-            parse_point_table(table, paragraph_id, dash_index=i + 1)
+            parse_point_table(table, paragraph_id, dash_index=base + i + 1)
             for i, table in enumerate(run)
         ]
         if run_index > 0 and any(pt.key in used_keys for pt in run_points):
             run_paragraph_id = f"{paragraph_id}.grp{run_index}"
             run_points = [
-                parse_point_table(table, run_paragraph_id, dash_index=i + 1)
+                parse_point_table(table, run_paragraph_id, dash_index=base + i + 1)
                 for i, table in enumerate(run)
             ]
         points.extend(run_points)

@@ -61,7 +61,7 @@ def test_failure_still_prints_json_but_exits_non_zero(capsys):
 
 
 def test_unsupported_verb_for_a_source_exits_non_zero(capsys):
-    code, payload = _run(capsys, ["define", "client", "--source", "fca"])
+    code, payload = _run(capsys, ["define", "client", "--source", "se"])
     assert payload["status"] == "unsupported"
     assert code != 0
 

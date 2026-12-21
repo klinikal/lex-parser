@@ -1,0 +1,20 @@
+{
+ "provision": [
+  {
+   "Id": 76916,
+   "ProvisionName": "COBS 22.1",
+   "ProvisionType": "",
+   "ProvisionId": "p35718",
+   "Content": "</br></br><figure class=\"table\"><table class=\"table\"><tbody><tr><td>&nbsp;</td></tr></tbody></table></figure>",
+   "ProvisionDate": "2017-01-26",
+   "SubSectionName": null,
+   "SectionName": "COBS 22.1 Temporary restrictions on contingent convertible instruments [expired]",
+   "ChapterName": "COBS 22 Restrictions on the distribution of certain complex investment products",
+   "SourcebookName": "COBS Conduct of Business Sourcebook",
+   "BlockName": "Business Standards",
+   "HandbookTreeHierarchy": "Business Standards | COBS Conduct of Business Sourcebook | COBS 22 Restrictions on the distribution of certain complex investment products | COBS 22.1 Temporary restrictions on contingent convertible instruments [expired]",
+   "TimeLine": "2017-01-26",
+   "metaData": []
+  }
+ ]
+}
