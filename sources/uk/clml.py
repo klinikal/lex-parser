@@ -208,7 +208,7 @@ def parse_preliminary(root) -> str:
     UK legislation has no recitals; this is the nearest equivalent and is
     where the making authority and the enabling Act are stated.
     """
-    for tag in ("SecondaryPrelims", "PrimaryPrelims"):
+    for tag in ("SecondaryPrelims", "PrimaryPrelims", "EUPrelims"):
         prelims = root.find(f".//{NS}{tag}")
         if prelims is not None:
             return " ".join(_text(prelims).split())
@@ -565,7 +565,12 @@ def parse_provision(element, commentaries, ordinal, title="", noun=None, reserve
     """
     number = number_of(element)
     noun = noun or unit_noun(element)
-    label = f"{noun} {number}" if number else noun
+    # Retained EU law prints the word in the number ("Article 6"); `number` is the bare "6".
+    # The label keeps the printed form ("Article 6", capitalised, as UK practitioners cite it).
+    printed = number
+    if number.lower().startswith(noun + " "):
+        number = number[len(noun) + 1:].strip()
+    label = printed if printed.lower().startswith(noun + " ") else f"{noun} {number}" if number else noun
     container_tag = _para_container_tag(element)
 
     article = Article(
@@ -724,7 +729,10 @@ def parse_articles(root) -> list[Article]:
     """
     commentaries = build_commentary_index(root)
     reserved = source_ids(root)
+    # Retained EU law (eur/ ids) has EUBody, not Body; the layout below it is the same.
     body = root.find(f".//{NS}Body")
+    if body is None:
+        body = root.find(f".//{NS}EUBody")
     if body is None:
         return []
 
