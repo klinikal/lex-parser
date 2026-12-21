@@ -308,14 +308,14 @@ the laws not cached.
 ##### Search defaults
 
 <!-- defaults:start -->
-Search defaults: over MCP mode is "auto"; in the verb and CLI it is unset (also mode="default"), the plain search of the queries as exact phrases, ORed, best match first, and over MCP mode="default" opts out. mode="auto" tries, in order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word held nowhere read as the nearest held word: 5+ letters, one edit up to seven letters, two beyond) and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; result.answered_by and each hit's match_kind say which, and the last three are looser than the words asked for. limit is 20 (limit=0 counts without listing hits). With no filter, every source, jurisdiction and layer held is searched (over MCP, say jurisdiction="all"). Ignored words: the, and, of, to, a, in, or, for, is, with; a query of only these is not run. A search that finds nothing, or does not run, carries result.reason (only_common_words, filtered_out, not_held, provision_not_found, no_act_named, no_token_match) and a hint naming the next call.
+Search defaults: over MCP mode is "auto"; in the verb and CLI it is unset (also mode="default", its 1.3.0 name), the plain search of the queries as exact phrases, ORed, best match first, and over MCP mode="plain" opts out. mode="auto" tries, in order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word held nowhere read as the nearest held word: 5+ letters, one edit up to seven letters, two beyond) and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; result.answered_by and each hit's match_kind say which, and the last three are looser than the words asked for. limit is 20 (limit=0 counts without listing hits). With no filter, every source, jurisdiction and layer held is searched (over MCP, say jurisdiction="all"). Ignored words: the, and, of, to, a, in, or, for, is, with; a query of only these is not run. A search that finds nothing, or does not run, carries result.reason (only_common_words, filtered_out, not_held, provision_not_found, no_act_named, one_distinctive_word, no_token_match) and a hint naming the next call.
 <!-- defaults:end -->
 
 The MCP instructions quote the block above (`gateway/defaults.py`); `tests/test_lex_search.py` fails if either differs from the code.
 
 ##### `mode: "auto"`: a cascade that says what it did
 
-`search` without `mode` is as it always was in the verb and CLI; over MCP `mode` defaults to `auto` (pass `mode="default"` for the plain search). `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
+`search` without `mode` is as it always was in the verb and CLI; over MCP `mode` defaults to `auto` (pass `mode="plain"` for the plain search). `mode="auto"` (CLI `--mode auto`, MCP `mode`) reads the queries for you and
 tries seven legs in order; the first that matches anything answers and the rest do not run. The first four are exact; the
 last three are looser than the words you gave, are labelled, and never run for a short query written as a citation
 (`Article 5`, `PRIN 2.1.1`), which would only find some other provision:
@@ -328,7 +328,7 @@ last three are looser than the words you gave, are labelled, and never run for a
 | `prefix` | if nothing above matched, and a source in scope searches by prefix (today the Dutch one) | the existing prefix behaviour: units defining the word, and words that begin with it |
 | `embedded` | if nothing above matched, and the question holds a citation | a citation written inside a longer question (`is MiCA Article 143 in force and what does it say`): the longest run of up to 8 words, with the provision at one end, that resolves as a citation. `result.cited_within` lists `{query, read_as}`; the other words are not searched |
 | `corrected` | if a word of the query is held nowhere | each such word of 5 or more letters read as the nearest held word (one edit up to 7 letters, two from 8; a swap of two neighbours is one edit; ties go to the commoner word), then all the words. `result.corrections` lists `{from, to}`. A word that is a number is never corrected |
-| `any_words` | if nothing above matched | a ranked looser match (BM25, the index's own): provisions holding at least two of the query's rarer words (the six rarest, words in more than 10% of provisions left out), best first; for fewer than three words, any one of them. A quoted phrase is searched as that phrase, and the words around it are not. If the question names a cached act (`DORA and NIS2 overlap on incident reporting`) the act is searched first (`result.named_documents`). `result.matched_on` lists the words |
+| `any_words` | if nothing above matched | a ranked looser match (BM25, the index's own; `result.weak_match` is true): provisions holding at least two of the query's rarer words, question words (what, how, vad, hur, wat ...) left out (the six rarest, words in more than 10% of provisions left out), best first; for fewer than three words, any one of them. A quoted phrase is searched as that phrase, and the words around it are not. If the question names a cached act (`DORA and NIS2 overlap on incident reporting`) the act is searched first (`result.named_documents`). `result.matched_on` lists the words |
 
 ```json
 {"result": {"answered_by": "all_words", "total": 22, "capped": false, "facets": {"...": "..."},
@@ -378,6 +378,7 @@ held nowhere, whatever the outcome.
 | `not_held` | a cited document is not cached, so it is not searched | the ingest call |
 | `provision_not_found` | the cited document is held, the provision is not | to find it by subject with `search(document=...)` |
 | `no_act_named` | a provision was cited with no act held here | to put the act first (`MiCA Article 59`) |
+| `one_distinctive_word` | only one word is left once question words are left out; a ranked match needs two | to search it alone with `mode="plain"` or add a second word |
 | `no_token_match` | no cached text has these words | which words, and to search the rest alone |
 
 The default mode gives the same codes and, for `no_token_match`, says to try `mode="auto"`.

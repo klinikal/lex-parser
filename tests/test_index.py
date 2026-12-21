@@ -775,11 +775,11 @@ def test_the_default_mode_is_untouched_by_auto(corpus, indexed):
     os.environ["LEX_INDEX"] = "" if indexed else "off"
     try:
         plain = verbs.search(["client money"])
-        assert verbs.search(["client money"], mode="default") == plain
+        assert verbs.search(["client money"], mode="default") == plain == verbs.search(["client money"], mode="plain")
         assert "answered_by" not in plain["result"] and "legs" not in plain["result"]
         assert all("match_kind" not in h for h in plain["provisions"])
         bad = verbs.search(["client money"], mode="fuzzy")
-        assert bad["status"] == "error" and "known: default, auto" in bad["error"]
+        assert bad["status"] == "error" and "known: default, plain, auto" in bad["error"]
     finally:
         os.environ.pop("LEX_INDEX", None)
 

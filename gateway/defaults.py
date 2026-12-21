@@ -10,11 +10,12 @@ REASONS = {
     "not_held": "a cited document is not in the cache (it is not searched; the hint says how to ingest it)",
     "provision_not_found": "the cited document is held, the provision is not",
     "no_act_named": "a provision was cited with no act held here to put it in",
+    "one_distinctive_word": "only one word is left once question words are left out; a ranked match needs two",
     "no_token_match": "no cached text has these words (result.unmatched_terms lists them)",
 }
 
 TEXT = (
-    f"Search defaults: over MCP mode is \"auto\"; in the verb and CLI it is unset (also mode=\"default\"), the plain search of the queries as exact phrases, ORed, best match first, and over MCP mode=\"default\" opts out. mode=\"auto\" tries, in "
+    f"Search defaults: over MCP mode is \"auto\"; in the verb and CLI it is unset (also mode=\"default\", its 1.3.0 name), the plain search of the queries as exact phrases, ORed, best match first, and over MCP mode=\"plain\" opts out. mode=\"auto\" tries, in "
     f"order, citation, phrase, all_words, prefix (Dutch only), embedded (a citation written inside a question), corrected (a word "
     f"held nowhere read as the nearest held word: {forgiving.MIN_TYPO_LENGTH}+ letters, one edit up to seven letters, two beyond) "
     f"and any_words (a ranked looser match on at least two of the rarer words), and the first that matches answers; "

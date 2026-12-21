@@ -17,6 +17,11 @@ CROWDED_FLOOR = 200   # ...and in a small corpus a word is crowded only past thi
 MAX_TERMS = 6         # the rarest words that rank a looser match: 6 words make 15 pairs
 MIN_TYPO_LENGTH = 5   # shorter words are never corrected: one edit changes the word
 MIN_HELD = 2          # a word is a correction only if it is in this many provisions (a one-off is a stray, not a word)
+# Question and function words of English, Swedish and Dutch that the looser legs (corrected, any_words) never rank on or
+# correct. Apart from gateway/common_words.py on purpose: that list decides what `search` refuses to run at all.
+QUESTION_WORDS = frozenset(common_words.fold(w) for w in """
+        what whats which who whom whose when where why how does do did is are was were be been being can could should would will  shall must may might has have had about on at by from into onto over under than then there these those this that it its  as if not no any all some such compare swedish english dutch between among under per whether while also but so how many much
+    vad vilka vilken vilket vem nar var varfor hur gor gora far fa ska skall kan kunde bor har hade ar var om pa av fran till  med mot under over enligt finns fraga kap kapitlet och eller att som en ett det den de dem sig hos inte  wat welke wie wanneer waar waarom hoe doet zijn is was kan moet mag heeft hebben over op van voor met door bij naar uit  het een de en of dat die dit niet er als""".split())
 _QUOTED = re.compile(r'["\u201c]([^"\u201d]+)["\u201d]')
 _WORD = re.compile(r"[^\W_]+")
 
@@ -135,7 +140,7 @@ def plan(connection, table, queries, common=common_words.COMMON):
             phrases = [p for p in (_tokens(m) for m in _QUOTED.findall(query)) if len(p) > 1]
             # what was quoted is what was asked for: with a quoted phrase the words around it ("exact phrase:") are not searched
             words = [w for w in dict.fromkeys(_tokens(" ".join(" ".join(p) for p in phrases) if phrases else query)) if w not in common]
-            words = [w for w in words if not w.isdigit() and len(w) > 1]
+            words = [w for w in words if not w.isdigit() and len(w) > 1 and w not in QUESTION_WORDS]
             held = vocabulary.counts(words)
             kept, changed = {}, False  # word as used -> provisions it is in
             for word in words:
@@ -156,10 +161,8 @@ def plan(connection, table, queries, common=common_words.COMMON):
             useful = sorted(useful, key=lambda w: (kept[w], w))[:MAX_TERMS]
             loose_terms.extend(useful)
             loose_parts.extend(_phrase(p) for p in phrases)
-            if len(useful) >= 3:
-                loose_parts.extend(f"({_phrase([a])} AND {_phrase([b])})" for i, a in enumerate(useful) for b in useful[i + 1:])
-            else:
-                loose_parts.extend(_phrase([w]) for w in useful)
+            # at least two of the words must be in one provision: one word alone is not an answer to a question
+            loose_parts.extend(f"({_phrase([a])} AND {_phrase([b])})" for i, a in enumerate(useful) for b in useful[i + 1:])
         return {"terms": list(dict.fromkeys(terms)), "unmatched": list(dict.fromkeys(unmatched)),
                 "corrections": [dict(t) for t in {tuple(c.items()): c for c in corrections}.values()],
                 "corrected": " OR ".join(corrected_parts) or None, "loose": " OR ".join(loose_parts) or None,
