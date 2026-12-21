@@ -182,5 +182,12 @@ def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
     # validate never says ok with nothing behind it
     gone = verbs.validate("FG17/6", provision="10.9999")
     assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
-    jm = verbs.validate("jmlsg-part-1", provision="6")
-    assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
+    if (OUTPUT_DIR / "guidance" / "jmlsg" / "jmlsg-part-1.json").exists():
+        jm = verbs.validate("jmlsg-part-1", provision="6")
+        assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
+    # a number that is both a main-text and an Annex paragraph is never picked silently
+    if (OUTPUT_DIR / "guidance" / "eba" / "eba-gl-2021-05.json").exists():
+        for call in (verbs.get, verbs.validate):
+            clash = call("eba-gl-2021-05", provision="1")
+            assert clash["status"] == "ambiguous" and "p1" in clash["result"]["candidates"]
+            assert any(c.endswith(".p1") for c in clash["result"]["candidates"])

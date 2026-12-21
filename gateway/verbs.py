@@ -48,6 +48,26 @@ def _ambiguous(error):
         hint=f"repeat the call with {choices}" + ("; source= works too" if by_jurisdiction else ""))
 
 
+def _bare_collision(adapter, document_id, wanted):
+    """The `ambiguous` envelope when a bare guidance paragraph number ("1") names the main-text paragraph
+    and also a paragraph under a restarting heading ("annex-I.p1"), else None. Never a silent pick."""
+    if adapter.NAME != "guidance" or not schema.paragraph_id(wanted):
+        return None
+    pid = schema.paragraph_id(wanted)
+    view, _ = _view(adapter, document_id)
+    if view is not None:
+        ids = [u for (u,) in view.connection.execute("SELECT unit_id FROM units WHERE doc=?", (view.doc_id,))]
+    else:
+        ids = [u["id"] for u in adapter.provisions(document_id) or ()]
+    found = [i for i in ids if i == pid or i.endswith("." + pid)]
+    if len(found) < 2:
+        return None
+    return response(
+        "ambiguous", source=adapter.NAME, result={"candidates": found},
+        error=f"{wanted!r} names {len(found)} paragraphs of {document_id!r}: {', '.join(found)}",
+        hint=f"say which: provision=\"{found[0]}\" for the main text, or the full id of an Annex or chapter paragraph")
+
+
 def _resolve(ref, source, jurisdictions=None, sources=None):
     """(adapter, document_id, provision_label), or an error envelope.
 
@@ -200,6 +220,10 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         return resolved
     adapter, document_id, provision_label = resolved
     provision = _spell(adapter, provision)
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).
@@ -1732,6 +1756,10 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
         return resolved
     adapter, document_id, provision_label = resolved
     provision = _spell(adapter, provision)
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
 
     with index.LOCK:
         view, why = _view(adapter, document_id)
