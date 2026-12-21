@@ -211,9 +211,14 @@ def create_server():
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     def define(term: str, source: str | None = None, jurisdiction: str | list[str] | None = None,
                document: str | list[str] | None = None) -> dict:
-        """Exact glossary lookup — canonical term or any alias. Not fuzzy.
+        """Glossary lookup: the exact term or any alias; failing that, a forgiving read.
 
-        A source with no glossary (currently FCA) returns status unsupported.
+        An exact term always wins. Otherwise hyphen, space and case variants (e-money, emoney), short and
+        long forms (EMI = electronic money institution; pairs in common/term_abbreviations.json) and a small
+        typo (emonye) are found, and result.matched says which reading answered (reason, what was asked, what
+        it matched). Several plausible terms are status ambiguous with result.candidates, never a pick. No
+        match is not_found with result.reason no_term_match, result.nearest and a hint. A source with no
+        glossary returns status unsupported.
         jurisdiction and document accept one value or a list, intersect with source,
         and follow search's naming rules. Distinct definition sites are all returned;
         duplicate cache identities for the same EU act/version are shown only once.

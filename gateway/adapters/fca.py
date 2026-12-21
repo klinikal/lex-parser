@@ -132,6 +132,8 @@ def not_searched():
     paths = {d: p for d, p in cache_paths().items() if d != GLOSSARY_ID}
     cached = sorted(paths)
     books = sorted({path.parent.name.upper() for path in paths.values()})
+    if GLOSSARY_ID in cache_paths():  # the Glossary comes only with the bulk load of the whole Handbook (sources/fca/bulk.py)
+        return []  # whole Handbook held: no known gap, and "only N chapters" would be wrong
     held = (f"only {len(cached)} chapter(s) are cached, of {', '.join(books)}" if cached else "no chapter is cached")
     return [{
         "document_id": None, "reason": "not_cached",
