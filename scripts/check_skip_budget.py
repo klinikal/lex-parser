@@ -68,7 +68,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # 594 (+1): tests/test_lex_registry.py::test_every_cached_ie_and_au_instrument_is_classified_explicitly, gated on the
 # gitignored output/ tree (it checks every cached ie/au instrument has a declared layer, #78).
 # (#92: the bare-GDPR alias case runs from a tiny temp cache, so it adds no skip.)
-SKIP_BUDGET = 594
+# 598 (+4): tests/test_lex_get.py bare-paragraph cases for FG17/6 (2) and JMLSG Part I (2). Both are licensed PDFs, so
+# output/guidance/ cannot be committed; the EBA ambiguity case runs from a committed excerpt under tests/fixtures/guidance/ (#102).
+SKIP_BUDGET = 598
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
 

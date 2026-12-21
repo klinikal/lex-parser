@@ -670,6 +670,9 @@ class View:
             if ref is not None:
                 positions = [p for (p,) in self.connection.execute(
                     "SELECT DISTINCT pos FROM refs WHERE doc=? AND ref=? ORDER BY pos", (self.doc_id, ref))]
+        if not positions and source == "guidance" and schema.paragraph_id(wanted):
+            positions = [p for (p,) in self.connection.execute(
+                "SELECT DISTINCT pos FROM refs WHERE doc=? AND ref=? ORDER BY pos", (self.doc_id, schema.paragraph_id(wanted)))]
         if positions and source == "guidance":
             chosen = set(positions)
             ids = self.connection.execute("SELECT pos, unit_id FROM units WHERE doc=? ORDER BY pos", (self.doc_id,)).fetchall()

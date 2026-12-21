@@ -1,10 +1,13 @@
 """get() and list_sources() — the read path."""
 
+from pathlib import Path
+
 import pytest
 
 from common.paths import OUTPUT_DIR
 from conftest import require_output_json
 from gateway import verbs
+from gateway.adapters import guidance
 
 
 def _require_cobs4():
@@ -160,3 +163,46 @@ def test_list_sources_survives_an_adapter_documents_failure(monkeypatch):
     assert result["result"]["sources"]["fca"]["documents"] is None
     # other sources still reported
     assert "eu" in result["result"]["sources"]
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
+    # #102: agents asked for provision="10.7" and only "p10.7" worked. All four spellings, on the
+    # index and the JSON path, answer the same paragraph in get and validate; a number the
+    # document lacks stays not_found and the hint names the forms.
+    if not (OUTPUT_DIR / "guidance" / "fca" / "fca-fg17-6.json").exists():
+        pytest.skip("FG17/6 not cached")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    for answer in (verbs.get("FG17/6 10.7"), verbs.get("FG17/6", provision="10.7"),
+                   verbs.get("FG17/6", provision="p10.7"), verbs.get("FG17/6, paragraph 10.7"),
+                   verbs.validate("FG17/6", provision="10.7")):
+        assert answer["status"] == "ok"
+        assert answer["provisions"][0]["id"] == "p10.7"
+    same = verbs.validate("FG17/6 p10.7")
+    assert same["status"] == "ok" and same["provisions"][0]["id"] == "p10.7"
+    missing = verbs.get("FG17/6", provision="10.9999")
+    assert missing["status"] == "not_found" and "p10.7" in missing["hint"]
+    # validate never says ok with nothing behind it
+    gone = verbs.validate("FG17/6", provision="10.9999")
+    assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_bare_jmlsg_paragraph_number_validates(indexed, monkeypatch):
+    if not (OUTPUT_DIR / "guidance" / "jmlsg" / "jmlsg-part-1.json").exists():
+        pytest.skip("JMLSG Part I not cached")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    jm = verbs.validate("jmlsg-part-1", provision="6")
+    assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_number_that_is_also_an_annex_paragraph_is_ambiguous(indexed, monkeypatch):
+    """Never a silent pick: main-text p1 and Annex I p1 both exist."""
+    # EBA text is freely reusable: a two-paragraph excerpt (main p1 and Annex I p1) stands in for the cached document.
+    monkeypatch.setattr(guidance, "GUIDANCE_DIR", Path(__file__).parent / "fixtures" / "guidance")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    for call in (verbs.get, verbs.validate):
+        clash = call("eba-gl-2021-05", provision="1")
+        assert clash["status"] == "ambiguous" and "p1" in clash["result"]["candidates"]
+        assert any(c.endswith(".p1") for c in clash["result"]["candidates"])

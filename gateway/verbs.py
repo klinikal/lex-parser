@@ -48,6 +48,26 @@ def _ambiguous(error):
         hint=f"repeat the call with {choices}" + ("; source= works too" if by_jurisdiction else ""))
 
 
+def _bare_collision(adapter, document_id, wanted):
+    """The `ambiguous` envelope when a bare guidance paragraph number ("1") names the main-text paragraph
+    and also a paragraph under a restarting heading ("annex-I.p1"), else None. Never a silent pick."""
+    if adapter.NAME != "guidance" or not schema.paragraph_id(wanted):
+        return None
+    pid = schema.paragraph_id(wanted)
+    view, _ = _view(adapter, document_id)
+    if view is not None:
+        ids = [u for (u,) in view.connection.execute("SELECT unit_id FROM units WHERE doc=?", (view.doc_id,))]
+    else:
+        ids = [u["id"] for u in adapter.provisions(document_id) or ()]
+    found = [i for i in ids if i == pid or i.endswith("." + pid)]
+    if len(found) < 2:
+        return None
+    return response(
+        "ambiguous", source=adapter.NAME, result={"candidates": found},
+        error=f"{wanted!r} names {len(found)} paragraphs of {document_id!r}: {', '.join(found)}",
+        hint=f"say which: provision=\"{found[0]}\" for the main text, or the full id of an Annex or chapter paragraph")
+
+
 def _resolve(ref, source, jurisdictions=None, sources=None):
     """(adapter, document_id, provision_label), or an error envelope.
 
@@ -114,6 +134,8 @@ def _select(units, provision_label, provision, adapter_name=None):
     if not selected and adapter_name not in schema.EXACT_LABEL_ONLY:
         ref = schema.folded_ref((r for u in units for r in (u["id"], u["label"], *u.get("ancestor_refs", ()))), wanted)
         selected = [u for u in units if ref is not None and ref in (u["id"], u["label"], *u.get("ancestor_refs", ()))]
+    if not selected and adapter_name == "guidance" and schema.paragraph_id(wanted):
+        selected = [u for u in units if u["id"] == schema.paragraph_id(wanted)]
     # Guidance paragraphs own their points; selecting a parent includes its
     # descendants, but selecting a point never admits a sibling paragraph.
     if selected and selected[0]["source"] == "guidance":
@@ -198,6 +220,10 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
         return resolved
     adapter, document_id, provision_label = resolved
     provision = _spell(adapter, provision)
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).
@@ -320,6 +346,8 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
             "not_found",
             source=adapter.NAME,
             error=f"no provision {wanted!r} in {document_id!r}",
+            hint=("guidance paragraphs are cited by number (\"10.7\", \"paragraph 10.7\") or id (\"p10.7\"); "
+                  "points are \"p10.7.a\"; numbering that restarts is \"Annex I, paragraph 4\"") if adapter.NAME == "guidance" else None,
         )
 
     if limit is None and total > DEFAULT_PROVISION_LIMIT:
@@ -1727,10 +1755,18 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     if refusal is not None:
         return refusal
     resolved = _resolve(citation, source, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
+    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
+        split = _split_reference(citation, source, jurisdictions)  # as get: "FG17/6 p10.7", "MiCA Article 59"
+        if split is not None:
+            resolved = split
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
     provision = _spell(adapter, provision)
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
 
     with index.LOCK:
         view, why = _view(adapter, document_id)
@@ -1795,9 +1831,10 @@ def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, f
 
     if not count:
         return response(
-            "ok",
+            "not_found",
             source=adapter.NAME,
             result={"exists": False, "quote_found": None, "scope": scope},
+            error=f"no provision {wanted!r} in {document_id!r}" if wanted is not None else f"{document_id!r} holds no provisions",
         )
 
     quote_found, match = None, None

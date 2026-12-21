@@ -41,7 +41,11 @@ documents are ingested is listed in each publisher's README
 .venv/bin/python -m gateway.cli search "Next steps" --source guidance --limit 5
 ```
 
-A paragraph lookup includes its points. Headings are also searchable units, and
+A paragraph lookup includes its points. A bare paragraph number is enough: `get "FG17/6 10.7"`,
+`get "FG17/6" --provision 10.7` and `provision="p10.7"` answer the same paragraph, in `get` and `validate`.
+A bare number is read as the main-text id `p<number>` (ids are unique in a document, so it names one
+paragraph); a number that is also a paragraph under a restarting heading is `ambiguous` (candidate ids returned); cite that one with its heading (`"Annex I, paragraph 4"`). A
+number the document lacks is `not_found` and the `hint` names the forms. Headings are also searchable units, and
 so are parent headings (a Part or chapter title above its sub-headings): their
 article id is `h-<n>` and the unit is served as `h-<n>-title`. Reach them with
 `get "<document>" --limit 0` or `search`; they have no paragraph citation. Ids are stable citations:
@@ -570,7 +574,7 @@ Every distinct definition site is returned in the existing order, with its sourc
 Three outcomes stay distinct, and conflating any two of them is the
 exact bug this verb exists to prevent:
 
-- `result.exists: false` — checked, genuinely absent.
+- `status: not_found` with `result.exists: false` — checked, genuinely absent (never `ok` with no provisions).
 - `result.exists: true, result.quote_found: false` — the citation is
   real but the quote isn't in it (a likely misquote/hallucination).
 - `status: "error"` — the check itself **could not complete** (a real
