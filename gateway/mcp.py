@@ -34,7 +34,7 @@ def create_server():
             "(1) DISCOVER which law and guidance apply: catalogue lists the guidance held (reference, title, about, tags) and "
             "the tag vocabulary (instrument = the law it is on, firm_type = who it is for, topic = subject), filterable by any; "
             "or run search with limit=0 and read result.facets (layer, jurisdiction, issuer, topic, firm_type, instrument, top documents). "
-            "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document is given) and narrows, by "
+            "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document, topic, firm_type or instrument is given) and narrows, by "
             "intersection, with layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg), document, and the guidance tags "
             "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode=\"auto\" tries a citation, then the exact phrase, "
             "then all words. result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
@@ -43,7 +43,7 @@ def create_server():
             "(4) CHECK quotes with validate before you cite. "
             "Example, UK e-money institution safeguarding: catalogue(topic=\"safeguarding\", firm_type=\"e-money-institution\") finds "
             "FG17/6 and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
-            "returns the hits; get(\"EMRs 2011 regulation 20\") reads the rule; validate checks the quote. "
+            "returns the hits; get(\"Electronic Money Regulations 2011 regulation 20\") reads the rule; validate checks the quote. "
             "FCA Handbook hits carry provision_type (rules, guidance, evidential): none is filtered. A query of only common words "
             "(the, of, and) is not run; quote an exact phrase of two or more words."
         ),
@@ -93,7 +93,7 @@ def create_server():
         """Full-text search across the cached sources.
 
         queries are ORed; query expansion is the caller's job. jurisdiction is
-        required unless document is given: one name or code (uk, eu, se, nl,
+        required unless document, topic, firm_type or instrument is given: one name or code (uk, eu, se, nl,
         ie, ca, au), a list, or "all" to search everything. layer
         (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg) and
         document (references, as get takes them) are optional; all narrow
@@ -149,7 +149,7 @@ def create_server():
         if document is None and not scoping.as_list(jurisdiction) and not (instrument or firm_type or topic):
             return response(
                 "error",
-                error="search needs a jurisdiction (or a document): choose one, several, or \"all\" to search "
+                error="search needs a jurisdiction (or a document, topic, firm_type or instrument): choose one, several, or \"all\" to search "
                       f"everything. Held: {', '.join(scoping.known_jurisdictions())} "
                       f"(codes: {', '.join(scoping.CODES)})",
                 hint='for example jurisdiction="uk", jurisdiction=["uk", "eu"] or jurisdiction="all"')

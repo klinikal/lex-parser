@@ -57,6 +57,15 @@ def problems(tags: "GuidanceTags | None") -> list[str]:
     return found
 
 
+def write_vocabulary(output_dir) -> Path:
+    """Copy the vocabulary beside the guidance outputs (`<output_dir>/guidance/vocabulary.json`), so a reader of
+    `document.tags` (lex-hub) has the allowed words, and what they mean, from the export alone. Called by the regen step."""
+    target = Path(output_dir) / "guidance" / "vocabulary.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(VOCABULARY_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    return target
+
+
 def registries() -> dict:
     """{publisher: DOCUMENTS} for the four guidance sources."""
     from sources.eba.documents import DOCUMENTS as eba
