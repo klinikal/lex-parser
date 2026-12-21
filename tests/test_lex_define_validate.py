@@ -77,7 +77,7 @@ def test_validate_confirms_a_real_citation():
 def test_validate_reports_a_nonexistent_citation_as_absent():
     _require_cobs4()
     result = verbs.validate("COBS 4.999.999")
-    assert result["status"] == "ok"
+    assert result["status"] == "not_found"
     assert result["result"]["exists"] is False
 
 

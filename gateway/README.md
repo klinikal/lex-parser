@@ -573,7 +573,7 @@ Every distinct definition site is returned in the existing order, with its sourc
 Three outcomes stay distinct, and conflating any two of them is the
 exact bug this verb exists to prevent:
 
-- `result.exists: false` — checked, genuinely absent.
+- `status: not_found` with `result.exists: false` — checked, genuinely absent (never `ok` with no provisions).
 - `result.exists: true, result.quote_found: false` — the citation is
   real but the quote isn't in it (a likely misquote/hallucination).
 - `status: "error"` — the check itself **could not complete** (a real

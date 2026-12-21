@@ -1724,6 +1724,10 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     if refusal is not None:
         return refusal
     resolved = _resolve(citation, source, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
+    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
+        split = _split_reference(citation, source, jurisdictions)  # as get: "FG17/6 p10.7", "MiCA Article 59"
+        if split is not None:
+            resolved = split
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
@@ -1792,9 +1796,10 @@ def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, f
 
     if not count:
         return response(
-            "ok",
+            "not_found",
             source=adapter.NAME,
             result={"exists": False, "quote_found": None, "scope": scope},
+            error=f"no provision {wanted!r} in {document_id!r}" if wanted is not None else f"{document_id!r} holds no provisions",
         )
 
     quote_found, match = None, None

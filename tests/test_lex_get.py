@@ -175,5 +175,12 @@ def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
                    verbs.validate("FG17/6", provision="10.7")):
         assert answer["status"] == "ok"
         assert answer["provisions"][0]["id"] == "p10.7"
+    same = verbs.validate("FG17/6 p10.7")
+    assert same["status"] == "ok" and same["provisions"][0]["id"] == "p10.7"
     missing = verbs.get("FG17/6", provision="10.9999")
     assert missing["status"] == "not_found" and "p10.7" in missing["hint"]
+    # validate never says ok with nothing behind it
+    gone = verbs.validate("FG17/6", provision="10.9999")
+    assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
+    jm = verbs.validate("jmlsg-part-1", provision="6")
+    assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
