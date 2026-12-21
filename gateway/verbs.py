@@ -109,6 +109,36 @@ def _carry_licence(verb):
     return wrapped
 
 
+def _warn_fca_suffix(verb):
+    """Keep the requested type for warnings while lookups use the bare FCA citation."""
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        envelope = verb(*args, **kwargs)
+        result = envelope.get("result")
+        adapter = registry.ADAPTERS.get("fca")
+        warn = getattr(adapter, "citation_warnings", None)
+        units = [u for u in envelope.get("provisions") or [] if u.get("source") == "fca"]
+        if not warn or not isinstance(result, dict) or not units:
+            return envelope
+        if verb.__name__ == "search":
+            if result.get("answered_by") != "citation":
+                return envelope
+            refs = kwargs.get("queries", args[0] if args else [])
+            refs = [refs] if isinstance(refs, str) else refs
+        else:
+            position = 5 if verb.__name__ == "get" else 3
+            ref = kwargs.get("provision", args[position] if len(args) > position else None)
+            if ref is None:
+                ref = kwargs.get("ref" if verb.__name__ == "get" else "citation", args[0] if args else "")
+            refs = [ref]
+        warnings = [w for ref in refs if isinstance(ref, str) for w in warn(ref, units)]
+        if warnings:
+            result["warnings"] = list(dict.fromkeys([*result.get("warnings", []), *warnings]))
+        return envelope
+    return wrapped
+
+
+@_warn_fca_suffix
 @_carry_licence
 def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None):
     """Cache-only read. Never fetches — a miss returns the ingest call to make.
@@ -682,6 +712,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
     return response(_status(found, skipped), source=source, provisions=hits, result=result, error=error)
 
 
+@_warn_fca_suffix
 @_carry_licence
 def search(queries, source=None, limit=20, document=None, jurisdiction=None, issuer=None, layer=None, mode=None):
     """Full-text search across every cached source at once.
@@ -1231,6 +1262,7 @@ def _definitions_from_json(usable, wanted):
     return found, skipped
 
 
+@_warn_fca_suffix
 @_carry_licence
 def validate(citation, quote=None, source=None, provision=None):
     """Does this citation exist, and is this quote genuine?
