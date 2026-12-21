@@ -332,3 +332,35 @@ def test_4mld_fixture_is_the_2024_07_09_consolidation_with_5mld_wording():
     points = {p["key"]: p for p in by_id["art_2"]["paragraphs"][0]["points"][2]["sub_points"]}
     assert points["h"]["label"] == "Article 2(1)(3)(h)" and points["h"]["text"] == "custodian wallet providers;"
     assert "crypto-asset" not in html
+
+
+# Shapes the 2025-01-17 consolidated PSD2 (02015L2366-20250117) uses.
+def _raw_grid(key, content):
+    return (
+        '<div class="grid-container grid-list"><div class="list grid-list-column-1">'
+        f'<span>{key} </span></div><div class="grid-list-column-2">{content}</div></div>'
+    )
+
+
+def test_dash_item_laid_out_as_a_grid_list_is_a_bullet():
+    body = numbered(1, '<p class="norm inline-element">lead:</p>' + _raw_grid("—", '<div class="list">first</div>') + _raw_grid("—", '<div class="list">second</div>'))
+    (art,) = parse(article("3", body))
+    assert [(p.key, p.text) for p in art.paragraphs[0].points] == [("bullet_1", "first"), ("bullet_2", "second")]
+
+
+def test_numbered_point_key_in_an_unnumbered_paragraph():
+    body = '<p class="norm">Lead:</p>' + _raw_grid("1.", '<p class="norm">one</p>') + _raw_grid("2.", '<p class="norm">two</p>')
+    (art,) = parse(article("52", body))
+    assert [p.key for p in art.paragraphs[0].points] == ["1", "2"]
+
+
+def test_paragraph_quoted_from_another_act_keeps_its_text():
+    body = '<p class="norm">In Article 4 of Directive X, paragraph 5 is replaced:</p>' + numbered("‘5", '<p class="norm inline-element">Where it applies.</p>')
+    (art,) = parse(article("110", body))
+    assert "Where it applies." in " ".join(p.text for p in art.paragraphs)
+
+
+def test_list_div_wrapping_grid_points_is_walked():
+    inner = '<div class="list">' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>') + "</div>"
+    (art,) = parse(article("9", numbered(1, '<p class="norm inline-element">Methods:</p>' + inner)))
+    assert [p.key for p in art.paragraphs[0].points] == ["a", "b"]
