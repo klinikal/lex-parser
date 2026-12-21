@@ -145,8 +145,8 @@ A cached UK act or instrument is also reached by its exact title
 2017`), ignoring case, spacing, a leading "The" and a final ".", and only after every
 source has declined the reference as typed. Never a prefix or a near match; a
 title held by any other cached document of a source that records a document title (not EU or FCA, whose acts are cited by number or chapter; e.g. a UK and an Australian act of one name), resolves to neither; a point-in-time copy
-is not a separate match; and "Data Protection Act 2018" stays the Irish Act, with
-its warning, as today.
+is not a separate match; and "Data Protection Act 2018" is `ambiguous` while the UK and the Irish Act are both
+cached (candidates listed; `jurisdiction` or `source` chooses), the Irish answer keeping its warning.
 
 A `provision` (or the provision in a reference) that matches no id, printed label or
 ancestor reference exactly is then matched ignoring case, spacing and a standard
