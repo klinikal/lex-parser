@@ -137,9 +137,9 @@ def test_second_list_with_repeated_keys_gets_a_group_suffix_but_keeps_its_key():
         + grid("a", '<p class="norm">again;</p>')
     )
     (art,) = parse(article("6", numbered(1, inner)))
-    ids = [p.id for p in art.paragraphs[0].points]
-    assert ids == ["006.001.point_a", "006.001.grp1.point_a"]
-    assert art.paragraphs[0].points[1].key == "a"
+    pts = art.paragraphs[0].points
+    assert [p.id for p in pts] == ["006.001.point_a", "006.001.grp1"]
+    assert pts[1].text == "bridge:" and [(q.id, q.key) for q in pts[1].sub_points] == [("006.001.grp1.point_a", "a")]
 
 
 def test_reparsed_point_preserves_marker_state_at_its_start():
@@ -148,7 +148,7 @@ def test_reparsed_point_preserves_marker_state_at_its_start():
              + grid("a", '<p class="norm">original</p>' + marker("M1")
                     + grid("i", '<p class="norm">inserted</p>')))
     (art,) = parse(article("6", numbered(1, inner)))
-    point = art.paragraphs[0].points[1]
+    point = art.paragraphs[0].points[1].sub_points[0]
     assert point.amendments == []
     assert point.sub_points[0].amendments[0].ref == "32018L0843"
 
@@ -332,3 +332,112 @@ def test_4mld_fixture_is_the_2024_07_09_consolidation_with_5mld_wording():
     points = {p["key"]: p for p in by_id["art_2"]["paragraphs"][0]["points"][2]["sub_points"]}
     assert points["h"]["label"] == "Article 2(1)(3)(h)" and points["h"]["text"] == "custodian wallet providers;"
     assert "crypto-asset" not in html
+
+
+# Shapes the 2025-01-17 consolidated PSD2 (02015L2366-20250117) uses.
+def _raw_grid(key, content):
+    return (
+        '<div class="grid-container grid-list"><div class="list grid-list-column-1">'
+        f'<span>{key} </span></div><div class="grid-list-column-2">{content}</div></div>'
+    )
+
+
+def test_dash_item_laid_out_as_a_grid_list_is_a_bullet():
+    body = numbered(1, '<p class="norm inline-element">lead:</p>' + _raw_grid("—", '<div class="list">first</div>') + _raw_grid("—", '<div class="list">second</div>'))
+    (art,) = parse(article("3", body))
+    assert [(p.key, p.text) for p in art.paragraphs[0].points] == [("bullet_1", "first"), ("bullet_2", "second")]
+
+
+def test_numbered_point_key_in_an_unnumbered_paragraph():
+    body = '<p class="norm">Lead:</p>' + _raw_grid("1.", '<p class="norm">one</p>') + _raw_grid("2.", '<p class="norm">two</p>')
+    (art,) = parse(article("52", body))
+    assert [p.key for p in art.paragraphs[0].points] == ["1", "2"]
+
+
+def test_paragraph_quoted_from_another_act_keeps_its_text():
+    body = '<p class="norm">In Article 4 of Directive X, paragraph 5 is replaced:</p>' + numbered("‘5", '<p class="norm inline-element">Where it applies.</p>')
+    (art,) = parse(article("110", body))
+    assert "Where it applies." in " ".join(p.text for p in art.paragraphs)
+
+
+def test_list_div_wrapping_grid_points_is_walked():
+    inner = '<div class="list">' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>') + "</div>"
+    (art,) = parse(article("9", numbered(1, '<p class="norm inline-element">Methods:</p>' + inner)))
+    assert [p.key for p in art.paragraphs[0].points] == ["a", "b"]
+
+
+def test_method_heading_and_text_lines_make_one_bullet_with_its_list():
+    d = lambda t: f'<div class="list">{t}</div>'
+    inner = (
+        '<p class="norm inline-element">Methods:</p>' + d("Method A") + d("text A") + d("Method B") + d("text B")
+        + d(grid("a", '<p class="norm">x;</p>') + grid("b", '<p class="norm">y.</p>'))
+    )
+    (art,) = parse(article("9", numbered(1, inner)))
+    pts = art.paragraphs[0].points
+    assert [(p.key, p.text) for p in pts] == [("bullet_1", "Method A text A"), ("bullet_2", "Method B text B")]
+    assert [s.key for s in pts[1].sub_points] == ["a", "b"] and not pts[0].sub_points
+
+
+def test_every_point_of_a_list_after_text_is_namespaced_not_only_the_colliding_ones():
+    # 35a(1): points (a)-(c); text; a list (a)-(c) and (d). Without namespacing, (d) would read as (1)(d) of the first list.
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>')
+        + '<p class="norm">For the purposes of point (a):</p>' + grid("a", '<p class="norm">A2</p>') + grid("d", '<p class="norm">D2</p>'),
+    )
+    (art,) = parse(article("35a", body))
+    pts = art.paragraphs[0].points
+    assert [p.id for p in pts] == ["035a.001.point_a", "035a.001.point_b", "035a.001.grp1"]
+    assert pts[2].text == "For the purposes of point (a):" and [q.id for q in pts[2].sub_points] == ["035a.001.grp1.point_a", "035a.001.grp1.point_d"]
+
+
+def test_each_lead_in_stays_with_its_own_list_and_only_the_last_text_is_closing():
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>')
+        + '<p class="norm">Lead one:</p>' + grid("a", '<p class="norm">A1</p>')
+        + '<p class="norm">Lead two:</p>' + grid("a", '<p class="norm">A2</p>')
+        + '<p class="norm">Winding-up.</p>',
+    )
+    (art,) = parse(article("35a", body))
+    p = art.paragraphs[0]
+    assert [(q.key, q.text) for q in p.points if q.key.startswith("grp")] == [("grp1", "Lead one:"), ("grp2", "Lead two:")]
+    assert p.trailing_text == "Winding-up."
+
+
+def test_several_closing_subparagraphs_each_get_an_id_of_their_own():
+    body = numbered(1, '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + '<p class="norm">Tail one.</p>' + marker("M1") + '<p class="norm">Tail two.</p>')
+    (art,) = parse(article("5", body))
+    p = art.paragraphs[0]
+    assert p.trailing_text == ""
+    assert [(q.id, q.text) for q in p.points[1:]] == [("005.001.closing1", "Tail one."), ("005.001.closing2", "Tail two.")]
+    assert p.points[1].amendments == [] and p.points[2].amendments[0].ref == "32018L0843"
+
+
+def test_a_single_closing_subparagraph_stays_trailing_text():
+    body = numbered(1, '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + '<p class="norm">Tail.</p>')
+    (art,) = parse(article("5", body))
+    assert art.paragraphs[0].trailing_text == "Tail." and len(art.paragraphs[0].points) == 1
+
+
+def test_text_before_the_first_list_and_closing_text_after_the_last_are_never_wrapped_in_a_grp():
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead before the list:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>')
+        + '<p class="norm">Closing one.</p>' + '<p class="norm">Closing two.</p>',
+    )
+    (art,) = parse(article("6", body))
+    p = art.paragraphs[0]
+    assert p.text == "Lead before the list:"
+    assert [q.id for q in p.points] == ["006.001.point_a", "006.001.point_b", "006.001.closing1", "006.001.closing2"]
+    assert not any(q.key.startswith("grp") for q in p.points)
+
+
+def test_article_without_text_between_lists_keeps_exactly_its_ids():
+    body = (
+        numbered(1, '<p class="norm inline-element">One:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>'))
+        + numbered(2, '<p class="norm inline-element">Two:</p>' + grid("a", '<p class="norm">A2</p>') + '<p class="norm">Tail.</p>')
+    )
+    (art,) = parse(article("7", body))
+    ids = [(p.id, [q.id for q in p.points], p.trailing_text) for p in art.paragraphs]
+    assert ids == [("007.001", ["007.001.point_a", "007.001.point_b"], ""), ("007.002", ["007.002.point_a"], "Tail.")]

@@ -49,11 +49,15 @@ from sources.eu.core import _label_article, _label_points
 _BLOCK_TAGS = {"p", "div", "table"}
 _ARTICLE_TITLE_RE = re.compile(r"^Article\s+(\d+[a-z]*)$")
 _PARAGRAPH_NO_RE = re.compile(r"^(\d+[a-z]*)\.$")
-_POINT_KEY_RE = re.compile(r"^\(([A-Za-z0-9]+)\)$")
+_POINT_KEY_RE = re.compile(r"^(?:\(([A-Za-z0-9]+)\)|([0-9]+)\.)$")  # "(a)", or "1." (PSD2 Art 52)
 _ACT_RE = re.compile(r"(DIRECTIVE|REGULATION|DECISION)\s*\((EU|EC|EEC)\)\s*(?:No\s*)?(\d+/\d+|\d{4}/\d+)", re.I)
 _CHANGE_TYPE = {"INSERTED": "addition", "REPLACED": "substitution", "DELETED": "repeal"}
 _CHANGE_WORD = {"INSERTED": "inserted", "REPLACED": "replaced", "DELETED": "deleted"}
 _TEXT_P_CLASSES = {"norm", "list", "normal"}
+_QUOTE_OPENERS = "‘“'\""
+_ANNEX_ITEM_RE = re.compile(r"^(\d+)\.\s*(.+)$", re.S)
+_METHOD_HEAD_RE = re.compile(r"^Method [A-Z]$")
+_DASH_KEYS = {"—", "–", "-"}
 
 
 def is_consolidated(soup):
@@ -80,6 +84,10 @@ def _is_dash_table(tag):
 def _is_quoted_div(tag):
     """A quoted replacement paragraph from ANOTHER act: a bare styled div."""
     return tag.name == "div" and not tag.get("class") and bool(tag.get("style"))
+
+
+def _is_list_div(tag):
+    return tag.name == "div" and _classes(tag) == {"list"}
 
 
 def _blocks(node):
@@ -185,9 +193,11 @@ class _Body:
         self.first_state = None
         self.started = False
         self._run = 0
-        self._text_since_points = False
+        self._seg_states = []  # the ▼ marker in force where each pending closing subparagraph began
+        self._cur = None  # sub_points of the list now being read, once a second list has begun
         self._keys = set()
         self._ids = set()
+        self._head = None
 
     def _begin(self):
         if not self.started:
@@ -199,29 +209,51 @@ class _Body:
             return
         self._begin()
         if self.points:
-            self.closing.append(text)
-            self._text_since_points = True
+            self.closing.append(text)  # a subparagraph after a list: the lead-in of the next list, or closing text
+            self._seg_states.append(self.markers.state)
         else:
             self.lead.append(text)
 
+    def _container(self):
+        return self._cur if self._cur is not None else self.points
+
     def point(self, tag):
         self._begin()
-        if self._text_since_points:
+        if self.closing:
+            # Text between two lists leads the SECOND list (35a(1): "For the purposes of point (a): (a) ... (b) ...").
+            # It becomes a point `grpN` holding that lead-in and the list, so the lead-in stays with its list.
             self._run += 1
-            self._text_since_points = False
-        bullets = sum(1 for p in self.points if p.key.startswith("bullet_"))
-        owner = self.owner_id
-        start_state = self.markers.state
+            wrapper = Point(
+                id=f"{self.owner_id}.grp{self._run}",
+                key=f"grp{self._run}",
+                text=" ".join(self.closing),
+                amendments=self.markers.amendments(self._seg_states[0]),
+            )
+            self.closing.clear()
+            self._seg_states.clear()
+            self._ids.add(wrapper.id)
+            self.points.append(wrapper)
+            self._cur = wrapper.sub_points
+        owner = self._cur_id()
+        bullets = sum(1 for p in self._container() if p.key.startswith("bullet_"))
         point = _parse_point(tag, owner, bullets + 1, self.markers)
         if point.id in self._ids:
-            if self._run == 0:
-                raise ValueError(f"{owner}: duplicate point id {point.id}")
-            self.markers.state = start_state
-            point = _parse_point(tag, f"{owner}.grp{self._run}", bullets + 1, self.markers)
-            if point.id in self._ids:
-                raise ValueError(f"{owner}: duplicate point id {point.id}")
+            raise ValueError(f"{owner}: duplicate point id {point.id}")
         self._ids.add(point.id)
-        self.points.append(point)
+        self._container().append(point)
+
+    def _cur_id(self):
+        return f"{self.owner_id}.grp{self._run}" if self._cur is not None else self.owner_id
+
+    def finish(self):
+        """Closing text once the node is complete. Several trailing subparagraphs are each their own point
+        (`closing1`, `closing2`), so each has an id and a citation of its own; one stays the node's trailing_text."""
+        if len(self.closing) > 1:
+            for k, (text, state) in enumerate(zip(self.closing, self._seg_states), 1):
+                self.points.append(Point(id=f"{self.owner_id}.closing{k}", key=f"closing{k}", text=text, amendments=self.markers.amendments(state)))
+            self.closing.clear()
+            self._seg_states.clear()
+        return " ".join(self.closing)
 
     def block(self, tag):
         """Handle one child block the same way wherever it occurs."""
@@ -233,6 +265,32 @@ class _Body:
             self.text(clean_text(tag))
         elif _is_quoted_div(tag):
             self.text(clean_text(tag))
+        elif tag.name == "div" and "norm" in _classes(tag) and tag.find("span", class_="no-parag", recursive=False):
+            self.text(clean_text(tag))  # a numbered paragraph quoted from another act, inside a list point (PSD2 Art 111)
+        elif _is_list_div(tag):
+            # A bare `<div class="list">`: a line of text, or a wrapper round grid-list points (PSD2 Art 9(1)).
+            text = clean_text(tag)
+            cont = self._container()
+            last = cont[-1] if cont else None
+            if tag.find(_is_grid_point, recursive=False) is not None:
+                if last is not None and last.key.startswith("bullet_"):
+                    # the (a), (b) list under a "Method X" item belongs to that item
+                    for child in tag.find_all(_is_grid_point, recursive=False):
+                        last.sub_points.append(_parse_point(child, last.id, 1, self.markers))
+                else:
+                    self.walk(tag)
+            elif _METHOD_HEAD_RE.match(text):
+                self._head = text
+            elif self._head:
+                # "Method A" heading line + its text line = one bullet item, as the original text prints it
+                self._begin()
+                n = sum(1 for q in cont if q.key.startswith("bullet_")) + 1
+                key = f"bullet_{n}"
+                cont.append(Point(id=f"{self._cur_id()}.point_{key}", key=key, text=f"{self._head} {text}", amendments=self.amendments()))
+                self._ids.add(cont[-1].id)
+                self._head = None
+            else:
+                self.text(text)
         else:
             raise ValueError(
                 f"{self.owner_id}: unrecognised block <{tag.name} class={tag.get('class')}>"
@@ -268,31 +326,44 @@ def _parse_point(tag, owner_id, dash_index, markers):
     content = tag.find("div", class_="grid-list-column-2", recursive=False)
     if key_cell is None or content is None:
         raise ValueError(f"{owner_id}: grid-list without a key column and a content column")
-    key_text = clean_text(key_cell)
+    key_text = clean_text(key_cell).lstrip(_QUOTE_OPENERS)  # a point quoted from another act opens with a quote mark
+    if key_text in _DASH_KEYS:
+        # A dash item laid out as a grid-list (PSD2 Art 3(l)) rather than a dash table.
+        key = f"bullet_{dash_index}"
+        body = _Body(f"{owner_id}.point_{key}", markers)
+        body.text(clean_text(content))
+        return Point(
+            id=f"{owner_id}.point_{key}",
+            key=key,
+            text=" ".join(body.lead),
+            amendments=body.amendments(),
+        )
     match = _POINT_KEY_RE.match(key_text)
     if not match:
         raise ValueError(f"{owner_id}: unrecognised point key {key_text!r}")
-    key = match.group(1)
+    key = match.group(1) or match.group(2)
     point_id = f"{owner_id}.point_{key}"
     body = _Body(point_id, markers)
     body.walk(content)
+    trailing = body.finish()
     return Point(
         id=point_id,
         key=key,
         text=" ".join(body.lead),
         sub_points=body.points,
-        trailing_text=" ".join(body.closing),
+        trailing_text=trailing,
         amendments=body.amendments(),
     )
 
 
 def _paragraph(paragraph_id, number, body):
+    trailing = body.finish()
     return Paragraph(
         id=paragraph_id,
         number=number,
         text=" ".join(body.lead),
         points=body.points,
-        trailing_text=" ".join(body.closing),
+        trailing_text=trailing,
         amendments=body.amendments(),
     )
 
@@ -353,6 +424,10 @@ def _parse_article(div, markers):
         elif child.name == "div" and "norm" in classes and child.find("span", class_="no-parag", recursive=False):
             no_text = clean_text(child.find("span", class_="no-parag", recursive=False))
             no_match = _PARAGRAPH_NO_RE.match(no_text)
+            if not no_match and no_text[:1] in _QUOTE_OPENERS:
+                # A paragraph quoted from ANOTHER act, number inside its opening quote (PSD2 Art 110).
+                new_paragraph(False).text(clean_text(child))
+                continue
             if not no_match:
                 raise ValueError(f"{article_id}: unrecognised paragraph number {no_text!r}")
             inline = child.find("div", class_="inline-element", recursive=False)
@@ -426,6 +501,8 @@ def parse_annexes(soup, markers=None):
         title = ""
         body = _Body(f"{annex_id}.001", markers)
         data_rows = []
+        part_title = None
+        current_item = None
         for child in div.find_all(recursive=False):
             classes = _classes(child)
             if child.name in {"hr"} or (child.name == "p" and not clean_text(child) and not classes):
@@ -447,7 +524,25 @@ def parse_annexes(soup, markers=None):
                         continue
                     else:
                         raise ValueError(f"{annex_id}: unrecognised block in table container: <{inner.name}>")
+            elif child.name == "p" and "title-gr-seq-level-1" in classes:
+                # Annex I (PSD2): the first such line is the annex title, the next its part heading.
+                if not title:
+                    title = clean_text(child)
+                else:
+                    part_title = (part_title + " " if part_title else "") + clean_text(child)
+            elif _is_quoted_div(child) and _ANNEX_ITEM_RE.match(clean_text(child)):
+                # A numbered item printed as a styled div ("3.  Execution of ..."); its (a)/(b) points follow it.
+                body._begin()
+                number, text = _ANNEX_ITEM_RE.match(clean_text(child)).groups()
+                item = Point(id=f"{body.owner_id}.point_{number}", key=number, text=text, amendments=body.amendments())
+                body.points.append(item)
+                current_item = item
+            elif current_item is not None and (_is_grid_point(child) or _is_dash_table(child)):
+                current_item.sub_points.append(
+                    _parse_point(child, current_item.id, 1 + sum(1 for q in current_item.sub_points if q.key.startswith("bullet_")), markers)
+                )
             else:
+                current_item = None
                 body.block(child)
         if heading != (f"ANNEX {roman}" if roman else "ANNEX"):
             raise ValueError(f"{annex_id}: heading {heading!r} does not match its id")
@@ -455,7 +550,7 @@ def parse_annexes(soup, markers=None):
         parts = []
         if body.started:
             part = AnnexPart(
-                title=None,
+                title=part_title,
                 items=body.points,
                 trailing_text=" ".join(body.lead + body.closing),
                 label=label,
