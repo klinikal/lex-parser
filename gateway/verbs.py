@@ -207,11 +207,15 @@ def _get_from_json(adapter, document_id, ref, provision_label, provision, granul
             error=f"could not read {document_id!r}: {type(error).__name__}: {error}",
         )
     if units is None:
+        hint = f"call ingest with ref={ref!r}"
+        extra = getattr(adapter, "uncached_hint", lambda _: None)(document_id)
+        if extra:
+            hint += "; " + extra
         return response(
             "not_cached",
             source=adapter.NAME,
             error=f"{document_id!r} is not in the local cache",
-            hint=f"call ingest with ref={ref!r}",
+            hint=hint,
         )
 
     units, wanted = _select(units, provision_label, provision, adapter.NAME)
