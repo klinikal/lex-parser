@@ -156,6 +156,22 @@ def resolve_loose(ref):
     return resolve(stems[0]) if len(stems) == 1 else None
 
 
+def uncached_hint(document_id):
+    """Suggest cached acts with the same number but another instrument type; never substitute them."""
+    if not re.fullmatch(r"3\d{4}[RLD]\d{4}", document_id):
+        return None
+    paths = _paths()
+    cached = set(paths) | {c for path in paths.values() if (c := _recorded_celex(path))}
+    alternatives = []
+    for letter, kind in (("R", "Regulation"), ("L", "Directive"), ("D", "Decision")):
+        celex = document_id[:5] + letter + document_id[6:]
+        if letter != document_id[5] and celex in cached:
+            alternatives.append(f"{kind} {document_id[1:5]}/{int(document_id[6:])} ({celex})")
+    if alternatives:
+        return "Cached with a different instrument type: " + "; ".join(alternatives) + ". Check the instrument type and use that reference if intended."
+    return None
+
+
 def document(document_id):
     path = _paths().get(document_id)
     if path is None:
