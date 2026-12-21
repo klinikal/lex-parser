@@ -35,10 +35,10 @@ def test_define_matches_an_alias():
     assert "distributed ledger technology" in terms
 
 
-def test_define_against_fca_is_unsupported_not_an_error():
-    # Success criterion S4. FCA's Glossary endpoint isn't built; that is a
-    # missing capability, not a failure.
-    result = verbs.define("client", source="fca")
+def test_define_against_a_source_without_a_glossary_is_unsupported_not_an_error():
+    # Success criterion S4. Sweden has no glossary; that is a missing
+    # capability, not a failure.
+    result = verbs.define("client", source="se")
     assert result["status"] == "unsupported"
     assert result["error"] is None
 

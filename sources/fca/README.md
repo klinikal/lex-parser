@@ -12,10 +12,10 @@ regen: "sources/fca/scripts/sync.py"
 gate: "none"
 proves: "Existence of a citation and, with a quote, that the quote is a genuine substring of the real provision text (validate)."
 does_not_prove: "Anything about chapters not cached; the module caches the API's own JSON and does not parse."
-verbs: ["get", "ingest", "search", "validate"]
+verbs: ["define", "get", "ingest", "search", "validate"]
 status: "validated"
-limits: ["no Glossary endpoint support", "default scope is COBS 4 and CASS"]
-caller_traps: ["not_cached", "scope", "no define"]
+limits: ["Technical Standards not loaded", "default scope is COBS 4 and CASS; the whole Handbook comes from the bulk loader"]
+caller_traps: ["not_cached", "scope", "glossary needs the bulk loader"]
 skill: "fca-handbook-query"
 ---
 
@@ -28,7 +28,8 @@ skill: "fca-handbook-query"
 - **The gateway does not go live.** `get` and `validate` return `not_cached` with a hint to run `ingest`; `search` covers cached chapters only (FTS5, deliberately separate from `common/query.py`).
 - **Scope.** Any token reaches the whole Handbook; the default crawl scope (`scope.py`) is COBS 4 and all of CASS.
 - **API quirks.** An unknown `chapter_id` returns `400`, not `404`; a past `timeline_date` returns `422`. The tree-walk fallback triggers only on not-found or invalid-request (not the base `FcaApiError`), so auth, rate-limit and server errors propagate instead of becoming "not found"; `validate` raises on a real API failure rather than reporting `exists: False`.
-- **No `define`.** The Glossary endpoint's `filter_by` param 500s whatever the value, so Glossary and Technical Standards are not built.
+- **`define` needs the bulk load.** The Glossary route is `/get_latest_glossary` with an empty body (its `filter_by` param 500s whatever the value). `scripts/bulk.py load` writes it as the document `glossary` (`output/fca/glossary/glossary.json`); until then `define` finds nothing. Technical Standards are not built.
+- **Bulk load.** `scripts/bulk.py pull` (network) fills a raw snapshot folder kept outside the repo (deletable if API access is revoked); `scripts/bulk.py load` converts it and prints the delta and counts (see "Bulk load and refresh").
 - FCA *guidance* PDFs (FG/PS/CP) are a different source, `sources/fca_guidance/`.
 
 ## What the source is
@@ -209,6 +210,27 @@ minutes of pacing alone, before request time — reasonable for a one-off
 overnight run, not something to trigger casually or repeatedly. Run it
 only when full-corpus search is wanted.
 
+### Bulk load and refresh
+```
+.venv/bin/python sources/fca/scripts/bulk.py pull --snapshot ~/fca-snapshot       # resumable; --chapters a,b; --retry-failed
+.venv/bin/python sources/fca/scripts/bulk.py load --snapshot ~/fca-snapshot --dry-run
+.venv/bin/python sources/fca/scripts/bulk.py load --snapshot ~/fca-snapshot       # rewrites only changed chapters
+```
+`pull` stores the API's answers (`tree.json`, `glossary.json`, `chapters/<id>.json`, `progress.json`); a dropped
+connection or server error is retried with backoff, a chapter the API answers "No provisions available" for is recorded as
+failed. A snapshot inside the repo is refused. `load` converts to the cache format above: each chapter file keeps the
+API's records unchanged and adds `type_code` (R, G, E, D, UK, EU; null for the ~730 untyped, which are loaded),
+`content_hash`, plain `text`, `links` (Glossary terms by `term_id`; Handbook cross-references with `target`, or `targets`
+when the API's ProvisionId is shared by several provisions; external) and `units`: the sub-paragraphs with stable ids such as
+`COBS 4.5.2(1A)`. Provisions are keyed by `ProvisionName` (unique per chapter, checked); `ProvisionId` is not unique.
+A chapter id with no digit (nine, e.g. `dispintro`) is filed under its sourcebook's folder. Output is one file per
+chapter, not per sourcebook, because the gateway's document id is the chapter id.
+
+Refresh = pull a newer snapshot and `load`: it prints added, removed and changed provisions per sourcebook (and Glossary
+terms), rewrites only the chapter files that differ, and `--dry-run` writes nothing. A partial snapshot prints a warning
+and `--prune` refuses it. The count report lists snapshot provisions against units loaded per sourcebook with each
+difference named; the `slow` test `test_bulk_whole.py` runs it on a real snapshot (`FCA_SNAPSHOT_DIR`).
+
 ### Which codes are FCA citations
 `sourcebooks.py` holds the Handbook sourcebook codes. The gateway fca adapter
 claims a reference in auto-detection only when its code is listed, so `PSD2`
@@ -279,7 +301,7 @@ n/a as a separate section: chapters are cached on demand under `output/fca/`; th
   above.
 - **`get_latest_glossary`'s `filter_by` param 500s regardless of
   value.** Omit it; the endpoint returns the full glossary without it.
-  Glossary is not built here, but this matters if you add it.
+  The bulk loader omits it.
 
 ### Common errors
 `400` invalid format / unknown chapter_id · `401` missing/invalid token
@@ -315,7 +337,8 @@ validation, and when to reach for each.
 - `lookup.py` — one-call cache-first citation lookup
 - `query.py` — FTS5 search over cached chapters
 - `validate.py` — existence + quote-match check for agent-produced citations
-- `scripts/ingest.py`, `scripts/lookup.py`, `scripts/sync.py` — CLI entry points
+- `units.py`, `glossary.py`, `bulk.py` — HTML to sub-paragraph units and links; Glossary entries; snapshot pull, convert, delta
+- `scripts/ingest.py`, `scripts/lookup.py`, `scripts/sync.py`, `scripts/bulk.py` — CLI entry points
 - `tests/` — unit, real-fixture and regression tests
 
 ## Testing coverage

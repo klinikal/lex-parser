@@ -41,7 +41,7 @@ def test_documents_lists_cached_chapter_ids():
 
 
 def test_provisions_returns_none_for_an_uncached_chapter():
-    assert fca.provisions("prin1") is None
+    assert fca.provisions("zz9") is None
 
 
 def test_provisions_uses_provision_name_as_the_label():

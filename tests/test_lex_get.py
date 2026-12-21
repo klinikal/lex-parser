@@ -123,7 +123,7 @@ def test_list_sources_reports_capabilities():
     result = verbs.list_sources()
     assert result["status"] == "ok"
     sources = result["result"]["sources"]
-    assert "define" not in sources["fca"]["verbs"]
+    assert "define" not in sources["se"]["verbs"]
     assert "define" in sources["eu"]["verbs"]
 
 

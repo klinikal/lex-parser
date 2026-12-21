@@ -200,9 +200,8 @@ def test_capabilities_reports_which_sources_cannot_define():
     caps = registry.capabilities()
     assert "define" in caps["eu"]
     assert "define" in caps["uk"]
-    # FCA has no Glossary endpoint built yet; lagen.nu does not mark up
-    # defined terms, so neither can answer `define`.
-    assert "define" not in caps["fca"]
+    assert "define" in caps["fca"]  # its Glossary, once bulk-loaded
+    # lagen.nu does not mark up defined terms, so Sweden cannot answer `define`.
     assert "define" not in caps["se"]
     assert "define" not in caps["nl"]
 
