@@ -177,12 +177,16 @@ def create_server():
         return gateway.catalogue(instrument=instrument, firm_type=firm_type, topic=topic)
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
-    def define(term: str, source: str | None = None) -> dict:
+    def define(term: str, source: str | None = None, jurisdiction: str | list[str] | None = None,
+               document: str | list[str] | None = None) -> dict:
         """Exact glossary lookup — canonical term or any alias. Not fuzzy.
 
         A source with no glossary (currently FCA) returns status unsupported.
+        jurisdiction and document accept one value or a list, intersect with source,
+        and follow search's naming rules. Distinct definition sites are all returned;
+        duplicate cache identities for the same EU act/version are shown only once.
         """
-        return gateway.define(term, source=source)
+        return gateway.define(term, source=source, jurisdiction=jurisdiction, document=document)
 
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     def validate(

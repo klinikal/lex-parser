@@ -503,22 +503,21 @@ source's **current** text only: a UK point-in-time version
 back twice with historical text mixed in. A dated version stays reachable by
 its own id through `get` and `validate`.
 
+Search hits append `status`, `in_force_from` and `ceases` after their existing keys when the served source unit provides a non-empty value. These fields pass through unchanged on both read paths and every search mode; absent dates or statuses are omitted, never inferred.
+
 ### `define` — exact glossary lookup
 
 ```bash
 .venv/bin/python -m gateway.cli define crypto-asset
 .venv/bin/python -m gateway.cli define DLT --source eu
+.venv/bin/python -m gateway.cli define "relevant person" --document uksi/2017/692
+.venv/bin/python -m gateway.cli define "payment account" --jurisdiction eu
 .venv/bin/python -m gateway.cli define client --source fca   # -> status: unsupported
 ```
 
-Matches the canonical term or any alias, not fuzzy. Searches every
-source with a glossary unless `--source` narrows it. FCA has no
-`define` capability at all (see the source table below) — calling it
-against FCA, or against every source with FCA in the mix, returns
-`unsupported` rather than pretending to search a glossary that doesn't
-exist.
-`result.skipped` reports read failures in the same form as search. Definitions
-still return `ok`; no matches with a read failure returns `error`.
+Matches the canonical term or any alias, not fuzzy. Searches every source with a glossary unless `source`, `document` or `jurisdiction` narrows it. Document references and jurisdiction names/codes follow `search`'s rules, accept one value or a list (repeat the CLI flag), and intersect; unknown, uncached or conflicting filters never widen the lookup. `jurisdiction="all"` means no jurisdiction filter. A narrowed answer appends `result.scope`.
+
+Every distinct definition site is returned in the existing order, with its source and document. EU slug/CELEX cache aliases appear only under their canonical cached document ID; original and explicitly consolidated versions remain separate. `get` keeps its existing document IDs. FCA has no glossary: `source="fca"` returns `unsupported`, while a broad lookup uses sources that support definitions. `result.skipped` reports read failures; matches with failures are `partial`, and no matches with a failure are `error`.
 
 ### `validate` — does this citation exist, and is this quote genuine?
 

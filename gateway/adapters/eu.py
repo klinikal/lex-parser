@@ -366,6 +366,16 @@ def definitions(document_id=None):
     return list(data.get("definitions", [])) if data else []
 
 
+def definition_document_id(document_id):
+    """One cached identity per act/version for definitions, without changing get's document IDs."""
+    paths = _paths()
+    celex = _celex_for(document_id)
+    if celex is None and document_id in paths:
+        celex = _recorded_celex(paths[document_id])
+    resolved = resolve(celex) if celex else None
+    return resolved[0] if resolved and resolved[0] in paths else document_id
+
+
 def ingest(ref, force=False):
     """Delegates to the existing on-demand entry point. Network + Playwright.
 
