@@ -29,8 +29,8 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA guidance on reporting material third-party arrangements, with the notification and register templates.',
-        instruments=('uk-fsma-2000',),
-        firm_types=('all-regulated-firms', 'payment-institution'),
+        instruments=("uk-fsma-2000", "uk-psrs-2017", "uk-emrs-2011"),
+        firm_types=("all-regulated-firms", "payment-institution", "e-money-institution"),
         topics=("incident-reporting",),
         source_note='Title, contents and the md notes (chapters 1-7, notification and register templates); read with PS26/2 1.15-1.16 for scope.',
     ),

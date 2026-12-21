@@ -29,7 +29,7 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA guidance on how firms report operational incidents, with the reporting templates.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-fsma-2000", "uk-psrs-2017"),
         firm_types=('all-regulated-firms', 'payment-institution'),
         topics=("incident-reporting",),
         source_note='Title, contents and the md notes (chapters 1-7, reporting templates); read with PS26/2 1.15-1.16 for scope.',
