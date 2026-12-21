@@ -40,10 +40,8 @@ def match(asked, held):
     if not plain:
         return []
     found = [(k, "variant", "same words; hyphen, space and case do not matter") for k in keys if abbreviations.plain(k) == plain]
-    if found:
-        return found
-    found = [(k, "short_long_form", f"{asked!r} and {k!r} are two forms of one term (common/term_abbreviations.json)")
-             for k, c in keys.items() if c == canon]
+    found += [(k, "short_long_form", f"{asked!r} and {k!r} are two forms of one term (common/term_abbreviations.json)")
+              for k, c in keys.items() if c == canon and abbreviations.plain(k) != plain]
     if found:
         return found
     near = _first(keys, canon)

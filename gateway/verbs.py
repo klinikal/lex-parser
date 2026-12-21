@@ -767,12 +767,9 @@ def _scope_result(result, scope):
     """What result.scope and result.warnings add to a search that was narrowed by document, jurisdiction or issuer."""
     result["scope"] = scope["report"]
     if "fca" in scope["sources"]:
-        try:
-            held = [d for d in registry.ADAPTERS["fca"].documents() if d != fca_glossary.GLOSSARY_ID]  # the Glossary is not a chapter
-            cached = f"the {len(held)} cached chapter(s)"
-        except Exception:
-            cached = "cached chapters"
-        result["warnings"] = [f"FCA Handbook: search reads {cached} only and never fetches; "
+        hook = getattr(registry.ADAPTERS["fca"], "scope_warning", None)
+        result["warnings"] = [hook() if hook is not None else
+                              "FCA Handbook: search reads the cached chapters only and never fetches; "
                               "an uncached chapter is not searched (ingest it to include it)"]
 
 
@@ -1656,11 +1653,10 @@ def catalogue(instrument=None, firm_type=None, topic=None):
 
 
 def define(term, source=None, jurisdiction=None, document=None):
-    """Exact glossary lookup — canonical term or any alias. Not fuzzy.
+    """Glossary lookup: the exact term or any alias, and also its variants, short or long forms and small typos
+    (gateway/terms.py), each reported in result.matched; an exact entry comes first.
 
-    A source that has no glossary reports `unsupported`, not `error`:
-    FCA's Glossary endpoint isn't built, and that is a capability it
-    lacks rather than a failure.
+    A source that has no glossary reports `unsupported`, not `error`: a capability it lacks, not a failure.
     """
     if source is not None:
         adapter = registry.adapter_for(source)
@@ -1700,10 +1696,10 @@ def define(term, source=None, jurisdiction=None, document=None):
                     found = [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
                              for r in index.definition_rows(connection, wanted, names, scope=scoped)]
                     skipped = index.skipped(connection, names, definitions=True, scope=scoped)
-                    if not found:  # nothing under that exact term: read it as a variant, a short or long form, a typo
+                    if not found or len(usable) > 1:  # read it too as a variant, short or long form (a typo only if nothing is exact)
                         held = index.definition_terms(connection, names, scoped)
                         found, matched, candidates = _forgiven_terms(
-                            term, held, lambda key: [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
+                            term, held, found, lambda key: [{"source": r[0], "document_id": r[1], **json.loads(r[2])}
                                                      for r in index.definition_rows(connection, key, names, scope=scoped)])
                 except sqlite3.Error as error:
                     found, why = None, index.fault(error)
@@ -1711,11 +1707,11 @@ def define(term, source=None, jurisdiction=None, document=None):
                 why = index.reason()
     if found is None:
         found, skipped = _definitions_from_json(usable, {wanted}, scoped)
-        if not found:
+        if not found or len(usable) > 1:
             every, _ = _definitions_from_json(usable, None, scoped)
             held = [e["term"].lower() for e in every] + [a.lower() for e in every for a in e.get("aliases", [])]
             found, matched, candidates = _forgiven_terms(
-                term, held, lambda key: [e for e in every if key == e["term"].lower() or key in [a.lower() for a in e.get("aliases", [])]])
+                term, held, found, lambda key: [e for e in every if key == e["term"].lower() or key in [a.lower() for a in e.get("aliases", [])]])
     canonical = {}
 
     def canonical_id(entry):
@@ -1757,22 +1753,28 @@ def define(term, source=None, jurisdiction=None, document=None):
     )
 
 
-def _forgiven_terms(term, held, lookup):
-    """(entries, matched, candidates) for a term no definition is held under: what `terms.match` reads it as.
+def _forgiven_terms(term, held, have, lookup):
+    """(entries, matched, candidates): the entries `have` (held under the exact term) plus those `terms.match` reads the
+    term as, in other sources or under other forms. Exact entries come first.
 
-    `lookup(key)` is the entries held under one key. More than one distinct term (after short and long forms are
-    read as one) gives no entries and the candidates, one per term; a single term gives its entries and
-    `matched`, a {asked, term, reason, detail} for each key found."""
+    `lookup(key)` is the entries held under one key. With no exact entry, more than one distinct term (short and long
+    forms read as one) gives no entries and the candidates, one per term; a single term gives its entries and
+    `matched`, a {asked, term, reason, detail} for each key found. With an exact entry a typo is never read, and an
+    entry already held is not added twice."""
     hits = terms_module.match(term, held)
+    if have:
+        hits = [h for h in hits if h[1] != "typo" and h[0] != term.lower()]
     if not hits:
-        return [], [], None
+        return have, [], None
     distinct = {abbreviations.canonical(key) for key, _r, _d in hits}
     entries = {key: lookup(key) for key, _r, _d in hits}
-    if len(distinct) > 1:
+    if len(distinct) > 1 and not have:
         picked = [(key, entry) for key, rows in entries.items() for entry in rows[:1]]
         return [], [], [{"term": entry["term"], "source": entry["source"], "document_id": entry["document_id"],
                          "reason": next(r for k, r, _d in hits if k == key)} for key, entry in picked]
-    return ([e for rows in entries.values() for e in rows],
+    seen = {(e["source"], e["document_id"], e["term"]) for e in have}
+    new = [e for rows in entries.values() for e in rows if (e["source"], e["document_id"], e["term"]) not in seen]
+    return (have + new,
             [{"asked": term, "term": key, "reason": reason, "detail": detail} for key, reason, detail in hits if entries[key]],
             None)
 

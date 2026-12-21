@@ -563,7 +563,7 @@ An exact term or alias always wins. Otherwise (#93) the term is read as the same
 .venv/bin/python -m gateway.cli define "e-money" --source fca   # FCA Glossary "electronic money"; result.matched says how
 ```
 
-Matches the canonical term or any alias, not fuzzy. Searches every source with a glossary unless `source`, `document` or `jurisdiction` narrows it. Document references and jurisdiction names/codes follow `search`'s rules, accept one value or a list (repeat the CLI flag), and intersect; unknown, uncached or conflicting filters never widen the lookup. `jurisdiction="all"` means no jurisdiction filter. A narrowed answer appends `result.scope`.
+Matches the canonical term or any alias exactly, then forgivingly (see above); exact entries come first. Searches every source with a glossary unless `source`, `document` or `jurisdiction` narrows it. Document references and jurisdiction names/codes follow `search`'s rules, accept one value or a list (repeat the CLI flag), and intersect; unknown, uncached or conflicting filters never widen the lookup. `jurisdiction="all"` means no jurisdiction filter. A narrowed answer appends `result.scope`.
 
 Every distinct definition site is returned in the existing order, with its source and document. EU slug/CELEX cache aliases appear only under their canonical cached document ID; original and explicitly consolidated versions remain separate. `get` keeps its existing document IDs. FCA has no glossary: `source="fca"` returns `unsupported`, while a broad lookup uses sources that support definitions. `result.skipped` reports read failures; matches with failures are `partial`, and no matches with a failure are `error`.
 

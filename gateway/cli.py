@@ -71,7 +71,7 @@ def _build_parser():
     for facet in ("instrument", "firm_type", "topic"):
         p_cat.add_argument(f"--{facet.replace('_', '-')}", dest=facet, action="append", help=f"filter by {facet.replace('_', ' ')} tag; repeatable")
 
-    p_define = sub.add_parser("define", help="exact glossary lookup")
+    p_define = sub.add_parser("define", help="glossary lookup: exact term first, then variants, short or long forms and typos (result.matched says which)")
     p_define.add_argument("term")
     p_define.add_argument("--source")
     p_define.add_argument("--document", action="append", help="one whole-document reference; repeatable")
