@@ -28,7 +28,7 @@ def handbook(tmp_path, monkeypatch):
     monkeypatch.setattr(registry, "ADAPTERS", {"fca": fca})
     monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "lex.sqlite"))
     index._close()
-    yield
+    yield chapters
     index._close()
 
 
@@ -61,3 +61,27 @@ def test_suffixes_resolve_and_mismatches_warn_in_each_verb(handbook, monkeypatch
         assert "warnings" not in verbs.get(ref + "R", provision=ref)["result"]
         assert "warnings" not in verbs.validate(ref + "R", provision=ref + "G")["result"]
         assert verbs.get(ref + "Rubbish")["status"] == "not_found"
+
+
+def test_exact_lettered_labels_win_before_type_markers(handbook, monkeypatch):
+    # Extend the metadata-only fixture with the ambiguous D/E cases from review.
+    chapter = handbook["cobs4"]["provision"]
+    for number, suffix, kind in (("3", "D", "Directions"), ("4", "E", "Evidential Provisions")):
+        chapter.extend([{"ProvisionName": f"COBS 4.1.{number}", "ProvisionType": kind},
+                        {"ProvisionName": f"COBS 4.1.{number}{suffix}", "ProvisionType": "Guidance"}])
+    for mode in ("off", ""):
+        monkeypatch.setenv("LEX_INDEX", mode)
+        for number, suffix in (("3", "D"), ("4", "E")):
+            exact = f"COBS 4.1.{number}{suffix}"
+            for call in (verbs.get, verbs.validate, lambda r: verbs.search([r], source="fca", mode="auto")):
+                answer = call(exact)
+                assert [u["id"] for u in answer["provisions"]] == [exact]
+                assert all("could also be read as" in w for w in answer["result"]["warnings"])
+                assert not any("requested type" in w for w in answer["result"]["warnings"])
+                for marker in ("R", "G"):
+                    typed = call(exact + marker)
+                    assert [u["id"] for u in typed["provisions"]] == [exact]
+                    assert bool(typed["result"].get("warnings")) == (marker != "G")
+    # With no alternative base provision, the exact letter is unambiguous.
+    chapter[:] = [p for p in chapter if p["ProvisionName"] != "COBS 4.1.3"]
+    assert "warnings" not in verbs.get("COBS 4.1.3D")["result"]

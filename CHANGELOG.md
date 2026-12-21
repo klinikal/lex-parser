@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- FCA Handbook citations accept trailing R, G, E, D and UK type markers in `get`, `validate` and the citation leg of `search(mode="auto")`. A mismatched recorded type adds a warning while returning the same provision; matching types leave the answer unchanged (#94).
+- FCA Handbook citations accept trailing R, G, E, D and UK type markers in `get`, `validate` and the citation leg of `search(mode="auto")`. A mismatched recorded type adds a warning while returning the same provision; matching types leave the answer unchanged. Exact cached labels take precedence, preserving lettered provision numbers; genuinely ambiguous exact/type readings warn (#94).
+- EU on-demand outputs are now included in regeneration, so a stale explicitly ingested act cannot retain missing provision labels after the base acts are refreshed. CELEX and official-citation Article 10 lookups work after regeneration; an uncached EU instrument with a cached same-number Directive, Regulation or Decision names those alternatives in the hint without substituting them (#91).
 
 ## [1.3.0] - search you can target
 

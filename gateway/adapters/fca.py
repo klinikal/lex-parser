@@ -32,19 +32,36 @@ _TYPE_CODES = {"rules": "R", "guidance": "G", "evidential provisions": "E",
 
 
 def normalise_provision(ref):
-    """Ignore a type suffix only after a numbered provision, preserving chapter/section letters."""
+    """An exact cached label wins; only an absent label is read as a type-suffixed citation."""
     match = _TYPED_CITATION.fullmatch(ref.strip())
-    return derive_chapter_id(match[1].strip())[1] if match else ref
+    if not match:
+        return ref
+    exact, names = _chapter_names(ref)
+    return exact if exact in names else derive_chapter_id(match[1].strip())[1]
+
+
+def _chapter_names(ref):
+    chapter, exact = derive_chapter_id(ref)
+    data = cached_chapter(chapter) or {}
+    return exact, {item.get("ProvisionName"): item for item in data.get("provision", [])}
 
 
 def citation_warnings(ref, units):
     match = _TYPED_CITATION.fullmatch(ref.strip())
     if not match:
         return []
-    wanted = derive_chapter_id(normalise_provision(ref))[1].casefold()
+    exact, names = _chapter_names(ref)
+    bare = derive_chapter_id(match[1].strip())[1]
+    wanted = exact if exact in names else bare
     warnings = []
     for unit in units:
-        if unit["source"] != NAME or unit["id"].casefold() != wanted:
+        if unit["source"] != NAME or unit["id"].casefold() != wanted.casefold():
+            continue
+        if exact in names:
+            other = names.get(bare, {}).get("ProvisionType", "")
+            if _TYPE_CODES.get(other.casefold()) == match[2].upper():
+                warnings.append(f"{exact} is an exact provision label; the citation could also be read as {bare} "
+                                f"with type {match[2].upper()}. The exact label is returned.")
             continue
         actual = unit.get("provision_type")
         code = _TYPE_CODES.get((actual or "").casefold())
