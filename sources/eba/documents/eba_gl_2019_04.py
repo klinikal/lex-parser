@@ -28,7 +28,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's ICT and security risk management guidelines for payment service providers (consolidated, as amended 2025; read with DORA).",
         instruments=("eu-psd2", "eu-emd2", "eu-dora"),
-        firm_types=("payment-institution", "e-money-institution", "competent-authority"),
+        firm_types=("payment-institution", "e-money-institution", "competent-authority", "bank"),
         topics=("ict-risk", "operational-resilience"),
         source_note="Full text (short consolidated version): cover, Subject matter/Scope/Addressees (paras 5-8, PSPs under PSD2 incl. exempt persons and EMD2 exempt entities; complements DORA).",
     ),

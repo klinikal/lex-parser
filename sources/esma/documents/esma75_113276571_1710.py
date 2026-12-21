@@ -27,7 +27,7 @@ DOCUMENT = GuidanceDocument(
         about='ESMA June 2026 statement telling unauthorised CASPs how to wind down orderly as the MiCA transitional period ends.',
         instruments=('eu-mica',),
         firm_types=('cryptoasset-firm',),
-        topics=("transitional-regime",),
+        topics=("transitional-regime", "authorisation"),
         source_note='Statement text (pp 1-2).',
     ),
 )

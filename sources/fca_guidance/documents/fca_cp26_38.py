@@ -33,7 +33,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA consultation on updating the Financial Crime Guide (FCG), for firms assessing financial crime systems and controls.',
         instruments=('uk-mlrs-2017',),
         firm_types=('all-regulated-firms',),
-        topics=('aml', 'fraud', 'sanctions'),
+        topics=("customer-due-diligence", "data-protection"),
         source_note='Title page, contents and ch 1 Summary (financial crime systems and controls).',
     ),
 )

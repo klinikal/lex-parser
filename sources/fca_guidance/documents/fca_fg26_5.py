@@ -34,7 +34,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA guidance on how cryptoasset firms apply the Consumer Duty to retail customers.',
         instruments=("uk-cryptoassets-regs-2026",),
         firm_types=('cryptoasset-firm',),
-        topics=('consumer-duty', 'conduct-of-business'),
+        topics=("product-governance",),
         source_note='Ch 1 Summary and ch 2 Scope of the Guidance.',
     ),
 )
