@@ -1975,9 +1975,43 @@
                   "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
                 }
               ]
+            },
+            {
+              "id": "031a.001.closing1",
+              "key": "closing1",
+              "text": "Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 64a(2).",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(closing1)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
+            },
+            {
+              "id": "031a.001.closing2",
+              "key": "closing2",
+              "text": "In its implementing acts, the Commission shall strive to reuse proven technology and existing practices. The Commission shall ensure that the systems to be developed shall not incur costs above what is absolutely necessary in order to implement this Directive. The Commission’s implementing acts shall be characterised by transparency and the exchange of experiences and information between the Commission and the Member States.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 31a(closing2)",
+              "amendments": [
+                {
+                  "type": "addition",
+                  "ref": "32018L0843",
+                  "note": "Text inserted by Directive (EU) 2018/843 (marker ▼M1)"
+                }
+              ]
             }
           ],
-          "trailing_text": "Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 64a(2). In its implementing acts, the Commission shall strive to reuse proven technology and existing practices. The Commission shall ensure that the systems to be developed shall not incur costs above what is absolutely necessary in order to implement this Directive. The Commission’s implementing acts shall be characterised by transparency and the exchange of experiences and information between the Commission and the Member States.",
+          "trailing_text": "",
           "terms_used": [],
           "label": "Article 31a",
           "amendments": [

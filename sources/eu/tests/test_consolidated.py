@@ -137,9 +137,9 @@ def test_second_list_with_repeated_keys_gets_a_group_suffix_but_keeps_its_key():
         + grid("a", '<p class="norm">again;</p>')
     )
     (art,) = parse(article("6", numbered(1, inner)))
-    ids = [p.id for p in art.paragraphs[0].points]
-    assert ids == ["006.001.point_a", "006.001.grp1.point_a"]
-    assert art.paragraphs[0].points[1].key == "a"
+    pts = art.paragraphs[0].points
+    assert [p.id for p in pts] == ["006.001.point_a", "006.001.grp1"]
+    assert pts[1].text == "bridge:" and [(q.id, q.key) for q in pts[1].sub_points] == [("006.001.grp1.point_a", "a")]
 
 
 def test_reparsed_point_preserves_marker_state_at_its_start():
@@ -148,7 +148,7 @@ def test_reparsed_point_preserves_marker_state_at_its_start():
              + grid("a", '<p class="norm">original</p>' + marker("M1")
                     + grid("i", '<p class="norm">inserted</p>')))
     (art,) = parse(article("6", numbered(1, inner)))
-    point = art.paragraphs[0].points[1]
+    point = art.paragraphs[0].points[1].sub_points[0]
     assert point.amendments == []
     assert point.sub_points[0].amendments[0].ref == "32018L0843"
 
@@ -386,6 +386,35 @@ def test_every_point_of_a_list_after_text_is_namespaced_not_only_the_colliding_o
         + '<p class="norm">For the purposes of point (a):</p>' + grid("a", '<p class="norm">A2</p>') + grid("d", '<p class="norm">D2</p>'),
     )
     (art,) = parse(article("35a", body))
-    assert [p.id for p in art.paragraphs[0].points] == [
-        "035a.001.point_a", "035a.001.point_b", "035a.001.grp1.point_a", "035a.001.grp1.point_d",
-    ]
+    pts = art.paragraphs[0].points
+    assert [p.id for p in pts] == ["035a.001.point_a", "035a.001.point_b", "035a.001.grp1"]
+    assert pts[2].text == "For the purposes of point (a):" and [q.id for q in pts[2].sub_points] == ["035a.001.grp1.point_a", "035a.001.grp1.point_d"]
+
+
+def test_each_lead_in_stays_with_its_own_list_and_only_the_last_text_is_closing():
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>')
+        + '<p class="norm">Lead one:</p>' + grid("a", '<p class="norm">A1</p>')
+        + '<p class="norm">Lead two:</p>' + grid("a", '<p class="norm">A2</p>')
+        + '<p class="norm">Winding-up.</p>',
+    )
+    (art,) = parse(article("35a", body))
+    p = art.paragraphs[0]
+    assert [(q.key, q.text) for q in p.points if q.key.startswith("grp")] == [("grp1", "Lead one:"), ("grp2", "Lead two:")]
+    assert p.trailing_text == "Winding-up."
+
+
+def test_several_closing_subparagraphs_each_get_an_id_of_their_own():
+    body = numbered(1, '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + '<p class="norm">Tail one.</p>' + marker("M1") + '<p class="norm">Tail two.</p>')
+    (art,) = parse(article("5", body))
+    p = art.paragraphs[0]
+    assert p.trailing_text == ""
+    assert [(q.id, q.text) for q in p.points[1:]] == [("005.001.closing1", "Tail one."), ("005.001.closing2", "Tail two.")]
+    assert p.points[1].amendments == [] and p.points[2].amendments[0].ref == "32018L0843"
+
+
+def test_a_single_closing_subparagraph_stays_trailing_text():
+    body = numbered(1, '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + '<p class="norm">Tail.</p>')
+    (art,) = parse(article("5", body))
+    assert art.paragraphs[0].trailing_text == "Tail." and len(art.paragraphs[0].points) == 1

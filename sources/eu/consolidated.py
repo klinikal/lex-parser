@@ -193,7 +193,8 @@ class _Body:
         self.first_state = None
         self.started = False
         self._run = 0
-        self._text_since_points = False
+        self._seg_states = []  # the ▼ marker in force where each pending closing subparagraph began
+        self._cur = None  # sub_points of the list now being read, once a second list has begun
         self._keys = set()
         self._ids = set()
         self._head = None
@@ -208,27 +209,51 @@ class _Body:
             return
         self._begin()
         if self.points:
-            self.closing.append(text)
-            self._text_since_points = True
+            self.closing.append(text)  # a subparagraph after a list: the lead-in of the next list, or closing text
+            self._seg_states.append(self.markers.state)
         else:
             self.lead.append(text)
 
+    def _container(self):
+        return self._cur if self._cur is not None else self.points
+
     def point(self, tag):
         self._begin()
-        if self._text_since_points:
+        if self.closing:
+            # Text between two lists leads the SECOND list (35a(1): "For the purposes of point (a): (a) ... (b) ...").
+            # It becomes a point `grpN` holding that lead-in and the list, so the lead-in stays with its list.
             self._run += 1
-            self._text_since_points = False
-        bullets = sum(1 for p in self.points if p.key.startswith("bullet_"))
-        owner = self.owner_id
-        if self._run:
-            # A list that follows text of its own (35a(1): "For the purposes of point (a): (a) ... (b) ...") is a
-            # different list from the first, so every one of its points is namespaced, not only those that collide.
-            owner = f"{owner}.grp{self._run}"
+            wrapper = Point(
+                id=f"{self.owner_id}.grp{self._run}",
+                key=f"grp{self._run}",
+                text=" ".join(self.closing),
+                amendments=self.markers.amendments(self._seg_states[0]),
+            )
+            self.closing.clear()
+            self._seg_states.clear()
+            self._ids.add(wrapper.id)
+            self.points.append(wrapper)
+            self._cur = wrapper.sub_points
+        owner = self._cur_id()
+        bullets = sum(1 for p in self._container() if p.key.startswith("bullet_"))
         point = _parse_point(tag, owner, bullets + 1, self.markers)
         if point.id in self._ids:
             raise ValueError(f"{owner}: duplicate point id {point.id}")
         self._ids.add(point.id)
-        self.points.append(point)
+        self._container().append(point)
+
+    def _cur_id(self):
+        return f"{self.owner_id}.grp{self._run}" if self._cur is not None else self.owner_id
+
+    def finish(self):
+        """Closing text once the node is complete. Several trailing subparagraphs are each their own point
+        (`closing1`, `closing2`), so each has an id and a citation of its own; one stays the node's trailing_text."""
+        if len(self.closing) > 1:
+            for k, (text, state) in enumerate(zip(self.closing, self._seg_states), 1):
+                self.points.append(Point(id=f"{self.owner_id}.closing{k}", key=f"closing{k}", text=text, amendments=self.markers.amendments(state)))
+            self.closing.clear()
+            self._seg_states.clear()
+        return " ".join(self.closing)
 
     def block(self, tag):
         """Handle one child block the same way wherever it occurs."""
@@ -245,7 +270,8 @@ class _Body:
         elif _is_list_div(tag):
             # A bare `<div class="list">`: a line of text, or a wrapper round grid-list points (PSD2 Art 9(1)).
             text = clean_text(tag)
-            last = self.points[-1] if self.points else None
+            cont = self._container()
+            last = cont[-1] if cont else None
             if tag.find(_is_grid_point, recursive=False) is not None:
                 if last is not None and last.key.startswith("bullet_"):
                     # the (a), (b) list under a "Method X" item belongs to that item
@@ -258,10 +284,10 @@ class _Body:
             elif self._head:
                 # "Method A" heading line + its text line = one bullet item, as the original text prints it
                 self._begin()
-                n = sum(1 for q in self.points if q.key.startswith("bullet_")) + 1
+                n = sum(1 for q in cont if q.key.startswith("bullet_")) + 1
                 key = f"bullet_{n}"
-                self.points.append(Point(id=f"{self.owner_id}.point_{key}", key=key, text=f"{self._head} {text}", amendments=self.amendments()))
-                self._ids.add(self.points[-1].id)
+                cont.append(Point(id=f"{self._cur_id()}.point_{key}", key=key, text=f"{self._head} {text}", amendments=self.amendments()))
+                self._ids.add(cont[-1].id)
                 self._head = None
             else:
                 self.text(text)
@@ -319,23 +345,25 @@ def _parse_point(tag, owner_id, dash_index, markers):
     point_id = f"{owner_id}.point_{key}"
     body = _Body(point_id, markers)
     body.walk(content)
+    trailing = body.finish()
     return Point(
         id=point_id,
         key=key,
         text=" ".join(body.lead),
         sub_points=body.points,
-        trailing_text=" ".join(body.closing),
+        trailing_text=trailing,
         amendments=body.amendments(),
     )
 
 
 def _paragraph(paragraph_id, number, body):
+    trailing = body.finish()
     return Paragraph(
         id=paragraph_id,
         number=number,
         text=" ".join(body.lead),
         points=body.points,
-        trailing_text=" ".join(body.closing),
+        trailing_text=trailing,
         amendments=body.amendments(),
     )
 
