@@ -182,12 +182,24 @@ def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
     # validate never says ok with nothing behind it
     gone = verbs.validate("FG17/6", provision="10.9999")
     assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
-    if (OUTPUT_DIR / "guidance" / "jmlsg" / "jmlsg-part-1.json").exists():
-        jm = verbs.validate("jmlsg-part-1", provision="6")
-        assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
-    # a number that is both a main-text and an Annex paragraph is never picked silently
-    if (OUTPUT_DIR / "guidance" / "eba" / "eba-gl-2021-05.json").exists():
-        for call in (verbs.get, verbs.validate):
-            clash = call("eba-gl-2021-05", provision="1")
-            assert clash["status"] == "ambiguous" and "p1" in clash["result"]["candidates"]
-            assert any(c.endswith(".p1") for c in clash["result"]["candidates"])
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_bare_jmlsg_paragraph_number_validates(indexed, monkeypatch):
+    if not (OUTPUT_DIR / "guidance" / "jmlsg" / "jmlsg-part-1.json").exists():
+        pytest.skip("JMLSG Part I not cached")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    jm = verbs.validate("jmlsg-part-1", provision="6")
+    assert jm["status"] == "ok" and jm["provisions"][0]["id"] == "p6"
+
+
+@pytest.mark.parametrize("indexed", ["", "off"])
+def test_a_number_that_is_also_an_annex_paragraph_is_ambiguous(indexed, monkeypatch):
+    """Never a silent pick: main-text p1 and Annex I p1 both exist."""
+    if not (OUTPUT_DIR / "guidance" / "eba" / "eba-gl-2021-05.json").exists():
+        pytest.skip("EBA/GL/2021/05 not cached")
+    monkeypatch.setenv("LEX_INDEX", indexed)
+    for call in (verbs.get, verbs.validate):
+        clash = call("eba-gl-2021-05", provision="1")
+        assert clash["status"] == "ambiguous" and "p1" in clash["result"]["candidates"]
+        assert any(c.endswith(".p1") for c in clash["result"]["candidates"])
