@@ -364,3 +364,15 @@ def test_list_div_wrapping_grid_points_is_walked():
     inner = '<div class="list">' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>') + "</div>"
     (art,) = parse(article("9", numbered(1, '<p class="norm inline-element">Methods:</p>' + inner)))
     assert [p.key for p in art.paragraphs[0].points] == ["a", "b"]
+
+
+def test_method_heading_and_text_lines_make_one_bullet_with_its_list():
+    d = lambda t: f'<div class="list">{t}</div>'
+    inner = (
+        '<p class="norm inline-element">Methods:</p>' + d("Method A") + d("text A") + d("Method B") + d("text B")
+        + d(grid("a", '<p class="norm">x;</p>') + grid("b", '<p class="norm">y.</p>'))
+    )
+    (art,) = parse(article("9", numbered(1, inner)))
+    pts = art.paragraphs[0].points
+    assert [(p.key, p.text) for p in pts] == [("bullet_1", "Method A text A"), ("bullet_2", "Method B text B")]
+    assert [s.key for s in pts[1].sub_points] == ["a", "b"] and not pts[0].sub_points

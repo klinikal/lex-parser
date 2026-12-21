@@ -56,6 +56,7 @@ _CHANGE_WORD = {"INSERTED": "inserted", "REPLACED": "replaced", "DELETED": "dele
 _TEXT_P_CLASSES = {"norm", "list", "normal"}
 _QUOTE_OPENERS = "‘“'\""
 _ANNEX_ITEM_RE = re.compile(r"^(\d+)\.\s*(.+)$", re.S)
+_METHOD_HEAD_RE = re.compile(r"^Method [A-Z]$")
 _DASH_KEYS = {"—", "–", "-"}
 
 
@@ -195,6 +196,7 @@ class _Body:
         self._text_since_points = False
         self._keys = set()
         self._ids = set()
+        self._head = None
 
     def _begin(self):
         if not self.started:
@@ -244,10 +246,27 @@ class _Body:
             self.text(clean_text(tag))  # a numbered paragraph quoted from another act, inside a list point (PSD2 Art 111)
         elif _is_list_div(tag):
             # A bare `<div class="list">`: a line of text, or a wrapper round grid-list points (PSD2 Art 9(1)).
+            text = clean_text(tag)
+            last = self.points[-1] if self.points else None
             if tag.find(_is_grid_point, recursive=False) is not None:
-                self.walk(tag)
+                if last is not None and last.key.startswith("bullet_"):
+                    # the (a), (b) list under a "Method X" item belongs to that item
+                    for child in tag.find_all(_is_grid_point, recursive=False):
+                        last.sub_points.append(_parse_point(child, last.id, 1, self.markers))
+                else:
+                    self.walk(tag)
+            elif _METHOD_HEAD_RE.match(text):
+                self._head = text
+            elif self._head:
+                # "Method A" heading line + its text line = one bullet item, as the original text prints it
+                self._begin()
+                n = sum(1 for q in self.points if q.key.startswith("bullet_")) + 1
+                key = f"bullet_{n}"
+                self.points.append(Point(id=f"{self.owner_id}.point_{key}", key=key, text=f"{self._head} {text}", amendments=self.amendments()))
+                self._ids.add(self.points[-1].id)
+                self._head = None
             else:
-                self.text(clean_text(tag))
+                self.text(text)
         else:
             raise ValueError(
                 f"{self.owner_id}: unrecognised block <{tag.name} class={tag.get('class')}>"
