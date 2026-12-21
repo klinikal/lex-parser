@@ -418,3 +418,26 @@ def test_a_single_closing_subparagraph_stays_trailing_text():
     body = numbered(1, '<p class="norm inline-element">Lead:</p>' + grid("a", '<p class="norm">A</p>') + '<p class="norm">Tail.</p>')
     (art,) = parse(article("5", body))
     assert art.paragraphs[0].trailing_text == "Tail." and len(art.paragraphs[0].points) == 1
+
+
+def test_text_before_the_first_list_and_closing_text_after_the_last_are_never_wrapped_in_a_grp():
+    body = numbered(
+        1,
+        '<p class="norm inline-element">Lead before the list:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>')
+        + '<p class="norm">Closing one.</p>' + '<p class="norm">Closing two.</p>',
+    )
+    (art,) = parse(article("6", body))
+    p = art.paragraphs[0]
+    assert p.text == "Lead before the list:"
+    assert [q.id for q in p.points] == ["006.001.point_a", "006.001.point_b", "006.001.closing1", "006.001.closing2"]
+    assert not any(q.key.startswith("grp") for q in p.points)
+
+
+def test_article_without_text_between_lists_keeps_exactly_its_ids():
+    body = (
+        numbered(1, '<p class="norm inline-element">One:</p>' + grid("a", '<p class="norm">A</p>') + grid("b", '<p class="norm">B</p>'))
+        + numbered(2, '<p class="norm inline-element">Two:</p>' + grid("a", '<p class="norm">A2</p>') + '<p class="norm">Tail.</p>')
+    )
+    (art,) = parse(article("7", body))
+    ids = [(p.id, [q.id for q in p.points], p.trailing_text) for p in art.paragraphs]
+    assert ids == [("007.001", ["007.001.point_a", "007.001.point_b"], ""), ("007.002", ["007.002.point_a"], "Tail.")]
