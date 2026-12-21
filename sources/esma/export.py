@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import asdict
 from pathlib import Path
 
+from common import guidance_tags
 from common.narrative import split
 from common.narrative_pdf import extract_body
 from sources.esma.documents import LICENCE, GuidanceDocument
@@ -27,6 +28,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None):
             "doc_type": doc.doc_type,
             "legal_weight": doc.legal_weight,
             "language": "en",
+            "tags": guidance_tags.as_block(doc.tags),
             "version": doc.version,
             "lifecycle": {
                 "status": doc.status,

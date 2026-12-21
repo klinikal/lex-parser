@@ -5,6 +5,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
+from common import guidance_tags
 from common.narrative import split
 from common.narrative_pdf import extract_body
 from sources.eba.documents import LICENCE, GuidanceDocument, amendments_of
@@ -53,6 +54,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None):
             "doc_type": "guideline",
             "legal_weight": "comply_or_explain",
             "language": "en",
+            "tags": guidance_tags.as_block(doc.tags),
             "version": doc.version,
             "lifecycle": {
                 "status": doc.status,

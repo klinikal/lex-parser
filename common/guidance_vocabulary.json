@@ -1,0 +1,47 @@
+{
+  "_about": "Controlled vocabulary for guidance tags (issue #90). Three facets. An id used on a guidance document must be a key here; sources/*/documents/ declare the tags, common/guidance_tags.py checks them. Add an entry here before using it. See TAGGING.md.",
+  "instruments": {
+    "uk-psrs-2017": {"name": "Payment Services Regulations 2017 (SI 2017/752)", "document_id": "uksi/2017/752"},
+    "uk-emrs-2011": {"name": "Electronic Money Regulations 2011 (SI 2011/99)", "document_id": "uksi/2011/99"},
+    "uk-mlrs-2017": {"name": "Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017 (SI 2017/692)", "document_id": "uksi/2017/692"},
+    "uk-fsma-2000": {"name": "Financial Services and Markets Act 2000", "document_id": "ukpga/2000/8"},
+    "uk-poca-2002": {"name": "Proceeds of Crime Act 2002", "document_id": null},
+    "eu-mica": {"name": "Markets in Crypto-Assets Regulation (EU) 2023/1114", "document_id": "mica"},
+    "eu-psd2": {"name": "Payment Services Directive (EU) 2015/2366", "document_id": "psd2"},
+    "eu-dora": {"name": "Digital Operational Resilience Act (EU) 2022/2554", "document_id": "dora"},
+    "eu-gdpr": {"name": "General Data Protection Regulation (EU) 2016/679", "document_id": "gdpr"},
+    "eu-emd2": {"name": "Electronic Money Directive 2009/110/EC", "document_id": null},
+    "eu-amld": {"name": "EU anti-money laundering directives (Directive (EU) 2015/849 as amended)", "document_id": null},
+    "eu-tfr": {"name": "Transfer of Funds Regulation (EU) 2023/1113", "document_id": null},
+    "eu-mifid2": {"name": "Markets in Financial Instruments Directive 2014/65/EU", "document_id": null},
+    "eu-crr": {"name": "Capital Requirements Regulation (EU) 575/2013", "document_id": null},
+    "eu-crd": {"name": "Capital Requirements Directive 2013/36/EU", "document_id": null}
+  },
+  "firm_types": {
+    "payment-institution": "Authorised or small payment institutions, and registered account information service providers.",
+    "e-money-institution": "Authorised or small electronic money institutions.",
+    "bank": "Credit institutions and building societies.",
+    "cryptoasset-firm": "Cryptoasset service providers and issuers (MiCA CASPs, UK cryptoasset businesses).",
+    "investment-firm": "MiFID or MiFIDPRU investment firms, asset managers and trading venues.",
+    "money-service-business": "Money service businesses, such as money remitters and currency exchangers.",
+    "all-regulated-firms": "Applies to every regulated firm, not one type."
+  },
+  "topics": {
+    "safeguarding": "Protection of customer funds held by payment and e-money firms.",
+    "aml": "Anti-money laundering, counter-terrorist financing and customer due diligence.",
+    "sanctions": "Financial sanctions and restrictive measures.",
+    "fraud": "Fraud, including authorised push payment fraud and its reimbursement.",
+    "consumer-duty": "The Consumer Duty and fair treatment of retail customers.",
+    "authorisation": "Authorisation, registration and applying for permission.",
+    "outsourcing": "Outsourcing and third-party arrangements.",
+    "ict-risk": "ICT, security and operational resilience risk.",
+    "complaints": "Complaints handling and redress.",
+    "prudential": "Capital, own funds and liquidity requirements.",
+    "governance": "Governance, systems and controls, and senior management responsibility.",
+    "conduct-of-business": "Conduct of business, information to customers, and payment execution rules.",
+    "reporting": "Regulatory reporting and returns.",
+    "stablecoin": "Stablecoins and other asset-referenced or e-money tokens.",
+    "travel-rule": "Information that must travel with a transfer of funds or cryptoassets.",
+    "data-protection": "Personal data and privacy."
+  }
+}

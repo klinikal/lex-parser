@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Added
+
+- Topic tags for guidance (#90, wave 1): a controlled vocabulary (`common/guidance_vocabulary.json`: `instruments`, `firm_types`, `topics`), a `tags` field on the guidance registries (`GuidanceTags`: tags, `source_note`, one-line `about`), `python -m common.guidance_tags untagged`, and `document.tags` in each guidance output (regenerate to pick it up). Guidance provisions and search hits carry `tags`. `search` takes `topic`, `firm_type` and `instrument` (any id of a facet, all facets given; an unknown id is refused) and `result.facets` counts them. New read verb `catalogue` (CLI and MCP): the guidance held with reference, title, about and tags, filterable, plus the vocabulary. The MCP instructions now teach a four-step research path. See `common/TAGGING.md`.
+
 ## [1.3.0] - search you can target
 
 ### Added
