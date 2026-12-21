@@ -35,9 +35,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final rules on cryptoasset admissions, disclosures and the market abuse regime.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-cryptoassets-regs-2026",),
         firm_types=('cryptoasset-firm',),
-        topics=('conduct-of-business', 'authorisation'),
+        topics=("market-abuse",),
         source_note='Title and chapter headings (admissions and disclosures, market abuse for cryptoassets).',
     ),
 )

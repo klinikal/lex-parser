@@ -34,7 +34,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA final changes to the Senior Managers and Certification Regime (phase 1), for all SM&CR firms.',
         instruments=('uk-fsma-2000',),
         firm_types=('all-regulated-firms',),
-        topics=('governance',),
+        topics=("smcr",),
         source_note="Ch 1, 'Who this applies to' (1.2: SM&CR firms).",
     ),
 )

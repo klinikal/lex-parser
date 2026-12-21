@@ -32,7 +32,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's guidelines on remote customer onboarding: what credit and financial institutions must do for digital identity checks under AML rules.",
         instruments=('eu-amld',),
-        firm_types=('bank', 'payment-institution', 'e-money-institution', 'investment-firm'),
+        firm_types=("competent-authority",),
         topics=('aml', 'data-protection'),
         source_note='Title, contents, Executive Summary and Addressees (credit and financial institutions under Directive 2015/849).',
     ),

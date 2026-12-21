@@ -35,7 +35,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA final rules on reporting operational incidents and material third-party arrangements, with a single incident definition and portal.',
         instruments=('uk-fsma-2000', 'uk-psrs-2017'),
         firm_types=('all-regulated-firms', 'payment-institution'),
-        topics=('reporting', 'ict-risk', 'outsourcing'),
+        topics=("incident-reporting",),
         source_note="Ch 1 summary and 'Who this applies to' (1.16).",
     ),
 )

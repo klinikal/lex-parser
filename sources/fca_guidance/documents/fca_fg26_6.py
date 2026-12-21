@@ -29,9 +29,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA guidance on operational resilience for cryptoasset firms, including DLT-specific risks and example firms.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-cryptoassets-regs-2026", "fca-sysc"),
         firm_types=('cryptoasset-firm',),
-        topics=('ict-risk', 'outsourcing'),
+        topics=("operational-resilience",),
         source_note='Ch 1 (SYSC 15A operational resilience and SYSC 8 outsourcing for cryptoasset firms) and ch 2 risks.',
     ),
 )

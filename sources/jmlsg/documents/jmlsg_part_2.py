@@ -21,7 +21,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="Sector-by-sector JMLSG anti-money laundering guidance, read with Part I, for banks, e-money, investment, credit and cryptoasset firms.",
         instruments=("uk-mlrs-2017",),
-        firm_types=("bank","e-money-institution","investment-firm","money-service-business","cryptoasset-firm",),
+        firm_types=("bank", "e-money-institution", "investment-firm", "money-service-business", "cryptoasset-firm", "insurer", "credit-union", "consumer-credit-firm"),
         topics=("aml",),
         source_note="Cover and contents list of 22 sectors (retail banking, MSBs, e-money, wealth, markets, cryptoasset providers) plus sector 1 opening paragraphs.",
     ),

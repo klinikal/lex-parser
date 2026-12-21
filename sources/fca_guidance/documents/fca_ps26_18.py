@@ -35,9 +35,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final perimeter guidance (PERG) on which cryptoasset activities need authorisation.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-cryptoassets-regs-2026",),
         firm_types=('cryptoasset-firm',),
-        topics=('authorisation',),
+        topics=("perimeter",),
         source_note="Ch 1 (PERG purpose) and 'Who this affects'.",
     ),
 )

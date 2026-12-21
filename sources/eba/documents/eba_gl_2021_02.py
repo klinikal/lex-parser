@@ -47,7 +47,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's ML/TF risk factors guidelines: how credit and financial institutions assess customer risk and apply due diligence (consolidated version).",
         instruments=('eu-amld',),
-        firm_types=('bank', 'investment-firm', 'payment-institution', 'e-money-institution', 'money-service-business'),
+        firm_types=("competent-authority",),
         topics=('aml', 'authorisation'),
         source_note='Title page (Arts 17 and 18(4) of Directive 2015/849) and compliance/scope chapters.',
     ),

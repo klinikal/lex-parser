@@ -34,8 +34,8 @@ DOCUMENT = GuidanceDocument(
     poppler_table_blocks=(("ESMA Regulation", "95/46/EC", False), ("function means", "UCITS”).", False)),
     tags=GuidanceTags(
         about='ESMA guidelines on outsourcing to cloud providers, for AIF and UCITS depositaries outside DORA, and regulators.',
-        instruments=(),
-        firm_types=('investment-firm',),
+        instruments=("eu-aifmd", "eu-ucits"),
+        firm_types=("depositary", "competent-authority"),
         topics=('outsourcing', 'ict-risk'),
         source_note='Title, Scope (Who/What), contents list.',
     ),

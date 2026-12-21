@@ -37,8 +37,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on suitability and periodic statements for crypto-asset advice and portfolio management under MiCA; for CASPs and regulators.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
-        topics=('conduct-of-business',),
+        firm_types=("competent-authority",),
+        topics=("suitability", "crypto-asset-services"),
         source_note='Title, Scope (Who/What), contents list.',
     ),
 )

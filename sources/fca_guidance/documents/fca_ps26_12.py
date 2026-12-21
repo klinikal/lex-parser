@@ -34,7 +34,7 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final prudential rules (capital and liquidity) for cryptoasset firms.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-cryptoassets-regs-2026",),
         firm_types=('cryptoasset-firm',),
         topics=('prudential',),
         source_note='Ch 1 and 2 (CRYPTOPRU, COREPRU, qualifying stablecoin issuers).',

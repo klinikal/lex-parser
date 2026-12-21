@@ -27,7 +27,7 @@ DOCUMENT = GuidanceDocument(
         about='ESMA December 2025 statement on the end of MiCA transitional periods for CASPs.',
         instruments=('eu-mica',),
         firm_types=('cryptoasset-firm',),
-        topics=('authorisation',),
+        topics=("transitional-regime",),
         source_note='Statement text (pp 1-2).',
     ),
 )

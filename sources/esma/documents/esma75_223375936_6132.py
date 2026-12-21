@@ -37,7 +37,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on IT systems and security access protocols for crypto-asset offerors and persons seeking admission to trading under MiCA.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
+        firm_types=("competent-authority",),
         topics=('ict-risk',),
         source_note='Title, Scope (Who/What), contents list.',
     ),

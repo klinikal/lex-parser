@@ -36,8 +36,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA October 2026 opinion on crypto services for non-MiCA-compliant asset-referenced and e-money tokens; for regulators and CASPs.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
-        topics=('stablecoin',),
+        firm_types=("competent-authority",),
+        topics=("crypto-asset-services",),
         source_note='Opinion intro, legal basis and background (pp 1-2).',
     ),
 )

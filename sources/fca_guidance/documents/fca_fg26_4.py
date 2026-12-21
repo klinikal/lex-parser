@@ -31,7 +31,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA guidance on reporting material third-party arrangements, with the notification and register templates.',
         instruments=('uk-fsma-2000',),
         firm_types=('all-regulated-firms', 'payment-institution'),
-        topics=('reporting', 'outsourcing', 'ict-risk'),
+        topics=("incident-reporting",),
         source_note='Title, contents and the md notes (chapters 1-7, notification and register templates); read with PS26/2 1.15-1.16 for scope.',
     ),
 )

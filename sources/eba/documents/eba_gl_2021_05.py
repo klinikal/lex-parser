@@ -32,7 +32,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's current internal-governance guidelines for banks and investment firms under CRD IV (replaces EBA/GL/2017/11).",
         instruments=('eu-crd',),
-        firm_types=('bank', 'investment-firm'),
+        firm_types=("competent-authority",),
         topics=('governance',),
         source_note='Title page, contents, Subject matter/Addressees/Scope (ch.2).',
     ),

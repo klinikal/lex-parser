@@ -37,7 +37,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on assessing the knowledge and competence of staff giving crypto-asset advice or information under MiCA; for CASPs and regulators.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
+        firm_types=("competent-authority",),
         topics=('governance',),
         source_note='Title, Scope (Who/What), contents list.',
     ),

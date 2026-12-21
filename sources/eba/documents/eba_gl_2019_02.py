@@ -33,7 +33,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's outsourcing guidelines: how banks, investment firms, payment and e-money institutions govern and control outsourced functions.",
         instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
-        firm_types=('bank', 'investment-firm', 'payment-institution', 'e-money-institution'),
+        firm_types=("competent-authority",),
         topics=('outsourcing', 'governance', 'ict-risk'),
         source_note='Title page, contents, Addressees/Scope (ch.2) and Titles I-IV headings.',
     ),

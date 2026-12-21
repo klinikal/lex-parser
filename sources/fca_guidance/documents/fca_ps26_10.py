@@ -34,7 +34,7 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final rules for issuing UK stablecoins under the crypto regime.',
-        instruments=('uk-fsma-2000',),
+        instruments=("uk-cryptoassets-regs-2026",),
         firm_types=('cryptoasset-firm',),
         topics=('stablecoin', 'authorisation'),
         source_note='Title and ch 1 (stablecoin issuance in the crypto regime, FCA and Bank of England roles).',

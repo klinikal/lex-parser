@@ -35,7 +35,7 @@ DOCUMENT = GuidanceDocument(
         about='FCA consultation (phase 2) on changes to the Senior Managers and Certification Regime, for all SM&CR firms.',
         instruments=('uk-fsma-2000',),
         firm_types=('all-regulated-firms',),
-        topics=('governance',),
+        topics=("smcr",),
         source_note='Title page and ch 1-2 (phase 2 of the SM&CR review) plus the contents list; the md notes on scope.',
     ),
 )

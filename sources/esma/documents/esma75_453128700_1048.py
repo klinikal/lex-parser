@@ -29,7 +29,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA July 2024 opinion on convergent MiCA supervision, esp. multifunction crypto-asset intermediaries and trading platforms; for regulators.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
+        firm_types=("competent-authority",),
         topics=('authorisation', 'governance'),
         source_note='Opinion legal basis and background (pp 1-2).',
     ),

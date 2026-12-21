@@ -36,7 +36,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='EBA amendments to the ML/TF risk factors guidelines adding crypto-asset and CASP money laundering risk factors.',
         instruments=('eu-amld', 'eu-mica'),
-        firm_types=('cryptoasset-firm', 'bank', 'payment-institution', 'e-money-institution'),
+        firm_types=("competent-authority",),
         topics=('aml', 'authorisation'),
         source_note='Title, contents and Executive Summary (amends EBA/GL/2021/02 to add crypto-asset/CASP risk factors).',
     ),

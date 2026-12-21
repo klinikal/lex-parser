@@ -24,6 +24,6 @@ tags=GuidanceTags(
 
 ## Check
 
-- `.venv/bin/python -m common.guidance_tags untagged` lists documents still untagged (wave 3 makes this list empty by test).
+- `.venv/bin/python -m common.guidance_tags untagged` lists documents still untagged; a test fails if any is left.
 - `pytest common/tests/test_guidance_tags.py`.
 - Regenerate the output (`scripts/regen_guidance_outputs.py`) so `document.tags` reaches the gateway; then `gateway.cli catalogue --topic <t>`.

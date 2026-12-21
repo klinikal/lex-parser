@@ -66,7 +66,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='EBA guidelines on sanctions (restrictive measures) controls for PSPs and crypto-asset service providers under the Travel Rule regulation.',
         instruments=('eu-tfr',),
-        firm_types=('cryptoasset-firm', 'payment-institution', 'e-money-institution', 'bank'),
+        firm_types=("competent-authority",),
         topics=('sanctions', 'travel-rule'),
         source_note='Title and contents of the report (second set, EBA/GL/2024/15, under Regulation 2023/1113).',
     ),

@@ -14,8 +14,10 @@ def test_vocabulary_instruments_name_their_document_and_ids_are_plain():
     assert all("name" in v and "document_id" in v for v in gt.vocabulary()["instruments"].values())
 
 
-def test_untagged_lists_what_is_left_and_the_reference_examples_are_tagged():
-    left = {ref for _, ref in gt.untagged()}
-    assert "FG17/6" not in left and "PS25/12" not in left and len(left) < 56
+def test_every_guidance_document_is_tagged():
+    assert gt.untagged() == []
+
+
+def test_problems_names_what_is_wrong():
     assert gt.problems(gt.GuidanceTags(topics=("not-a-topic",), source_note="x", about="x")) == ["topics: 'not-a-topic' is not in the vocabulary"]
     assert gt.problems(gt.GuidanceTags(topics=("aml",))) == ["tagged without a source_note", "tagged without an about line"]

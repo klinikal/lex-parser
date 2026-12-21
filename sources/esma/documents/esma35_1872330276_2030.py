@@ -39,8 +39,8 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='ESMA guidelines on when a third-country firm is soliciting EU clients under MiCA (reverse solicitation); for crypto-asset firms and national regulators.',
         instruments=('eu-mica',),
-        firm_types=('cryptoasset-firm',),
-        topics=('authorisation', 'conduct-of-business'),
+        firm_types=("competent-authority",),
+        topics=("crypto-asset-services",),
         source_note='Title, Scope (Who/What), contents list.',
     ),
 )

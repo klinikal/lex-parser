@@ -83,7 +83,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about="EBA's Travel Rule guidelines: what information must accompany funds and crypto-asset transfers and how to handle missing data.",
         instruments=('eu-tfr', 'eu-amld'),
-        firm_types=('cryptoasset-firm', 'payment-institution', 'bank', 'e-money-institution'),
+        firm_types=("competent-authority",),
         topics=('travel-rule', 'aml', 'reporting'),
         source_note='Title, contents and Executive Summary (Regulation (EU) 2023/1113; PSPs, IPSPs, CASPs, ICASPs).',
     ),

@@ -55,7 +55,7 @@ DOCUMENT = GuidanceDocument(
     tags=GuidanceTags(
         about='EBA guidelines on internal policies and controls for implementing EU and national sanctions (restrictive measures) at banks, payment and e-money firms.',
         instruments=('eu-crd', 'eu-psd2', 'eu-emd2'),
-        firm_types=('bank', 'payment-institution', 'e-money-institution'),
+        firm_types=("competent-authority",),
         topics=('sanctions', 'governance'),
         source_note='Title, contents and Addressees (para 6) of the first of two guidelines in the report.',
     ),

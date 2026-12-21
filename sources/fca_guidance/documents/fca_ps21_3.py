@@ -35,9 +35,9 @@ DOCUMENT = GuidanceDocument(
     ),
     tags=GuidanceTags(
         about='FCA final rules on operational resilience: important business services, impact tolerances, for banks, investment firms, insurers and similar.',
-        instruments=('uk-fsma-2000',),
-        firm_types=('bank', 'investment-firm'),
-        topics=('ict-risk', 'outsourcing', 'governance'),
+        instruments=("fca-sysc",),
+        firm_types=("insurer",),
+        topics=("operational-resilience",),
         source_note="Ch 1 'Who this applies to' (banks, building societies, designated investment firms, insurers, RIEs) and summary.",
     ),
 )
