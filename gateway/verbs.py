@@ -867,7 +867,7 @@ def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdicti
     each take one id or a list; they keep only guidance documents carrying ANY listed id of a facet and ALL facets given,
     and combine with the other filters by intersection. An untagged document never matches; an unknown id is refused.
 
-    `mode` is None (or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
+    `mode` is None (or "plain", or "default"): today's search, unchanged. "auto" is a cascade that says what it did (see
     `_search_auto`): a citation, else the exact phrase, else every word, else the prefix match, else (looser, labelled) a
     citation inside the question, a spelling correction, a ranked match on the rarer words. A search that finds nothing carries
     result.reason and a hint (see `_explain`); the defaults are in gateway/defaults.py.
@@ -991,6 +991,10 @@ def _explain(answer, queries, mode, filters):
                                             "abbreviation or id (\"MiCA Article 59\"); sources lists what is held")
         if reason:
             break
+    if reason is None and result.get("single_term"):
+        reason = "one_distinctive_word"
+        hint = (f"only {result['single_term']!r} is left once question words are left out, and a ranked match needs two; "
+                f"search it alone with mode=\"plain\", or add a second distinctive word")
     if reason is None:
         reason = "no_token_match"
         missing = result.get("unmatched_terms")
@@ -1051,7 +1055,7 @@ def _search_dispatch(queries, source, scope, names, limit, scoped, leg=None, cit
         return _note_fallback(_search_locked(queries, source, limit, scoped, leg, cited, expr), why)
 
 
-MODES = ("default", "auto")
+MODES = ("default", "plain", "auto")  # "plain" is the plain search; "default" is the same, kept from 1.3.0
 LEGS = ("citation", "phrase", "all_words", "prefix", "embedded", "corrected", "any_words")  # the legs of mode "auto", in the order they are tried
 
 
@@ -1406,12 +1410,15 @@ def _note_forgiven(answer, forgiven, answered_by):
     result = answer["result"]
     if forgiven["unmatched"]:
         result["unmatched_terms"] = forgiven["unmatched"]
+    if forgiven["loose"] is None and len(forgiven["loose_terms"]) == 1:
+        result["single_term"] = forgiven["loose_terms"][0]
     if answered_by == "corrected":
         result["corrections"] = forgiven["corrections"]
         words = ", ".join(f"{c['from']!r} as {c['to']!r}" for c in forgiven["corrections"])
         answer["hint"] = answer.get("hint") or f"no provision holds the words as typed; read {words}. Check the spelling if that is not what you meant"
     elif answered_by == "any_words":
         result["matched_on"] = forgiven["loose_terms"]
+        result["weak_match"] = True
         if forgiven["corrections"]:
             result["corrections"] = forgiven["corrections"]
         answer["hint"] = answer.get("hint") or (

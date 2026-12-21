@@ -37,7 +37,7 @@ def create_server():
             "or run search with limit=0 and read result.facets (layer, jurisdiction, issuer, topic, firm_type, instrument, top documents). "
             "(2) SEARCH narrowly: search needs jurisdiction (one, several or \"all\"; not when document, topic, firm_type or instrument is given) and narrows, by "
             "intersection, with layer (legislation, rules, guidance), issuer (eba, esma, fca, jmlsg), document, and the guidance tags "
-            "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode defaults to \"auto\" over MCP (mode=\"default\" is the plain search): it forgives (a citation, the exact "
+            "topic, firm_type, instrument. Queries are ORed and expansion is yours; mode defaults to \"auto\" over MCP (mode=\"plain\" is the plain search): it forgives (a citation, the exact "
             "phrase, all words, a spelling correction, then a ranked looser match, each labelled). result.total counts the whole match, not the page; result.not_searched lists what is not held, so an empty "
             "answer is not proof that no rule exists. "
             "(3) READ the provision: get by citation or document reference, never rely on a hit's excerpt. A title or abbreviation "
@@ -131,7 +131,7 @@ def create_server():
         "legislation": 55} says narrow with layer="rules".
 
         Over MCP the default is mode="auto" (the verb and CLI default is the plain search, unchanged since 1.3.0);
-        pass mode="default" for the plain search. mode="auto" lets the search choose how to read the queries. The first leg that matches anything answers: (1) if
+        pass mode="plain" for the plain search. mode="auto" lets the search choose how to read the queries. The first leg that matches anything answers: (1) if
         every query is a citation to a provision inside the filters ("COBS
         4.12A.1", "Wft 3:17a", or an act and provision such as "MiCA Article 59"), the provision and what sits beneath it, in
         document order; (2) the queries as exact phrases; (3) only if no phrase
@@ -159,7 +159,7 @@ def create_server():
 
         Nothing found is never bare. status not_found or not_run carries result.reason, one of only_common_words,
         filtered_out (the filters excluded matches that exist: result.unfiltered), not_held, provision_not_found,
-        no_act_named, no_token_match, and a hint with the next call. Defaults: gateway/README.md "Search defaults".
+        no_act_named, one_distinctive_word, no_token_match, and a hint with the next call. Defaults: gateway/README.md "Search defaults".
 
         A query made only of common words (the, and, of, to, a, in, or, for, is, with) is not run.
         status is then not_run, result.ignored_terms and result.ignored_queries

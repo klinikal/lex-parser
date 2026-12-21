@@ -61,11 +61,11 @@ def test_each_read_only_tool_returns_the_gateway_envelope_byte_for_byte(
     calls = [
         ("get", {"ref": _MISS}, gateway.get(_MISS)),
         ("get", {"ref": _MISS, "source": "sweden"}, gateway.get(_MISS, source="sweden")),
-        ("search", {"queries": ["zzzz-not-a-term"], "source": "fca", "jurisdiction": "all", "mode": "default"},
+        ("search", {"queries": ["zzzz-not-a-term"], "source": "fca", "jurisdiction": "all", "mode": "plain"},
          gateway.search(["zzzz-not-a-term"], source="fca")),
         (
             "search",
-            {"queries": ["a", "b"], "source": "eu", "limit": 3, "jurisdiction": "all", "mode": "default"},
+            {"queries": ["a", "b"], "source": "eu", "limit": 3, "jurisdiction": "all", "mode": "plain"},
             gateway.search(["a", "b"], source="eu", limit=3),
         ),
         ("define", {"term": "zzzz-not-a-term", "source": "eu"}, gateway.define("zzzz-not-a-term", source="eu")),
@@ -118,7 +118,7 @@ def test_partial_envelope_passes_through_unchanged_and_is_not_an_mcp_error(monke
     expected = gateway.search(["matching"])
     assert expected["status"] == "partial"
     # _payloads asserts isError is False for every call.
-    [(_, payload, _)] = _payloads(create_server(), [("search", {"queries": ["matching"], "jurisdiction": "all", "mode": "default"}, expected)])
+    [(_, payload, _)] = _payloads(create_server(), [("search", {"queries": ["matching"], "jurisdiction": "all", "mode": "plain"}, expected)])
     assert payload == expected
     assert [hit["document_id"] for hit in payload["provisions"]] == ["good"]
     assert payload["result"]["skipped"]
@@ -142,5 +142,5 @@ def test_the_search_defaults_are_quoted_by_the_mcp_instructions_and_the_readme()
 def test_mcp_search_defaults_to_auto_and_default_opts_out():
     [(_, auto, _), (_, plain, _)] = _payloads(create_server(), [
         ("search", {"queries": ["safeguarding"], "jurisdiction": "all", "limit": 1}, None),
-        ("search", {"queries": ["safeguarding"], "jurisdiction": "all", "limit": 1, "mode": "default"}, None)])
+        ("search", {"queries": ["safeguarding"], "jurisdiction": "all", "limit": 1, "mode": "plain"}, None)])
     assert "answered_by" in auto["result"] and "answered_by" not in plain["result"]
