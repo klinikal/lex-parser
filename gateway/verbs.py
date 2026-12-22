@@ -349,7 +349,8 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
             source=adapter.NAME,
             error=f"no provision {wanted!r} in {document_id!r}",
             hint=("guidance paragraphs are cited by number (\"10.7\", \"paragraph 10.7\") or id (\"p10.7\"); "
-                  "points are \"p10.7.a\"; numbering that restarts is \"Annex I, paragraph 4\"") if adapter.NAME == "guidance" else None,
+                  "points are \"p10.7.a\"; numbering that restarts is \"Annex I, paragraph 4\"") if adapter.NAME == "guidance"
+            else getattr(adapter, "not_found_hint", lambda *_: None)(document_id, wanted),
         )
 
     if limit is None and total > DEFAULT_PROVISION_LIMIT:
@@ -983,10 +984,12 @@ def _explain(answer, queries, mode, filters):
         looked = get(query)
         if looked.get("status") == "not_cached":
             reason, hint = "not_held", f"{looked.get('error')}; it is not searched. {looked.get('hint') or 'Ingest it to search it'}"
-        elif looked.get("status") == "not_found" and "matches no provision" in (looked.get("error") or ""):
-            held = re.match(r"'[^']*' names '([^']+)'", looked["error"])
+        elif looked.get("status") == "not_found" and re.search(r"matches no provision|^no provision .* in '", looked.get("error") or ""):
+            held = re.match(r"'[^']*' names '([^']+)'|no provision .* in '([^']+)'", looked["error"])
             reason, hint = "provision_not_found", looked["error"] + (
-                f". Find the provision by its subject: search([<words>], document={held[1]!r})" if held else "")
+                f". Find the provision by its subject: search([<words>], document={(held[1] or held[2])!r})" if held else "")
+            if looked.get("hint"):
+                hint += ". " + looked["hint"]
         elif looked.get("status") == "not_found":
             reason, hint = "no_act_named", (f"{query!r} cites a provision but names no act held here: put the act first, by title, "
                                             "abbreviation or id (\"MiCA Article 59\"); sources lists what is held")
@@ -1914,6 +1917,7 @@ def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, f
             source=adapter.NAME,
             result={"exists": False, "quote_found": None, "scope": scope},
             error=f"no provision {wanted!r} in {document_id!r}" if wanted is not None else f"{document_id!r} holds no provisions",
+            hint=getattr(adapter, "not_found_hint", lambda *_: None)(document_id, wanted) if wanted is not None else None,
         )
 
     quote_found, match = None, None
