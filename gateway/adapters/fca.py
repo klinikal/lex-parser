@@ -27,6 +27,9 @@ LAYERS = ("rules",)  # what every document of this source is (gateway/README.md,
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest", "define"})
 
 _CHAPTER_RE = re.compile(r"^([a-z]+)(\d+[a-z]?)$")
+# A rule name is "<sourcebook> <chapter>.<section>.<rule>" ("SYSC 8.1.-2", "PRIN 3.2.2-A", "MCOB 7A.4.-1"): the
+# section is the token between the first and second dot, compared whole, so section 8.1 never takes 8.10.
+_RULE_NAME = re.compile(r"^([A-Z][A-Z0-9-]*(?: App)? -?[0-9]+[A-Z]*(?:-[A-Z])?)\.([^.\s]+)\.\S")
 _TYPED_CITATION = re.compile(r"^([A-Z]+\s*[1-9]\d*[A-Z]?(?:\.\d+[A-Z]?){2,})\s*(UK|[RGED])$", re.I)
 _TYPE_CODES = {"rules": "R", "guidance": "G", "evidential provisions": "E",
                "directions": "D", "uk legislative provisions": "UK"}
@@ -179,6 +182,8 @@ def provisions(document_id):
         return [provision(NAME, document_id, e["term_id"], f"Glossary: {e['term']}", e["text"], None, provision_type="Glossary")
                 for e in data.get("definitions", [])]
     url = _url_for(document_id)
+    chapter = _CHAPTER_RE.match(document_id)
+    chapter_ref = f"{chapter[1].upper()} {chapter[2].upper()}" if chapter else None
     out = []
     for item in data.get("provision", []):
         name = item.get("ProvisionName")
@@ -195,9 +200,25 @@ def provisions(document_id):
                 provision_type=item.get("ProvisionType"),
             )
         )
+        # the API holds rules only: the section and the chapter are cited too, so each is the rules inside it
+        rule = _RULE_NAME.match(name)
+        refs = [f"{rule[1]}.{rule[2]}"] if rule else []
+        refs += [chapter_ref] if chapter_ref else []
+        if refs:
+            out[-1]["ancestor_refs"] = refs
         # the Handbook gives a provision no heading of its own: it stands in a chapter, section and sub-section
         place(out[-1:], None, [item[key] for key in ("ChapterName", "SectionName", "SubSectionName") if item.get(key)])
     return out
+
+
+def not_found_hint(document_id, wanted):
+    """What a reader can cite instead: the sections the chapter holds, in reading order."""
+    names = (_RULE_NAME.match(u["id"]) for u in provisions(document_id) or ())
+    sections = list(dict.fromkeys(f"{m[1]}.{m[2]}" for m in names if m))
+    if not sections:
+        return None
+    shown = ", ".join(sections[:40]) + (f" and {len(sections) - 40} more" if len(sections) > 40 else "")
+    return f"{document_id} holds sections {shown}; cite a section (a whole section is returned) or a rule (\"{sections[0]}.1\")"
 
 
 def ingest(ref, force=False):
