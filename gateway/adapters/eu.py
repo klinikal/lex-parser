@@ -18,6 +18,7 @@ from sources.eu.resolve import resolve as eu_resolve
 
 NAME = "eu"
 LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
+BARE_KINDS = ("Article",)  # what a bare number in provision= means here (verbs._bare_number)
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 # 3YYYYXNNNN (original) or 0YYYYXNNNN-YYYYMMDD (consolidated version).

@@ -115,6 +115,33 @@ def _spell(adapter, provision):
     return provision
 
 
+_BARE_NUMBER = re.compile(r"\d+[A-Za-z]{0,3}$")
+
+
+def _bare_number(adapter, document_id, provision):
+    """(provision, None), or (None, an `ambiguous` envelope), for an explicit `provision=` that is a bare number ("73ZA", "3").
+
+    A number that already selects something is left as it is. Otherwise it is read as the instrument's own provision
+    kind, the words in the adapter's BARE_KINDS ("article", "regulation", "section"; a schedule is never read from a
+    bare number): the one kind the document holds with that number. Two kinds holding it is `ambiguous`, never a pick;
+    none leaves the number as typed, so the answer is not_found as before."""
+    kinds = getattr(adapter, "BARE_KINDS", ())
+    if not kinds or not isinstance(provision, str) or not _BARE_NUMBER.match(provision.strip()):
+        return provision, None
+    number = provision.strip()
+    if _cited_units(adapter, document_id, number):
+        return provision, None
+    found = [f"{kind} {number}" for kind in kinds if _cited_units(adapter, document_id, f"{kind} {number}")]
+    if len(found) == 1:
+        return found[0], None
+    if not found:
+        return provision, None
+    return None, response(
+        "ambiguous", source=adapter.NAME, result={"candidates": found},
+        error=f"{number!r} names {len(found)} provisions of {document_id!r}: {', '.join(found)}",
+        hint=f"say which: provision=\"{found[0]}\"")
+
+
 def _select(units, provision_label, provision, adapter_name=None):
     """Narrow `units` to a single named provision.
 
@@ -221,7 +248,9 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
-    provision = _spell(adapter, provision)
+    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
+    if refusal is not None:
+        return refusal
     with index.LOCK:
         clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
     if clash is not None:
@@ -1844,7 +1873,9 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     if isinstance(resolved, dict):
         return resolved
     adapter, document_id, provision_label = resolved
-    provision = _spell(adapter, provision)
+    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
+    if refusal is not None:
+        return refusal
     with index.LOCK:
         clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
     if clash is not None:

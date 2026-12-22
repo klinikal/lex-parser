@@ -27,6 +27,7 @@ from sources.uk.resolve import resolve as uk_resolve
 
 NAME = "uk"
 LAYERS = ("legislation",)  # what every document of this source is (gateway/README.md, "Layers")
+BARE_KINDS = ("article", "regulation", "section", "rule")  # what a bare number in provision= means here (verbs._bare_number)
 CAPABILITIES = frozenset({"get", "search", "define", "validate", "ingest"})
 
 UK_OUTPUT_DIR = OUTPUT_DIR / "uk"
