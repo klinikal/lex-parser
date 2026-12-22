@@ -42,6 +42,8 @@ Before relying on a source's answer, read its "Caller traps" stub in `CLAUDE.md`
 # An EU short name is case-insensitive (`MiCA` reaches `mica`) unless two cached ids differ only by case.
 # A UK title is exact (`Financial Services and Markets Act 2000`, `The Payment Services Regulations 2017` reach the cached act), ignoring case and a leading "The"; never a prefix, never when another cached document shares it (sources that record a title; not EU or FCA).
 # A `provision` folds case and a leading abbreviation when no exact match exists: `art 59`/`art. 59` reach `Article 59`, `s 21` `section 21`, `reg 5` `regulation 5`; only if exactly one label folds to it (never `Article 5(1)` -> `Article 5`); not Swedish, Dutch or guidance.
+# UK instruments are cited as written too: `SI 2026/1219`, `S.I. 2026/1219`, `SI 2026 No. 1219` reach `uksi/2026/1219` (`SSI`, `WSI`, `SR` their own series; not held is `not_cached`). A bare number in `provision` (get, validate; not search) is the instrument's own kind (article, regulation, section, rule), never a schedule; `ambiguous` if two kinds hold it.
+# An FCA section or chapter citation (`BCOBS 2.3`, `SYSC 8.1`, `BCOBS 2`) returns the rules inside it in reading order; a section the chapter lacks is `not_found`, with the sections it holds in the hint.
 .venv/bin/python -m gateway.cli get "EBA/GL/2022/15, paragraph 14"       # guidance and its points (EBA)
 .venv/bin/python -m gateway.cli get "ESMA35-43-3448, paragraph 19(b)"    # ESMA
 .venv/bin/python -m gateway.cli get "PS25/12, paragraph 2.1"             # FCA guidance (FG/PS/CP)

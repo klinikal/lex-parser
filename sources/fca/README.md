@@ -94,6 +94,8 @@ no separator, letter suffix kept:
 | `SYSC 4.1.1` | `sysc4` |
 | `COBS 9A.2.1` | `cobs9a` |
 
+`lookup()` takes one rule citation. A section or chapter citation (`BCOBS 2.3`, `BCOBS 2`) is answered by the gateway (`get`, `validate`, `search`), which returns the rules inside it.
+
 So looking up a single provision never needs `get_all_handbook_tree` —
 `citation.derive_chapter_id` derives the id, then one call to
 `get_latest_handbook_provisions` gets the whole chapter, filtered

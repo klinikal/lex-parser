@@ -152,6 +152,8 @@ title held by any other cached document of a source that records a document titl
 is not a separate match; and "Data Protection Act 2018" is `ambiguous` while the UK and the Irish Act are both
 cached (candidates listed; `jurisdiction` or `source` chooses), the Irish answer keeping its warning.
 
+A UK instrument is also cited as written: `SI 2026/1219`, `S.I. 2026/1219` and `SI 2026 No. 1219` resolve to `uksi/2026/1219`, with or without a provision, in `get`, `validate`, `ingest` and the citation leg of `search`. `SSI`, `WSI` and `SR` resolve to `ssi`, `wsi` and `nisr`, never `uksi`; an instrument not held is `not_cached`. A bare number in `provision=` (in `get` and `validate`, not `search`) reads as the instrument's own kind: `article`, `regulation`, `section` or `rule` for UK instruments, `Article` for EU acts. A schedule is never read from a bare number. If two kinds hold that number the answer is `ambiguous` with `result.candidates`, never a pick. An FCA section or chapter citation (`BCOBS 2.3`, `SYSC 8.1`, `BCOBS 2`) returns the rules inside it in reading order (a chapter, all of its rules under the usual limit); a section the chapter does not hold is `not_found`, and the `hint` lists the sections it holds.
+
 A `provision` (or the provision in a reference) that matches no id, printed label or
 ancestor reference exactly is then matched ignoring case, spacing and a standard
 abbreviation of its first word: `article 59`, `art 59`, `art. 59` reach `Article 59`;
@@ -510,7 +512,7 @@ The index is derived from them by calling each adapter's `provisions()`,
 document into units, and it can be deleted at any time: it is rebuilt on the
 next call (a full build of the whole cache takes about 12 s and 360 MB). The `documents`
 table also holds each document's `jurisdiction`, `layer` and, for guidance, `issuer`, which
-the search filters compare in SQL; the layout is `SCHEMA` 3, and an older file
+the search filters compare in SQL; the layout is `SCHEMA` 8, and an older file
 is rebuilt on first use.
 Answers are identical to reading the JSON, byte for byte (`tests/test_index.py`).
 
