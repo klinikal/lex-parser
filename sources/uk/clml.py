@@ -963,7 +963,7 @@ def _table_rows(tabular, commentaries):
 # Containers that exist purely to group provisions and/or other such
 # containers — recursed through (never treated as content themselves) when
 # looking for stray content below.
-_STRUCTURAL_WRAPPERS = {"Part", "Chapter", "Pblock", "P1group"}
+_STRUCTURAL_WRAPPERS = {"Part", "Chapter", "Pblock", "P1group", "PsubBlock"}
 
 # Elements that are metadata/headers, not content, at container level —
 # never treated as stray. Provisions (P1..P5) are excluded too: their own

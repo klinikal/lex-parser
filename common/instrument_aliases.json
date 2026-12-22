@@ -5,6 +5,7 @@
     {"source": "uk", "document_id": "ukpga/2018/12", "aliases": ["DPA 2018"]},
     {"source": "ie", "document_id": "act/2018/7", "aliases": ["DPA 2018"]},
     {"source": "uk", "document_id": "eur/2016/679", "aliases": ["UK GDPR", "UK-GDPR", "United Kingdom General Data Protection Regulation"]},
+    {"source": "uk", "document_id": "uksi/2001/544", "aliases": ["RAO", "RAO 2001", "Regulated Activities Order", "Regulated Activities Order 2001"]},
     {"source": "uk", "document_id": "uksi/2005/1529", "aliases": ["FPO", "FPO 2005", "Financial Promotion Order 2005"]},
     {"source": "uk", "document_id": "uksi/2011/99", "aliases": ["EMRs", "EMRs 2011", "EMR 2011"]},
     {"source": "uk", "document_id": "uksi/2017/692", "aliases": ["MLRs", "MLRs 2017", "MLR 2017", "Money Laundering Regulations 2017"]},
