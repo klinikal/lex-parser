@@ -430,6 +430,22 @@ def test_schedule_parts_become_annex_parts():
     assert parts[1].items[0].label == "Schedule 1, Part 2, paragraph 2"
 
 
+def test_bare_p_inside_psubblock_in_a_schedule_is_kept():
+    """A bare <P> wrapper under <PsubBlock> (FPO 2005 schedules) must be walked
+    like one under Pblock, not silently dropped."""
+    root = schedule_doc(
+        '<Schedule id="schedule-1"><Number>SCHEDULE 1</Number>'
+        "<TitleBlock><Title>T</Title></TitleBlock><ScheduleBody>"
+        "<PsubBlock><Title>Sub heading</Title>"
+        '<P id="s-1-p-1"><Text>Lead-in—</Text>'
+        '<P2 id="s-1-p-1-1"><Pnumber>1</Pnumber><P2para><Text>kept.</Text></P2para></P2>'
+        "</P></PsubBlock></ScheduleBody></Schedule>"
+    )
+    items = parse_annexes(root)[0].parts[0].items
+    assert [i.text for i in items] == ["Lead-in—"]
+    assert [sp.key for sp in items[0].sub_points] == ["1"]
+
+
 def test_schedule_paragraph_nesting_is_preserved():
     root = schedule_doc(
         '<Schedule id="schedule-1"><Number>SCHEDULE 1</Number>'
