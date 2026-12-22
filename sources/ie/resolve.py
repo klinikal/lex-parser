@@ -86,7 +86,7 @@ _ELI_RE = re.compile(
 )
 _OLD_ACT_RE = re.compile(r"^/(?P<year>\d{4})/en/act/pub/(?P<number>\d{1,4})(?:/[\w.-]*)?$")
 _OLD_SI_RE = re.compile(r"^/(?P<year>\d{4})/en/si/(?P<number>\d{1,4})(?:\.html?)?$")
-_SI_TEXT_RE = re.compile(r"^(?:s\.?\s?i\.?)\s*(?:no\.?\s*)?(?P<a>\d+)\s*(?:of|/)\s*(?P<b>\d{4})$", re.I)
+_SI_TEXT_RE = re.compile(r"^(?:s\.?\s?i\.?)\s*(?:no\.?\s*)?(?P<a>\d+)\s*(?:of|/)\s*(?P<b>(?:19|20)\d{2})$", re.I)
 _ACT_TEXT_RE = re.compile(r"^(?:act\s+|no\.?\s*)(?P<a>\d+)\s*(?:of|/)\s*(?P<b>\d{4})$", re.I)
 _ACT_NUM_FIRST_RE = re.compile(r"^act\s*(?P<a>\d+)\s*(?:of|/)\s*(?P<b>\d{4})$", re.I)
 _FRAGMENT_WORDS = {"section", "schedule", "part", "chapter", "regulation", "article", "paragraph", "subsection"}

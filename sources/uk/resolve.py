@@ -57,6 +57,16 @@ _BARE_ID_RE = re.compile(
 )
 
 
+# How an instrument is cited in writing: "SI 2026/1219", "S.I. 2026/1219", "SI 2026 No. 1219". The series names the
+# type: SI is the UK-wide uksi; SSI, WSI and SR (Northern Ireland Statutory Rules) are their own types, never uksi.
+_WRITTEN_TYPES = {"si": "uksi", "ssi": "ssi", "wsi": "wsi", "sr": "nisr"}
+_WRITTEN_RE = re.compile(
+    r"^(?P<series>s\.?\s?s\.?\s?i|w\.?\s?s\.?\s?i|s\.?\s?r|s\.?\s?i)\.?\s*"
+    r"(?P<year>(?:19|20)\d{2})\s*(?:/|no\.?\s*)\s*(?P<number>\d+)$",
+    re.IGNORECASE,
+)
+
+
 class UnresolvableReference(Exception):
     """Raised when a reference/URL doesn't look like UK legislation."""
 
@@ -129,6 +139,10 @@ def resolve(reference: str, date: str | None = None) -> tuple[str, str]:
         raise UnresolvableReference("empty reference")
 
     ref = reference.strip()
+    written = _WRITTEN_RE.match(ref)
+    if written:
+        series = re.sub(r"[.\s]", "", written.group("series")).lower()
+        ref = f"{_WRITTEN_TYPES[series]}/{written.group('year')}/{int(written.group('number'))}"
     bare_match = _BARE_ID_RE.match(ref)
     if bare_match:
         match = bare_match
