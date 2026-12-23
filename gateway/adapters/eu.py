@@ -159,6 +159,12 @@ def resolve_loose(ref):
 
 def uncached_hint(document_id):
     """Suggest cached acts with the same number but another instrument type; never substitute them."""
+    from common.atomic import failed_parse_note
+
+    for directory in (_ONDEMAND, OUTPUT_DIR, OUTPUT_DIR / "secondary"):
+        note = failed_parse_note(directory / f"{document_id}.json")
+        if note:
+            return note
     if not re.fullmatch(r"3\d{4}[RLD]\d{4}", document_id):
         return None
     paths = _paths()

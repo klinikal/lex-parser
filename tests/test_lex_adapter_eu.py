@@ -133,7 +133,7 @@ def test_document_returns_the_rich_tree():
     require_output_json("mica")
     tree = eu.document("mica")
     core = {"recitals", "articles", "annexes", "definitions"}
-    assert core <= set(tree) <= core | {"celex"}  # `celex` is recorded by newer parses (part 1 of #71)
+    assert core <= set(tree) <= core | {"celex", "source_check"}  # `celex` is recorded by newer parses (part 1 of #71); `source_check` is the ingest gate's report
 
 
 def test_definitions_are_exposed():
