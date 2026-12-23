@@ -64,3 +64,11 @@ def test_only_rejects_unknown_and_ambiguous_ids(capsys):
         runner.select(docs, ["32024R1503"])
     with pytest.raises(SystemExit, match="unknown document id: bogus"):
         runner.select(docs, ["bogus"])
+
+
+def test_ambiguous_only_exits_2_naming_both_keys(capsys):
+    docs = {"secondary/32024R1503": 1, "ondemand/32024R1503": 2}
+    code = runner.regen_main("fake.py", "doc", docs, lambda *_: pytest.fail("no work"), ["--only", "32024R1503"])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "secondary/32024R1503" in err and "ondemand/32024R1503" in err
