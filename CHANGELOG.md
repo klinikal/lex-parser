@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.5.1] - FG26/4, December 2026 version
+
+### Changed
+
+- FG26/4 is the FCA's December 2026 version (#166): 6.3, 6.8, 6.10, 7.5 and the template tables changed; no id did. The FCA serves only the new file and the March one no longer passes the gate, so fetch the PDF again (`python -m gateway.cli ingest "FG26/4" --force`) before regenerating guidance.
+- `scripts/ingest_guidance.py` parses each document once instead of twice (#178).
+
+### Fixed
+
+- A fetched FCA or JMLSG guidance PDF and its fetch record are written through a temp file and rename, like every other source, so an interrupted write cannot leave a damaged file (#167).
+- `python -m gateway.cli --help` names every source and guidance publisher (#177).
+
+### Internal
+
+- Guidance code tidied, with every guidance output byte-identical before and after (#138): the EBA, ESMA, FCA and JMLSG fetch and ingest flow is one implementation (`common/guidance_fetch.py`, `common/guidance_ingest.py`, #174); the end of the guidance gate is ten named checks (#173); `common/xref.py` is now `gateway/xref.py`, and a test stops `common/` importing from `sources/` or `gateway/` (#177); eight FCA tests that repeated an EBA test are gone (#176); three guidance gate checks that no CI test reached now have one (#179).
+
 ## [1.5.0] - thirteen more FCA papers
 
 ### Added
