@@ -85,7 +85,8 @@ def to_json(xml_path) -> dict:
     articles = parse_articles(root)
     annexes = parse_annexes(root)
     scopes = {}
-    definitions = extract_definitions(root, scopes=scopes)
+    unextracted = []
+    definitions = extract_definitions(root, scopes=scopes, unextracted=unextracted)
 
     # UK has no recitals; the empty list keeps the shared shape intact.
     recitals, articles, annexes = tag_usages(
@@ -99,6 +100,7 @@ def to_json(xml_path) -> dict:
         "articles": [asdict(a) for a in articles],
         "annexes": [asdict(a) for a in annexes],
         "definitions": [asdict(d) for d in definitions],
+        "unextracted_definitions": unextracted,
         "explanatory_notes": parse_explanatory_notes(root),
     }
     _key_repeated_ids(data, source_ids(root))

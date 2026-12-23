@@ -492,10 +492,13 @@ def check_uk_document(root, data) -> list[str]:
     # every other Term must be present (else a real definition was lost).
     source_terms = set()
     label_terms = set()
+    no_body = set()
     for t in root.iter(f"{NS}Term"):
         term = " ".join("".join(t.itertext()).split())
         if term and _is_own_term(t):
             body = definition_body(t, parents, commentaries)
+            if body is None:
+                no_body.add(term)
             if body is not None and is_real_definition(body, term):
                 if is_placeholder_label(t, parents):
                     label_terms.add(term)
@@ -508,6 +511,11 @@ def check_uk_document(root, data) -> list[str]:
         problems.append(
             f"{len(leaked_labels)} drafting label(s) leaked into the glossary, "
             f"e.g. {sorted(leaked_labels)[:10]}"
+        )
+    if no_body:
+        problems.append(
+            f"{len(no_body)} <Term> element(s) sit where no definition text can be found, so they are "
+            f"not in the glossary, e.g. {sorted(no_body)[:10]} (served as unextracted_definitions)"
         )
     missing_terms = source_terms - output_terms
     if missing_terms:
