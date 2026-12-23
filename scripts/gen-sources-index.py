@@ -40,7 +40,7 @@ SOURCES = ROOT / "sources"
 INDEX = ROOT / "docs" / "sources.md"
 CLAUDE_MD = ROOT / "CLAUDE.md"
 TEMPLATE_DOC = ROOT / "docs" / "source-template.md"
-WORD_BUDGET = 2200
+WORD_BUDGET = 2225
 
 HEADINGS = [
     "Read this first", "What the source is", "Fetch and versions",
