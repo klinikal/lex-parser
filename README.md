@@ -87,7 +87,7 @@ Each source has its own ingest command (listed in [`docs/sources.md`](docs/sourc
 .venv/bin/python -m pytest tests/ sources/ common/ -n auto -m documents   # whole-document checks; run when adding a document
 ```
 
-Tests use real fetched text; a test needing a document you have not fetched skips cleanly, and each source README's Tests section says what to fetch. Enable the pre-push hook once per clone: `git config core.hooksPath .githooks`.
+Tests use real fetched text; a test needing a document you have not fetched skips cleanly, and each source README's Tests section says what to fetch. The pre-push hook is optional and off by default in every clone, worktree included; to catch a bad push before it is published, run `git config core.hooksPath .githooks` once per clone. CI runs the same publish and conflict-marker checks on every pull request and is the enforcing control. To reproduce CI's skip-budget check locally: `.venv/bin/python scripts/check_skip_budget.py` (runs the suite), or `--from <saved pytest output>`.
 
 ## More detail
 

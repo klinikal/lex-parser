@@ -16,6 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_publishable as cp  # noqa: E402
 
 
+def _rand(n, seed=7):
+    """Random-looking filler built at run time, so this file holds no key-shaped literal."""
+    import random
+    import string
+
+    rng = random.Random(seed)
+    alphabet = string.ascii_letters + string.digits
+    return "".join(rng.choice(alphabet) for _ in range(n - 2)) + "a1"
+
+
 @pytest.mark.parametrize(
     "path",
     [
@@ -26,6 +36,19 @@ import check_publishable as cp  # noqa: E402
         "sources/fca_guidance/tests/fixtures/fg22-5.pdf",
         "sources/jmlsg/tests/fixtures/part1.txt",
         "docs/some-guidance.PDF",
+        "sources/x/source_documents/a.html",
+        "tests/output/a.json",
+        "a/.ENV",
+        "a/Output/b.json",
+        "config/secrets.json",
+        "credentials.json",
+        "home/id_rsa",
+        "deploy/key.pem",
+        "x.pdf.zip",
+        "x.pdf.gz",
+        "x.tgz",
+        "Sources/JMLSG/tests/fixtures/a.txt",
+        "Sources/Other/a.PDF",
     ],
 )
 def test_blocked_paths(path):
@@ -52,6 +75,21 @@ def test_allowed_paths(path):
     [
         "token = 'ghp_" + "a" * 36 + "'",
         "ANTHROPIC_API_KEY=sk-ant-" + "b" * 30,
+        "OPENAI_API_KEY=sk-proj-" + "Ab_-9" * 30,  # real keys carry _ and - throughout
+        "XAI_API_KEY=xai-" + "q7Zk" * 12,
+        "g = 'AIza" + "Sy" + "0Ab-_" * 7 + "'",
+        "hf_" + "aB3" * 12,
+        "npm_" + "x9Y" * 12,
+        "dp." + "st." + "prod." + "a1B2c3" * 5,
+        "sk_" + "live_" + "A1b2C3d4" * 4,
+        "Authorization: " + "eyJ" + "a" * 20 + ".eyJ" + "b" * 20 + "." + "c" * 20,
+        "-----BEGIN PGP PRIVATE KEY " + "BLOCK-----",
+        '"FCA_HANDBOOK_API_TOKEN"' + ': "' + "d" * 32 + '"',
+        "FCA_HANDBOOK_API_TOKEN" + ": " + "d" * 32,
+        '{"api_key": "' + _rand(30) + '"}',  # unknown vendor: caught by entropy on the name
+        "password: " + _rand(32),
+        'auth_token = "' + _rand(25) + '"',
+        "Authorization: Bearer " + _rand(30),
         "AKIA" + "C" * 16,
         "-----BEGIN RSA " + "PRIVATE KEY-----",
         "FCA_HANDBOOK_API_TOKEN" + "=" + "d" * 32,
@@ -68,10 +106,27 @@ def test_secrets_caught(line):
         "Set FCA_HANDBOOK_API_TOKEN in .env",
         "sk-ant-short",
         "an ordinary sentence about API keys",
+        "api_key = os.environ['SOME_VERY_LONG_ENV_VARIABLE_NAME']",
+        "token: the_name_of_a_long_descriptive_identifier",  # no digits
+        "password = 'aaaaaaaaaaaaaaaaaaaaaaaa1'",  # low entropy placeholder
+        "secret_name = 'x'",
+        "The sk-learn and risk-based approach to anti-money-laundering supervision",
+        "hf_short",
+        "eyJ.eyJ.x",
     ],
 )
 def test_non_secrets_pass(line):
     assert cp.secret_problems(line) == []
+
+
+def test_magic_bytes_beat_the_file_name():
+    assert cp.content_problem("notes.txt", b"%PDF-1.7 ...")
+    assert cp.content_problem("notes.bin", b"PK\x03\x04rest")
+    assert cp.content_problem("notes.bin", b"\x1f\x8brest")
+    assert cp.content_problem("notes.bin", b"7z\xbc\xaf\x27\x1crest")
+    assert cp.content_problem("notes.bin", b"x" * 257 + b"ustar")
+    assert cp.content_problem("sources/eba/tests/fixtures/a.PDF", b"%PDF-1.7") is None  # allowed fixture
+    assert cp.content_problem("notes.txt", b"plain text") is None
 
 
 def _git(repo, *args):
@@ -132,3 +187,43 @@ def test_large_and_binary_files_are_scanned_end_to_end(tmp_path, monkeypatch):
     assert any("big.txt" in p for p in problems)
     assert any("blob.bin" in p for p in problems)
     assert not any("clean.bin" in p for p in problems)
+
+
+def _commit_all(repo, msg="x"):
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", msg)
+
+
+def test_renamed_pdf_oversize_and_merge_only_file_are_caught(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "README.md").write_text("hi\n")
+    _commit_all(tmp_path, "base")
+    base = _git(tmp_path, "rev-parse", "HEAD")
+    (tmp_path / "doc.txt").write_bytes(b"%PDF-1.4 licensed")
+    (tmp_path / "big.dat").write_bytes(b"\0" * (cp.MAX_BLOB_BYTES + 1))
+    _commit_all(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    problems = cp.check(cp.pairs_for_range([f"{base}..HEAD"]))
+    assert any("doc.txt" in p and "PDF" in p for p in problems)
+    assert any("big.dat" in p and "limit" in p for p in problems)
+
+
+def test_file_that_exists_only_in_a_merge_commit_is_checked(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "a.txt").write_text("a\n")
+    _commit_all(tmp_path, "base")
+    base = _git(tmp_path, "rev-parse", "HEAD")
+    _git(tmp_path, "checkout", "-q", "-b", "side")
+    (tmp_path / "b.txt").write_text("b\n")
+    _commit_all(tmp_path, "side")
+    _git(tmp_path, "checkout", "-q", "main")
+    (tmp_path / "c.txt").write_text("c\n")
+    _commit_all(tmp_path, "main")
+    _git(tmp_path, "merge", "-q", "--no-commit", "--no-ff", "side")
+    (tmp_path / ".env").write_text("X=1\n")  # added only in the merge commit
+    _git(tmp_path, "add", "-f", ".env")
+    _git(tmp_path, "commit", "-q", "-m", "merge")
+    monkeypatch.chdir(tmp_path)
+    merge = _git(tmp_path, "rev-parse", "HEAD")
+    problems = cp.check([(merge, p) for p in cp._changed_paths(merge)])
+    assert any(".env" in p for p in problems)

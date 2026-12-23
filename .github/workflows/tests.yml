@@ -1,14 +1,26 @@
 name: tests
 
+# One run per change: a pull request push runs on `pull_request`; `push` is
+# only for main (the merged result). Pushing a branch with a PR open used to
+# run everything twice.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           fetch-depth: 0   # the publish check reads every commit in the push or PR
 
@@ -18,21 +30,26 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # After a force-push the previous tip no longer exists; scan
-          # everything the branch adds on top of main instead.
-          if [ -n "$BASE" ] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          # Scan every commit this change adds. A pull request: from the base
+          # sha. A push to main: from the previous tip. After a force-push the
+          # previous tip no longer exists, and a new branch has an all-zero
+          # "before": in both cases scan everything on top of main.
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git fetch --quiet origin main
             BASE=$(git merge-base origin/main HEAD)
           fi
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            python3 scripts/check_publishable.py HEAD
-          else
-            python3 scripts/check_publishable.py "$BASE..HEAD"
-          fi
+          python3 scripts/check_publishable.py "$BASE..HEAD"
+          python3 scripts/check_conflict_markers.py --check
 
       # A change that touches only Markdown files (README, docs, skills) cannot
-      # break the tests (none read .md files), so it skips the ~12-minute
-      # install and test run. The checks above and the generated-copy checks
-      # below still run, and the required "test" check still reports.
+      # break the tests, so it skips the ~12-minute install and test run, with
+      # one exception: tests read some Markdown (gateway/README.md and the
+      # per-source READMEs and docs/sources.md via the docs lint, CLAUDE.md,
+      # AGENTS.md, fixtures READMEs). A change to any .md under gateway/, tests/,
+      # common/ or sources/, or to CLAUDE.md, AGENTS.md or docs/sources.md,
+      # runs the full suite. The checks above and the generated-copy checks
+      # below always run, and the required "test" check still reports.
       - name: Detect a docs-only change
         id: changes
         env:
@@ -47,14 +64,17 @@ jobs:
           fi
           if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
             changed="$(git diff --name-only "$BASE" HEAD)"
-            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '\.md$|^LICENSE'; then
+            # Files that count as documentation only: Markdown that no test reads.
+            if [ -n "$changed" ] \
+               && ! printf '%s\n' "$changed" | grep -qvE '\.md$|^LICENSE' \
+               && ! printf '%s\n' "$changed" | grep -qE '^(gateway|tests|common|sources)/.*\.md$|^(CLAUDE|AGENTS)\.md$|^docs/sources\.md$'; then
               docs_only=true
             fi
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "docs-only change: $docs_only"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         if: steps.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.14"
@@ -77,6 +97,8 @@ jobs:
           set -o pipefail
           python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE 2>&1 | tee pytest-output.txt
 
+      # Fails on too many skips, too few passes, failures, or a missing summary
+      # line. Locally: python scripts/check_skip_budget.py --from <saved output>.
       - name: Check skip budget
         if: steps.changes.outputs.docs_only != 'true'
         run: python scripts/check_skip_budget.py --from pytest-output.txt

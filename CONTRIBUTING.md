@@ -17,10 +17,13 @@ and at the skill for the kind of change you are making (listed below).
   and JMLSG guidance PDFs, and any text taken from them, must not be
   committed. If a test needs one, it skips when the file is missing (see
   how `sources/jmlsg/tests/` does it).
-- **The publish check enforces this.** Enable the repo's hooks once per
-  clone with `git config core.hooksPath .githooks`; the pre-push hook
-  runs `scripts/check_publishable.py`, and CI runs it on every pull
-  request.
+- **The publish check enforces this.** CI runs `scripts/check_publishable.py`
+  over every commit of every pull request; that is the enforcing control.
+  To catch a mistake before it is published, opt in once per clone with
+  `git config core.hooksPath .githooks` (it is off by default, in worktrees
+  too); the pre-push hook then runs the same check on what you push.
+  `.venv/bin/python scripts/check_skip_budget.py` reproduces CI's skip and
+  pass-count check locally.
 - **A parse has to pass its checks against the published text.** Don't
   loosen a check to make a document pass; fix the parser, or declare the
   difference explicitly the way the existing documents do.
