@@ -9,7 +9,7 @@ import re
 
 from bs4 import BeautifulSoup, Comment
 
-from sources.eu.points import is_data_table, parse_point_table, parse_points, table_row_text
+from sources.eu.points import is_data_table, iter_blocks, parse_point_table, parse_points, table_row_text
 from common.schema import QUOTE_CHARS, Article, Paragraph, Recital, clean_text
 
 _PARAGRAPH_LEAD_RE = re.compile(r"^\s*(\d+)\.\s*(.*)$", re.DOTALL)
@@ -47,7 +47,7 @@ def _parse_paragraph(div):
     # _parse_unnumbered_article_body's existing filters.
     lead_ps, trailing_parts = [], []
     seen_table = False
-    for child in div.find_all(["p", "table"], recursive=False):
+    for child in iter_blocks(div, f"paragraph {paragraph_id}"):
         if child.name == "table":
             seen_table = True
             if is_data_table(child):

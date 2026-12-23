@@ -215,3 +215,15 @@ def test_point_with_two_sub_lists_gets_distinct_sub_point_ids():
         "004.001.point_1.grp1.point_a",
         "004.001.point_1.grp1.point_b",
     ]
+
+
+def test_article_6_3_mandatory_statement_is_kept_in_order(articles):
+    """The mandatory statement sits in a wrapper <div> inside the paragraph;
+    the walker used to drop it, leaving only the sentence that refers to it."""
+    para = {p.number: p for p in articles["6"].paragraphs}["3"]
+    statement = (
+        "\u2018This crypto-asset white paper has not been approved by any competent "
+        "authority in any Member State of the European Union."
+    )
+    assert statement in para.text
+    assert para.text.index(statement) < para.text.index("Where the crypto-asset white paper")

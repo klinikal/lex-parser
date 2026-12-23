@@ -17,6 +17,7 @@ No source documents fetched yet? These collect zero tests and pass
 trivially — nothing to check yet, not a failure.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -137,3 +138,68 @@ def test_definitions_glossary_entries_are_well_formed(html_path):
     citation_ids = [d.citation_id for d in definitions]
     assert len(citation_ids) == len(set(citation_ids)), f"{html_path.name}: duplicate definitions"
     assert all(d.term.strip() for d in definitions), f"{html_path.name}: a definition has no term"
+
+
+def _norm(text):
+    return "".join(c for c in text if c.isalnum() or c in "☐") if text else ""
+
+
+def _out_text(unit):
+    parts = []
+
+    def walk_points(points):
+        for p in points:
+            parts.append(p.text)
+            walk_points(p.sub_points)
+            parts.append(p.trailing_text)
+
+    parts.append(getattr(unit, "text", ""))
+    parts.append(getattr(unit, "trailing_text", ""))
+    walk_points(getattr(unit, "points", []))
+    for para in getattr(unit, "paragraphs", []):
+        parts.append(para.text)
+        walk_points(para.points)
+        parts.append(para.trailing_text)
+    for part in getattr(unit, "parts", []):
+        parts.append(part.title or "")
+        walk_points(part.items)
+        parts.append(part.trailing_text)
+    parts.extend(" ".join(r) for r in (getattr(unit, "data_table", None) or []))
+    parts.append(getattr(unit, "title", "") or "")
+    return _norm(" ".join(parts))
+
+
+@pytest.mark.parametrize("html_path", HTML_FILES, ids=_ids)
+def test_no_source_paragraph_text_is_silently_dropped(html_path):
+    """Every non-footnote <p> inside an article's numbered-paragraph div or an
+    annex must appear (letters and digits only) in that unit's output. This
+    is the source-to-output direction the original-act walkers lacked: a
+    <div> child of a paragraph (MiCA Art 6(3)) was dropped with no error."""
+    soup = load(html_path)
+    if consolidated.is_consolidated(soup):
+        pytest.skip("consolidated walker raises on any unknown block")
+    units = {a.id: a for a in parse_annexes(soup)}
+    for art in parse_articles(soup):
+        for para in art.paragraphs:
+            units[para.id] = para
+    missing = []
+    for div in soup.find_all("div", id=True):
+        unit = units.get(div["id"])
+        if unit is None:
+            continue
+        if re.fullmatch(r"\d{3}\.\d{3}", div["id"]):
+            # Skip a quoted amending paragraph whose id merely collides.
+            parent = div.find_parent("div", id=True)
+            if parent is None or parent["id"] != f"art_{int(div['id'][:3])}":
+                continue
+        out = _out_text(unit)
+        for p in div.find_all("p"):
+            if "oj-note" in (p.get("class") or []) or p.find_parent("div", id=True) is not div:
+                continue
+            text = _norm(re.sub(r"^\s*\d+\.\s", "", p.get_text()))
+            # Point keys "(ii)" and the "ANNEX I" label are structure, not text.
+            if len(text) <= 10 or re.fullmatch(r"annex[ivxlcdm]*", text, re.I):
+                continue
+            if text not in out:
+                missing.append((div["id"], p.get_text()[:80]))
+    assert not missing, f"{html_path.name}: source text absent from output: {missing[:5]}"

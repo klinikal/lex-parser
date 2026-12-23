@@ -119,6 +119,16 @@ n/a as a separate section: the verification method is described in the sections 
 
 ## Known limits and not modelled
 
+### Gate blind spots (original-act walkers)
+There is no runtime gate (`gate: "none"`); the checks are the tests. The oracle JSON fixtures are
+parser-derived, so they could not see text the walker never reached: MiCA Art 6(3) and 51(3) lost
+their mandatory statement (a wrapper `<div>`) until 2026-12. Two guards now exist: the original-act
+walkers (`points.iter_blocks`) descend into wrapper `<div>`s and raise on any other element that
+carries text, and `test_no_source_paragraph_text_is_silently_dropped` checks every source `<p>` of a
+paragraph or annex against the output. That test compares letters and digits only (no order, no
+duplicates), skips keys and `ANNEX` labels, and skips consolidated texts (their walker raises).
+Table captions (`oj-ti-tbl`) are kept as part `trailing_text`, not in table order.
+
 ### Known limitation
 **Fetching EUR-Lex pages needs a real browser.** Plain `curl`/`urllib`
 is blocked by an AWS WAF challenge, and a spoofed User-Agent does not
