@@ -16,10 +16,10 @@ from sources.eba.export import build
 EBA_OUTPUT_DIR = OUTPUT_DIR / "guidance" / "eba"
 
 
-def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None) -> dict:
-    """Parse a cached PDF, run the gate, write the JSON. No network. Never raises."""
+def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None, built=None) -> dict:
+    """Parse a cached PDF (or use `built`, its `(data, body)`), run the gate, write the JSON. No network. Never raises."""
     return guidance_ingest.write_output(
-        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=doc.layout
+        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=doc.layout, built=built
     )
 
 

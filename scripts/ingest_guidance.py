@@ -109,7 +109,7 @@ def _poppler(issuer, doc, pdf, data, body):
 
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        rc = diff.compare(doc, issuer, pdf, data)
+        rc = diff.compare(doc, issuer, pdf, data, body=body)
     lines = [l for l in out.getvalue().splitlines() if l.strip()]
     summary = next((l.strip() for l in reversed(lines) if l.startswith("SUMMARY")), "")
     return Check("poppler", FAIL if rc else PASS, summary or ("unexplained differences" if rc else "agrees word for word, in order"),
@@ -260,7 +260,7 @@ def run(ref, *, pdf=None, out_dir=None, report=None, force=False) -> Result:
         checks.append(Check("fetch/parse", FAIL, f"{type(error).__name__}: {error}"))
     ok = not any(c.blocking and c.status == FAIL for c in checks)
     if ok:
-        written = ingest_mod.write_output(doc, pdf, out_dir, retrieved_at)
+        written = ingest_mod.write_output(doc, pdf, out_dir, retrieved_at, built=(data, body))
         if written["status"] == "ok":
             output = written["path"]
         else:
