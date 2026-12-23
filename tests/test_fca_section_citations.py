@@ -8,6 +8,8 @@ from gateway import verbs
 from gateway.adapters import fca
 from sources.fca import crawl
 
+from conftest import only_adapters
+
 CHAPTERS = {
     "bcobs2": ["BCOBS 2.1.1", "BCOBS 2.2.1", "BCOBS 2.2A.1", "BCOBS 2.3.1", "BCOBS 2.3.1A", "BCOBS 2.3.2",
                "BCOBS 2.3.10", "BCOBS 2 Annex 1"],
@@ -25,6 +27,7 @@ def held(monkeypatch, tmp_path, request):
         (folder / f"{chapter}.json").write_text(json.dumps(
             {"chapter_id": chapter, "provision": [{"ProvisionName": n, "ProvisionType": "Rules", "Content": f"text of {n}"} for n in names]}))
     monkeypatch.setattr(fca, "FCA_CACHE_DIR", tmp_path / "fca")
+    only_adapters(monkeypatch, "fca")
     monkeypatch.setattr(crawl, "FCA_CACHE_DIR", tmp_path / "fca")
     monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
     monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "index" / "lex.sqlite"))

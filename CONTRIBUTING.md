@@ -36,7 +36,7 @@ and at the skill for the kind of change you are making (listed below).
 - **Fail loud.** A document shape the parser doesn't understand should
   stop with an error, not drop content silently.
 - **Run the tests** before opening a pull request:
-  `.venv/bin/python -m pytest tests/ sources/ common/ -n auto -m "not network and not fca_network"`.
+  `.venv/bin/python -m pytest tests/ sources/ common/ -n auto`.
 - **Keep the generated copies in step.** If you change `CLAUDE.md`, run
   `python3 scripts/gen-agents.py`; if you change `.claude/skills/`, run
   `python3 scripts/mirror-skills.py`. Commit both sides. CI checks this.

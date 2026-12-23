@@ -4,6 +4,7 @@ import pytest
 
 from common.paths import OUTPUT_DIR
 from gateway.adapters import uk
+from conftest import require_documents
 
 PSR = "uksi/2017/752"
 
@@ -36,7 +37,7 @@ def test_provisions_flattens_regulations_and_schedules():
     assert "regulation-6-1" in ids
     assert "schedule-1-paragraph-1" in ids
     # containment over every cached UK document, not just this one
-    for doc_id in uk.documents():
+    for doc_id in require_documents(uk):
         assert uk.unserved_text(uk.document(doc_id), uk.provisions(doc_id)) == [], doc_id
 
 
