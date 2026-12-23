@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.invariants import check_uk_document  # noqa: E402
+from sources.uk.invariants import check_uk_document  # noqa: E402
 from common.paths import OUTPUT_DIR, SOURCE_DIR  # noqa: E402
 from common.atomic import write_gated_json  # noqa: E402
 from scripts._runner import gate_outcome, regen_main  # noqa: E402
