@@ -191,3 +191,25 @@ def test_fpo_schedule_one_part_ii_and_its_definition_labels():
         label.startswith("Schedule 1, Part II, ") for label in got.values()
     )
     assert got["schedule-1-paragraph-4C-9-def1"] == "Schedule 1, Part I, paragraph 4C(9), definition 1"  # no <Term> markup in this inserted text
+
+
+def test_preliminary_and_explanatory_notes_keep_word_boundaries(tmp_path):
+    # The prelims of eur/2016/679: sibling elements with no whitespace between them (#106)
+    path = tmp_path / "eur-2016-679.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/eur/2016/679" '
+        'IdURI="http://www.legislation.gov.uk/id/eur/2016/679" NumberOfProvisions="0"><EUPrelims>'
+        "<Title>of the European Parliament and of the Council</Title><Number>of 27 April 2016</Number>"
+        "<Text>on the protection of natural persons</Text></EUPrelims>"
+        "<ExplanatoryNotes><P><Text>Para</Text><Emphasis>graph</Emphasis></P>"
+        "<P><Text>one</Text><Text>two</Text></P></ExplanatoryNotes></Legislation>",
+        encoding="utf-8",
+    )
+    from sources.uk.clml import parse_explanatory_notes, parse_preliminary
+
+    root = load(path)
+    assert parse_preliminary(root) == (
+        "of the European Parliament and of the Council of 27 April 2016 on the protection of natural persons"
+    )
+    # sibling elements are separated; an inline run inside one paragraph is not split mid-word
+    assert parse_explanatory_notes(root)[1] == "one two"

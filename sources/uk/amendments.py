@@ -363,6 +363,12 @@ def _render_text(element) -> str:
     return "".join(parts)
 
 
+def plain_text(element) -> str:
+    """An element's text with word boundaries kept between sibling elements and
+    no amendment provenance (prelims and explanatory notes, which carry none)."""
+    return _clean(_render_text(element))
+
+
 def text_of(element, commentaries) -> tuple[str, list[Amendment]]:
     """Full text of an element including nested children, wrappers stripped."""
     found: dict[tuple[str, str], Amendment] = {}

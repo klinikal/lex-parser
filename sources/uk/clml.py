@@ -37,6 +37,7 @@ from sources.uk.amendments import (
     merge_amendments,
     number_amendments,
     number_of,
+    plain_text,
     text_of,
 )
 
@@ -211,7 +212,7 @@ def parse_preliminary(root) -> str:
     for tag in ("SecondaryPrelims", "PrimaryPrelims", "EUPrelims"):
         prelims = root.find(f".//{NS}{tag}")
         if prelims is not None:
-            return " ".join(_text(prelims).split())
+            return plain_text(prelims)  # sibling title lines keep their word boundaries
     return ""
 
 
@@ -225,7 +226,7 @@ def parse_explanatory_notes(root) -> list[str]:
     notes = root.find(f".//{NS}ExplanatoryNotes")
     if notes is None:
         return []
-    return [t for t in (_text(p) for p in notes.findall(f"{NS}P")) if t]
+    return [t for t in (plain_text(p) for p in notes.findall(f"{NS}P")) if t]
 
 
 def _child_provisions(container):

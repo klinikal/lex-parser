@@ -115,7 +115,7 @@ Acts (for example `ukpga/2000/8`, `ukpga/2018/12`) and point-in-time versions ar
 
 Statutory instruments are also cited as written: `SI 2017/752`, `S.I. 2017/752` and `SI 2017 No. 752` resolve to `uksi/2017/752` (`ssi`, `wsi` and `nisr` for `SSI`, `WSI` and `SR`). A bare number in `provision=` reads as the instrument's own kind; see the gateway README's `get` section.
 
-Retained EU law (`eur/<year>/<number>`, also `eudr/`, `eudn/`) is supported: UK GDPR is `eur/2016/679`, labelled `Article 6(1)(a)`, jurisdiction `UK`, a different document from the EU original `gdpr`. Its body is `<EUBody>`, and the printed number carries the noun ("Article 6"), so `number` is `6` and `label` keeps the printed form. Recitals (the `<EUPreamble>`) are not modelled, and `preliminary` runs the title lines together ("Councilof").
+Retained EU law (`eur/<year>/<number>`, also `eudr/`, `eudn/`) is supported: UK GDPR is `eur/2016/679`, labelled `Article 6(1)(a)`, jurisdiction `UK`, a different document from the EU original `gdpr`. Its body is `<EUBody>`, and the printed number carries the noun ("Article 6"), so `number` is `6` and `label` keeps the printed form. Recitals (the `<EUPreamble>`) are not modelled.
 
 ### Validated instruments
 Payment Services Regulations 2017 (`uksi/2017/752`), Electronic Money
