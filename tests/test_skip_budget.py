@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.check_skip_budget import SKIP_BUDGET, check_budget, parse_summary
+from scripts.check_skip_budget import MIN_PASSED, SKIP_BUDGET, check_budget, main, parse_summary
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -36,6 +36,31 @@ def test_parse_summary_handles_failed_and_errors():
 
 def test_parse_summary_returns_none_when_no_summary_present():
     assert parse_summary("collected 0 items\nno tests ran") is None
+
+
+def test_parse_summary_ignores_failure_lines_that_mention_counts():
+    out = "FAILED tests/x.py::t - AssertionError: 5 passed in 3s\n3000 passed, 2 skipped in 12.00s (0:00:12)"
+    assert parse_summary(out)["passed"] == 3000
+
+
+def test_floor_catches_a_run_that_lost_tests():
+    ok, message = check_budget({"passed": 299, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, 160, min_passed=300)
+    assert not ok and "299" in message
+    ok, _ = check_budget({"passed": 300, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, 160, min_passed=300)
+    assert ok
+
+
+def test_from_file_fails_loud_when_summary_or_file_is_missing(tmp_path, capsys):
+    empty = tmp_path / "out.txt"
+    empty.write_text("collected 0 items\n")
+    assert main(["--from", str(empty)]) == 2
+    assert main(["--from", str(tmp_path / "absent.txt")]) == 2
+    good = tmp_path / "good.txt"
+    good.write_text(f"{MIN_PASSED} passed, {SKIP_BUDGET} skipped in 1.00s\n")
+    assert main(["--from", str(good)]) == 0
+    few = tmp_path / "few.txt"
+    few.write_text("12 passed, 1 skipped in 1.00s\n")
+    assert main(["--from", str(few)]) == 1
 
 
 @pytest.mark.parametrize(
