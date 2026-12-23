@@ -31,7 +31,7 @@ and at the skill for the kind of change you are making (listed below).
   To catch a mistake before it is published, opt in once per clone with
   `git config core.hooksPath .githooks` (it is off by default, in worktrees
   too); the pre-push hook then runs the same check on what you push.
-  `.venv/bin/python scripts/check_skip_budget.py` reproduces CI's skip and
+  `.venv/bin/python scripts/check_skip_budget.py` reproduces CI's
   pass-count check locally (the local run leaves out `tests/test_skip_budget.py`, so its counts differ slightly from CI).
 - **A parse has to pass its checks against the published text.** Don't
   loosen a check to make a document pass; fix the parser, or declare the

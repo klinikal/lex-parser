@@ -10,8 +10,8 @@ needs no branch. UK-specific context goes in `preliminary` and
 import json
 import sys
 from dataclasses import asdict
-from pathlib import Path
 
+from common.atomic import write_text_atomic
 from common.tagging import tag_usages
 from sources.uk.amendments import pending_view
 from sources.uk.clml import (
@@ -165,7 +165,7 @@ if __name__ == "__main__":
     out_path = sys.argv[2] if len(sys.argv) > 2 else None
     text = json.dumps(to_json(xml_path), indent=2, ensure_ascii=False)
     if out_path:
-        Path(out_path).write_text(text, encoding="utf-8")
+        write_text_atomic(out_path, text)
         print(f"wrote {out_path}")
     else:
         print(text)
