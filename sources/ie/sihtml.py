@@ -229,14 +229,14 @@ def repair_blocks(blocks: list[Block], pdf_text: str | None) -> list[dict]:
             return now
 
         def marker_glue(m, block=block):
-            after = re.match(r"[A-Za-z]+", block.text[m.end():])
+            after = re.match(r"[A-Za-z]+", m.string[m.end():])
             if not after or f"{m.group(1)} {after.group(0)}" not in pdf:
                 return m.group(0)
             repairs.append({"block": block.index, "rule": "marker_space", "was": f"{m.group(1)}{after.group(0)}", "now": f"{m.group(1)} {after.group(0)}"})
             return f"{m.group(1)} "
 
         def punct_glue(m, block=block):
-            after = re.match(r"[A-Za-z]+", block.text[m.end():])
+            after = re.match(r"[A-Za-z]+", m.string[m.end():])
             if (
                 not after or f"{m.group(1)}{m.group(2)} {after.group(0)}" not in pdf
                 or f"{m.group(1)}{m.group(2)}{after.group(0)}" in pdf  # the PDF prints it joined too
@@ -462,7 +462,7 @@ _SCHED_PART_RE = re.compile(r"^(?:schedule,\s*)?(part\s+(?:\d+[A-Z]{0,3}|[IVXL]+
 # "12. (1) ..."; some printed instruments drop the full stop ("76 (1) An investment firm ...", S.I.
 # 10/2023, in the PDF as well), which is accepted only before a first subsection and only as the next
 # number in turn (see _follows) and is listed in parse_notes.gaps
-_REG_RE = re.compile(r"^(\d+)([A-Z]{0,3})(?:\.\s*|\s+(?=\(1\)))(?=\S)")
+_REG_RE = re.compile(r"^(\d+)([A-Z]{0,3})(?:\.(?!\d)\s*|\s+(?=\(1\)))(?=\S)")
 _SIGNED_RE = re.compile(r"^(?:GIVEN under|Signed (?:for and )?on behalf of|I,? .{3,80} (?:Minister|Governor).{0,40}hereby)", re.I)
 _EXPLANATORY_RE = re.compile(r"^EXPLANATORY (NOTE|MEMORANDUM)", re.I)
 _REF_LINE_RE = re.compile(r"^Regulations?\s+\d", re.I)
