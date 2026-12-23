@@ -90,6 +90,22 @@ def test_fetch_falls_back_to_the_enacted_text_when_no_revision_exists(tmp_path, 
     assert fetch_module.fetch("act/2021/3") == path
 
 
+def test_fetching_the_enacted_text_does_not_stand_in_for_the_revised_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch_module, "IE_SOURCE_DIR", tmp_path)
+    enacted, revised = b"<act>enacted</act>", b"<act>revised</act>"
+    calls = []
+
+    def download(url):
+        calls.append(url)
+        return revised if "revisedacts" in url else enacted
+
+    monkeypatch.setattr(fetch_module, "_download", download)
+    assert fetch_module.fetch("act/2010/6@enacted").read_bytes() == enacted
+    path = fetch_module.fetch("act/2010/6")
+    assert path.name == "act-2010-6.revised.xml" and path.read_bytes() == revised
+    assert any("revisedacts" in url for url in calls)
+
+
 def test_fetch_never_caches_an_error_page(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch_module, "IE_SOURCE_DIR", tmp_path)
     monkeypatch.setattr(fetch_module, "_download", lambda url: b"<html>Service unavailable</html>")
@@ -207,6 +223,23 @@ def test_si_source_typos_are_repaired_only_where_the_pdf_shows_the_correction():
     assert blocks[1].text == "on 1st May 2nd June" and {r["rule"] for r in repairs} == {
         "ordinal", "lost_letter", "hyphen_space", "punctuation_space", "marker_space"}
     assert repair_blocks([block("25st March")], "") == []  # nothing is changed without evidence
+
+
+def test_a_line_opening_with_a_decimal_is_not_a_regulation_heading():
+    from sources.ie.sihtml import _REG_RE
+
+    assert not _REG_RE.match("1.3(a) of the Minimum Competency Code;")  # real text of S.I. 2024/147 and others
+    for heading in ("2A. (1) In this", "12.(1) Where", "12. The Bank", "76 (1) An investment firm"):
+        assert _REG_RE.match(heading), heading
+
+
+def test_a_repair_does_not_read_stale_offsets_after_an_earlier_repair_in_the_block():
+    from sources.ie.sihtml import Block, repair_blocks
+
+    block = Block()
+    block.text = "the companys internal rule (i)where it applies"
+    repair_blocks([block], "the company\u2019s internal rule (i) where it applies")
+    assert block.text == "the company\u2019s internal rule (i) where it applies"
 
 
 def test_the_gate_names_duplicate_ids_bare_connectors_and_stray_marks(act):

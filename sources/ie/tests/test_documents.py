@@ -197,3 +197,14 @@ def test_ambiguous_commencement_does_not_set_a_date():
     ]}
     apply_explicit_commencements([commencement, target])
     assert not target["in_force_from"]
+
+
+def test_a_plural_list_of_regulations_with_one_date_sets_each():
+    from sources.ie.commencement import apply_explicit_commencements
+
+    targets = [{"number": n, "in_force_from": "", "paragraphs": []} for n in ("5", "6", "7")]
+    commencement = {"number": "1", "title": "Citation and commencement", "paragraphs": [
+        {"text": "Regulations 5 and 6 shall come into operation on 1 January 2024.", "points": []},
+    ]}
+    apply_explicit_commencements([commencement, *targets])
+    assert [t["in_force_from"] for t in targets] == ["2024-01-01", "2024-01-01", ""]

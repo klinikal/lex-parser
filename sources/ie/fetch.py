@@ -110,13 +110,16 @@ def fetch(reference, force: bool = False) -> Path:
     _fetch_act_pdf_if_declared(ref, force)
     if revised.exists() and not force:
         return revised
-    if enacted.exists() and not force and not revised.exists():
-        # a previous run found no revision for this Act
+    # an explicit marker, because the enacted file also exists after a fetch of "@enacted"
+    no_revision = revised.with_suffix(".norevision")
+    if enacted.exists() and no_revision.exists() and not force:
         return enacted
     try:
         revised.write_bytes(_get(urls["revised"]["xml"], "xml"))
+        no_revision.unlink(missing_ok=True)
         return revised
     except FetchNotFound:
-        pass
-    enacted.write_bytes(_get(urls["enacted"]["xml"], "xml"))
+        no_revision.write_text("no revised text on the Statute Book\n")
+    if force or not enacted.exists():
+        enacted.write_bytes(_get(urls["enacted"]["xml"], "xml"))
     return enacted
