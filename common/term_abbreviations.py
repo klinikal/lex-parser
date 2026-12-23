@@ -37,6 +37,7 @@ def _forms():
     return sorted(out, key=lambda item: -item[2])
 
 
+@lru_cache(maxsize=65536)
 def canonical(text):
     """`plain` after each whole form of a group is replaced by the group's long form. A form is read however its
     words are joined (`e-money`, `e money`, `emoney`)."""

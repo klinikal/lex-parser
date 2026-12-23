@@ -175,6 +175,9 @@ exactly the kind of answer that looks complete and isn't. `limit=0` is
 the explicit override that returns everything; `limit=N`/`offset=M`
 pages through it N at a time. There is no "give me a reasonable
 default slice" behaviour — you either ask for everything or you page.
+A negative `limit` or `offset` is an `error` (it would slice from the end), as is a non-string reference or query.
+A document that cannot be read is an `error` naming the cause, never `not_found`; whatever else escapes a verb is
+returned as an `error` with the exception type and message.
 
 ```bash
 .venv/bin/python -m gateway.cli get mica

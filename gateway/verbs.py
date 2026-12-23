@@ -9,7 +9,9 @@ See docs/specs/prd-v2-gateway.md.
 
 import collections
 import functools
+import inspect
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -32,6 +34,64 @@ from gateway.schema import response
 # quiet partial answer. MiCA alone is ~1,250 provisions / ~1.5MB of JSON —
 # enough to swamp the context window of the agent that asked for it.
 DEFAULT_PROVISION_LIMIT = 200
+
+
+class _ReadFault(Exception):
+    """A cached document could not be read. Never an absence: the verb answers `error` with the cause."""
+
+    def __init__(self, adapter, document_id, error):
+        super().__init__(f"could not read {document_id!r}: {type(error).__name__}: {error}")
+        self.source, self.document_id = adapter.NAME, document_id
+        self.cause = f"{type(error).__name__}: {error}"
+
+
+def _never_raises(verb=None, *, freeze_names=True):
+    """Outermost guard on every public verb: whatever escapes becomes an `error` envelope naming the exception,
+    logged with its traceback and recorded as an index fault. A read fault (`_ReadFault`) names the document that
+    could not be read. The caller's `source` is echoed. `freeze_names=False` is for a verb that changes the cache
+    (ingest), whose name table must not be held across the change."""
+    if verb is None:
+        return lambda v: _never_raises(v, freeze_names=freeze_names)
+    signature = inspect.signature(verb)
+
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        try:
+            if not freeze_names:
+                return verb(*args, **kwargs)
+            with names_module.frozen():
+                return verb(*args, **kwargs)
+        except Exception as error:
+            try:
+                given = signature.bind_partial(*args, **kwargs).arguments.get("source")
+            except TypeError:
+                given = None
+            index.fault(error)
+            if isinstance(error, _ReadFault):
+                return response("error", source=error.source, error=str(error))
+            logging.getLogger(__name__).exception("%s raised", verb.__name__)
+            return response("error", source=given, error=f"{type(error).__name__}: {error}")
+    return wrapped
+
+
+def _bad_text(name, value, source=None):
+    """An error envelope when `value` is not a string, else None."""
+    if isinstance(value, str):
+        return None
+    return response("error", source=source, error=f"{name} must be a string, not {type(value).__name__}")
+
+
+def _bad_paging(limit, offset, source=None, limit_none=True):
+    """An error envelope for a negative or non-integer `limit`/`offset`, else None. A negative one would slice
+    from the end and return a partial answer that looks complete. `limit=None` means "the default" for `get` only."""
+    for name, value in (("limit", limit), ("offset", offset)):
+        if value is None and name == "limit" and limit_none:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int):
+            return response("error", source=source, error=f"{name} must be an integer, not {type(value).__name__}")
+        if value < 0:
+            return response("error", source=source, error=f"{name} must be 0 or more, not {value}")
+    return None
 
 
 def _ambiguous(error):
@@ -221,6 +281,7 @@ def _warn_fca_suffix(verb):
     return wrapped
 
 
+@_never_raises
 @_warn_fca_suffix
 @_carry_licence
 def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None, jurisdiction=None):
@@ -237,6 +298,9 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     with the candidates, unless `source` or `jurisdiction` (a name or short code, or a list) leaves exactly one.
     A reference by id is never ambiguous.
     """
+    refusal = _bad_text("ref", ref, source) or _bad_paging(limit, offset, source)
+    if refusal is not None:
+        return refusal
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
@@ -298,16 +362,22 @@ def _split_reference(ref, source, jurisdictions=None):
             return None
         detect = lambda text: (registry.resolve_named(text, {source}, jurisdictions)
                                or (lambda r: None if r is None else (adapter, *r))(registry.resolve_in(adapter, text)))
-    unmatched = None
+    unmatched, fault = None, None
     try:
         for adapter, document_id, tail in _act_and_provision(ref, detect):
             wanted = _spell(adapter, tail)
-            if _cited_units(adapter, document_id, wanted):
-                return adapter, document_id, wanted
+            try:
+                if _cited_units(adapter, document_id, wanted):
+                    return adapter, document_id, wanted
+            except _ReadFault as error:
+                fault = fault or error  # another way of splitting the words may name a document that reads
+                continue
             if unmatched is None and _PROVISION_TAIL.match(tail):
                 unmatched = (adapter, document_id, tail)
     except registry.AmbiguousReference as error:
         return _ambiguous(error)
+    if fault is not None:
+        raise fault  # no candidate answered, and one could not be read: not an absence
     if unmatched is None:
         return None
     adapter, document_id, tail = unmatched
@@ -420,6 +490,7 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
     )
 
 
+@_never_raises
 def list_sources():
     """Which sources exist, which verbs each answers, how much is cached."""
     sources = {}
@@ -877,6 +948,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
     return response(_status(found, skipped), source=source, provisions=hits, result=result, error=error)
 
 
+@_never_raises
 @_append_hit_status
 @_warn_fca_suffix
 @_carry_licence
@@ -910,6 +982,11 @@ def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdicti
         queries = [queries]  # one query, never its characters
     if not queries:
         return response("error", error="search needs at least one query string")
+    if not isinstance(queries, (list, tuple)) or not all(isinstance(q, str) for q in queries):
+        return response("error", source=source, error="queries must be a string or a list of strings")
+    refusal = _bad_paging(limit, 0, source, limit_none=False)
+    if refusal is not None:
+        return refusal
     mode = None if mode is None else str(mode).strip().casefold()
     if mode not in (None, *MODES):
         return response("error", error=f"unknown mode {mode!r} (known: {', '.join(MODES)})")
@@ -1123,7 +1200,8 @@ def _in_scope(adapter, document_id, names, scoped):
 
 def _cited_units(adapter, document_id, wanted):
     """The units a citation selects (the provision and what sits beneath it, in document order), as `get` selects them:
-    from the index where it holds the document, else from the JSON. [] when the document or provision is not held."""
+    from the index where it holds the document, else from the JSON. [] when the document or provision is not held.
+    Raises `_ReadFault` when the JSON cannot be read: that is a fault, not an absence."""
     with index.LOCK:
         view, _why = _view(adapter, document_id)
         if view is not None:
@@ -1133,8 +1211,8 @@ def _cited_units(adapter, document_id, wanted):
                 index.fault(error)
     try:
         units = adapter.provisions(document_id)
-    except Exception:
-        return []
+    except Exception as error:
+        raise _ReadFault(adapter, document_id, error) from error
     return _select(units, wanted, None, adapter.NAME)[0] if units else []
 
 
@@ -1158,12 +1236,19 @@ def _resolve_citation(query, names, scoped):
         if not _in_scope(adapter, document_id, names, scoped):
             return None
         return _cited_units(adapter, document_id, label) or None
+    fault = None
     for adapter, document_id, tail in _act_and_provision(query, lambda text: registry.detect(text, sources, jurisdictions)):
         if not _in_scope(adapter, document_id, names, scoped):
             continue
-        units = _cited_units(adapter, document_id, _spell(adapter, tail))
+        try:
+            units = _cited_units(adapter, document_id, _spell(adapter, tail))
+        except _ReadFault as error:
+            fault = fault or error
+            continue
         if units:
             return units
+    if fault is not None:
+        raise fault
     return None
 
 
@@ -1265,7 +1350,7 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     that order, where matched is what the leg's own total says (0 for a leg that did not run); each hit carries
     match_kind, the leg that found it. total, capped and facets describe the answering leg's matches, whatever the
     legs before it did not find. Filters apply inside every leg."""
-    legs, answer, answered_by, dropped, forgiven = [], None, None, [], None
+    legs, answer, answered_by, dropped, forgiven, faults = [], None, None, [], None, []
     usable, ignored = _split_queries(queries)  # the text legs run on these; a citation is answered whatever its words
     for leg in LEGS:
         if answered_by is not None or (not usable and leg != "citation"):
@@ -1277,6 +1362,9 @@ def _search_auto(queries, source, scope, names, limit, scoped):
                 cited = _cited(queries, names, scoped)
             except registry.AmbiguousReference as error:
                 return _ambiguous(error)  # a name several cached documents carry, and a provision: no leg may pick one
+            except _ReadFault as fault:
+                faults.append(fault)  # this leg cannot say; the text legs still can, and the answer says it is partial
+                cited = None
             ran = cited is not None
             if not ran:
                 legs.append({"name": leg, "ran": True, "matched": 0})
@@ -1287,6 +1375,9 @@ def _search_auto(queries, source, scope, names, limit, scoped):
                 cited = _cited(queries, names, scoped, lambda q, n, sc: _resolve_embedded(q, n, sc, within))
             except registry.AmbiguousReference as error:
                 return _ambiguous(error)
+            except _ReadFault as fault:
+                faults.append(fault)
+                cited = None
             ran = cited is not None
             if not ran:
                 legs.append({"name": leg, "ran": False, "matched": 0})
@@ -1325,6 +1416,7 @@ def _search_auto(queries, source, scope, names, limit, scoped):
         return _not_run(source, ignored) if ignored else response("error", source=source, error="search ran no leg")
     answer["result"]["answered_by"] = answered_by
     answer["result"]["legs"] = legs
+    _note_faults(answer, faults)
     if forgiven:
         _note_forgiven(answer, forgiven, answered_by)
     if answered_by == "embedded":
@@ -1356,6 +1448,21 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     if answered_by == "citation":
         ignored, dropped = [], []  # every query was read as a citation: none was left out
     return _note_ignored(answer, ignored, dropped)
+
+
+def _note_faults(answer, faults):
+    """Report each document a leg could not read in result.skipped; an answer that found something is then `partial`,
+    one that found nothing is an `error` (absence cannot be established), as for any corpus-wide read."""
+    if not faults or not isinstance(answer.get("result"), dict):
+        return
+    skipped = answer["result"].setdefault("skipped", [])
+    for fault in faults:
+        entry = {"source": fault.source, "document_id": fault.document_id, "error": fault.cause}
+        if entry not in skipped:
+            skipped.append(entry)
+    found = bool(answer.get("provisions")) or bool(answer["result"].get("total"))
+    answer["status"] = _status(found, skipped)
+    answer["error"] = answer.get("error") or _incomplete_error("search", found, skipped)
 
 
 def _term_leg(answer, queries, source):
@@ -1654,6 +1761,7 @@ def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scope
     return [(*key, *memory["where"][key], count) for key, count in per_document.items()]
 
 
+@_never_raises
 def catalogue(instrument=None, firm_type=None, topic=None):
     """What guidance is held: every cached guidance document with reference, title, issuer, about and tags, and the
     tag vocabulary. `instrument`, `firm_type` and `topic` narrow it as they narrow `search` (any id of a facet, all
@@ -1684,12 +1792,16 @@ def catalogue(instrument=None, firm_type=None, topic=None):
                     hint="filter search with the same instrument, firm_type or topic")
 
 
+@_never_raises
 def define(term, source=None, jurisdiction=None, document=None):
     """Glossary lookup: the exact term or any alias, and also its variants, short or long forms and small typos
     (gateway/terms.py), each reported in result.matched; an exact entry comes first.
 
     A source that has no glossary reports `unsupported`, not `error`: a capability it lacks, not a failure.
     """
+    refusal = _bad_text("term", term, source)
+    if refusal is not None:
+        return refusal
     if source is not None:
         adapter = registry.adapter_for(source)
         if adapter is None:
@@ -1843,6 +1955,7 @@ def _definitions_from_json(usable, wanted, scoped=None):
     return found, skipped
 
 
+@_never_raises
 @_warn_fca_suffix
 @_carry_licence
 def validate(citation, quote=None, source=None, provision=None, jurisdiction=None):
@@ -1860,6 +1973,9 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     A citation by a name several cached documents carry ("Data Protection Act 2018") is `ambiguous`: a quote is
     never reported found or not found in a document the caller did not choose. `source` or `jurisdiction` choose.
     """
+    refusal = _bad_text("citation", citation, source) or (None if quote is None else _bad_text("quote", quote, source))
+    if refusal is not None:
+        return refusal
     if quote is not None and not quote.strip():
         return response("error", source=source, error="quote must contain non-whitespace text")
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
@@ -1981,6 +2097,7 @@ _INGEST_STATUS = {
 }
 
 
+@_never_raises(freeze_names=False)
 def ingest(ref, source=None, force=False):
     """Fetch, parse and cache. The ONLY verb with side effects.
 
