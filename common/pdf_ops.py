@@ -196,4 +196,36 @@ def render(page, keep) -> str:
             if ordinal not in keep:
                 blank(op, args)
 
-    return page.extract_text(visitor_operand_before=strip)
+    ops = _operations(page)
+    if ops is None:
+        return page.extract_text(visitor_operand_before=strip)
+    # Replay the page's parsed stream (operand lists copied: `blank` edits them in place)
+    # through pypdf's own extractor, so the text is exactly what a fresh parse would give.
+    from pypdf.generic import ContentStream, NameObject
+
+    replay = ContentStream(None, page.pdf)
+    replay.operations = [(list(args), op) for args, op in ops]
+    key = NameObject("/Contents")
+    original = dict.__getitem__(page, key)
+    dict.__setitem__(page, key, replay)
+    try:
+        return page.extract_text(visitor_operand_before=strip)
+    finally:
+        dict.__setitem__(page, key, original)
+
+
+def _operations(page):
+    """The page's parsed content stream, parsed once and kept on the page object (so it is
+    freed with the document). None when the page has no readable /Contents: `render` then
+    takes pypdf's own path, which handles that case."""
+    cached = page.__dict__.get("_lex_operations", False)
+    if cached is not False:
+        return cached
+    from pypdf.generic import ContentStream
+
+    try:
+        ops = ContentStream(page["/Contents"].get_object(), page.pdf, "bytes").operations
+    except (AttributeError, KeyError):
+        ops = None
+    page._lex_operations = ops
+    return ops

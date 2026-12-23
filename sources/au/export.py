@@ -69,10 +69,11 @@ def document_block(meta: dict, fam: str, noun: str, stats: dict, history: dict |
     }
 
 
-def to_json(docx_path, meta: dict) -> dict:
-    """`docx_path` is one file, or the list of a multi-volume compilation's files in volume order."""
+def to_json(docx_path, meta: dict, loaded=None) -> dict:
+    """`docx_path` is one file, or the list of a multi-volume compilation's files in volume order.
+    `loaded` is the result of `au_volumes.load(paths)` when the caller already holds it (the gate needs it too)."""
     paths = [Path(p) for p in (docx_path if isinstance(docx_path, (list, tuple)) else [docx_path])]
-    doc, _volumes, report = au_volumes.load(paths)
+    doc, _volumes, report = loaded or au_volumes.load(paths)
     fam = family(doc)
     collection = meta["title"].get("collection")
     parsed = opc.parse(doc, collection) if fam == "opc" else apra.parse(doc, collection)
