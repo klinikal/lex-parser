@@ -75,7 +75,9 @@ def resolve(ref):
 
 def normalise_provision(provision):
     """An explicit provision= gets the case-fold pinpoint() applies to a reference ("3 kap. 8 A §" == "3 kap. 8 a §")."""
-    return normalise_label(provision) if "§" in provision else provision  # a unit id is matched as given
+    if "§" not in provision:
+        return provision  # a unit id is matched as given
+    return re.sub(r"\bkap\b\.?", "kap.", normalise_label(provision))  # "3 kap 1 §" == "3 kap. 1 §"
 
 
 def document(document_id):

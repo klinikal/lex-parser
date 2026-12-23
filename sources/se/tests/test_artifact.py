@@ -429,3 +429,57 @@ def test_id_less_pending_twin_nests_by_numbering_and_keeps_ids_unique():
     assert [p.label for p in top[1].sub_points] == ["2 § 12 1", "2 § 12 2"]
     ids = [p.id for t in top for p in [t, *t.sub_points]]
     assert len(ids) == len(set(ids))
+
+
+def _provision(kind, ordinal=None, text=None):
+    node = {"type": kind, "children": []}
+    if ordinal is not None:
+        node["ordinal"] = ordinal
+    if text is not None:
+        node["text"] = [text]
+    return node
+
+
+def _article_labels(structure):
+    articles, _a, _e = parse({"structure": structure})
+    return [(a.label, a.id, a.number) for a in articles]
+
+
+def test_repealed_stub_takes_its_number_from_its_text():
+    """A repealed `upphavd` stub has no beteckning or ordinal; it was labelled
+    "None §" (#126). The printed number is the first thing in its text."""
+    structure = [
+        {
+            "type": "kapitel",
+            "ordinal": "5",
+            "children": [
+                _provision("upphavd", text="13 f § Har upphävts genom förordning (2018:381)."),
+                _provision("upphavd", text="14 § Har upphävts genom förordning (2018:381)."),
+            ],
+        }
+    ]
+    assert _article_labels(structure) == [
+        ("5 kap. 13 f §", "5 kap. 13 f §", "13"),
+        ("5 kap. 14 §", "5 kap. 14 §", "14"),
+    ]
+
+
+def test_provision_without_any_number_is_refused_not_labelled_none():
+    with pytest.raises(UnmappedNode):
+        provision_label("5", None, None)
+
+
+def test_rubrik_before_stray_table_is_not_duplicated_into_previous_provision():
+    """A heading ahead of a stray table was served as the previous provision's
+    trailing text and again as the next provision's title."""
+    p = lambda n: {"type": "paragraf", "ordinal": n, "id": f"P{n}", "text": [f"Text {n}."]}
+    structure = [
+        p("1"),
+        {"type": "rubrik", "text": ["Rubrik H"]},
+        {"type": "tabell", "cells": [["T"]]},
+        p("2"),
+    ]
+    (first, second), _a, _e = parse({"structure": structure})
+    assert second.title == "Rubrik H"
+    assert "Rubrik H" not in first.trailing_text
+    assert "T" in first.trailing_text

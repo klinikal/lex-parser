@@ -1231,7 +1231,7 @@ def check_se_document(artifact, units) -> list[str]:
     problems = []
     id_counts = Counter(str(u.get("id")) for u in units or [])
     for unit_id, count in id_counts.items():
-        if unit_id in ("None", "") or unit_id.startswith("None") or ".None" in unit_id:
+        if unit_id == "" or "None" in unit_id:
             problems.append(f"id {unit_id!r} is built from a missing source id")
         if count > 1:
             problems.append(f"id {unit_id!r} is shared by {count} units")
@@ -1239,6 +1239,11 @@ def check_se_document(artifact, units) -> list[str]:
     # as a provision of its own (issue #23: list items read as a new paragraf).
     # A pending-amendment twin legitimately repeats its label and carries the
     # date that tells the two apart, so units with a date are exempt.
+    for u in units or []:
+        for key in ("label", "number"):
+            if "None" in str(u.get(key) or ""):
+                problems.append(f"{key} {u.get(key)!r} is built from a missing source value")
+                break
     label_counts = Counter(
         u.get("label")
         for u in units or []

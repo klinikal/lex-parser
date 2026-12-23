@@ -104,8 +104,36 @@ def provision_label(chapter, beteckning, ordinal):
     preferred over the ordinal because provisions inserted by amendment carry
     a letter ("8 a §") that no integer can represent.
     """
-    printed = (beteckning or "").strip() or f"{ordinal} §"
+    printed = (beteckning or "").strip()
+    if not printed:
+        if ordinal in (None, ""):
+            raise UnmappedNode("provision with neither a beteckning nor an ordinal")
+        printed = f"{ordinal} §"
     return f"{chapter} kap. {printed}" if chapter else printed
+
+
+_DESIGNATION = re.compile(r"\s*(\d+)\s*([a-z]?)\s*§")
+_CHAPTER_REPEAL = re.compile(r"\s*(\d+)\s*([a-z]?)\s*kap\.")
+
+
+def _printed_designation(node):
+    """"13 f § Har upphävts ..." -> "13 f §"; None when the text has no number."""
+    text = node_text(node)
+    match = _DESIGNATION.match(text)
+    if match:
+        number, letter = match.groups()
+        return f"{number} {letter} §" if letter else f"{number} §"
+    # A repealed whole chapter ("13 kap. har upphävts ...") has no § at all.
+    match = _CHAPTER_REPEAL.match(text)
+    if match:
+        number, letter = match.groups()
+        return f"{number} {letter} kap." if letter else f"{number} kap."
+    return None
+
+
+def _designation_number(beteckning):
+    match = _DESIGNATION.match(beteckning or "")
+    return match.group(1) if match else None
 
 
 def _parent_point_id(point_id):
@@ -257,8 +285,11 @@ def _flush_tail_to(articles, state):
     """
     tail = state["tail"]
     state["tail"] = []
-    while tail and tail[-1][0] == "rubrik":
-        tail.pop()
+    # Every rubrik here is already in `pending_title` (the walker pushes it to
+    # both), so none may stay in the text: a heading ahead of a stray table was
+    # served twice, as the previous provision's trailing_text and as the next
+    # provision's title.
+    tail = [item for item in tail if item[0] != "rubrik"]
     # deep_text, not node_text: a buffered `lista` keeps its text in `punkt`
     # children and a `tabell` in `rad` children — reading the container alone
     # dropped 8,502 characters across 7 FFFS.
@@ -341,12 +372,25 @@ def _close_tail(annexes, state, body=False):
 
 def _emit_provision(node, chapter, articles, title, state, parent_label=None):
     """One provision, then anything nested inside it, in reading order."""
-    if parent_label:
+    beteckning, ordinal = node.get("beteckning"), node.get("ordinal")
+    if not parent_label and not beteckning and not ordinal:
+        # A repealed stub ("13 f § Har upphävts ...") has no designation field;
+        # the printed number is the first thing in its text.
+        beteckning = _printed_designation(node)
+    if not parent_label and not beteckning and not ordinal and node.get("type") == "allmanna_rad":
+        # A bare "Allmänna råd" block after a provision, with no § of its own:
+        # it is cited through the provision it follows.
+        followed = next((a.label for a in reversed(articles) if not a.label.startswith("Allmänna råd")), None)
+        parent_label = followed or ""
+        label = f"Allmänna råd till {followed}" if followed else "Allmänna råd"
+    elif parent_label:
         # Guidance attached to a provision is cited through it — "Allmänna råd
         # till 5 §". It is not a paragraf and carries no § number of its own.
         label = f"Allmänna råd till {parent_label}"
+    elif beteckning and beteckning.endswith("kap.") and not ordinal:
+        label = beteckning
     else:
-        label = provision_label(chapter, node.get("beteckning"), node.get("ordinal"))
+        label = provision_label(chapter, beteckning, ordinal)
 
     in_force_from = node.get("ikrafttrader") or ""
     # The pending-amendment twin has no id of its own in the source, and
@@ -368,7 +412,7 @@ def _emit_provision(node, chapter, articles, title, state, parent_label=None):
             # Preserves the binding/non-binding distinction: a consumer can
             # tell a föreskrift from an allmänt råd without reparsing.
             type=node.get("type"),
-            number=str(node.get("ordinal") or len(articles) + 1),
+            number=str(ordinal or _designation_number(beteckning) or len(articles) + 1),
             id=article_id,
             title=title or "",
             paragraphs=paragraphs,
@@ -410,7 +454,10 @@ def _is_list_continuation(node, chapter, articles):
         return False
     # It must repeat a number already used in THIS chapter; a lowercase first
     # line under a number not yet seen is left alone.
-    label = provision_label(chapter, node.get("beteckning"), node.get("ordinal"))
+    beteckning = node.get("beteckning")
+    if not beteckning and not node.get("ordinal"):
+        beteckning = _printed_designation(node)
+    label = provision_label(chapter, beteckning, node.get("ordinal"))
     if not any(a.label == label for a in articles):
         return False
     first = _first_text(node)
