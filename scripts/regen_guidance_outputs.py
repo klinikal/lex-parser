@@ -4,7 +4,7 @@ Unconditional, like scripts/regen_uk_outputs.py: it always rewrites every
 file it can, so an unchanged diff is the reproducibility proof and a stale
 output cannot sit unnoticed after a parser change. No network: a document
 whose PDF is not in source_documents/ is skipped and said so (fetch it with
-scripts/ingest_guidance_cli.py). Takes no arguments besides `--help`.
+scripts/ingest_guidance_cli.py). Takes no arguments besides `--help` (no `--only` or `--dry-run`).
 """
 
 import sys
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common import guidance_tags
-from scripts._runner import Summary, finish, parse_args, plain_parser
+from scripts._runner import SKIP, Outcome, Summary, finish, parse_args, plain_parser, result_outcome
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.eba import documents as eba_documents
 from sources.eba import fetch as eba_fetch
@@ -38,36 +38,30 @@ PUBLISHERS = (
 )
 
 
-def regen(source_dir: Path = SOURCE_DIR, output_dir: Path = OUTPUT_DIR) -> tuple[int, int]:
-    written = failed = 0
+def regen(source_dir: Path = SOURCE_DIR, output_dir: Path = OUTPUT_DIR, summary: Summary | None = None) -> tuple[int, int]:
+    """Regenerate every registered document, one line each into `summary`; returns (written, failed)."""
+    summary = summary or Summary()
     guidance_tags.write_vocabulary(output_dir)  # the vocabulary document.tags is read against, exported with the outputs
     for issuer, source_name, documents, fetcher, write_output in PUBLISHERS:
         for doc in documents.values():
             if getattr(doc, "layout", True) is None:
-                print(f"skip {doc.slug}: registered but no layout built yet")
+                summary.add(doc.slug, Outcome(SKIP, None, "registered but no layout built yet"))
                 continue
             pdf = fetcher.pdf_path(doc, source_dir / source_name)
             if not pdf.exists():
-                print(f"skip {doc.slug}: {pdf} not fetched")
+                summary.add(doc.slug, Outcome(SKIP, None, f"{pdf} not fetched"))
                 continue
             meta = fetcher.read_meta(doc, source_dir / source_name)
-            result = write_output(doc, pdf, output_dir / "guidance" / issuer, meta.get("retrieved_at"))
-            if result["status"] == "ok":
-                print(f"wrote {result['path']}")
-                written += 1
-            else:
-                print(f"FAILED {doc.slug}: {result['status']}: {result['error']}", file=sys.stderr)
-                failed += 1
-    return written, failed
+            summary.add(doc.slug, result_outcome(write_output(doc, pdf, output_dir / "guidance" / issuer, meta.get("retrieved_at"))))
+    return summary.ok, len(summary.failed)
 
 
 def main(argv=None):
     args = parse_args(plain_parser("regen_guidance_outputs.py", __doc__), sys.argv[1:] if argv is None else argv)
     if isinstance(args, int):
         return args
-    written, failed = regen()
     summary = Summary()
-    summary.ok, summary.failed = written, ["see FAILED lines above"] * failed
+    regen(summary=summary)
     return finish(summary)  # the index refresh result is reported and decides the exit code
 
 

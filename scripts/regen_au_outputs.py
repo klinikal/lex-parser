@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts._runner import SKIP, Outcome, regen_main  # noqa: E402
+from scripts._runner import SKIP, Outcome, regen_main, result_outcome  # noqa: E402
 from sources.au import fetch  # noqa: E402
 from sources.au.ingest import docx_paths, ingest_files  # noqa: E402
 
@@ -25,7 +25,7 @@ def regenerate(slug, meta_path):
     if missing:
         return Outcome(SKIP, None, f"{missing[0]} not fetched")
     result = ingest_files(slug, paths, meta)
-    return Outcome(result["status"], result["path"], result["error"])
+    return result_outcome(result)
 
 
 def main(argv=None):

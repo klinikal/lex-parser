@@ -76,6 +76,8 @@ def test_regen_refreshes_ondemand_from_base_capture_and_refuses_missing_source(c
     monkeypatch.setattr(regen, "OUTPUT_DIR", out)
     monkeypatch.setattr(regen, "BASE", ["psd2"])
     monkeypatch.setattr(regen, "to_json", lambda _: data)
+    monkeypatch.setattr(regen, "load", lambda path: path)
+    monkeypatch.setattr(regen, "act_celex", lambda path: "32015L2366")  # the capture's own CELEX, read up front
     # The old schema lacked the labels needed to select an article.
     (out / "ondemand/32015L2366.json").write_text('{"articles": []}')
     assert verbs.get("32015L2366 Article 10")["status"] == "not_found"

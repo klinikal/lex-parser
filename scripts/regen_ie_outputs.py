@@ -2,8 +2,7 @@
 
 Unconditional, like scripts/regen_uk_outputs.py: it re-parses the cached sources under
 source_documents/ie/ and runs the gate on each. A document the gate rejects is reported and its
-previous output is kept (ingest writes a rejected file so it can be inspected; a regen must not
-replace a good file with one). `--only <slug>` regenerates one document, `--dry-run` lists them.
+previous output is kept and the failing parse goes to output/ie/_failed/, exactly as ingest does. `--only <slug>` regenerates one document, `--dry-run` lists them.
 """
 
 import sys
@@ -12,10 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.paths import SOURCE_DIR  # noqa: E402
-from scripts._runner import SKIP, Outcome, gated_write, regen_main  # noqa: E402
-from sources.ie.export import to_json  # noqa: E402
-from sources.ie.ingest import IE_OUTPUT_DIR  # noqa: E402
-from sources.ie.invariants import check_ie_document  # noqa: E402
+from scripts._runner import SKIP, Outcome, gate_outcome, regen_main  # noqa: E402
+from sources.ie.ingest import write_document  # noqa: E402
 
 # slug -> cached source file
 SOURCES = {
@@ -43,12 +40,8 @@ def regenerate(slug, name):
     src = SOURCE_DIR / "ie" / name
     if not src.exists():
         return Outcome(SKIP, None, f"{src} not fetched")
-    data = to_json(src)
-    notes: list[str] = []
-    problems = check_ie_document(src, data, notes=notes)
-    if notes:
-        data["parse_notes"]["pdf_differences"] = notes
-    return gated_write(IE_OUTPUT_DIR / f"{slug}.json", data, problems)
+    _data, problems, path = write_document(src, slug)  # the ingest path: gate, then write
+    return gate_outcome(path, problems)
 
 
 def main(argv=None):

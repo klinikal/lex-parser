@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+from common.atomic import write_gated_json
+
 from scripts import _runner as runner
 
 
@@ -22,7 +24,8 @@ def regen_two(tmp_path, argv, bad="gate"):
         if bad == "boom" and key == "bad":
             raise ValueError("parser exploded")
         problems = ["a unit was dropped"] if key == "bad" else []
-        return runner.gated_write(tmp_path / f"{key}.json", {"new": key}, problems)
+        path = write_gated_json(tmp_path, key, {"new": key}, problems)
+        return runner.gate_outcome(path, problems)
 
     return runner.regen_main("fake.py", "doc", docs, one, argv)
 
@@ -32,6 +35,8 @@ def test_failing_document_keeps_old_file_and_fails_the_run(tmp_path, bad, capsys
     assert regen_two(tmp_path, [], bad) == 1
     assert json.loads((tmp_path / "good.json").read_text()) == {"new": "good"}  # the run went past the failure
     assert json.loads((tmp_path / "bad.json").read_text()) == {"old": True}  # and kept the previous output
+    if bad == "gate":
+        assert json.loads((tmp_path / "_failed" / "bad.json").read_text()) == {"new": "bad"}
     assert "bad" in capsys.readouterr().err
 
 
@@ -49,3 +54,13 @@ def test_only_limits_the_run_and_index_failure_fails_it(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "bad.json").read_text()) == {"old": True}
     monkeypatch.setattr(runner, "refresh_index", lambda: (False, "locked"))
     assert regen_two(tmp_path, ["--only", "good"]) == 1
+
+
+def test_only_rejects_unknown_and_ambiguous_ids(capsys):
+    docs = {"mica": 1, "secondary/32024R1503": 2, "ondemand/32024R1503": 3}
+    assert [k for k, _ in runner.select(docs, ["mica"])] == ["mica"]
+    assert [k for k, _ in runner.select(docs, ["secondary/32024R1503"])] == ["secondary/32024R1503"]
+    with pytest.raises(SystemExit, match="secondary/32024R1503 and ondemand/32024R1503"):
+        runner.select(docs, ["32024R1503"])
+    with pytest.raises(SystemExit, match="unknown document id: bogus"):
+        runner.select(docs, ["bogus"])

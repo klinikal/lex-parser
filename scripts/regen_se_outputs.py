@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common.paths import OUTPUT_DIR  # noqa: E402
 from scripts._runner import OK, Outcome, Summary, finish, regen_main, regen_parser, parse_args  # noqa: E402
 from sources.se.ingest import ingest  # noqa: E402
-from sources.se.resolve import slug  # noqa: E402
+from sources.se.resolve import UnresolvableReference, resolve, slug  # noqa: E402
 from sources.se.scripts.convert import convert  # noqa: E402
 
 
@@ -48,6 +48,12 @@ def main(argv=None):
     if isinstance(args, int):
         return args
     if args.only:  # a few documents: re-ingest each from the mirror rather than sweep the whole dump
+        for wanted in args.only:
+            try:
+                resolve(wanted)
+            except UnresolvableReference as error:
+                print(f"regen_se_outputs.py: error: unknown document id: {error}", file=sys.stderr)
+                return 2
         return regen_main("regen_se_outputs.py", __doc__, {i: None for i in args.only}, _reingest, argv)
     if args.dry_run:
         return 0 if convert(list_only=True) is not None else 2

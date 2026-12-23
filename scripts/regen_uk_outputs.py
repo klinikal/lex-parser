@@ -11,8 +11,7 @@ unnoticed on the EU side for months. A stable diff across runs is the
 reproducibility proof; skipping existing files would make "no change"
 indistinguishable from "did not run".
 
-Each document goes through the same invariant gate as scripts/ingest_uk_cli.py and is written only
-if it passes; one failing document does not stop the run or replace its previous output.
+Each document goes through the same invariant gate as scripts/ingest_uk_cli.py and goes where the gate says (output/uk/, or output/uk/_failed/); one failing document does not stop the run or replace its previous output.
 `--only <slug>` regenerates one document, `--dry-run` lists them.
 """
 
@@ -23,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.invariants import check_uk_document  # noqa: E402
 from common.paths import OUTPUT_DIR, SOURCE_DIR  # noqa: E402
-from scripts._runner import gated_write, regen_main  # noqa: E402
+from common.atomic import write_gated_json  # noqa: E402
+from scripts._runner import gate_outcome, regen_main  # noqa: E402
 from sources.uk.clml import load  # noqa: E402
 from sources.uk.export import to_json  # noqa: E402
 
@@ -46,7 +46,10 @@ def regenerate(src, out_dir):
                 f"identifies itself as {data['document']['source_url']!r}"
             )
         data["document"]["requested_date"] = requested
-    return gated_write(out_dir / f"{slug}.json", data, check_uk_document(load(src), data))
+    # sources.uk.ingest has no gate-first writer to call (its gate and write sit inline in ingest()), so this
+    # repeats its two calls: the same gate, the same write_gated_json.
+    problems = check_uk_document(load(src), data)
+    return gate_outcome(write_gated_json(out_dir, slug, data, problems), problems)
 
 
 def main(argv=None):

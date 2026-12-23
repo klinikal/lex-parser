@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.paths import OUTPUT_DIR, SOURCE_DIR  # noqa: E402
 from common.pdf_text import get_pdf_text  # noqa: E402
-from scripts._runner import gated_write, regen_main  # noqa: E402
+from common.atomic import write_json_atomic  # noqa: E402
+from scripts._runner import OK, Outcome, regen_main  # noqa: E402
 from sources.eu.export import to_json  # noqa: E402
 
 RAW_DIR = SOURCE_DIR / "secondary"
@@ -22,7 +23,7 @@ OUT_DIR = OUTPUT_DIR / "secondary"
 def parse_one(celex, html_path):
     data = to_json(html_path)
     get_pdf_text(html_path.with_suffix(".pdf"))  # writes source_documents/secondary/<celex>.txt, cached
-    return gated_write(OUT_DIR / f"{celex}.json", data)
+    return Outcome(OK, str(write_json_atomic(OUT_DIR / f"{celex}.json", data)))  # EU has no invariant gate
 
 
 def main(argv=None):
