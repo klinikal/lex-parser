@@ -15,7 +15,11 @@ rather than raising. Differences that matter:
 """
 
 import json
+import logging
+from datetime import date as _date
 
+from common.atomic import write_json_atomic
+from common.fetching import check_docx, validate_cached
 from common.paths import OUTPUT_DIR
 from sources.au import fetch, resolve as au_resolve
 from sources.au import volumes as au_volumes
@@ -24,6 +28,10 @@ from sources.au.invariants import check_au_document
 
 AU_OUTPUT_DIR = OUTPUT_DIR / "au"
 FAILED_DIR = AU_OUTPUT_DIR / "_failed"
+log = logging.getLogger(__name__)
+# An undated title id means "the latest compilation". The title row chosen at first ingest is reused, without
+# asking the Register again, until it is this many days old; then the Register is asked once more.
+STALE_DAYS = 7
 
 
 def meta_path(slug: str):
@@ -49,7 +57,35 @@ def build_meta(resolved) -> dict:
             "docx_volumes": [fetch.cache_stem(r) for r in version.word] if version.volumes > 1 else None,
         },
         "requested_date": resolved.requested_date,
+        "fetched_at": _date.today().isoformat(),
     }
+
+
+def age_days(meta: dict, today: _date | None = None) -> int | None:
+    """Days since the title row in `meta` was read from the Register; None when it was never recorded."""
+    try:
+        return ((today or _date.today()) - _date.fromisoformat(meta["fetched_at"])).days
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _fresh(meta: dict) -> bool:
+    age = age_days(meta)
+    return age is not None and age <= STALE_DAYS
+
+
+def _with_freshness(result: dict, meta: dict, dated: bool) -> dict:
+    """An undated ingest names "the latest compilation" as of `fetched_at`: say how old that is."""
+    if dated:
+        return result
+    age = age_days(meta)
+    result = {**result, "age_days": age}
+    if age:
+        result["hint"] = (
+            f"the latest compilation was chosen {age} day(s) ago and the Register may have a newer one; ingest "
+            f"with force to look again now (it is looked up again by itself once older than {STALE_DAYS} days)"
+        )
+    return result
 
 
 def _error(message, doc_id=None, status="error"):
@@ -70,6 +106,7 @@ def ingest_files(slug: str, docx_path, meta: dict) -> dict:
         doc, vols, _ = loaded
         problems = check_au_document(doc, data, vols)
     except Exception as error:
+        log.exception("au ingest: %s failed", slug)
         return _error(f"{type(error).__name__}: {error}", slug)
     if problems:
         FAILED_DIR.mkdir(parents=True, exist_ok=True)
@@ -93,10 +130,20 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
         slug = au_resolve.slug_for(ref.value, ref.date)
         mp = meta_path(slug)
         if mp.exists():
-            meta = json.loads(mp.read_text(encoding="utf-8"))
-            paths = docx_paths(meta)
-            if all(p.exists() for p in paths):
-                return ingest_files(slug, paths, meta)
+            try:
+                meta = json.loads(mp.read_text(encoding="utf-8"))
+            except ValueError:
+                meta = None  # a half-written or corrupt record is not trusted: look the title up again
+            dated = ref.date is not None  # a dated version is a fixed compilation and never goes stale
+            if meta is not None and (dated or _fresh(meta)):
+                paths = docx_paths(meta)
+                if all(p.exists() for p in paths):
+                    try:
+                        for path in paths:
+                            validate_cached(path, check_docx, fetch.AuBadPayload)
+                    except fetch.AuBadPayload as error:
+                        return _error(error, slug, "fetch_failed")
+                    return _with_freshness(ingest_files(slug, paths, meta), meta, dated)
 
     try:
         resolved = au_resolve.resolve(reference, date)
@@ -120,6 +167,5 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
         return _error(error, resolved.slug, "fetch_failed")
 
     meta = build_meta(resolved)
-    fetch.AU_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-    meta_path(resolved.slug).write_text(json.dumps(meta, indent=2, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-    return ingest_files(resolved.slug, paths, meta)
+    write_json_atomic(meta_path(resolved.slug), meta, sort_keys=True)
+    return _with_freshness(ingest_files(resolved.slug, paths, meta), meta, resolved.requested_date is not None)

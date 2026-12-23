@@ -26,6 +26,8 @@ import xml.etree.ElementTree as ET
 from datetime import date as _date
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic, write_json_atomic
+from common.fetching import BadPayload, check_xml, validate_cached
 from common.paths import SOURCE_DIR
 from sources.nl import resolve as nl_resolve
 
@@ -33,6 +35,9 @@ NL_SOURCE_DIR = SOURCE_DIR / "nl"
 SRU = "https://zoekservice.overheid.nl/sru/Search"
 _ALLOWED = {"repository.officiele-overheidspublicaties.nl", "zoekservice.overheid.nl"}
 _TIMEOUT = 120
+# An undated request means "the law as it is now". Its cached toestand is re-fetched once it is more than
+# this many days old (a retroactive amendment, or a date that has since passed, changes what "now" says).
+STALE_DAYS = 7
 _USER_AGENT = "lex-parser/0.2 (+https://github.com/klinikal/lex-parser)"
 
 
@@ -125,15 +130,34 @@ def meta_path(slug):
     return NL_SOURCE_DIR / f"{slug}.meta.json"
 
 
+def cache_age_days(slug, today=None):
+    """Days since the cached toestand of `slug` was fetched (its zichtdatum); None if there is no readable record."""
+    try:
+        meta = json.loads(meta_path(slug).read_text(encoding="utf-8"))
+        return ((today or _date.today()) - _date.fromisoformat(meta["zichtdatum"])).days
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def is_stale(slug, today=None):
+    """True for an undated cache older than STALE_DAYS (or with no readable fetch date). A dated slug
+    (`<bwbr>@<date>`) names a fixed day and never goes stale."""
+    if "@" in slug:
+        return False
+    age = cache_age_days(slug, today)
+    return age is None or age > STALE_DAYS
+
+
 def fetch(reference, force=False, date=None):
-    """Resolve, find the toestand, download it if not cached, return the XML path."""
+    """Resolve, find the toestand, download it if not cached or stale, return the XML path."""
     try:
         bwbr, slug, _pin = nl_resolve.resolve(reference, date)
     except nl_resolve.UnresolvableReference:
         bwbr = lookup_name(reference.strip())
         _b, slug, _pin = nl_resolve.resolve(bwbr, date)
     target = NL_SOURCE_DIR / f"{slug}.xml"
-    if target.exists() and meta_path(slug).exists() and not force:
+    if target.exists() and meta_path(slug).exists() and not force and not is_stale(slug):
+        validate_cached(target, check_xml, FetchFailed)
         return target
     _b, _s, _p = nl_resolve.resolve(bwbr, date)
     ref_date = slug.split("@", 1)[1] if "@" in slug else None
@@ -144,8 +168,11 @@ def fetch(reference, force=False, date=None):
     head = payload[:3000]
     if b"<toestand" not in head or f'bwb-id="{bwbr}"'.encode() not in head:
         raise FetchFailed(f"{record['locatie_toestand']} is not a toestand of {bwbr}")
-    NL_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
+    try:
+        check_xml(payload, record["locatie_toestand"])
+    except BadPayload as error:
+        raise FetchFailed(str(error)) from error
+    write_bytes_atomic(target, payload)
     meta = {
         "bwbr": bwbr,
         "requested_geldigheidsdatum": geld,
@@ -160,5 +187,5 @@ def fetch(reference, force=False, date=None):
         "title": record.get("title", ""),
         "type": record.get("type", ""),
     }
-    meta_path(slug).write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(meta_path(slug), meta)
     return target

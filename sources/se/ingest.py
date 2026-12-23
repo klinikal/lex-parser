@@ -12,7 +12,9 @@ crash, because the caller is usually an agent that has to explain itself.
 
 import gzip
 import json
+import logging
 
+from common.atomic import write_gated_json
 from common.invariants import check_se_document
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from gateway.adapters import se as se_adapter
@@ -22,6 +24,7 @@ from sources.se.resolve import UnresolvableReference, resolve, slug
 
 SE_SOURCE_DIR = SOURCE_DIR / "se"
 SE_OUTPUT_DIR = OUTPUT_DIR / "se"
+log = logging.getLogger(__name__)
 DUMPS = {"sfs": "sfs.ndjson.gz", "agency": "foreskrift.ndjson.gz"}
 
 
@@ -81,17 +84,21 @@ def ingest(reference: str, force: bool = False) -> dict:
         # can tell it apart from a genuine failure.
         return _error("unsupported", error, document_id)
     except Exception as error:
+        log.exception("se ingest: mapping %s failed", document_id)
         return _error("error", f"{type(error).__name__}: {error}", document_id)
 
-    SE_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    # Same gate as the bulk converter: what was written must serve every text
-    # node of the source. The file stays — it is still the best available —
-    # but the status says the mapping is provably incomplete for it.
-    problems = check_se_document(artifact, se_adapter.provisions(document_id))
+    # Same gate as the bulk converter: the output must serve every text node of the source. It runs on the
+    # provisions the adapter builds from `data`, before anything is written. A failing parse goes to
+    # output/se/_failed/ (not served) and an existing good file is left as it was.
+    try:
+        problems = check_se_document(artifact, se_adapter.build_provisions(json.loads(json.dumps(data)), document_id))
+    except Exception as error:
+        log.exception("se ingest: gate on %s raised", document_id)
+        return _error("error", f"{type(error).__name__}: {error}", document_id)
+    out_path = write_gated_json(SE_OUTPUT_DIR, slug(document_id), data, problems)
     if problems:
         return _error(
-            "error",
+            "gate_failed",
             f"{len(problems)} source text node(s) unserved by the gateway; first: {problems[0]}",
             document_id,
             str(out_path),

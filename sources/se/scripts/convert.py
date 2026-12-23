@@ -22,6 +22,7 @@ import json
 import sys
 import time
 
+from common.atomic import write_gated_json
 from common.invariants import check_se_document
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from gateway.adapters import se as se_adapter
@@ -48,14 +49,12 @@ def _write(artifact, document_id, report):
         # failure. Counted and named so the gap stays visible.
         report["refused"].append((document_id, str(error).split(" — ")[0]))
         return False
-    SE_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    (SE_OUTPUT_DIR / f"{slug(document_id)}.json").write_text(
-        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    # The gate: read the file back THROUGH the gateway adapter and prove every
-    # source text node reaches it. Checking the export instead would miss the
-    # export->served gap, which is where two of three content losses lived.
-    problems = check_se_document(artifact, se_adapter.provisions(document_id))
+    # The gate: build what the gateway adapter would serve from the JSON as it will be written and prove every
+    # source text node reaches it. Checking the export instead would miss the export->served gap, which is
+    # where two of three content losses lived. A failing parse goes to output/se/_failed/, never to the served
+    # directory, and an existing good file stays.
+    problems = check_se_document(artifact, se_adapter.build_provisions(json.loads(json.dumps(data)), document_id))
+    write_gated_json(SE_OUTPUT_DIR, slug(document_id), data, problems)
     if problems:
         report["unserved"].append((document_id, problems))
     report["graphics_omitted"] += data["graphics_omitted"]

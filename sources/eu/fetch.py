@@ -11,12 +11,15 @@ confirmed live against MiCA on 2026-09-04.
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
+from common.atomic import write_bytes_atomic
+from common.fetching import BadPayload, check_html, check_pdf, with_retry
 from common.paths import SOURCE_DIR
 
 HTML_URL = "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:{celex}"
 PDF_URL = "https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX:{celex}"
 NAV_TIMEOUT_MS = 30_000
 DOWNLOAD_TIMEOUT_MS = 5_000
+_RETRY_DELAY_S = 5.0
 
 
 class FetchBlocked(Exception):
@@ -51,11 +54,17 @@ def check_html_is_document(body: bytes, url: str = ""):
         raise FetchUnavailable(f"EUR-Lex outage banner served instead of the document for {url}")
     if 'id="art_' not in text:
         raise FetchUnavailable(f"no article divs (id=\"art_...\") in the page served for {url}")
+    try:
+        check_html(body, url)  # a page cut off before its closing tag
+    except BadPayload as error:
+        raise FetchUnavailable(str(error)) from error
 
 
 def check_pdf_is_pdf(body: bytes, url: str = ""):
-    if not body.startswith(b"%PDF"):
-        raise FetchUnavailable(f"response for {url} is not a PDF")
+    try:
+        check_pdf(body, url)  # %PDF header and an %%EOF trailer: a cut-off download has neither
+    except BadPayload as error:
+        raise FetchUnavailable(str(error)) from error
 
 
 def _fetch_url(page, url, dest_path, validate=None):
@@ -96,13 +105,12 @@ def _fetch_url(page, url, dest_path, validate=None):
             downloads[-1].save_as(dest_path)
             return
         tmp = dest_path.with_name(dest_path.name + ".part")
-        downloads[-1].save_as(tmp)
         try:
+            downloads[-1].save_as(tmp)
             validate(tmp.read_bytes(), url)
-        except FetchUnavailable:
-            tmp.unlink()
-            raise
-        tmp.replace(dest_path)
+            tmp.replace(dest_path)
+        finally:
+            tmp.unlink(missing_ok=True)  # whatever went wrong, no .part is left behind
         return
 
     matching = [r for r in responses if r.url == url]
@@ -117,16 +125,17 @@ def _fetch_url(page, url, dest_path, validate=None):
     body = final.body()
     if validate is not None:
         validate(body, url)
-    dest_path.write_bytes(body)
+    write_bytes_atomic(dest_path, body)
 
 
-def fetch(celex: str) -> tuple:
-    html_path = SOURCE_DIR / f"{celex}.html"
-    pdf_path = SOURCE_DIR / f"{celex}.pdf"
-    if html_path.exists() and pdf_path.exists():
-        return html_path, pdf_path
+def _validate_cached(path, check):
+    try:
+        check(path.read_bytes(), path.name)
+    except FetchUnavailable as error:
+        raise FetchUnavailable(f"cached {path.name} is not trusted: {error}; delete it to download it again") from error
 
-    SOURCE_DIR.mkdir(parents=True, exist_ok=True)
+
+def _fetch_pair(celex, html_path, pdf_path):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
@@ -142,4 +151,24 @@ def fetch(celex: str) -> tuple:
         finally:
             browser.close()
 
+
+def fetch(celex: str) -> tuple:
+    """Return the cached (html, pdf) pair, downloading it first if absent.
+
+    A WAF challenge that does not clear or an outage page (FetchBlocked, documented as retryable) is tried
+    again once after a pause; a 404 never is. A cached file that fails its check is refused, not trusted."""
+    html_path = SOURCE_DIR / f"{celex}.html"
+    pdf_path = SOURCE_DIR / f"{celex}.pdf"
+    if html_path.exists() and pdf_path.exists():
+        _validate_cached(html_path, check_html_is_document)
+        _validate_cached(pdf_path, check_pdf_is_pdf)
+        return html_path, pdf_path
+
+    SOURCE_DIR.mkdir(parents=True, exist_ok=True)
+    with_retry(
+        lambda: _fetch_pair(celex, html_path, pdf_path),
+        attempts=2,
+        base_delay=_RETRY_DELAY_S,
+        retry_on=lambda error: isinstance(error, FetchBlocked),
+    )
     return html_path, pdf_path

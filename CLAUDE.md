@@ -15,7 +15,7 @@ Converts legislation and regulator guidance into one structured JSON schema at a
 
 ## Verification philosophy
 
-Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-source check (`common/invariants.py` and `sources/*/invariants.py`) for counts, unique ids and text containment in both directions, and a failing document is not written. **A clean run does not prove exact byte match to the source.** Read it as "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for", a strong regression net, not a formal proof. Each source README states its own blind spots; read them before saying a document is verified. Fail-loud `NotImplementedError` on an unknown element is deliberate: never add it to a skip list to turn a run green.
+Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-source check (`common/invariants.py` and `sources/*/invariants.py`) for counts, unique ids and text containment in both directions, and a failing document is not written: it goes to `<output>/_failed/`, which the gateway never reads, and an existing good file stays (outputs and cached sources are written atomically, `common/atomic.py`). **A clean run does not prove exact byte match to the source.** Read it as "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for", a strong regression net, not a formal proof. Each source README states its own blind spots; read them before saying a document is verified. Fail-loud `NotImplementedError` on an unknown element is deliberate: never add it to a skip list to turn a run green.
 
 ## Dev and tests
 

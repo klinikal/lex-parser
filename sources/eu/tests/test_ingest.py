@@ -167,3 +167,21 @@ def test_force_reparses_existing_output(isolated_dirs, monkeypatch):
     assert json.loads(existing.read_text()) == {"stale": True}  # default: cached, untouched
     assert ingest("x", force=True)["status"] == "ok"
     assert json.loads(existing.read_text()) == {"fresh": True}
+
+
+def test_a_failed_reparse_leaves_the_existing_output_untouched(isolated_dirs, monkeypatch, caplog):
+    isolated_dirs.mkdir(parents=True)
+    existing = isolated_dirs / "32099R0001.json"
+    existing.write_text('{"good": true}')
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32099R0001")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("h.html", "h.pdf"))
+
+    def broken(path):
+        raise ValueError("unknown element")
+
+    monkeypatch.setattr(ingest_module, "to_json", broken)
+    result = ingest("x", force=True)
+    assert result["status"] == "error" and "ValueError" in result["error"]
+    assert json.loads(existing.read_text()) == {"good": True}
+    assert [p.name for p in isolated_dirs.iterdir()] == ["32099R0001.json"]  # no temp file left
+    assert any(r.exc_info and r.exc_info[0] is ValueError for r in caplog.records)  # the traceback is logged

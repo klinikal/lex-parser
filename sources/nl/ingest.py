@@ -2,22 +2,39 @@
 
 Same convention as sources.uk.ingest: returns a status dict rather than raising.
 `check_nl_document` runs on every ingest, reading the written file back through
-the gateway adapter, and a failure makes the status "incomplete" (the JSON is
-still written so the loss can be inspected).
+the gateway adapter, and a failure makes the status "gate_failed": the JSON goes
+to output/nl/_failed/ (not served, an existing good file untouched) so the loss
+can be inspected.
 """
 
-import json
+import logging
 
+from common.atomic import write_gated_json
 from common.invariants import check_nl_document
 from common.paths import OUTPUT_DIR
 from sources.nl import bwb, fetch, resolve
 from sources.nl.export import to_json
 
 NL_OUTPUT_DIR = OUTPUT_DIR / "nl"
+log = logging.getLogger(__name__)
 
 
-def _result(status, doc_id=None, path=None, error=None):
-    return {"status": status, "id": doc_id, "path": path, "error": error}
+def _result(status, doc_id=None, path=None, error=None, **extra):
+    return {"status": status, "id": doc_id, "path": path, "error": error, **extra}
+
+
+def _freshness(slug):
+    """For an undated request: how old the toestand behind the output is. Dated requests name a fixed day."""
+    if "@" in slug:
+        return {}
+    age = fetch.cache_age_days(slug)
+    if not age:
+        return {"age_days": age}
+    return {
+        "age_days": age,
+        "hint": f"the toestand was fetched {age} day(s) ago and BWB may have changed since; ingest with force "
+        f"to fetch it again now (it is fetched again by itself once older than {fetch.STALE_DAYS} days)",
+    }
 
 
 def verify(xml_path, data):
@@ -26,13 +43,18 @@ def verify(xml_path, data):
     return check_nl_document(bwb.load(xml_path), data, _build(data, data["document"]["id"]))
 
 
-def write(xml_path, slug):
-    """Parse a cached toestand and write output/nl/<slug>.json; returns (path, data)."""
+def write_checked(xml_path, slug):
+    """Parse a cached toestand, gate it, and write output/nl/<slug>.json if it passes (else
+    output/nl/_failed/<slug>.json). Returns (path, data, problems)."""
     data = to_json(xml_path)
-    NL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = NL_OUTPUT_DIR / f"{slug}.json"
-    out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    return out, data
+    problems = verify(xml_path, data)
+    return write_gated_json(NL_OUTPUT_DIR, slug, data, problems), data, problems
+
+
+def write(xml_path, slug):
+    """write_checked without the problem list, for callers that run `verify` themselves: (path, data)."""
+    path, data, _problems = write_checked(xml_path, slug)
+    return path, data
 
 
 def ingest(reference, force=False, date=None):
@@ -55,12 +77,12 @@ def ingest(reference, force=False, date=None):
     except fetch.FetchFailed as error:
         return _result("fetch_failed", slug, error=error)
     try:
-        path, data = write(xml_path, slug)
+        path, _data, problems = write_checked(xml_path, slug)
     except NotImplementedError as error:
         return _result("unsupported", slug, error=error)
     except Exception as error:
+        log.exception("nl ingest: %s failed", slug)
         return _result("error", slug, error=f"{type(error).__name__}: {error}")
-    problems = verify(xml_path, data)
     if problems:
-        return _result("incomplete", slug, str(path), "; ".join(problems))
-    return _result("ok", slug, str(path))
+        return _result("gate_failed", slug, str(path), "; ".join(problems), **_freshness(slug))
+    return _result("ok", slug, str(path), **_freshness(slug))

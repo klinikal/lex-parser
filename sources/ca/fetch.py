@@ -17,6 +17,8 @@ import http.client
 import urllib.request
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic, write_json_atomic
+from common.fetching import BadPayload, check_xml, validate_cached
 from common.paths import SOURCE_DIR
 from sources.ca.resolve import REPO, REPO_URL, resolve, stem
 
@@ -79,6 +81,7 @@ def fetch(reference, force=False):
     _kind, document_id, repo_path, _pin = resolve(reference)
     target = CA_SOURCE_DIR / f"{stem(document_id)}.xml"
     if target.exists() and meta_path(target).exists() and not force:
+        validate_cached(target, check_xml, FetchFailed)
         return target
 
     commit = head_commit()
@@ -99,19 +102,20 @@ def fetch(reference, force=False):
     if "<Statute" not in head and "<Regulation" not in head:
         raise FetchFailed(f"{url} returned {len(payload)} bytes that are not a Statute/Regulation document")
 
-    CA_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
-    meta_path(target).write_text(
-        json.dumps(
-            {
-                "repository": REPO_URL,
-                "commit": commit,
-                "path": repo_path,
-                "raw_url": url,
-                "sha256": hashlib.sha256(payload).hexdigest(),
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
+    try:
+        check_xml(payload, url)  # whole and well formed, not a download cut short
+    except BadPayload as error:
+        raise FetchFailed(str(error)) from error
+
+    write_bytes_atomic(target, payload)
+    write_json_atomic(
+        meta_path(target),
+        {
+            "repository": REPO_URL,
+            "commit": commit,
+            "path": repo_path,
+            "raw_url": url,
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
     )
     return target

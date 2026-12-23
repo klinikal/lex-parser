@@ -15,6 +15,8 @@ import http.client
 import urllib.request
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic, write_text_atomic
+from common.fetching import BadPayload, check_html, check_pdf, check_xml, validate_cached
 from common.paths import SOURCE_DIR
 from sources.ie.resolve import Ref, resolve
 
@@ -36,6 +38,9 @@ def _download(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
         return response.read()
+
+
+_CHECKS = {"xml": check_xml, "html": check_html, "pdf": check_pdf}
 
 
 def _get(url: str, fmt: str) -> bytes:
@@ -60,6 +65,10 @@ def _get(url: str, fmt: str) -> bytes:
     }[fmt]
     if not ok:
         raise FetchFailed(f"{url} returned {len(payload)} bytes that are not the expected {fmt}")
+    try:
+        _CHECKS[fmt](payload, url)  # whole and well formed, not a download cut short
+    except BadPayload as error:
+        raise FetchFailed(str(error)) from error
     return payload
 
 
@@ -78,14 +87,23 @@ def _fetch_act_pdf_if_declared(ref: Ref, force: bool):
     pdf = cache_path(ref, "enacted", "pdf")
     if force or not pdf.exists():
         IE_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-        pdf.write_bytes(_get(f"https://www.irishstatutebook.ie/eli/{ref.year}/act/{ref.number}/enacted/en/pdf", "pdf"))
+        write_bytes_atomic(pdf, _get(f"https://www.irishstatutebook.ie/eli/{ref.year}/act/{ref.number}/enacted/en/pdf", "pdf"))
 
 
 def fetch(reference, force: bool = False) -> Path:
     """Fetch (or find cached) the source for a reference; returns the path to parse.
 
-    For an S.I. that is the HTML, the PDF being fetched beside it (the gate needs both).
+    For an S.I. that is the HTML, the PDF being fetched beside it (the gate needs both). A cached file
+    that is empty, cut short or not the expected format raises FetchFailed rather than being parsed.
     """
+    path = _fetch(reference, force)
+    validate_cached(path, _CHECKS[path.suffix.lstrip(".")], FetchFailed)
+    if path.suffix == ".html":
+        validate_cached(path.with_suffix(".pdf"), check_pdf, FetchFailed)
+    return path
+
+
+def _fetch(reference, force: bool) -> Path:
     ref = reference if isinstance(reference, Ref) else resolve(reference)
     urls = ref.urls()
     IE_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -93,15 +111,15 @@ def fetch(reference, force: bool = False) -> Path:
     if ref.kind == "si":
         html, pdf = cache_path(ref, "made", "html"), cache_path(ref, "made", "pdf")
         if force or not html.exists():
-            html.write_bytes(_get(urls["made"]["html"], "html"))
+            write_bytes_atomic(html, _get(urls["made"]["html"], "html"))
         if force or not pdf.exists():
-            pdf.write_bytes(_get(urls["made"]["pdf"], "pdf"))
+            write_bytes_atomic(pdf, _get(urls["made"]["pdf"], "pdf"))
         return html
 
     if ref.version == "enacted":
         target = cache_path(ref, "enacted", "xml")
         if force or not target.exists():
-            target.write_bytes(_get(urls["enacted"]["xml"], "xml"))
+            write_bytes_atomic(target, _get(urls["enacted"]["xml"], "xml"))
         _fetch_act_pdf_if_declared(ref, force)
         return target
 
@@ -115,11 +133,11 @@ def fetch(reference, force: bool = False) -> Path:
     if enacted.exists() and no_revision.exists() and not force:
         return enacted
     try:
-        revised.write_bytes(_get(urls["revised"]["xml"], "xml"))
+        write_bytes_atomic(revised, _get(urls["revised"]["xml"], "xml"))
         no_revision.unlink(missing_ok=True)
         return revised
     except FetchNotFound:
-        no_revision.write_text("no revised text on the Statute Book\n")
+        write_text_atomic(no_revision, "no revised text on the Statute Book\n")
     if force or not enacted.exists():
-        enacted.write_bytes(_get(urls["enacted"]["xml"], "xml"))
+        write_bytes_atomic(enacted, _get(urls["enacted"]["xml"], "xml"))
     return enacted

@@ -10,12 +10,12 @@ playbook (see README.md), deliberately not done here.
 """
 
 import json
-import os
 import re
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from common.atomic import write_json_atomic
 from common.paths import OUTPUT_DIR
 from sources.fca.citation import UnparsableCitation, sourcebook_of
 from sources.fca.fetch import post_json
@@ -60,18 +60,6 @@ def cached_chapter(chapter_id: str) -> dict | None:
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     return None
-
-
-def write_json_atomic(path: Path, data) -> None:
-    """Write `data` as JSON via a temp file in the same folder and a rename, so a reader (the gateway index
-    reads these files) never sees a half-written chapter."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    try:
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def is_bulk_converted(data: dict | None) -> bool:

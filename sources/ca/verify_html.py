@@ -27,6 +27,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic, write_json_atomic
 from sources.ca.fetch import CA_SOURCE_DIR, FetchFailed
 from sources.ca.resolve import document_id_for_stem, stem
 
@@ -59,14 +60,11 @@ def _looks_like_document(payload: bytes) -> bool:
 
 
 def _record(document_id, url, payload, how):
-    html_path(document_id).write_bytes(payload)
-    meta_path(document_id).write_text(
-        json.dumps(
-            {"url": url, "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "how": how,
-             "sha256": hashlib.sha256(payload).hexdigest()},
-            indent=2,
-        ),
-        encoding="utf-8",
+    write_bytes_atomic(html_path(document_id), payload)
+    write_json_atomic(
+        meta_path(document_id),
+        {"url": url, "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "how": how,
+         "sha256": hashlib.sha256(payload).hexdigest()},
     )
     return html_path(document_id)
 

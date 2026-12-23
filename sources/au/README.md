@@ -146,6 +146,9 @@ order). `common/schema.py` is unchanged: `sources/au/model.py` subclasses it wit
 
 ## Verification gate
 
+### Freshness
+An undated title id means "the latest compilation". `<slug>.meta.json` records `fetched_at`; the stored title row is reused for `STALE_DAYS` (7) days, then the Register is asked again (a meta with no `fetched_at` counts as stale). `ingest` returns `age_days` and, while it is more than 0, a `hint`. A dated version is a fixed compilation and never goes stale. Downloads are checked (a complete Word zip, a PDF with its trailer) before they are cached and a cached `.docx` that fails is refused with a hint to re-fetch with `--force`.
+
 ### The gate (`invariants.py::check_au_document`)
 Run by every ingest and by regeneration; a failing document is written to `output/au/_failed/`, not
 `output/au/`, and ingest returns `gate_failed`. It checks: contents entries (TOC5) = body ActHead5 headings

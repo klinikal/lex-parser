@@ -99,6 +99,9 @@ service providers"; it parses with the same code if wanted.
 lives at the top-level `scripts/` as a thin CLI wrapper. See
 `sources.eu.ingest.ingest()` for the importable form.
 
+### Fetch checks
+Both files must pass their check before they are cached: the HTML carries `id="art_"` articles and its closing `</html>`, the PDF its `%PDF` header and `%%EOF` trailer, so a page or download cut short is refused (`FetchUnavailable`). A cached file that fails is refused with a hint to delete it. A `FetchBlocked` (WAF challenge or outage page) is retried once after 5 s; a 404 never is. `ingest` writes `output/ondemand/<celex>.json` atomically; a failed re-parse leaves the existing file as it was (there is no gate, `gate: none`).
+
 ## Mapping to the shared schema
 
 n/a as a separate section: the shared schema is defined in `common/schema.py`; EU labels are `Article 5(1)(a)`.

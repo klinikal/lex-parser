@@ -138,7 +138,7 @@ def test_fetch_writes_html_and_pdf_after_challenge_resolves(tmp_path, monkeypatc
     pdf_url = PDF_URL.format(celex=celex)
     responses = {
         html_url: [FakeResponse(html_url, 202, b""), FakeResponse(html_url, 200, DOC_HTML)],
-        pdf_url: [FakeResponse(pdf_url, 200, b"%PDF-1.4 fake")],
+        pdf_url: [FakeResponse(pdf_url, 200, b"%PDF-1.4 fake %%EOF")],
     }
     monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
     monkeypatch.setattr(fetch_module, "sync_playwright", make_fake_sync_playwright(responses))
@@ -147,7 +147,7 @@ def test_fetch_writes_html_and_pdf_after_challenge_resolves(tmp_path, monkeypatc
 
     assert html_path == tmp_path / f"{celex}.html"
     assert html_path.read_bytes() == DOC_HTML
-    assert pdf_path.read_bytes() == b"%PDF-1.4 fake"
+    assert pdf_path.read_bytes() == b"%PDF-1.4 fake %%EOF"
 
 
 def test_fetch_raises_blocked_when_challenge_never_resolves(tmp_path, monkeypatch):
@@ -181,14 +181,14 @@ def test_fetch_writes_pdf_via_download_when_chromium_intercepts_it(tmp_path, mon
     html_url = HTML_URL.format(celex=celex)
     pdf_url = PDF_URL.format(celex=celex)
     responses = {html_url: [FakeResponse(html_url, 200, DOC_HTML)]}
-    downloads = {pdf_url: FakeDownload(b"%PDF-1.4 real-download")}
+    downloads = {pdf_url: FakeDownload(b"%PDF-1.4 real-download %%EOF")}
     monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
     monkeypatch.setattr(fetch_module, "sync_playwright", make_fake_sync_playwright(responses, downloads))
 
     html_path, pdf_path = fetch(celex)
 
     assert html_path.read_bytes() == DOC_HTML
-    assert pdf_path.read_bytes() == b"%PDF-1.4 real-download"
+    assert pdf_path.read_bytes() == b"%PDF-1.4 real-download %%EOF"
 
 
 def test_fetch_raises_blocked_when_goto_raises_playwright_error(tmp_path, monkeypatch):
@@ -202,8 +202,8 @@ def test_fetch_raises_blocked_when_goto_raises_playwright_error(tmp_path, monkey
 
 def test_fetch_skips_download_if_files_already_exist(tmp_path, monkeypatch):
     celex = "39999R9996"
-    (tmp_path / f"{celex}.html").write_bytes(b"cached-html")
-    (tmp_path / f"{celex}.pdf").write_bytes(b"cached-pdf")
+    (tmp_path / f"{celex}.html").write_bytes(DOC_HTML)
+    (tmp_path / f"{celex}.pdf").write_bytes(b"%PDF-1.4 cached %%EOF")
     monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
 
     def boom():
@@ -213,8 +213,18 @@ def test_fetch_skips_download_if_files_already_exist(tmp_path, monkeypatch):
 
     html_path, pdf_path = fetch(celex)
 
-    assert html_path.read_bytes() == b"cached-html"
-    assert pdf_path.read_bytes() == b"cached-pdf"
+    assert html_path.read_bytes() == DOC_HTML
+    assert pdf_path.read_bytes() == b"%PDF-1.4 cached %%EOF"
+
+
+def test_a_truncated_cached_pair_is_refused_not_trusted(tmp_path, monkeypatch):
+    celex = "39999R9995"
+    (tmp_path / f"{celex}.html").write_bytes(b'<html><div id="art_1"><p>cut off here')
+    (tmp_path / f"{celex}.pdf").write_bytes(b"%PDF-1.4 cached %%EOF")
+    monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
+    monkeypatch.setattr(fetch_module, "sync_playwright", lambda: pytest.fail("a cached pair is never re-fetched silently"))
+    with pytest.raises(FetchUnavailable, match="not trusted.*delete it"):
+        fetch(celex)
 
 
 @pytest.mark.skipif(
@@ -305,3 +315,47 @@ def test_fetch_rejects_downloaded_non_pdf_and_removes_partial(tmp_path, monkeypa
         fetch(celex)
     assert not (tmp_path / f"{celex}.pdf").exists()
     assert not (tmp_path / f"{celex}.pdf.part").exists()
+
+
+def test_a_blocked_fetch_is_retried_once_and_a_404_is_not(tmp_path, monkeypatch):
+    from sources.eu.fetch import FetchBlocked, FetchNotFound
+
+    celex = "39999R9990"
+    monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
+    naps = []
+    monkeypatch.setattr("common.fetching.time.sleep", naps.append)
+    attempts = []
+
+    def pair(celex_, html_path, pdf_path):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise FetchBlocked("challenge unresolved")
+        html_path.write_bytes(DOC_HTML)
+        pdf_path.write_bytes(b"%PDF-1.4 x %%EOF")
+
+    monkeypatch.setattr(fetch_module, "_fetch_pair", pair)
+    html_path, _pdf = fetch(celex)
+    assert len(attempts) == 2 and naps == [fetch_module._RETRY_DELAY_S] and html_path.read_bytes() == DOC_HTML
+
+    attempts.clear()
+    naps.clear()
+    (tmp_path / f"{celex}.html").unlink()
+    (tmp_path / f"{celex}.pdf").unlink()
+
+    def not_found(celex_, html_path, pdf_path):
+        attempts.append(1)
+        raise FetchNotFound("404")
+
+    monkeypatch.setattr(fetch_module, "_fetch_pair", not_found)
+    with pytest.raises(FetchNotFound):
+        fetch(celex)
+    assert len(attempts) == 1 and naps == []
+
+
+def test_a_truncated_html_is_refused_before_it_is_written():
+    from sources.eu.fetch import check_html_is_document
+
+    with pytest.raises(FetchUnavailable, match="truncated"):
+        check_html_is_document(b'<html><div id="art_1"><p>cut off')
+    with pytest.raises(FetchUnavailable, match="truncated"):
+        fetch_module.check_pdf_is_pdf(b"%PDF-1.4 cut off")
