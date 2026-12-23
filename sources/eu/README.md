@@ -132,7 +132,7 @@ parser-derived, so they could not see text the walker never reached: MiCA Art 6(
 mandatory statement, and Art 144(1) and 145(1) their quoted amending paragraph, each in a wrapper `<div>`).
 The gate's own blind spots are listed there. Data tables in annex bodies are served as `data_table`; their
 captions (`oj-ti-tbl`) are a declared exclusion, and a caption with no table raises. A text between two list
-runs ("provided that:", "However, ...") is the owner's `interstitial`, served as a `.cont_<n>` continuation unit.
+runs ("provided that:", "However, ...") is the owner's `interstitial`, served as a `.cont_<n>` continuation unit (a second one on the same owner is labelled "..., continued 2"; several source paragraphs between the same two lists are joined into one). The consolidated walker serves the same situation differently, as a `.grp` unit (the consolidated PSD2 copy); the two shapes are not unified.
 The whole-corpus run is in the `documents` tier; the committed fixtures run the gate in the default tier.
 
 ### Known limitation

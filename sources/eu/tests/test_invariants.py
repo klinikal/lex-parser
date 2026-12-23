@@ -74,6 +74,10 @@ def _move_continuation_into_the_previous_point(html, data):
     assert any(walk(paragraph) for paragraph in data["articles"][0]["paragraphs"])
 
 
+def _delete_the_continuation(html, data):
+    data["articles"][0]["paragraphs"][0]["interstitial"] = []
+
+
 def _points(node):
     return node.get("points") or node.get("sub_points") or []
 
@@ -102,13 +106,14 @@ def _generic_frame_text_between_articles(html, data):
         ("wrapper_div_unnumbered_article", _picture_in_a_unit),
         ("bridging_text_nested", _move_continuation_into_the_previous_point),
         ("duplicate_point_ids", _move_continuation_into_the_previous_point),
+        ("duplicate_point_ids", _delete_the_continuation),
         ("wrapper_div_unnumbered_article", _dash_in_prose),
         ("wrapper_div_unnumbered_article", _slash_in_prose),
         ("consolidated_4mld", _generic_frame_text_between_articles),
     ],
     ids=["dropped paragraph", "dropped table cell", "invented word", "swapped paragraphs", "duplicated unit",
          "undeclared frame text", "undeclared picture", "continuation moved into nested point",
-         "continuation moved into the point above", "stray dash in prose", "stray slash in prose",
+         "continuation moved into the point above", "continuation deleted", "stray dash in prose", "stray slash in prose",
          "generic frame text between articles"],
 )
 def test_the_gate_catches_each_kind_of_damage(fixture, mutate):
@@ -118,6 +123,22 @@ def test_the_gate_catches_each_kind_of_damage(fixture, mutate):
     if changed:
         html, data = changed
     assert check_eu_document(html, data)
+
+
+def test_two_source_paragraphs_between_the_lists_match_one_joined_continuation():
+    """MiFID II Art 58(4) prints two paragraphs between its lists; they are served joined in one continuation."""
+    html, _ = _load("duplicate_point_ids")
+    block = re.search(r'(  <p class="oj-normal">\s*For the purposes of the first subparagraph.*?</p>)', html, re.S).group(1)
+    html = html.replace(block, block + '\n  <p class="oj-normal">A second paragraph between the lists.</p>')
+    path = FIXTURES.parent / "_two_between.html"
+    try:
+        path.write_text(html, encoding="utf-8")
+        data = to_json(path)
+    finally:
+        path.unlink(missing_ok=True)
+    (between,) = data["articles"][0]["paragraphs"][0]["interstitial"]
+    assert between["text"].endswith("shall mean any of the following: A second paragraph between the lists.")
+    assert check_eu_document(html, data) == []
 
 
 def test_a_declared_exclusion_the_source_does_not_hold_fails():

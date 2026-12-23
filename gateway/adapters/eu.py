@@ -241,7 +241,7 @@ def _add_points(points, document_id, url, out, taken, owners, owner=None):
                 cont += "-2"
             taken.add(cont)
             owners[f"{owner['id']}.interstitial{k}"] = cont
-            out.append(provision(NAME, document_id, cont, f"{owner.get('label') or owner['id']}, continued",
+            out.append(provision(NAME, document_id, cont, f"{owner.get('label') or owner['id']}, continued" + (f" {k}" if k > 1 else ""),
                                  text, url, kind="continuation"))
 
 

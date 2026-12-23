@@ -428,3 +428,15 @@ def test_text_between_two_lists_is_a_continuation_unit_between_them_not_a_point_
     assert point_b < cont < grp
     assert units[cont]["kind"] == "continuation" and units[cont]["label"] == "Article 6(1), continued"
     assert "family relationship" in units[cont]["text"] and "family relationship" not in units[point_b]["text"]
+
+
+def test_a_second_continuation_on_one_owner_gets_a_numbered_label():
+    from pathlib import Path
+    from sources.eu.export import to_json
+
+    path = Path(__file__).parents[1] / "sources/eu/tests/fixtures/duplicate_point_ids.html"
+    data = to_json(path)
+    para = data["articles"][0]["paragraphs"][0]
+    para["interstitial"].append({"after": "006.001.grp1.point_c", "text": "A second sentence."})
+    labels = [u["label"] for u in eu._build(data, "x", None)[0] if u.get("kind") == "continuation"]
+    assert labels == ["Article 6(1), continued", "Article 6(1), continued 2"]
