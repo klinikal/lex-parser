@@ -6,7 +6,7 @@ FI published, and lagen.nu tags every node with the `page` it came from. That
 pairing is enough for a mechanical check: take each provision's words and ask
 whether they actually appear on the page it claims.
 
-This is the same "no invented words" direction as common.invariants' UK text
+This is the same "no invented words" direction as sources.uk.invariants' text
 check (see that module's docstring for what a word-coverage check can and
 cannot prove). It is deliberately ONE direction: it catches a provision whose
 text lagen.nu's reformatter invented, moved or mangled. It does NOT prove the
