@@ -392,7 +392,7 @@ def _guidance_table_problems(articles, data, narrative, scheme) -> list[str]:
     extraction = data.get("extraction") or {}
     # Containment cannot see a row merged with its neighbour or split in two
     # (every word is still there, in order), so rows are checked directly:
-    # the rows the BODY yields are re-derived above (narrative.rows), and what
+    # the rows the BODY yields are in `narrative.rows`, re-derived from it, and what
     # is served must be exactly those, one paragraph per row, text equal to
     # the cells joined by " | ".
     served_paras = {p.get("id"): p for a in articles for p in a.get("paragraphs") or []}
