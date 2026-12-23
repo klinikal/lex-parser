@@ -5,9 +5,9 @@ page must not be saved as the source (the same class as the EUR-Lex outage page)
 nothing and look like a parser bug later. Next to the PDF a `<slug>.meta.json` records when and from where it was
 fetched, so a later rebuild from the cached file reproduces the same `retrieved_at` instead of inventing a new one.
 
-Each publisher's `fetch.py` is a thin module that supplies its cache directory and its own `_download` and
-`hashlib` (tests patch those on the publisher's module, so they are passed in at call time). Both files are
-written through `common.atomic`.
+Each publisher's `fetch.py` is a thin module that supplies its cache directory and its own `_download` (tests
+patch it on the publisher's module, so it is passed in at call time). Both files are written through
+`common.atomic`.
 """
 
 import hashlib
@@ -56,7 +56,7 @@ def meta_path(doc, directory: Path) -> Path:
     return directory / f"{doc.slug}.meta.json"
 
 
-def read_meta(doc, directory: Path, sha256=hashlib.sha256) -> dict:
+def read_meta(doc, directory: Path) -> dict:
     """The fetch record, or {} if there is none worth trusting: a missing,
     unreadable or malformed sidecar, or one whose recorded sha256 is not the
     PDF's (the PDF was replaced; the old retrieved_at is not its)."""
@@ -67,12 +67,12 @@ def read_meta(doc, directory: Path, sha256=hashlib.sha256) -> dict:
         meta = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    if not isinstance(meta, dict) or meta.get("sha256") != sha256(pdf.read_bytes()).hexdigest():
+    if not isinstance(meta, dict) or meta.get("sha256") != hashlib.sha256(pdf.read_bytes()).hexdigest():
         return {}
     return meta
 
 
-def store(doc, payload: bytes, directory: Path, sha256=hashlib.sha256, **extra) -> Path:
+def store(doc, payload: bytes, directory: Path, **extra) -> Path:
     """Write the PDF and its sidecar atomically; `extra` keys are appended to the sidecar."""
     target = pdf_path(doc, directory)
     write_bytes_atomic(target, payload)
@@ -82,7 +82,7 @@ def store(doc, payload: bytes, directory: Path, sha256=hashlib.sha256, **extra) 
             {
                 "source_url": doc.pdf_url,
                 "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "sha256": sha256(payload).hexdigest(),
+                "sha256": hashlib.sha256(payload).hexdigest(),
                 **extra,
             },
             indent=2,
@@ -92,7 +92,7 @@ def store(doc, payload: bytes, directory: Path, sha256=hashlib.sha256, **extra) 
     return target
 
 
-def fetch(doc, force: bool, directory: Path, download=download, sha256=hashlib.sha256, forbidden: str | None = None) -> Path:
+def fetch(doc, force: bool, directory: Path, download=download, forbidden: str | None = None) -> Path:
     """Return the cached PDF's path, downloading it first if absent. `forbidden`, if given, is the
     explanation appended to the error for an HTTP 403."""
     target = pdf_path(doc, directory)
@@ -112,4 +112,4 @@ def fetch(doc, force: bool, directory: Path, download=download, sha256=hashlib.s
         # a timeout or a body cut short (IncompleteRead) while reading
         raise FetchFailed(f"{doc.pdf_url} failed while reading: {type(error).__name__}: {error}") from error
     check_is_pdf(payload, doc.pdf_url)
-    return store(doc, payload, directory, sha256)
+    return store(doc, payload, directory)

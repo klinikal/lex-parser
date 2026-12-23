@@ -15,7 +15,6 @@ fetched, so a later rebuild from the cached file reproduces the same
 `retrieved_at` instead of inventing a new one.
 """
 
-import hashlib
 from pathlib import Path
 
 from common import guidance_fetch
@@ -45,12 +44,12 @@ def meta_path(doc: GuidanceDocument, directory: Path | None = None) -> Path:
 
 def read_meta(doc: GuidanceDocument, directory: Path | None = None) -> dict:
     """The fetch record, or {} if there is none worth trusting (see common.guidance_fetch.read_meta)."""
-    return guidance_fetch.read_meta(doc, directory or JMLSG_SOURCE_DIR, hashlib.sha256)
+    return guidance_fetch.read_meta(doc, directory or JMLSG_SOURCE_DIR)
 
 
 def fetch(doc: GuidanceDocument, force: bool = False, directory: Path | None = None) -> Path:
     """Return the cached PDF's path, downloading it first if absent."""
-    return guidance_fetch.fetch(doc, force, directory or JMLSG_SOURCE_DIR, _download, hashlib.sha256, _FORBIDDEN)
+    return guidance_fetch.fetch(doc, force, directory or JMLSG_SOURCE_DIR, _download, _FORBIDDEN)
 
 
 def place(doc: GuidanceDocument, source: Path, directory: Path | None = None) -> Path:
@@ -58,4 +57,4 @@ def place(doc: GuidanceDocument, source: Path, directory: Path | None = None) ->
     next to a sidecar that says so (`manual_download`); retrieved_at is when it was placed."""
     payload = Path(source).read_bytes()
     check_is_pdf(payload, str(source))
-    return guidance_fetch.store(doc, payload, directory or JMLSG_SOURCE_DIR, hashlib.sha256, manual_download=True)
+    return guidance_fetch.store(doc, payload, directory or JMLSG_SOURCE_DIR, manual_download=True)

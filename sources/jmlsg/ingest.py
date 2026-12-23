@@ -1,12 +1,12 @@
 """Public entry point: resolve a JMLSG reference, fetch, parse, check, write.
 
-The flow and its failure policy are shared: see common/guidance_ingest.py. JMLSG's gate is given no layout, and a document with none is reported "unsupported".
+The flow and its failure policy are shared: see common/guidance_ingest.py.
+JMLSG's gate is given no layout, and a document with none is reported "unsupported".
 """
 
 from pathlib import Path
 
 from common import guidance_ingest
-from common.guidance_ingest import dumps
 from common.invariants import check_guidance_document
 from common.paths import OUTPUT_DIR
 from sources.jmlsg import fetch as fetch_module
@@ -24,7 +24,7 @@ def _unsupported(doc):
 def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None) -> dict:
     """Parse a cached PDF, run the gate, write the JSON. No network. Never raises."""
     return guidance_ingest.write_output(
-        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=None, dumps=dumps
+        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=None
     )
 
 

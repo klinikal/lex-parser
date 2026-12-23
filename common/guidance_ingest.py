@@ -39,7 +39,7 @@ def remove_output(target: Path) -> str:
         return f" (and the previous output could NOT be removed: {type(error).__name__}: {error})"
 
 
-def write_output(doc, pdf_path, out_dir: Path, retrieved_at, *, build, check, layout, dumps=dumps) -> dict:
+def write_output(doc, pdf_path, out_dir: Path, retrieved_at, *, build, check, layout) -> dict:
     """Parse a cached PDF, run the gate, write the JSON. No network. Never raises.
 
     On ANY failure, including an unexpected exception at any stage, the

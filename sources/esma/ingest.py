@@ -6,7 +6,6 @@ The flow and its failure policy are shared: see common/guidance_ingest.py.
 from pathlib import Path
 
 from common import guidance_ingest
-from common.guidance_ingest import dumps
 from common.invariants import check_guidance_document
 from common.paths import OUTPUT_DIR
 from sources.esma import fetch as fetch_module
@@ -19,7 +18,7 @@ ESMA_OUTPUT_DIR = OUTPUT_DIR / "guidance" / "esma"
 def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None) -> dict:
     """Parse a cached PDF, run the gate, write the JSON. No network. Never raises."""
     return guidance_ingest.write_output(
-        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=doc.layout, dumps=dumps
+        doc, pdf_path, out_dir, retrieved_at, build=build, check=check_guidance_document, layout=doc.layout
     )
 
 

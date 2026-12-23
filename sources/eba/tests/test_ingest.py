@@ -10,6 +10,7 @@ import urllib.error
 
 import pytest
 
+from common import guidance_fetch, guidance_ingest
 from sources.eba import fetch as fetch_module
 from sources.eba import ingest as ingest_module
 from sources.eba.documents import DOCUMENTS, UnresolvableReference, resolve
@@ -264,11 +265,11 @@ def test_an_unexpected_exception_at_any_stage_removes_the_output_and_reports_jso
     elif stage == "hash":  # read_meta hashes the cached PDF
         class NoHash:
             sha256 = staticmethod(boom)
-        monkeypatch.setattr(fetch_module, "hashlib", NoHash)
+        monkeypatch.setattr(guidance_fetch, "hashlib", NoHash)
     elif stage == "gate":
         monkeypatch.setattr(ingest_module, "check_guidance_document", boom)
     else:
-        monkeypatch.setattr(ingest_module, "dumps", boom)
+        monkeypatch.setattr(guidance_ingest, "dumps", boom)
 
     result = ingest_module.ingest("EBA/GL/2022/15")
     json.dumps(result)

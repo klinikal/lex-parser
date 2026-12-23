@@ -1,10 +1,9 @@
 """Download an EBA guideline PDF and cache it. eba.europa.eu serves the PDF with a normal 200 (checked 2026-11-21).
 
 The download, PDF check and sidecar are shared (common/guidance_fetch.py); this module supplies the cache
-directory and the `_download` / `hashlib` the tests patch.
+directory and the `_download` the tests patch.
 """
 
-import hashlib
 from pathlib import Path
 
 from common import guidance_fetch
@@ -29,9 +28,9 @@ def meta_path(doc: GuidanceDocument, directory: Path | None = None) -> Path:
 
 def read_meta(doc: GuidanceDocument, directory: Path | None = None) -> dict:
     """The fetch record, or {} if there is none worth trusting (see common.guidance_fetch.read_meta)."""
-    return guidance_fetch.read_meta(doc, directory or EBA_SOURCE_DIR, hashlib.sha256)
+    return guidance_fetch.read_meta(doc, directory or EBA_SOURCE_DIR)
 
 
 def fetch(doc: GuidanceDocument, force: bool = False, directory: Path | None = None) -> Path:
     """Return the cached PDF's path, downloading it first if absent."""
-    return guidance_fetch.fetch(doc, force, directory or EBA_SOURCE_DIR, _download, hashlib.sha256)
+    return guidance_fetch.fetch(doc, force, directory or EBA_SOURCE_DIR, _download)
