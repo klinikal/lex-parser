@@ -1,0 +1,7 @@
+### Portfolio letter, 3 February 2025: FCA priorities for payments portfolio firms
+A six-page tagged Word letter with no numbered paragraphs, no running head and no footnotes; a page number at the foot of pp 2-6 and a registered-office line in its place on p1. Served: pp 1-6, 14 headings (the title, the three outcomes, seven underlined sub-headings, "Governance, oversight and leadership...", "Preparing for the future", "Next steps"), 33 units; each bullet list stays in one unit with its lead-in (glyphs kept). The three numbered outcomes at the top of p2 are one unit, the list declared in `LANDING`. Not served, by declaration: the date and salutation (p1), the registered-office line (p1) and the sign-off with the signatory's title (p6).
+
+- **Lifecycle:** `non_binding` (`portfolio_letter`); `status` `published`; `published` 2025-02-03, the printed date. The vetted list calls it the last full letter to the sector, cited by the 2026 priorities report; the report says it replaces portfolio letters, so this letter is no longer the FCA's current statement of priorities (not recorded as `superseded`, since the PDF does not say so).
+- **Who it is for:** payment institutions, e-money institutions and registered account information service providers (in `about`).
+- **Headings:** bold lines are level 1; the underlined sub-headings are regular weight and are declared as literal headings (level 2). `declared_sections` carries the printed list.
+- Word check against poppler -layout: the only differences are the declared exclusions.

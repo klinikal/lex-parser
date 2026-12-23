@@ -167,7 +167,7 @@ def test_a_line_that_opens_like_a_marker_must_be_declared_prose(parsed):
     body, data, doc = parsed
     scheme = replace(doc.scheme, prose_line_starts=())
     problems = check_guidance_document(body, data, scheme, doc.layout, doc.numbered_paragraphs)
-    assert sum("opens like a marker but was not accepted" in x for x in problems) == 12, problems
+    assert sum("opens like a marker but was not accepted" in x for x in problems) == 9, problems
 
 
 # --- the in-text marker scan is ON for every unit -------------------------
@@ -235,7 +235,7 @@ def test_an_inert_line_that_is_the_next_point_marker_fails_unless_declared(parse
     problems = check_guidance_document(forged, data, doc.scheme, doc.layout, doc.numbered_paragraphs)
     assert any("declared inert" in x and "b. we are not satisfied" in x for x in problems), problems
     # and the declared chart cells (first-of-list "(a)") are the ones that pass
-    assert len(doc.scheme.inert_marker_ok) == 6
+    assert len(doc.scheme.inert_marker_ok) == 5  # the own-funds charts' cells; p31's diagram labels are left out of the text
 
 
 # --- spacing: the gate compares whitespace-free, so it needs its own check ---

@@ -8,9 +8,25 @@ Not in the region, by declaration: that cover block (the document type, title, r
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p9) is an image with no text layer, its caption inside the image: nothing is left out, it is described
+    figures=(
+        Figure(
+            page=9,
+            caption="Figure 1 – CATP serving UK customers through branch model",
+            anchor="Figure 1 shows one potential example of a legal entity structure",
+            description=(
+                "A box chart: an overseas parent company at the top is joined by lines to an overseas trading platform company on "
+                "the left, which is joined to a UK Branch, and to a UK subsidiary on the right. "
+                "The UK Branch and the UK subsidiary sit in a shaded band that the key labels UK physical presence. "
+                "Beneath the branch, text says it handles the core matching and execution activities of a trading platform to "
+                "facilitate access to international liquidity; beneath the subsidiary, that it handles various other activities "
+                "such as safeguarding. "
+                "A key distinguishes legal entity, branch and UK physical presence."),
+        ),
+    ),
     first_page=1,
     last_page=11,
     header_patterns=(),

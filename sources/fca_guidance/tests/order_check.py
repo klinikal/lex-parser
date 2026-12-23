@@ -50,7 +50,8 @@ def closing_hits(body, doc, pdf):
     block's base indent. Returns (page, text of that line) for each. Not read on table or block-ordered pages."""
     import re
 
-    skip = set(body.table_pages) | set(doc.layout.block_order_pages)
+    # a page with a diagram left out is read as a figure page (no closing blocks), as the extractor reads it
+    skip = set(body.table_pages) | set(doc.layout.block_order_pages) | {f.page for f in doc.layout.figures if f.area}
     hits = []
     for page in range(doc.layout.first_page, doc.layout.last_page + 1):
         if page in skip:
@@ -73,6 +74,7 @@ def closing_hits(body, doc, pdf):
             while k < len(after) and ind(after[k]) > base + 1:
                 k += 1
             close = after[k:]
-            if close and not re.match(r"\s*(\d{1,2}\.\d{1,3}|[A-Z][a-z]+ \d|Q\d)", close[0]) and ind(close[0]) <= base + 1:
+            own = r"|" + doc.layout.marker_pattern if doc.layout.marker_pattern else ""  # a number printed in the layout's own shape
+            if close and not re.match(r"\s*(\d{1,2}\.\d{1,3}|[A-Z][a-z]+ \d|Q\d" + own + ")", close[0]) and ind(close[0]) <= base + 1:
                 hits.append((page, close[0].strip()))
     return hits

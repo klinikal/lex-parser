@@ -79,7 +79,8 @@ LAYOUT = JmlsgLayout(
     star_zone_y=560.0,
     note_number_opens_line=True,
     typed_headings=False,
-    cell_order_pages=frozenset({73, 95, 96, 166, 280}),  # table and figure cells poppler orders differently
+    cell_read_pages=frozenset({94,11,73,77,78,95,104,123,125,126,212,216}),  # the tagged tables, cell by cell
+    cell_order_pages=frozenset({73, 95, 96, 166, 280, 11, 77, 78, 94, 104, 123, 125, 126, 212, 216}),  # table and figure cells poppler orders differently (and the cell-read tables above, which read by cell: tests/test_cell_read.py)
     # sector 16 prints "16. 25" .. "16. 39" with a space inside the number
     spaced_numbers=("16. 25", "16. 33", "16. 34", "16. 35", "16. 36", "16. 37", "16. 38", "16. 39"),
     join_ordinals=True,

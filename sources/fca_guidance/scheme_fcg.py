@@ -47,6 +47,9 @@ LAYOUT = FcaLayout(
         "OFSI UK", "process /",
     }),
     column_headers=(r"Examples of good practice", r"Examples of poor practice"),
+    repeated_box_headers=106,
+    # a word a narrow box cell wraps with no hyphen (5.2.3A "authenticatio / n"), read off the page image
+    word_repairs=frozenset({"authenticatio n"}),
 )
 
 SCHEME = NumberingScheme(

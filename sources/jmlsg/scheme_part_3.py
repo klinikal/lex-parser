@@ -40,6 +40,7 @@ CHAPTER_PAGES = frozenset(set(range(2, 80)) - FLAT_PAGES)
 LAYOUT = JmlsgLayout(
     first_page=2,
     last_page=79,
+    cell_read_pages=frozenset({21,31,32,33,34,36,37,38,39,40,41,42,43}),  # the tagged tables, cell by cell
     chapter_pages=CHAPTER_PAGES,
     flat_pages=FLAT_PAGES,
     heading_rows={
@@ -57,7 +58,7 @@ LAYOUT = JmlsgLayout(
     join_heading_rows=5.0,
     prose_runs_on=True,
     heading_max_words=20,
-    cell_order_pages=frozenset({21, 34, 36, 40, 41, 42}),  # directive extracts set as two-column tables (annex 3-I, 3-II)
+    cell_order_pages=frozenset({21, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41, 42, 43}),  # directive extracts set as two-column tables (annex 3-I, 3-II), read by cell (tests/test_cell_read.py)
     # whole rows in italics or bold that are running prose or a contents line, read against the PDF
     not_headings=(
         "3.* Equivalent markets", "This material is issued to assist firms", "The material discusses markets",

@@ -8,9 +8,25 @@ Appendix 1 (the made rules, pp 58-76).
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p8) is a timeline: its text is left out and described
+    figures=(
+        Figure(
+            page=8,
+            caption="Figure 1",
+            area=(0.0, 565.0, 595.0, 790.0), lines=30,
+            description=(
+                "A timeline of three dated steps, each with a line running right to a grey box that reads that firms should "
+                "ensure that they are able to operate within their impact tolerances. "
+                "March 2021: PS21/3 published, and a 1 year implementation period begins for firms to operationalise the policy "
+                "framework. "
+                "March 2022: final rules come into force, the implementation period ends, and a 3 year transitional period begins "
+                "for firms to remain within their impact tolerances as soon as reasonably practicable. "
+                "March 2025: the transitional period ends."),
+        ),
+    ),
     first_page=3,
     last_page=47,
     header_patterns=(r"Building operational resilience: Feedback to CP19/32 and final rules",),

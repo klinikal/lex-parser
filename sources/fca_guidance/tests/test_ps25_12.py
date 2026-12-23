@@ -124,7 +124,12 @@ def test_every_fca_scheme_declares_its_spaced_dashes_exactly():
     pdfs = {slug: conftest.fixture_pdf(slug) for slug in DOCUMENTS}
     for slug, pdf in pdfs.items():
         doc = DOCUMENTS[slug]
-        found = collections.Counter(m.group() for ln in extract_body(pdf, doc.layout).lines for m in SPACED_DASH.finditer(ln))
+        lines = extract_body(pdf, doc.layout).lines
+        found = collections.Counter(m.group() for ln in lines for m in SPACED_DASH.finditer(ln))
+        # a declared dash that the PDF breaks across two lines ("details -" / "such") is on no one line, but is real: it is
+        # found in the lines read as one text, and is declared so that it is not joined as a wrapped hyphen
+        text = " ".join(lines)
+        found += collections.Counter(p for p in set(doc.scheme.keep_spaced_dashes) - set(found) if p in text)
         assert found == collections.Counter(doc.scheme.keep_spaced_dashes), (slug, found)
 
 

@@ -180,6 +180,12 @@ def _unnumbered_target(article, wanted, numbered):
     return bool(m) and any(t.startswith(f'p{m.group(1)}.') and t not in numbered for t in wanted)
 
 
+def _figures(node):
+    """A unit that holds a diagram the document does not reproduce carries our note and description of it (`figures`);
+    every other unit has no such key."""
+    return {'figures': node['figures']} if node.get('figures') else {}
+
+
 def provisions(document_id):
     data = document(document_id)
     if data is None:
@@ -219,14 +225,15 @@ def provisions(document_id):
                                  article.get('label') or article['id'], title,
                                  meta.get('source_url'), title=title, references=[],
                                  pending_amendments=[dict(e, scope='unknown') for e in pending_entries
-                                                     if targets[e['reference']] is None], **extras))
+                                                     if targets[e['reference']] is None],
+                                 **_figures(article), **extras))
         for para in article.get('paragraphs', []):
             pending = pending_for(article, para)
             for node in _nodes(para):
                 text = ' '.join((node.get('text', ''), node.get('trailing_text', ''))).strip()
                 out.append(provision(NAME, document_id, node['id'], node.get('label') or node['id'],
                                      text, meta.get('source_url'), title=article.get('title'),
-                                     references=[], pending_amendments=pending, **extras))
+                                     references=[], pending_amendments=pending, **_figures(node), **extras))
         place(out[start:], article.get('title'))
 
     # Resolve once in reading order so a reference can inherit an antecedent

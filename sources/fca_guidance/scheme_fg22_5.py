@@ -11,6 +11,9 @@ from sources.fca_guidance.extract import FcaLayout
 LAYOUT = FcaLayout(
     first_page=3,
     last_page=120,
+    # the two-column and three-column tables (action tables, methodologies), read cell by cell so a wrapped cell keeps its sentence
+    cell_order_pages=(54, 55, 69, 70, 85, 86, 91, 108, 109,),
+    cell_order_stop={86: 465.0},  # the "Example - good practice" panel under the table on p86 (it starts at y 470) is not a cell
     header_patterns=(r"FG22/5 Final non-Handbook Guidance for firms on the Consumer Duty",),
     block_starts=True,
     header_band=62.0,  # the head sits lower than the Approach Document's: its title line ends at y 54.7

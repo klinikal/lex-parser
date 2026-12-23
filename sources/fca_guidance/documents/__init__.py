@@ -6,8 +6,9 @@ guessed at: the body region and heading typography are specific to each PDF.
 
 Recognising the publisher from a reference: FCA references are `FGyy/nn`
 (finalised guidance), `PSyy/nn` (policy statement) and `CPyy/nn` (consultation
-paper); the lookup below accepts them in any spacing/case ("FG17/6",
-"fg17-6", "FG 17 6").
+paper) and `GCyy/nn` (guidance consultation); the lookup below accepts them in
+any spacing/case ("FG17/6", "fg17-6", "FG 17 6"). A letter or report the FCA gives
+no number is found by its slug or its whole `reference`, in any case or punctuation.
 
 HOW TO ADD A DOCUMENT: create one module in this package, `<slug_with_underscores>.py`,
 that defines `DOCUMENT = GuidanceDocument(...)` (copy the nearest sibling; the record and
@@ -41,8 +42,12 @@ class UnresolvableReference(ValueError):
     pass
 
 
-_REFERENCE = re.compile(r"(?:fca[\s_-]*)?(fg|ps|cp)\s*(\d{2})\s*[/\s_-]\s*(\d{1,3})", re.I)
+_REFERENCE = re.compile(r"(?:fca[\s_-]*)?(fg|ps|cp|gc)\s*(\d{2})\s*[/\s_-]\s*(\d{1,3})", re.I)
 _FCG = re.compile(r"(?:fca[\s_-]*)?fcg", re.I)
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[\W_]+", " ", text).strip().casefold()
 
 
 def resolve(reference: str) -> GuidanceDocument:
@@ -50,6 +55,8 @@ def resolve(reference: str) -> GuidanceDocument:
     ref = (reference or "").strip()
     m = _REFERENCE.fullmatch(ref)
     key = f"fca-{m.group(1).lower()}{m.group(2)}-{int(m.group(3))}" if m else ("fca-fcg" if _FCG.fullmatch(ref) else None)
+    if key is None:
+        key = next((d.slug for d in DOCUMENTS.values() if _plain(ref) in (_plain(d.slug), _plain(d.reference))), None)
     if key not in DOCUMENTS:
         raise UnresolvableReference(
             f"{reference!r} is not a document sources.fca_guidance can ingest; known: "

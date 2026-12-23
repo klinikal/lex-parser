@@ -166,6 +166,10 @@ class NumberingScheme:
     # (EBA/GL/2024/14: chapters 1-3 run 1-8, chapter 4 starts again at 1). Their paragraphs take the
     # restart heading's namespace, as unnumbered ones already do.
     numbered_under_restart: bool = False
+    # Unnumbered headings printed under a restart heading (an appendix's sub-headings), with positional ids ("s-<n>")
+    # rather than the slugs `qualify_unnumbered` makes, which collide when a title repeats. Their paragraphs take the
+    # restart heading's namespace. Off by default.
+    unnumbered_under_restart: bool = False
     # The source's last quotation is printed without its closing mark (EBA/GL/2024/01, paragraph 35).
     quote_may_run_to_end: bool = False
     section_noun: str = "section"
@@ -474,6 +478,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
         while stack and stack[-1].level >= level:
             stack.pop()
         if any(x.restart for x in stack) and not ((scheme.qualify_unnumbered and not number)
+                                                  or (scheme.unnumbered_under_restart and not number)
                                                   or (scheme.numbered_under_restart and number)):
             raise UnmappedText(f"heading {title[:50]!r} sits under a numbering-restart heading; not supported")
         h = _Heading(level, number, title, continuing, noun, index,
@@ -611,6 +616,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
         if line_no in typed:
             level = typed[line_no]
             number, title, noun = "", line, None
+            hit_rule = None
             for idx, (rule, rx) in enumerate(heading_rules):
                 hm = rx.fullmatch(line) if rule.level == level else None
                 if not hm:
@@ -622,8 +628,11 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                     heading_last[key] = int(hm.group("n"))
                 rule_hits[idx] += 1
                 number, title, noun = hm.group("number"), hm.group("title"), rule.noun
+                # only a rule that restarts numbering or qualifies ids is handed on: a typographic heading with any other
+                # rule is pushed as it always was
+                hit_rule = rule if (rule.restart or rule.qualify) else None
                 break
-            push_heading(level, number, title, False, noun, len(printed_headings))
+            push_heading(level, number, title, False, noun, len(printed_headings), hit_rule)
             printed_headings.append(line)
             spans.append([line_no, line_no])
             continue

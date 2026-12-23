@@ -8,16 +8,33 @@ non-confidential respondents (p75); Annex 2, the abbreviations (pp 76-78); and A
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p12), a flow chart: its text is left out and described
+    figures=(
+        Figure(
+            page=12,
+            caption="Figure 1 – Deduction of cryptoassets from regulatory capital",
+            area=(0.0, 120.0, 595.0, 520.0), lines=31,
+            description=(
+                "A flow chart that starts at \"Qualifying cryptoasset holding\" and asks four yes/no questions in turn: whether "
+                "the cryptoasset is classified as an intangible asset under applicable accounting standards; whether it is a "
+                "UK-issued qualifying stablecoin; whether it is not traded on a UK qualifying cryptoasset trading platform, or is "
+                "held in the trading book but cannot be valued in line with the prudent valuation requirements in CRYPTOPRU; and "
+                "whether it is issued by the firm or a connected party, or they are in control of the supply. "
+                "A Yes to the first, third or fourth question leads to \"Deducted from CET1 capital\" and a Yes to the second leads "
+                "to \"Not deducted from CET1\"; a No leads to the next question, and a No to the fourth leads to \"Not deducted "
+                "from CET1\"."),
+        ),
+    ),
     first_page=4,
     last_page=74,
     header_patterns=(),
     has_running_head=False,
     # the p12 decision-tree figure: its boxes are several lines tall and sit beside Yes/No labels, which a row
     # read splices into each other's sentences
-    block_order_pages=(12,),
+    
     # the closing paragraph that follows a bullet list ("However, ...") starts back at the paragraph's indent: recorded
     # by the extractor, counted, and read by the scheme's closing_blocks
     block_starts=True,

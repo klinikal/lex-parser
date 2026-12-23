@@ -54,14 +54,18 @@ def test_the_handbook_reference_table_is_read_row_by_row(ps13):
     assert "SYSC 18 | Requirements to set up appropriate internal procedures to handle whistleblowing mechanism" in text
 
 
-def test_the_roadmap_page_is_read_cell_by_cell(ps13):
+def test_the_roadmap_is_left_out_of_the_text_and_described(ps13):
+    """The p72 roadmap (a timeline of boxes) was once read cell by cell; its text is now left out, counted and described, and the
+    page needs no declared reading order."""
     from sources.fca_guidance.extract import extract_body
 
     body, data, doc = ps13
-    assert doc.layout.block_order_pages == (72,) and 72 not in body.table_pages
+    assert doc.layout.block_order_pages == () and 72 not in body.table_pages
     text = " ".join(p["text"] for a in data["articles"] for p in a["paragraphs"])
-    assert "Final questions published PS26/13 June 2026" in text and "Regime go-live 25 October 2027" in text
-    spliced = extract_body(PS13_FIXTURE, replace(doc.layout, block_order_pages=()))
+    assert "Final questions published PS26/13 June 2026" not in text and "Regime go-live 25 October 2027" not in text
+    assert "have therefore published an indicative timeline in this Policy Statement" in text
+    assert body.exclusions["figure_lines"] == 41 and "Regime go-live" in body.figure_text[72]
+    spliced = extract_body(PS13_FIXTURE, replace(doc.layout, figures=()))
     assert "Final questions | Post‑implementation refinement" in " ".join(spliced.lines)
 
 
@@ -87,7 +91,8 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
                                        + count("1"))
             continue
         assert not ((served - theirs) + (theirs - served)), page
-    assert body.exclusions["page_number_lines"] == 87 and all(body.furniture[p] == [str(p)] for p in range(4, 91))
+    assert body.exclusions["page_number_lines"] == 87 and all(body.furniture[p] == [str(p)] for p in range(4, 91) if p != 72)
+    assert body.furniture[72] == ["72"] + body.figure_text[72]  # the page number, then the roadmap's left-out words
     layout = subprocess.run(["pdftotext", "-layout", "-f", "4", "-l", "90", str(PS13_FIXTURE), "-"],
                             capture_output=True, text=True, check=True).stdout
     keep = []
@@ -100,11 +105,12 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
         for p in a["paragraphs"]:
             served += [p["number"], p["text"], p["trailing_text"]]
         served.append(a["trailing_text"])
+    served += [line for lines in body.figure_text.values() for line in lines]  # declared figure text, left out and counted
     mine = collections.Counter(t for t in " ".join(served).split() if t != "•")
     # the 14 "Chapter" labels the heading rule reads into the chapter number, and the p72 page number, which the
     # roadmap prints on the same line as a margin label
     assert dict(theirs - mine) == {"Chapter": 14, "72": 1}
-    assert dict(mine - theirs) == {"|": 185}  # the cell joiners of the row-read tables, and nothing else
+    assert dict(mine - theirs) == {"|": 126}  # the cell joiners of the cell-read tables, and nothing else
 
 
 def test_the_stray_text_in_the_pdfs_layer_is_served_as_printed(ps13):
@@ -147,6 +153,6 @@ def test_table_1_reads_in_print_order_and_a_wrapped_cell_trails_its_row(ps13):
 
 def test_no_page_reads_in_a_different_order_from_poppler_except_the_declared_one(ps13):
     """The gate and the multiset check cannot see a unit's words served under the wrong number. Every page that is
-    not a row-read table page reads in poppler's order, apart from p72, whose cells are declared block-ordered."""
+    not a row-read table page reads in poppler's order, and the p72 roadmap, once block-ordered, is left out of the text."""
     body, _, doc = ps13
-    assert set(order_problems(body, doc, PS13_FIXTURE)) == set(doc.layout.block_order_pages) == {72}
+    assert set(order_problems(body, doc, PS13_FIXTURE)) == set(doc.layout.block_order_pages) == set()

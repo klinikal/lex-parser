@@ -232,14 +232,14 @@ def test_a_document_declared_to_have_no_footnotes_refuses_a_stray_superscript():
         extract_body(FIXTURE, as_none)
 
 
-def test_a_table_item_that_runs_over_a_page_continues_after_the_next_pages_header(fcg):
-    """KNOWN LIMIT, pinned. A good/poor-practice table that spans a page repeats its two column
-    headers at the top of the next page. The poor-practice item that began at the foot of p29 ends at
-    the top of p30, so its last words follow p30's repeated headers: the item is split by them."""
+def test_a_table_item_that_runs_over_a_page_is_rejoined_and_the_repeated_headers_dropped(fcg):
+    """A good/poor-practice table that spans a page repeats its two column headers at the top of the next page. The
+    poor-practice item that began at the foot of p29 ends at the top of p30: it is read whole, and the repeated headers are
+    furniture (counted, `repeated_box_headers`), not a new list (tests/test_fcg_boxes.py)."""
     _, data, _ = fcg
     text = _paras(data)["3.2.1"]["text"]
-    assert "seen as a legal or regulatory necessity rather than a matter of Examples of good practice" in text
-    assert "Examples of poor practice true concern for the business." in text
+    assert "seen as a legal or regulatory necessity rather than a matter of true concern for the business." in text
+    assert text.count("Examples of good practice") == 1 and text.count("Examples of poor practice") == 1
 
 
 def test_a_section_with_only_sub_headings_is_served_as_a_title_unit(fcg):

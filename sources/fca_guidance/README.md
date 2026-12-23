@@ -92,7 +92,7 @@ Each is off, or a no-op, unless a document declares it:
 
 ### What a clean run does not prove
 - The gate compares the served units with the body the same extractor produced. The independent checks (tests/test_independent.py) show every page has exactly the letters and digits pypdf reads, in both directions; they cannot see spacing.
-- **Table cell order is approximate.** Rows are re-read top to bottom, but a cell that wraps over several lines interleaves with its neighbours. Every word is present; the pairing is not guaranteed. Read cell values with the PDF open.
+- **Table cell order is approximate.** Rows are re-read top to bottom, but a cell that wraps over several lines interleaves with its neighbours. Every word is present; the pairing is not guaranteed. Read cell values with the PDF open. A page declared in `cell_order_pages` is read cell by cell from the PDF's own table tags instead, so there each cell is whole and in its column; a flow chart's arrows are still lost.
 - The gate's in-text marker scan is on for every unit. A marker-shaped span that is not a marker is excused as an exact span with a written reason (`scan_ignore`); an inert line that is exactly the next marker is declared (`inert_marker_ok`); a wrapped cross-reference is declared prose (`prose_line_starts`). Each declaration carries its reason beside it in the scheme.
 
 ## Documents tested against
@@ -101,20 +101,32 @@ Documents tested against (one module each under `documents/`, auto-discovered; t
 
 | reference | title | status |
 |---|---|---|
+| CP26/36 | CP26/36: Cryptoasset perimeter guidance | Consultation paper |
 | CP26/37 | CP26/37: Senior Managers & Certification Regime Review: Phase 2 | Consultation paper |
 | CP26/38 | CP26/38: Financial Crime Guide updates | Consultation paper |
+| Dear CEO letter 5 March 2024: anti-money laundering control failings | Dear CEO Letter: Action needed in response to common control failings identified in anti-money laundering frameworks | Dear CEO letter |
+| Dear CEO letter 7 October 2024: APP fraud reimbursement | Dear CEO letter: (Payment and e-money institutions) Expectations on APP fraud reimbursement | Dear CEO letter |
 | FCG | FCG Financial Crime Guide: A firm’s guide to countering financial crime risks | Financial Crime Guide |
 | FG17/6 | Payment Services and Electronic Money – Our Approach: The FCA’s role under the Payment Services Regulations 2017 and the Electronic Money Regulations 2011 | Finalised guidance |
+| FG20/1 | FG20/1: Our framework: assessing adequate financial resources | Finalised guidance |
+| FG21/1 | FG21/1: Guidance for firms on the fair treatment of vulnerable customers | Finalised guidance |
 | FG22/5 | FG22/5: Final non-Handbook Guidance for firms on the Consumer Duty | Finalised guidance |
+| FG23/3 | FG23/3: Finalised non-Handbook guidance on Cryptoasset Financial Promotions | Finalised guidance |
 | FG24/6 | FG24/6: Guidance for firms that enables a risk-based approach to payments | Finalised guidance |
 | FG25/3 | FG25/3: The treatment of politically exposed persons for anti-money laundering purposes | Finalised guidance |
+| FG26/10 | FG26/10: Non-Handbook guidance on CRYPTOPRU 7: Overall risk assessment for CRYPTOPRU firms | Finalised guidance |
 | FG26/3 | FG26/3: Operational Incident Reporting | Finalised guidance |
 | FG26/4 | FG26/4: Material Third Party Reporting | Finalised guidance |
 | FG26/5 | FG26/5: Application of the Consumer Duty to Cryptoasset Firms | Finalised guidance |
 | FG26/6 | FG26/6: Guidance on Cryptoasset Operational Resilience | Finalised guidance |
 | FG26/7 | FG26/7: Approach to International Cryptoasset Firms (AICF) | Finalised guidance |
+| GC26/7 | GC26/7: Decentralised Finance (DeFi) | Guidance consultation |
+| GC26/9 | GC26/9: Cyber risk and resilience management | Guidance consultation |
+| PS19/22 | PS19/22: Guidance on Cryptoassets: Feedback and Final Guidance to CP19/3 | Policy statement |
+| PS19/3 | PS19/3: General standards and communication rules for the payment services and e-money sectors | Policy statement |
 | PS21/3 | PS21/3: Building operational resilience: Feedback to CP19/32 and final rules | Policy statement |
 | PS22/9 | PS22/9: A new Consumer Duty: Feedback to CP21/36 and final rules | Policy statement |
+| PS23/6 | PS23/6: Financial promotion rules for cryptoassets | Policy statement |
 | PS25/12 | PS25/12: Changes to the safeguarding regime for payments and e-money firms | Policy statement |
 | PS26/10 | PS26/10: Crypto Regime: Stablecoin issuance | Policy statement |
 | PS26/11 | PS26/11: Crypto Regime: Regulated Cryptoasset Activities | Policy statement |
@@ -124,11 +136,24 @@ Documents tested against (one module each under `documents/`, auto-discovered; t
 | PS26/2 | PS26/2: Operational incident and third party reporting | Policy statement |
 | PS26/6 | PS26/6: Senior Managers & Certification Regime Review | Policy statement |
 | PS26/9 | PS26/9: Crypto Regime: Admissions & Disclosures and Market Abuse Regime for Cryptoassets | Policy statement |
+| Portfolio letter 3 February 2025: payments priorities | Portfolio letter: FCA priorities for payments portfolio firms | Portfolio letter |
+| Regulatory Priorities: Payments March 2026 | Regulatory Priorities: Payments | Priorities report |
 
 ## Known limits and not modelled
 
 ### Not modelled
 What a document leaves out (cover and contents, annexes, glossaries, figures) is declared in its registry module and recorded in `extraction.region.not_modelled`.
+
+### Diagrams are described, not reproduced
+A flow chart, decision tree, cycle, funnel or timeline whose meaning is in its arrows or its position cannot be served as text: read as text its boxes come out in an order the page does not print, with the Yes and No answers detached from the questions. Such a diagram is declared in the layout's `figures` (`extract.Figure`): the PDF page, the caption as printed (or, with none, words of the paragraph it belongs to), a description of 1 to 4 plain sentences written from the page image, and the area of the page whose words are left out.
+
+- Those words leave the served text and are counted like other declared removals (`extraction.excluded.figure_lines`, and the words themselves as removed text, so the letters and poppler checks still add up). The caption stays in the text.
+- The paragraph that holds the caption (or the article whose heading is the caption) gains a `figures` key; no other unit has one. Each entry is `{"caption", "pdf_page", "reproduced": false, "description", "note", "source_url"}`. The `note` says the diagram is not reproduced and that the description was written by lex-parser, not the FCA; `source_url` is the PDF with `#page=N`. The gateway carries the key on the same unit.
+- **The description is our reading, not the publisher's words, and it is never in `text`**: the quote checker (`validate`) must not pass it as the FCA's. It states what is printed (the questions, answers and labels, and which arrow leads where) and nothing else; it is not a substitute for the page. For anything that turns on the diagram, open the PDF at `source_url`.
+- Where a diagram's boxes hold whole sentences that read properly in order (FG21/1 Figure 1, the own-funds charts of FG17/6), the text is served and the entry only says the diagram itself is not reproduced. A real table that sits beside an arrow stays a table (PS23/6 Figure 1).
+- A diagram that is an image has no text layer to leave out (FG26/3 and FG26/4 flow charts): before this it was missing from the text without a word, now its entry says it exists and describes it.
+- The gate (`check_guidance_document`) rejects a declared figure whose caption is not found, found in two paragraphs, or not matched by exactly one entry; a `figures` entry the layout does not declare; a description that appears in any text; and a count of lines left out that is not the one declared.
+- Limits: the search for diagrams was made over each held paper's page images and drawing operators (captions, bitmaps and pages with curved outlines); a diagram drawn only in straight lines with no caption, and no image, could be missed. The line count of a figure is read from the extractor and each figure's removed words were checked against the page image, so an area drawn too wide is caught only by that reading.
 
 ## Licence
 
@@ -156,16 +181,28 @@ Add a document module (with its notes as `documents/<slug>.md`, and any landing/
 - `scheme_cp26_37.py`: How CP26/37 (Senior Managers & Certification Regime Review: Phase 2, October 2026) prints its structure.
 - `scheme_cp26_38.py`: How CP26/38 (Financial Crime Guide updates, October 2026) prints its structure.
 - `scheme_fcg.py`: How the Financial Crime Guide (FCG), May 2026, prints its structure.
+- `scheme_fg20_1.py`: How FG20/1 (Our framework: assessing adequate financial resources, June 2020) prints its structure.
+- `scheme_fg21_1.py`: How FG21/1 (Guidance for firms on the fair treatment of vulnerable customers, February 2021) prints its structure.
 - `scheme_fg22_5.py`: How FG22/5 (Final non-Handbook Guidance for firms on the Consumer Duty, July 2022) prints its structure.
+- `scheme_fg23_3.py`: How FG23/3 (Finalised non-Handbook guidance on Cryptoasset Financial Promotions, November 2023) prints its structure.
 - `scheme_fg24_6.py`: How FG24/6 (Guidance for firms that enables a risk-based approach to payments, 22 November 2024) prints its st
 - `scheme_fg25_3.py`: How FG25/3 (The treatment of politically exposed persons for anti-money laundering purposes, 7 July 2025, revi
+- `scheme_fg26_10.py`: How FG26/10 (Non-Handbook guidance on CRYPTOPRU 7: Overall risk assessment for CRYPTOPRU firms, September 2026) prints its structure.
 - `scheme_fg26_3.py`: How FG26/3 (Operational Incident Reporting, March 2026) prints its structure.
 - `scheme_fg26_4.py`: How FG26/4 (Material Third Party Reporting, March 2026) prints its structure.
 - `scheme_fg26_5.py`: How FG26/5 (Application of the Consumer Duty to Cryptoasset Firms, 30 June 2026) prints its structure.
 - `scheme_fg26_6.py`: How FG26/6 (Guidance on Cryptoasset Operational Resilience, 30 June 2026) prints its structure.
 - `scheme_fg26_7.py`: How FG26/7 (Approach to International Cryptoasset Firms (AICF), 30 June 2026) prints its structure.
+- `scheme_gc26_7.py`: How GC26/7 (Decentralised Finance, guidance consultation, October 2026) prints its structure.
+- `scheme_gc26_9.py`: How GC26/9 (Cyber risk and resilience management, guidance consultation, November 2026) prints its structure.
+- `scheme_letter_2024_03_05_aml_controls.py`: How the FCA's Dear CEO letter of 5 March 2024 (common control failings in anti-money laundering frameworks) prints its structure.
+- `scheme_letter_2024_10_07_app_fraud.py`: How the FCA's Dear CEO letter of 7 October 2024 (APP fraud reimbursement, payment and e-money institutions) prints its structure.
+- `scheme_letter_2025_02_03_payments_priorities.py`: How the FCA's portfolio letter of 3 February 2025 (FCA priorities for payments portfolio firms) prints its structure.
+- `scheme_ps19_22.py`: How PS19/22 (Guidance on Cryptoassets: Feedback and Final Guidance to CP19/3, July 2019) prints its structure.
+- `scheme_ps19_3.py`: How PS19/3 (General standards and communication rules for the payment services and e-money sectors, February 2019) prints its structure.
 - `scheme_ps21_3.py`: How PS21/3 (Building operational resilience: feedback to CP19/32 and final rules, March 2021) prints its struc
 - `scheme_ps22_9.py`: How PS22/9 (A new Consumer Duty: feedback to CP21/36 and final rules, July 2022) prints its structure.
+- `scheme_ps23_6.py`: How PS23/6 (Financial promotion rules for cryptoassets, June 2023) prints its structure.
 - `scheme_ps25_12.py`: How PS25/12 (Changes to the safeguarding regime for payments and e-money firms, August 2025) prints its struct
 - `scheme_ps26_10.py`: How PS26/10 (Crypto Regime: Stablecoin issuance, June 2026) prints its structure.
 - `scheme_ps26_11.py`: How PS26/11 (Crypto Regime: Regulated Cryptoasset Activities, June 2026) prints its structure.
@@ -175,6 +212,7 @@ Add a document module (with its notes as `documents/<slug>.md`, and any landing/
 - `scheme_ps26_2.py`: How PS26/2 (Operational Incident and Third Party Reporting, March 2026) prints its structure.
 - `scheme_ps26_6.py`: How PS26/6 (Senior Managers & Certification Regime Review, April 2026) prints its structure.
 - `scheme_ps26_9.py`: How PS26/9 (Crypto Regime: Admissions & Disclosures and Market Abuse Regime for Cryptoassets, June 2026) print
+- `scheme_rp_2026_payments.py`: How the FCA's Regulatory Priorities: Payments report (March 2026) prints its structure.
 - `section_variants.py`: Titles an FCA document's contents page words differently from its printed heading (independent title -> printe
 
 ## Testing coverage

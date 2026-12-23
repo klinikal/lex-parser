@@ -5,7 +5,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from common import guidance_tags
+from common import guidance_relations, guidance_tags
 from common.narrative import split
 from common.narrative_pdf import extract_body
 from sources.eba.documents import LICENCE, GuidanceDocument, amendments_of
@@ -55,6 +55,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None):
             "legal_weight": "comply_or_explain",
             "language": "en",
             "tags": guidance_tags.as_block(doc.tags),
+            **guidance_relations.document_keys(doc.slug),
             "version": doc.version,
             "lifecycle": {
                 "status": doc.status,

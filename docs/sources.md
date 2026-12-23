@@ -16,7 +16,7 @@ One row per source, built from the front matter of each `sources/<name>/README.m
 | [`uk`](../sources/uk/README.md) | United Kingdom | UK legislation (legislation.gov.uk, CLML XML) | en | official-consolidation | urllib | define, get, ingest, search, validate | 3 | default, network | validated | yes |
 | [`guidance/eba`](../sources/eba/README.md) | European Union | EBA guidelines (PDF only) | en | publisher-guidance | urllib | get, ingest, search, validate | 10 | default, documents, network, slow | validated | yes |
 | [`guidance/esma`](../sources/esma/README.md) | European Union | ESMA guidelines, opinions and statements (PDF only) | en | publisher-guidance | urllib | get, ingest, search, validate | 19 | default, documents, network | validated | yes |
-| [`guidance/fca`](../sources/fca_guidance/README.md) | United Kingdom | FCA non-Handbook guidance (FG, PS, CP; PDF only) | en | publisher-guidance | urllib | get, ingest, search, validate | 23 | default, network | validated | no |
+| [`guidance/fca`](../sources/fca_guidance/README.md) | United Kingdom | FCA non-Handbook guidance (FG, PS, CP; PDF only) | en | publisher-guidance | urllib | get, ingest, search, validate | 37 | default, network | validated | no |
 | [`guidance/jmlsg`](../sources/jmlsg/README.md) | United Kingdom | JMLSG guidance (PDF only) | en | publisher-guidance | manual-placement | get, ingest, search, validate | 3 | default | validated | no |
 
 ## Gates

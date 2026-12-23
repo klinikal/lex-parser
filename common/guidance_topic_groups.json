@@ -1,0 +1,383 @@
+{
+ "pending": {
+  "fca-web-aml-risk-assessment": {
+   "reference": "FCA good and poor practice: risk assessment processes and controls",
+   "title": "FCA good and poor practice: risk assessment processes and controls",
+   "doc_type": "good_and_poor_practice",
+   "date": "2025-11-11"
+  },
+  "fca-web-app-fraud-controls": {
+   "reference": "FCA review: anti-fraud controls and complaint handling (APP fraud)",
+   "title": "FCA review: anti-fraud controls and complaint handling (APP fraud)",
+   "doc_type": "multi_firm_review",
+   "date": "2023-11"
+  },
+  "fca-web-cdd": {
+   "reference": "FCA good and poor practice: customer due diligence processes and controls",
+   "title": "FCA good and poor practice: customer due diligence processes and controls",
+   "doc_type": "good_and_poor_practice",
+   "date": "2026-04-08"
+  },
+  "fca-web-crypto-promotions-back-end": {
+   "reference": "FCA good and poor practice: 'back end' cryptoasset financial promotion rules",
+   "title": "FCA good and poor practice: 'back end' cryptoasset financial promotion rules",
+   "doc_type": "good_and_poor_practice",
+   "date": "2024-08"
+  },
+  "fca-web-crypto-ramps": {
+   "reference": "FCA web guidance: cryptoasset financial promotions and on/off ramp services",
+   "title": "FCA web guidance: cryptoasset financial promotions and on/off ramp services",
+   "doc_type": "web_guidance",
+   "date": "2024-11"
+  },
+  "fca-web-money-mules-2023": {
+   "reference": "FCA review: detecting and preventing money mules",
+   "title": "FCA review: detecting and preventing money mules",
+   "doc_type": "multi_firm_review",
+   "date": "2023-10"
+  },
+  "fca-web-money-mules-2026": {
+   "reference": "FCA review: money mule activity and cashing out",
+   "title": "FCA review: money mule activity and cashing out",
+   "doc_type": "multi_firm_review",
+   "date": "2026-09-23"
+  },
+  "fca-web-op-resilience-2026-03": {
+   "reference": "FCA good and poor practice: operational resilience one year on",
+   "title": "FCA good and poor practice: operational resilience one year on",
+   "doc_type": "good_and_poor_practice",
+   "date": "2026-03-27"
+  },
+  "fca-web-op-resilience-2026-11": {
+   "reference": "FCA good and poor practice: demonstrating operational resilience in practice",
+   "title": "FCA good and poor practice: demonstrating operational resilience in practice",
+   "doc_type": "good_and_poor_practice",
+   "date": "2026-11-11"
+  },
+  "fca-web-payment-pricing": {
+   "reference": "FCA good and poor practice: international payment pricing transparency",
+   "title": "FCA good and poor practice: international payment pricing transparency",
+   "doc_type": "good_and_poor_practice",
+   "date": "2025-12"
+  },
+  "fca-web-payments-consumer-duty": {
+   "reference": "FCA review: payments Consumer Duty",
+   "title": "FCA review: payments Consumer Duty",
+   "doc_type": "multi_firm_review",
+   "date": "2024-10"
+  },
+  "fca-web-payments-vulnerability": {
+   "reference": "FCA good and poor practice: payments firms and consumers in vulnerable circumstances",
+   "title": "FCA good and poor practice: payments firms and consumers in vulnerable circumstances",
+   "doc_type": "good_and_poor_practice",
+   "date": "2026-09-17"
+  },
+  "fca-web-sanctions-2023": {
+   "reference": "FCA good and poor practice: sanctions systems and controls after Russia's invasion of Ukraine (2023)",
+   "title": "FCA good and poor practice: sanctions systems and controls after Russia's invasion of Ukraine (2023)",
+   "doc_type": "good_and_poor_practice",
+   "date": "2023-09"
+  },
+  "fca-web-sanctions-2026": {
+   "reference": "FCA good and poor practice: sanctions systems and controls (2026)",
+   "title": "FCA good and poor practice: sanctions systems and controls (2026)",
+   "doc_type": "good_and_poor_practice",
+   "date": "2026-05-28"
+  },
+  "fca-web-wind-down-emi-pi": {
+   "reference": "FCA review: risk management and wind-down planning at e-money and payments firms",
+   "title": "FCA review: risk management and wind-down planning at e-money and payments firms",
+   "doc_type": "multi_firm_review",
+   "date": "2025"
+  },
+  "fca-web-travel-rule": {
+   "reference": "FCA statement: expectations for cryptoasset businesses on the Travel Rule",
+   "title": "FCA sets out expectations for UK cryptoasset businesses complying with the Travel Rule",
+   "doc_type": "statement",
+   "date": "2023-08-16"
+  }
+ },
+ "groups": [
+  {
+   "id": "wind-down-planning",
+   "name": "Wind-down planning",
+   "about": "Planning for an orderly exit and the financial resources to fund it.",
+   "members": [
+    "fca-fg20-1",
+    "fca-fg26-10",
+    "fca-web-wind-down-emi-pi"
+   ]
+  },
+  {
+   "id": "crypto-prudential-risk-assessment",
+   "name": "Cryptoasset firms' overall risk assessment",
+   "about": "Own funds, liquid assets and stress testing for firms under the cryptoasset prudential sourcebook.",
+   "members": [
+    "fca-ps26-12",
+    "fca-fg26-10"
+   ]
+  },
+  {
+   "id": "money-mules",
+   "name": "Money mules",
+   "about": "How firms detect and disrupt accounts used to cash out the proceeds of fraud.",
+   "members": [
+    "fca-web-money-mules-2026",
+    "fca-web-money-mules-2023"
+   ]
+  },
+  {
+   "id": "app-fraud",
+   "name": "Authorised push payment fraud",
+   "about": "Payment firms' controls against APP fraud, delaying payments and reimbursement.",
+   "members": [
+    "fca-fg24-6",
+    "fca-letter-2024-10-07-app-fraud",
+    "fca-web-app-fraud-controls"
+   ]
+  },
+  {
+   "id": "crypto-financial-promotions",
+   "name": "Cryptoasset financial promotions",
+   "about": "Rules and guidance on marketing cryptoassets to UK consumers.",
+   "members": [
+    "fca-ps23-6",
+    "fca-fg23-3",
+    "fca-web-crypto-promotions-back-end",
+    "fca-web-crypto-ramps"
+   ]
+  },
+  {
+   "id": "sanctions-controls",
+   "name": "Sanctions systems and controls",
+   "about": "Firms' systems and controls for complying with financial sanctions.",
+   "members": [
+    "fca-web-sanctions-2026",
+    "fca-web-sanctions-2023",
+    "eba-gl-2024-14",
+    "eba-gl-2024-15"
+   ]
+  },
+  {
+   "id": "aml-controls-findings",
+   "name": "AML systems and controls: what the FCA found",
+   "about": "FCA findings on firms' money laundering risk assessment, customer due diligence and control failings.",
+   "members": [
+    "fca-letter-2024-03-05-aml-controls",
+    "fca-web-aml-risk-assessment",
+    "fca-web-cdd"
+   ]
+  },
+  {
+   "id": "operational-resilience",
+   "name": "Operational resilience",
+   "about": "Important business services, impact tolerances and demonstrating resilience.",
+   "members": [
+    "fca-ps21-3",
+    "fca-web-op-resilience-2026-03",
+    "fca-web-op-resilience-2026-11",
+    "fca-fg26-6",
+    "fca-gc26-9"
+   ]
+  },
+  {
+   "id": "incident-and-third-party-reporting",
+   "name": "Operational incident and material third-party reporting",
+   "about": "What firms must report to the FCA about incidents and critical suppliers.",
+   "members": [
+    "fca-ps26-2",
+    "fca-fg26-3",
+    "fca-fg26-4"
+   ]
+  },
+  {
+   "id": "consumer-duty",
+   "name": "The Consumer Duty",
+   "about": "How the Duty applies, including in payments and cryptoasset firms.",
+   "members": [
+    "fca-ps22-9",
+    "fca-fg22-5",
+    "fca-fg26-5",
+    "fca-web-payments-consumer-duty",
+    "fca-web-payment-pricing"
+   ]
+  },
+  {
+   "id": "vulnerable-customers",
+   "name": "Customers in vulnerable circumstances",
+   "about": "Identifying and supporting vulnerable customers.",
+   "members": [
+    "fca-fg21-1",
+    "fca-fg22-5",
+    "fca-web-payments-vulnerability"
+   ]
+  },
+  {
+   "id": "safeguarding",
+   "name": "Safeguarding of customer funds",
+   "about": "Safeguarding relevant funds at payment and e-money firms.",
+   "members": [
+    "fca-ps25-12",
+    "fca-fg17-6"
+   ]
+  },
+  {
+   "id": "cryptoasset-perimeter",
+   "name": "Cryptoasset regulatory perimeter",
+   "about": "Which cryptoassets and activities are regulated, including decentralised activity.",
+   "members": [
+    "fca-ps19-22",
+    "fca-ps26-18",
+    "fca-cp26-36",
+    "fca-gc26-7",
+    "esma75453128700-1323"
+   ]
+  },
+  {
+   "id": "senior-managers-regime",
+   "name": "Senior Managers and Certification Regime",
+   "about": "Reform of the SM&CR.",
+   "members": [
+    "fca-ps26-6",
+    "fca-cp26-37"
+   ]
+  },
+  {
+   "id": "financial-crime-guide",
+   "name": "Financial Crime Guide",
+   "about": "The FCA's Financial Crime Guide and proposed changes to it.",
+   "members": [
+    "fca-fcg",
+    "fca-cp26-38"
+   ]
+  },
+  {
+   "id": "payments-sector-priorities",
+   "name": "FCA priorities for payments firms",
+   "about": "What the FCA says it is focusing on in the payments sector.",
+   "members": [
+    "fca-rp-2026-payments",
+    "fca-letter-2025-02-03-payments-priorities"
+   ]
+  },
+  {
+   "id": "mica-transitional-measures",
+   "name": "MiCA transitional measures",
+   "about": "ESMA statements on the transitional regime for crypto-asset service providers.",
+   "members": [
+    "esma75-453128700-1396",
+    "esma75-113276571-1631",
+    "esma75-113276571-1710"
+   ]
+  },
+  {
+   "id": "non-mica-art-emt",
+   "name": "Services for non-MiCA-compliant ARTs and EMTs",
+   "about": "ESMA on crypto-asset services involving asset-referenced and e-money tokens that do not comply with MiCA.",
+   "members": [
+    "esma75-223375936-6099",
+    "esma75-113276571-1742"
+   ]
+  },
+  {
+   "id": "suitability",
+   "name": "MiFID II suitability and appropriateness",
+   "about": "Suitability and appropriateness assessments under MiFID II.",
+   "members": [
+    "esma35-43-3172",
+    "esma35-1872330276-2031",
+    "esma35-43-3006"
+   ]
+  },
+  {
+   "id": "outsourcing",
+   "name": "Outsourcing and cloud arrangements",
+   "about": "Supervisory expectations of outsourcing, including to cloud providers.",
+   "members": [
+    "eba-gl-2019-02",
+    "esma65-294529287-4737"
+   ]
+  },
+  {
+   "id": "internal-governance",
+   "name": "Internal governance of institutions",
+   "about": "Internal governance under the Capital Requirements Directive.",
+   "members": [
+    "eba-gl-2017-11",
+    "eba-gl-2021-05"
+   ]
+  },
+  {
+   "id": "ml-tf-risk-factors",
+   "name": "ML/TF risk factors and customer due diligence",
+   "about": "Customer due diligence and money laundering risk factors for credit and financial institutions.",
+   "members": [
+    "eba-gl-2021-02",
+    "eba-gl-2024-01",
+    "eba-gl-2022-15",
+    "fca-web-cdd",
+    "jmlsg-part-1"
+   ]
+  },
+  {
+   "id": "travel-rule",
+   "name": "Travel rule",
+   "about": "Information that must accompany transfers of funds and cryptoassets.",
+   "members": [
+    "eba-gl-2024-11",
+    "eba-gl-2024-15",
+    "fca-web-travel-rule"
+   ]
+  },
+  {
+   "id": "cyber-and-ict-risk",
+   "name": "Cyber and ICT risk",
+   "about": "Managing cyber, ICT and security risk.",
+   "members": [
+    "fca-gc26-9",
+    "eba-gl-2019-04",
+    "esma75-223375936-6132"
+   ]
+  },
+  {
+   "id": "politically-exposed-persons",
+   "name": "Politically exposed persons",
+   "about": "Due diligence on politically exposed persons, their families and close associates.",
+   "members": [
+    "fca-fg25-3",
+    "jmlsg-part-1"
+   ]
+  },
+  {
+   "id": "uk-cryptoasset-regime-rules",
+   "name": "UK cryptoasset regime: rules and approach",
+   "about": "FCA policy statements and guidance setting up the UK cryptoasset regime.",
+   "members": [
+    "fca-ps26-9",
+    "fca-ps26-10",
+    "fca-ps26-11",
+    "fca-ps26-12",
+    "fca-ps26-13",
+    "fca-fg26-7"
+   ]
+  },
+  {
+   "id": "cryptoasset-market-abuse",
+   "name": "Cryptoasset market abuse",
+   "about": "Preventing and detecting market abuse in cryptoassets.",
+   "members": [
+    "fca-ps26-9",
+    "esma75-453128700-1039"
+   ]
+  },
+  {
+   "id": "payment-pricing-and-currency-transfers",
+   "name": "Payment pricing and currency transfers",
+   "about": "How payment and e-money firms communicate fees and exchange rates.",
+   "members": [
+    "fca-ps19-3",
+    "fca-web-payment-pricing"
+   ]
+  }
+ ]
+}

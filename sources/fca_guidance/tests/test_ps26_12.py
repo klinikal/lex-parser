@@ -81,15 +81,20 @@ def test_the_closing_paragraph_after_a_bullet_list_is_its_own_unit(ps12):
     assert any("runs across the start of a closing block" in x for x in problems), problems
 
 
-def test_the_decision_tree_figure_is_read_box_by_box_not_spliced_row_by_row(ps12):
+def test_the_decision_tree_figure_is_left_out_of_the_text_and_described(ps12):
+    """Figure 1 (p12, a decision tree): its boxes were once read box by box (block order); now its text is left out, counted and
+    described, so the page needs no declared reading order."""
     from sources.fca_guidance.extract import extract_body
 
     body, data, doc = ps12
-    assert doc.layout.block_order_pages == (12,) and 12 not in body.table_pages
+    assert doc.layout.block_order_pages == () and 12 not in body.table_pages
     text = " ".join(p["text"] for a in data["articles"] for p in a["paragraphs"])
-    assert ("Is the cryptoasset classified as an intangible asset under applicable accounting standards? "
-            "Yes Deducted from CET1 capital No Is the cryptoasset a UK-issued qualifying stablecoin?") in text
-    spliced = extract_body(PS12_FIXTURE, replace(doc.layout, block_order_pages=()))
+    assert "Is the cryptoasset classified as an intangible asset" not in text
+    assert text.count("Figure 1 – Deduction of cryptoassets from regulatory capital") == 1
+    assert "Is the cryptoasset classified as an intangible asset" in " ".join(body.figure_text[12])
+    assert body.exclusions["figure_lines"] == 31
+    # served, the figure read by printed row would splice a box with its Yes/No label
+    spliced = extract_body(PS12_FIXTURE, replace(doc.layout, figures=()))
     assert "Is the cryptoasset classified as an | Yes intangible asset" in " ".join(spliced.lines)
 
 
@@ -107,7 +112,8 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
         served = count(" ".join(by_page[page]) + " " + " ".join(body.furniture.get(page, [])))
         theirs = count(reader.pages[page - 1].extract_text())
         assert not ((served - theirs) + (theirs - served)), page
-    assert body.exclusions["page_number_lines"] == 71 and all(body.furniture[p] == [str(p)] for p in range(4, 75))
+    assert body.exclusions["page_number_lines"] == 71 and all(body.furniture[p] == [str(p)] for p in range(4, 75) if p != 12)
+    assert body.furniture[12] == ["12"] + body.figure_text[12]  # the page number, then the figure's left-out words
     assert doc.layout.footnote_count == 0 and body.footnotes == {}
     layout = subprocess.run(["pdftotext", "-layout", "-f", "4", "-l", "74", str(PS12_FIXTURE), "-"],
                             capture_output=True, text=True, check=True).stdout
@@ -122,6 +128,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
         for p in a["paragraphs"]:
             served += [p["number"], p["text"], p["trailing_text"]]
         served.append(a["trailing_text"])
+    served += [line for lines in body.figure_text.values() for line in lines]  # declared figure text, left out and counted
     mine = collections.Counter(t for t in " ".join(served).split() if t != "•")
     # the eight "Chapter" labels, and three words wrapped at a hyphen that are joined; the table cell joiners
     assert dict(theirs - mine) == {"Chapter": 8, "issued": 1, "non-UK-": 1, "near-": 1, "instantaneous.": 1,
@@ -140,7 +147,7 @@ def test_the_new_heading_key_is_off_unless_declared():
 
 def test_reading_order_matches_poppler_on_every_non_table_page_except_the_declared_figure(ps12):
     """Words that MOVE between poppler -layout's order and the served order (deleted in one place, inserted in
-    another) on a page that is not a row-read table page: only the block-ordered p12 figure differs."""
+    another) on a page that is not a row-read table page: none differs now that the p12 figure's text is left out."""
     import difflib
 
     body, _, doc = ps12
@@ -162,7 +169,7 @@ def test_reading_order_matches_poppler_on_every_non_table_page_except_the_declar
                 ins.update(mine[c:d])
         if dels & ins:
             moved.append(page)
-    assert moved == [12] == list(doc.layout.block_order_pages)
+    assert moved == [] == list(doc.layout.block_order_pages)
 
 
 def test_the_closing_block_count_is_recorded_and_the_gate_fails_if_it_is_wrong_or_a_block_is_merged_back(ps12):

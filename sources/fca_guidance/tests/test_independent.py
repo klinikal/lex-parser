@@ -29,6 +29,7 @@ import pytest
 from sources.fca_guidance.tests.conftest import FIXTURE
 
 HEAD_PAGES = range(3, 278)
+FIGURE_PAGES = {31}  # the close-links diagram's labels are left out of the text (counted, see `figures`)
 
 
 def _alnum(text):
@@ -80,8 +81,8 @@ def test_on_pages_without_tables_the_order_agrees_with_pypdf(parsed, reader, pag
     body = parsed[0]
     worst = []
     for page in HEAD_PAGES:
-        if page in body.table_pages:
-            continue
+        if page in body.table_pages or page in FIGURE_PAGES:
+            continue  # a page whose diagram text is left out: pypdf reads the diagram's words in another order
         read = _alnum(reader.pages[page - 1].extract_text())
         for gone in body.furniture[page] + [body.footnotes[n] for n, pg in body.footnote_pages.items() if pg == page]:
             read = read.replace(_alnum(gone), "", 1)
@@ -94,7 +95,7 @@ def test_on_pages_without_tables_the_order_agrees_with_pypdf(parsed, reader, pag
 
 def test_the_pages_read_by_row_are_the_ones_with_tables(parsed):
     body = parsed[0]
-    assert len(body.table_pages) == 27
+    assert len(body.table_pages) == 26  # 27 until p31's diagram text was left out (see `figures`)
     assert {21, 78, 116, 239}.issubset(body.table_pages)  # matrices and multi-column tables
     assert not {5, 6, 7, 70, 150}.intersection(body.table_pages)  # running prose
     assert parsed[1]["extraction"]["table_pages"] == body.table_pages

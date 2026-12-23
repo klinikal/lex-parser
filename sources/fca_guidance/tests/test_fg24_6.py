@@ -329,6 +329,8 @@ def test_bold_is_read_from_markup_only_where_declared_and_regular_headings_only_
     # declare bold_markup reads no heading from markup and sets no regular heading size; one that does (the Word-export
     # dress) declares at least this document's regular size too
     for slug, other in DOCUMENTS.items():
+        if other.doc_type in ("dear_ceo_letter", "portfolio_letter", "priorities_report"):
+            continue  # a letter or report has its own dress (its own heading sizes and faces), declared in its scheme
         if other.layout.bold_markup:
             assert lay.regular_heading_sizes <= other.layout.regular_heading_sizes, slug
         else:

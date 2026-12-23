@@ -8,14 +8,36 @@ own numbering).
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # the timeline on p72 has no caption: its labels are left out of the text and it is described
+    figures=(
+        Figure(
+            page=72,
+            anchor="have therefore published an indicative timeline in this Policy Statement",
+            area=(0.0, 470.0, 595.0, 740.0), lines=41,
+            description=(
+                "A timeline along a horizontal line with dated markers above it: final questions published (PS26/13, June 2026), "
+                "the gateway application period closing (28 February 2027) and regime go-live (25 October 2027), and a banner "
+                "\"Ongoing post go-live supervisory review of regulatory return data\" over a box \"Post-implementation refinement\" "
+                "(supplementary questions added, removed or amended based on supervisory need, data quality, and proportionality "
+                "and firm burden). "
+                "Boxes below the line read: initial supplementary questions developed, tested and iterated based on voluntary "
+                "engagement with firms; a demonstration form published as an example; authorised firms to begin submitting "
+                "'Baseline' and 'Existing' regulatory returns, with initial supplementary questions added to the flexible "
+                "returns platform beneath; and a post implementation consultation on cryptoasset regulatory returns."),
+        ),
+    ),
     first_page=4,
     last_page=90,
+    # the tables, read cell by cell with rows from the PDF's table tags; the question boxes (pp 13, 39, 73) and the cost table (p81) stay read by row
+    cell_rows_from_tags=True,
+    cell_order_stop={30: 359.0},  # the footnote under the SYSC table ("* Except for the TC Sourcebook ...", from y 361) is not a cell
+    cell_order_pages=(30, 33, 38, 43, 45, 46, 47, 90,),
     header_patterns=(),
     has_running_head=False,
-    block_order_pages=(72,),
+    
     # p65: the lone "Question 12:" box (label and text side by side) is read after the next paragraph's first lines;
     # p80: Table 1 starts the page's table, whose header "Benefits | Costs" is split from its columns in block order
     y_order_pages=(65, 80),

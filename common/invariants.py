@@ -1887,7 +1887,8 @@ def _ca_body_definitions(node, out):
 GUIDANCE_EXCLUSION_KINDS = frozenset(
     {"header_lines", "page_number_lines", "footnote_lines", "footnote_markers", "word_repairs", "decoration_lines",
      "table_header_rows", "closing_blocks", "amendment_markers",
-     "margin_note_lines", "page_note_lines", "footnote_rules", "heading_overprints", "line_splits"}
+     "margin_note_lines", "page_note_lines", "footnote_rules", "heading_overprints", "line_splits", "figure_lines",
+     "repeated_box_headers"}
 )
 
 
@@ -2021,6 +2022,76 @@ def _guidance_point_positions(points, parent_id, parent_label, scheme):
         plabel = f"{parent_label}{point_label(scheme, pt.get('key'))}"
         yield pt, pid, plabel
         yield from _guidance_point_positions(pt.get("sub_points") or [], pid, plabel, scheme)
+
+
+def _figure_unit_text(node: dict) -> str:
+    parts = [node.get("text", ""), node.get("trailing_text", "")]
+    for child in (node.get("points") or []) + (node.get("sub_points") or []):
+        parts.append(_figure_unit_text(child))
+    return " ".join(" ".join(parts).split())
+
+
+def _guidance_figure_problems(body, articles, layout) -> list[str]:
+    """The diagrams a layout declares (`Figure`): their text is counted as removed, the caption is still served, the
+    paragraph that holds it carries one `figures` entry that says what was left out and where to see it, and the
+    description in that entry (our words, not the publisher's) is nowhere in a served text."""
+    figures = tuple(getattr(layout, "figures", ()) or ())
+    problems: list[str] = []
+    entries: list[tuple[str, dict]] = []
+    stray = []
+    for a in articles:
+        for entry in a.get("figures") or []:
+            entries.append((a.get("id"), entry))
+        for p in a.get("paragraphs") or []:
+            for node in _walk_nodes(p):
+                if node.get("figures") and node is not p:
+                    stray.append(node.get("id"))
+            for entry in p.get("figures") or []:
+                entries.append((p.get("id"), entry))
+    if stray:
+        problems.append(f"a figures entry sits on {stray}: only a numbered paragraph, or the article whose heading is the "
+                        f"caption, carries one")
+    for f in figures:
+        if not layout.first_page <= f.page <= layout.last_page:
+            problems.append(f"figure on p{f.page} is outside the pages the layout serves ({layout.first_page}-{layout.last_page})")
+    removed = sum(1 for f in figures if f.area is not None)
+    declared = sum(f.lines for f in figures if f.area is not None)
+    got = body.exclusions.get("figure_lines")
+    if removed and got != declared:
+        problems.append(f"figure_lines: removed {got}, the layout declares {declared}")
+    if not removed and got:
+        problems.append(f"figure_lines: removed {got} but the layout declares no figure area")
+    matched: set[int] = set()
+    texts = [_figure_unit_text(p) for a in articles for p in a.get("paragraphs") or []] + \
+            [" ".join((a.get("title") or "").split()) for a in articles] + \
+            [" ".join(t.split()) for t in body.footnotes.values()]
+    for fig in figures:
+        key = " ".join((getattr(fig, "anchor", None) or fig.caption).split())
+        what = f"figure on p{fig.page} ({key[:50]!r})"
+        holders = [p for a in articles for p in a.get("paragraphs") or [] if key in _figure_unit_text(p)] or \
+                  [(a.get("paragraphs") or [a])[0] for a in articles if key in " ".join((a.get("title") or "").split())]
+        if not holders:
+            problems.append(f"{what}: its caption is not found in any served paragraph or heading")
+        elif len(holders) > 1:
+            problems.append(f"{what}: its caption is found in {len(holders)} paragraphs, so the figure cannot be placed")
+        same = [(i, e) for i, (pid, e) in enumerate(entries) if e.get("description") == fig.description]
+        if holders and len(holders) == 1 and len(same) != 1:
+            problems.append(f"{what}: {len(same)} figures entries carry its description, expected exactly 1")
+        for i, e in same:
+            matched.add(i)
+            if holders and entries[i][0] != holders[0].get("id"):
+                problems.append(f"{what}: its entry is on {entries[i][0]}, the caption is in {holders[0].get('id')}")
+            if e.get("reproduced") is not False or e.get("caption") != fig.caption or e.get("pdf_page") != fig.page \
+                    or not str(e.get("note", "")).startswith("Diagram not reproduced") \
+                    or not str(e.get("source_url", "")).endswith(f"#page={fig.page}"):
+                problems.append(f"{what}: its entry does not carry the declared caption, page and description, the not-reproduced note and the PDF page link")
+        desc = " ".join(fig.description.split())
+        if any(desc in t or " ".join(desc.split()[:8]) in t for t in texts):
+            problems.append(f"{what}: its description is served in a text, where it would read as the publisher's words")
+    for i, (pid, e) in enumerate(entries):
+        if i not in matched:
+            problems.append(f"{pid}: a figures entry for p{e.get('pdf_page')} that the layout does not declare")
+    return problems
 
 
 def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs=None) -> list[str]:
@@ -2677,7 +2748,10 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
                     declared = [re.compile(f) for f in getattr(layout, "footer_patterns", ())]
                     if page in getattr(layout, "decoration_pages", ()):
                         declared += [re.compile(d) for d in getattr(layout, "decoration_patterns", ())]
-                    odd = [t for t in lines if not t.strip().isdigit() and not any(d.fullmatch(t) for d in declared)]
+                    # or the text of a declared figure, which is counted (figure_lines) and checked on its own
+                    figure_words = (getattr(body, "figure_text", None) or {}).get(page, [])
+                    odd = [t for t in lines if not t.strip().isdigit() and not any(d.fullmatch(t) for d in declared)
+                           and t not in figure_words]
                     if odd:
                         problems.append(f"page {page}: furniture {odd[:3]} is not a page number, but the layout declares no running head")
                 continue
@@ -2708,10 +2782,14 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
                 problems.append(f"amendment_markers: removed {body.exclusions.get('amendment_markers')}, "
                                 f"the layout declares {getattr(layout, "amendment_marker_count", None)}")
         declared = getattr(layout, "decoration_count", None)
+        if getattr(layout, "repeated_box_headers", None) is not None and body.exclusions.get("repeated_box_headers") != layout.repeated_box_headers:
+            problems.append(f"repeated_box_headers: removed {body.exclusions.get('repeated_box_headers')}, "
+                            f"the layout declares {layout.repeated_box_headers}")
         if declared is not None and body.exclusions.get("decoration_lines") != declared:
             problems.append(
                 f"decoration_lines: removed {body.exclusions.get('decoration_lines')}, the layout declares {declared}"
             )
+        problems += _guidance_figure_problems(body, articles, layout)
         if getattr(layout, "footnote_count", None) == 0 and (body.footnotes or body.exclusions.get("footnote_markers")):
             problems.append("the layout declares no footnotes but the extraction found some")
         cited_twice = 0  # a footnote the layout declares as cited more than once: each extra marker is one more removed

@@ -64,7 +64,9 @@ def test_the_document_block_is_complete_and_hashes_the_pdf(case):
 LEGAL_WEIGHT = {
     "guideline": "comply_or_explain", "opinion": "non_binding", "statement": "non_binding", "supervisory_briefing": "non_binding",
     "finalised_guidance": "non_binding_guidance", "guide": "non_binding_guidance", "consultation_paper": "proposal",
+    "guidance_consultation": "proposal",
     "policy_statement": "policy_statement", "industry_guidance": "industry_guidance",
+    "dear_ceo_letter": "non_binding", "portfolio_letter": "non_binding", "priorities_report": "non_binding",
 }
 
 
@@ -92,7 +94,7 @@ def test_the_document_block_carries_the_registry_s_declared_values(case):
         assert data["extraction"]["region"]["not_modelled"] == list(doc.not_modelled)
     # a proposal is not reported as guidance in force; a rule that has not yet applied is not in force; and a document whose
     # operative text (made rules) is not served is "published", never "in_force"
-    if d["doc_type"] == "consultation_paper":
+    if d["doc_type"] in ("consultation_paper", "guidance_consultation"):
         assert life["status"] in ("consultation_open", "consultation_closed"), life["status"]
         if life.get("responses_close"):  # open until the closing date, closed from it
             assert (life["status"] == "consultation_closed") == (life["responses_close"] <= life["status_as_of"]), life
@@ -165,6 +167,7 @@ def test_every_page_has_exactly_the_letters_pypdf_reads(case):
     """pypdf is a different engine from the extractor (poppler): on every page the served lines plus the page's own
     furniture and footnote text hold the same letters and digits, in both directions."""
     import collections
+    import importlib
 
     import pypdf
 
@@ -177,7 +180,11 @@ def test_every_page_has_exactly_the_letters_pypdf_reads(case):
         by_page[page].append(line)
     bad = {}
     for page in range(doc.layout.first_page, doc.layout.last_page + 1):
-        extra = " ".join(body.furniture.get(page, []))
+        # furniture pypdf cannot see, declared by the document (PS19/3's "Search" button is a form field: poppler reads it,
+        # pypdf does not); every other furniture line still counts
+        blind = getattr(importlib.import_module(f"sources.fca_guidance.documents.{case[1].replace('-', '_')}"),
+                        "FURNITURE_NOT_IN_PYPDF", ())
+        extra = " ".join(t for t in body.furniture.get(page, []) if t not in blind)
         for n, pg in body.footnote_pages.items():
             if pg == page:
                 extra += " " + body.footnotes[n] + f" {n} {n}"
@@ -187,7 +194,14 @@ def test_every_page_has_exactly_the_letters_pypdf_reads(case):
         known = KNOWN_PYPDF_ONLY.get((case[1], page))
         if known and only_pypdf == letters(known[0]) - letters(known[1]):
             only_pypdf = collections.Counter()  # exactly the documented difference, nothing more
-        diff = (served - read) + only_pypdf
+        # letters the document restores that the PDF does not map to Unicode (a "fi" or "ff" ligature glyph with no text):
+        # pypdf cannot read them, so they are served and not read; declared per page by the document, exact letters only
+        served_only = served - read
+        restored = getattr(importlib.import_module(f"sources.fca_guidance.documents.{case[1].replace('-', '_')}"),
+                           "RESTORED_LETTERS", {}).get(page)
+        if restored and served_only == letters(restored):
+            served_only = collections.Counter()
+        diff = served_only + only_pypdf
         if diff:
             bad[page] = dict(diff.most_common(6))
     assert bad == {}, f"{len(bad)} pages differ, first: {dict(list(bad.items())[:3])}"
@@ -414,7 +428,10 @@ def test_an_undeclared_bag_heading_fails_the_comparison():
 
 
 # FCG numbers its paragraphs "1.1.1" (its own regex is in its per-document test)
-PRINTED_NUMBER_EXEMPT = {"fca-fcg"}
+# FG26/10 prints chapters 4-6 as "4.3." (with a stop), indented further than the shared regex allows (its own is in test_fg26_10.py); FG21/1's appendices number "1." again with no chapter scope (its own is in test_fg21_1.py)
+# The "1." paragraphs an appendix restarts at are not "1.1"-shaped; PS19/22's own test checks them
+RESTARTED_NUMBERS_CHECKED_IN_OWN_TEST = {"fca-ps19-22"}
+PRINTED_NUMBER_EXEMPT = {"fca-fcg", "fca-fg26-10", "fca-fg21-1"}
 
 
 @pytest.mark.parametrize("case", tiered([c for c in FCA_CASES if c[1] not in PRINTED_NUMBER_EXEMPT]))
@@ -429,7 +446,7 @@ def test_the_numbers_are_the_ones_poppler_prints_independently(case):
     raw = subprocess.run(["pdftotext", "-layout", "-f", str(doc.layout.first_page), "-l", str(doc.layout.last_page), str(pdf), "-"],
                          capture_output=True, text=True, check=True).stdout
     printed = {m.group(1) for ln in raw.split("\n") if (m := re.match(r"\s{0,12}(\d{1,2}\.\d{1,3})\s+\S", ln))}
-    served = set(paragraphs(data))
+    served = {n for n in paragraphs(data) if "." in n or case[1] not in RESTARTED_NUMBERS_CHECKED_IN_OWN_TEST}
     declared = {s.split()[0] for s in doc.scheme.prose_line_starts}
     assert served <= printed, sorted(served - printed)[:5]
     extra = printed - served - declared
