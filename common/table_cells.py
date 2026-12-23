@@ -28,12 +28,15 @@ class CutTable:
     starts: list[float]  # left edge of each column
     rows: list[tuple[float, list[list]]] = field(default_factory=list)  # (top y of the row's words, [words of column 0, 1, ...])
     words: set[int] = field(default_factory=set)  # ids of the words of its cells
+    tail: bool = True  # nothing but the table's last row is on the page
 
     def is_data(self, number=None) -> bool:
-        """False for a tagged table that is only layout: one column (a box), or, where the document says what a paragraph
+        """False for a tagged table that is only layout: one column (a box), or no more than the last row's words in one column
+        (on a page after the table's, these are the paragraphs that follow it, which Word tags as more of that row), or, where the document says what a paragraph
         number looks like (`number`, a compiled pattern), one with a paragraph number in a cell of its own, which is the
         text itself set in cells."""
-        return len(self.starts) > 1 and not (number and any(
+        used = {c for _, cols in self.rows for c, cell in enumerate(cols) if cell}
+        return len(self.starts) > 1 and (len(used) > 1 or not self.tail) and not (number and any(
             number.fullmatch(" ".join(w.text for w in cell)) for _, cols in self.rows for cell in cols if cell))
 
 
@@ -158,18 +161,32 @@ class TaggedTables:
                 placed.setdefault((t, r, c), []).append((w, base, best.size))
         out: list[CutTable] = []
         for t in sorted({key[0] for key in placed}):
-            starts = column_starts([x for (tt, _, _), x in left.items() if tt == t])
+            # a cell's column is the one its tags give it; only where the tags make no full grid is it read from where the
+            # cell's text starts (which a right-aligned or centred cell does well inside its column)
+            grid = self.tables[t].columns()
+            if grid:
+                width = max(p + c.colspan for places, row in zip(grid, self.tables[t].rows) for p, c in zip(places, row.cells))
+                edge: dict[int, float] = {}
+                for (tt, r, c), x in left.items():
+                    if tt == t:
+                        edge[grid[r][c]] = min(edge.get(grid[r][c], x), x)
+                starts = []
+                for c in range(width):
+                    starts.append(edge.get(c, starts[-1] if starts else min(edge.values())))
+            else:
+                starts = column_starts([x for (tt, _, _), x in left.items() if tt == t])
             rows: dict[int, list[list]] = {}
             for (tt, r, c), ws in sorted(placed.items()):
                 if tt == t:
-                    col = max(bisect.bisect_right(starts, left[(t, r, c)] + 0.01) - 1, 0)
+                    col = grid[r][c] if grid else max(bisect.bisect_right(starts, left[(t, r, c)] + 0.01) - 1, 0)
                     cols = rows.setdefault(r, [[] for _ in starts])
                     cols[col].extend(reading_order(ws))
             table = CutTable(starts)
             table.words = {id(w) for (tt, _, _), ws in placed.items() if tt == t for w, _, _ in ws}
+            table.tail = set(rows) <= {len(self.tables[t].rows) - 1}
             for r in sorted(rows):
                 cols = rows[r]
-                while not cols[-1]:  # (a cell that spans to the right edge leaves the columns after it empty: no cells there)
+                while not grid and not cols[-1]:  # (no cells there, or a cell that spans to the right edge)
                     cols.pop()
                 table.rows.append((min(w.y0 for col in cols for w in col), cols))
             out.append(table)

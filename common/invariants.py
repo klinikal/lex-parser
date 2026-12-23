@@ -70,7 +70,7 @@ from collections import Counter
 
 from common.narrative_pdf import tidy
 from common.narrative import (
-    SPACED_DASH, _slug, join_pieces, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
+    SPACED_DASH, _slug, join_pieces, live_position, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
 )
 
 from sources.ca.definitions import inline_terms, is_repealed_text
@@ -2007,7 +2007,7 @@ def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
             else:
                 unnumbered += 1
                 unnumbered_here += 1
-                pid = f"{aid}.u{unnumbered}"
+                pid = f"{aid}.u{live_position(unnumbered, scheme.retired_unnumbered)}"
                 # a `closing_blocks` document numbers them per article, so labels (and their bullets') are unique
                 plabel = (f"{alabel} (unnumbered paragraph {unnumbered_here}"
                           f"{' after ' + scheme.noun + ' ' + last_numbered if alabel in repeated and last_numbered else ''})"

@@ -102,6 +102,6 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # (glued to a word in poppler's text), two words wrapped at a hyphen, and the table cell joiners
     assert dict(theirs - mine) == {"Chapter": 11, "1": 1, "2": 1, "3": 1, "Regulations.1": 1, "assets2": 1,
                                    "Regulations3.": 1, "on-": 1, "chain": 1, "fiat-": 1, "referenced": 1}
-    assert dict(mine - theirs) == {"Regulations.": 2, "assets": 1, "on-chain": 1, "fiat-referenced": 1, "|": 84}
+    assert dict(mine - theirs) == {"Regulations.": 2, "assets": 1, "on-chain": 1, "fiat-referenced": 1, "|": 90}
 
 

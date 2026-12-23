@@ -53,7 +53,7 @@ LAYOUT = FcaLayout(
     first_page=3,
     last_page=40,
     # the tables (Table 3, the reporting thresholds, Table 4), read cell by cell; the figures (pp 9, 14, 15) are left as they were: another change describes them
-    cell_order_pages=(5, 7, 19, 37,),
+    read_tagged_tables=True,
     header_patterns=(),
     has_running_head=False,
     footnote_first=1,
@@ -61,11 +61,6 @@ LAYOUT = FcaLayout(
     block_starts=True,
     # reviewed against the PDF (1 candidate): "PR A" is two real tokens (a prescribed responsibility and its letter), not a kerning split
     not_splits=frozenset({"PR A"}),
-    # p4: Table 1's left cell ("Senior Managers" / "Regime") is a vertically-centred label beside a tall bullet cell; read by
-    # row its second line is spliced into the middle of the first row, so it is read in poppler's own block order
-    # p15 holds Figure 3 (left out, see `figures`): the page was read as a table when its text was served, which kept
-    # the closing line "Question 2" in paragraph 3.31; declared so that the page still reads that way, and no id moves
-    block_order_pages=(4,),
     heading_sizes={(27, False): 1, (33, False): 1, (24, False): 3, (21, False): 4, (21, True): 5},
     heading_colours=frozenset({"#691547", "#8d5575"}),
 )

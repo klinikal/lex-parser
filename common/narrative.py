@@ -210,6 +210,10 @@ class NumberingScheme:
     # `s-<slug of its title>`. Typographic headings repeat ("Introduction",
     # "Exclusions" under every chapter), and a repeated slug is a duplicate id.
     positional_heading_ids: bool = False
+    # Positions that once held a unit which was not one (a table's label read as a heading), so its number is not used again
+    # and every later id stays as it was: the n of a retired `s-<n>`, and the k of a retired `<article>.u<k>`.
+    retired_positions: tuple[int, ...] = ()
+    retired_unnumbered: tuple[int, ...] = ()
     # Marker-shaped tokens the gate's in-text scan must let through, as
     # (regex, reason): the matched span is blanked before the scan, so only
     # that exact token in that exact context is excused, and every entry says
@@ -340,6 +344,13 @@ class _Heading:
 
 
 SPACED_DASH = re.compile(r"\w+ - (?!(?:and|or)\b)\w+")
+
+
+def live_position(n: int, retired: tuple[int, ...]) -> int:
+    """The n-th position when the `retired` ones are skipped."""
+    for r in sorted(retired):
+        n += n >= r
+    return n
 
 
 def _unnumbered_here(article) -> int:
@@ -514,7 +525,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                 if title_unit:
                     aid = f"h-{title_units[0]}"
                 else:
-                    aid = f"s-{ordinal - title_units[0]}"
+                    aid = f"s-{live_position(ordinal - title_units[0], scheme.retired_positions)}"
             if scheme.qualify_unnumbered and not number:
                 parent = next((x for x in reversed(stack[:-1]) if x.noun), None)
                 if parent is not None:
@@ -682,7 +693,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                               or line in scheme.heading_continuations))):
             art = ensure_article()
             unnumbered += 1
-            para = Paragraph(id=f"{art.id}.u{unnumbered}", number="", text="",
+            para = Paragraph(id=f"{art.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                              label=(f"{art.label} (unnumbered paragraph {_unnumbered_here(art) + 1})"
                                     if scheme.closing_blocks else f"{art.label} (unnumbered paragraph)"),
                              ordinal=len(art.paragraphs) + 1)
@@ -805,7 +816,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
             parent = closing_parent if closing_parent is not None and para is closing_last else para
             if not re.search(r"\.r\d+$", parent.id):  # not a table row; any other paragraph with a second block
                 unnumbered += 1
-                para = Paragraph(id=f"{article.id}.u{unnumbered}", number="", text="",
+                para = Paragraph(id=f"{article.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                                  label=f"{article.label} (unnumbered paragraph {_unnumbered_here(article) + 1})",
                                  ordinal=len(article.paragraphs) + 1)
                 article.paragraphs.append(para)
@@ -846,7 +857,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                 raise UnmappedText(f"text before any heading: {line[:60]!r}")
             art = ensure_article()
             unnumbered += 1
-            para = Paragraph(id=f"{art.id}.u{unnumbered}", number="", text="",
+            para = Paragraph(id=f"{art.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                              label=(f"{art.label} (unnumbered paragraph {_unnumbered_here(art) + 1})"
                                     if scheme.closing_blocks else f"{art.label} (unnumbered paragraph)"),
                              ordinal=len(art.paragraphs) + 1)

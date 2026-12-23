@@ -12,6 +12,7 @@ from common.narrative import HeadingRule, NumberingScheme
 from sources.fca_guidance.extract import FcaLayout
 
 LAYOUT = FcaLayout(
+    read_tagged_tables=True,
     first_page=4,
     last_page=48,
     header_patterns=(),

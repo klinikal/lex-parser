@@ -110,7 +110,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # the 14 "Chapter" labels the heading rule reads into the chapter number, and the p72 page number, which the
     # roadmap prints on the same line as a margin label
     assert dict(theirs - mine) == {"Chapter": 14, "72": 1}
-    assert dict(mine - theirs) == {"|": 163}  # the cell joiners of the cell-read tables, and nothing else
+    assert dict(mine - theirs) == {"|": 168}  # the cell joiners of the cell-read tables, and nothing else
 
 
 def test_the_stray_text_in_the_pdfs_layer_is_served_as_printed(ps13):
@@ -146,7 +146,7 @@ def test_table_1_reads_in_print_order_and_a_wrapped_cell_trails_its_row(ps13):
     i = text.index("Table 1:")
     # each row's cells in its own columns (label | description | benefit | cost), the empty ones kept as the separators between
     assert ("Table 1: Table summarising the costs and benefits on CP25/25 and CP26/4 | | Benefits | Costs Consumers | "
-            "Reduced losses from scams | £130m | | Increased trust from regulatory certainty") in text[i:]
+            "Reduced losses from scams | £130m | | | Increased trust from regulatory certainty |") in text[i:]
     # and on the next page a cell that wraps keeps its sentence, beside its figure
     assert "| Operational Resilience | | £39.1m" in text and "| Training and Competence | | £14.8m" in text
 

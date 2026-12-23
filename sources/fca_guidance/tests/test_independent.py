@@ -95,7 +95,7 @@ def test_on_pages_without_tables_the_order_agrees_with_pypdf(parsed, reader, pag
 
 def test_the_pages_read_by_row_are_the_ones_with_tables(parsed):
     body = parsed[0]
-    assert len(body.table_pages) == 28  # 27 until p31's diagram text was left out (see `figures`); 28 once every tagged data table is read by cell
+    assert len(body.table_pages) == 29  # every tagged data table is read by cell, p102 (a table running on from p101, one column in use) included; p31's diagram text is left out (see `figures`)
     assert {21, 78, 116, 239}.issubset(body.table_pages)  # matrices and multi-column tables
     assert not {5, 6, 7, 70, 150}.intersection(body.table_pages)  # running prose
     assert parsed[1]["extraction"]["table_pages"] == body.table_pages
