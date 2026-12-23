@@ -6,6 +6,8 @@ Converts legislation and regulator guidance into one structured JSON schema at a
 
 **Stack:** Python 3.14, venv at `.venv` (pip is externally-managed via Homebrew: always use the venv, never `pip install` globally). Deps pinned in `requirements.txt`: `beautifulsoup4`, `pypdf`, `pytest` (+ `pytest-xdist`).
 
+**Before changing code, read `docs/engineering-rules.md`:** the rules for parsers, gates, served text, errors and tests, each with the bug it prevents.
+
 ## Where things are
 
 - **Use the gateway first** (`.venv/bin/python -m gateway.cli <verb>`, skill `lex-gateway`, reference `gateway/README.md`). Per-source entry points also work.
