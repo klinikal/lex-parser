@@ -228,9 +228,11 @@ def test_si_source_typos_are_repaired_only_where_the_pdf_shows_the_correction():
 def test_a_line_opening_with_a_decimal_is_not_a_regulation_heading():
     from sources.ie.sihtml import _REG_RE
 
-    assert not _REG_RE.match("1.3(a) of the Minimum Competency Code;")  # real text of S.I. 2024/147 and others
+    assert not _REG_RE.match("1.3(a) of the Minimum Competency Code;")  # a line of S.I. 2017/391 text
     for heading in ("2A. (1) In this", "12.(1) Where", "12. The Bank", "76 (1) An investment firm"):
         assert _REG_RE.match(heading), heading
+    # a digit straight after the dot ("3.2021") is deliberately not a heading: it reads as a decimal
+    assert not _REG_RE.match("3.2021 per cent of the amount")
 
 
 def test_a_repair_does_not_read_stale_offsets_after_an_earlier_repair_in_the_block():
@@ -352,3 +354,26 @@ def test_gateway_adapter_serves_version_and_every_word(tmp_path, monkeypatch, ac
         assert ie.unserved_text(data, ie.provisions(doc_id)) == []
     assert any(d["term"] == "money laundering" for d in ie.definitions("act/2010/6"))
     assert ie.provisions("zz9999") is None
+
+
+def test_ambiguous_commencement_does_not_set_a_date():
+    from sources.ie.commencement import apply_explicit_commencements
+
+    target = {"number": "5", "in_force_from": "", "paragraphs": []}
+    commencement = {"number": "1", "title": "Citation and commencement", "paragraphs": [
+        {"text": "These Regulations other than Regulation 5 shall come into operation on 1 July 2024.", "points": []},
+        {"text": "Regulation 5 shall come into operation on a day appointed by the Minister.", "points": []},
+    ]}
+    apply_explicit_commencements([commencement, target])
+    assert not target["in_force_from"]
+
+
+def test_a_plural_list_of_regulations_with_one_date_sets_each():
+    from sources.ie.commencement import apply_explicit_commencements
+
+    targets = [{"number": n, "in_force_from": "", "paragraphs": []} for n in ("5", "6", "7")]
+    commencement = {"number": "1", "title": "Citation and commencement", "paragraphs": [
+        {"text": "Regulations 5 and 6 shall come into operation on 1 January 2024.", "points": []},
+    ]}
+    apply_explicit_commencements([commencement, *targets])
+    assert [t["in_force_from"] for t in targets] == ["2024-01-01", "2024-01-01", ""]
