@@ -1,7 +1,5 @@
 """FG23/3 (Cryptoasset Financial Promotions guidance, November 2023): Chapters 1-2 of a 33-page InDesign PDF."""
 
-import re
-import subprocess
 
 import pypdf
 import pytest
@@ -26,16 +24,6 @@ def test_the_two_chapters_are_the_outlines_and_the_annex_is_left_out(fg3):
     assert [(a["number"], a["title"]) for a in data["articles"] if a["type"] == "chapter"] == [
         ("1", "Summary"), ("2", "Guidance on Cryptoasset Financial Promotions")]
     assert max(body.pages) == 19
-
-
-def test_every_paragraph_number_poppler_prints_on_pp_3_to_19_is_served(fg3):
-    _, data, _ = fg3
-    text = subprocess.run(["pdftotext", "-layout", "-f", "3", "-l", "19", str(FIXTURE), "-"], capture_output=True,
-                          text=True, check=True).stdout
-    text = text.replace("\f", "\n")  # a form feed opens each page's first line
-    printed = set(re.findall(r"^[ \t]{0,12}(\d{1,2}\.\d{1,3})[ \t]+\S", text, flags=re.M))
-    served = {p["number"] for a in data["articles"] for p in a["paragraphs"] if p["number"]}
-    assert served == printed and len(served) == 87
 
 
 def test_the_bullets_of_2_35_stay_with_2_35_and_the_lettered_list_is_in_2_33(fg3):

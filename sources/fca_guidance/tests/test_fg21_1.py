@@ -71,4 +71,4 @@ def test_the_two_diagrams_are_declared_not_reproduced_and_their_loose_letters_ar
     assert body.exclusions["figure_lines"] == 35 and "decoration_lines" not in body.exclusions
     figures = {p["number"]: p["figures"][0] for a in data["articles"] for p in a["paragraphs"] if p.get("figures")}
     assert sorted(figures) == ["1.10", "2.15"] and figures["2.15"]["pdf_page"] == 12
-    assert "Harm" in figures["2.15"]["description"] and "Harm" not in text["2.15"]
+    assert "Harm" not in text["2.15"]

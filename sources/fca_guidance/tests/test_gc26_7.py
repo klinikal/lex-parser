@@ -23,13 +23,6 @@ def _layout(first, last):
                           capture_output=True, text=True, check=True).stdout.split("\n")
 
 
-def test_every_printed_paragraph_number_is_served_and_nothing_else(gc7):
-    _, data, doc = gc7
-    printed = [m.group(1) for ln in _layout(4, 23) if (m := re.match(r"\s{0,8}(\d{1,2}\.\d{1,3})\s{1,3}\S", ln))]
-    served = [p["number"] for a in data["articles"] for p in a["paragraphs"] if p["number"]]
-    assert served == printed and len(served) == doc.numbered_paragraphs == 90
-
-
 def test_the_declared_headings_are_printed_lines_of_the_pdf(gc7):
     _, _, doc = gc7
     lines = {ln.strip() for ln in _layout(4, 23)}

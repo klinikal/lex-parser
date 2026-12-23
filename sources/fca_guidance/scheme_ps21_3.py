@@ -18,13 +18,8 @@ LAYOUT = FcaLayout(
             caption="Figure 1",
             area=(0.0, 565.0, 595.0, 790.0), lines=30,
             description=(
-                "A timeline of three dated steps, each with a line running right to a grey box that reads that firms should "
-                "ensure that they are able to operate within their impact tolerances. "
-                "March 2021: PS21/3 published, and a 1 year implementation period begins for firms to operationalise the policy "
-                "framework. "
-                "March 2022: final rules come into force, the implementation period ends, and a 3 year transitional period begins "
-                "for firms to remain within their impact tolerances as soon as reasonably practicable. "
-                "March 2025: the transitional period ends."),
+                "A timeline of three dated steps, from publication of the policy through the implementation and transitional "
+                "periods, each linked to what firms should be able to do by then."),
         ),
     ),
     first_page=3,

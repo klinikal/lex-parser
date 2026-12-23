@@ -54,6 +54,9 @@ class PopplerMissing(RuntimeError):
     pass
 
 
+DESCRIPTION_MAX = 200
+
+
 @dataclass(frozen=True)
 class Figure:
     """A diagram the document does not reproduce, declared (see `FcaLayout.figures`).
@@ -62,7 +65,9 @@ class Figure:
     recorded as removed text; the paragraph that holds the caption (or, with no caption, the words of `anchor`) gains a
     `figures` entry carrying `description`, which is OUR plain reading of the page image and never part of `text`."""
     page: int  # 1-based PDF page the diagram is on
-    description: str  # 1 to 4 plain sentences, written from the page image: what it is, what it shows, each branch
+    # In our own words, at most DESCRIPTION_MAX characters: what kind of diagram it is and what it relates. Not its labels,
+    # dates or box text, which are the FCA's and stay out of this public repo; the entry points to the page.
+    description: str
     caption: str | None = None  # the caption as printed, or None for a diagram with none; reported in the entry
     # Where the paragraph that holds the figure is found: the caption, which stays in the served text, unless `anchor` (a run
     # of words of that paragraph, unique in the body) is given. A diagram with no caption in the text layer needs an anchor.
@@ -75,6 +80,8 @@ class Figure:
     def __post_init__(self):
         if self.caption is None and self.anchor is None:
             raise ValueError(f"figure on p{self.page}: declare a caption or an anchor to find its paragraph by")
+        if len(self.description) > DESCRIPTION_MAX:
+            raise ValueError(f"figure on p{self.page}: the description is {len(self.description)} characters, at most {DESCRIPTION_MAX}")
         if self.area is None and self.lines:
             raise ValueError(f"figure on p{self.page}: lines declared but no area")
 
@@ -365,6 +372,8 @@ class FcaBody(NarrativeBody):
     no_marker_lines: frozenset = frozenset()
     footnote_pages: dict = field(default_factory=dict)  # footnote number -> PDF page
     table_pages: list = field(default_factory=list)  # pages re-read by row (they hold tables)
+    # page -> [(top, bottom, the body lines that are its rows)] of each tagged data table read by cell on it
+    cell_tables: dict = field(default_factory=dict)
     furniture: dict = field(default_factory=dict)  # PDF page -> the header and page-number lines removed from it
     pages: list = field(default_factory=list)  # page number of each line
     figure_text: dict = field(default_factory=dict)  # PDF page -> the words of declared figures left out of it
@@ -487,6 +496,10 @@ def _cell_order_tagged(lines: list[Line], tagged: TaggedTables, page_index: int,
                     words.append(Word(table.starts[c], top_y, table.starts[c], top_y + 1, "|"))
                 words.extend(cell)
             out_rows.append(Line(words))
+        cells = [w for _, cols in table.rows for cell in cols for w in cell]
+        box = (min(w.y0 for w in cells), max(w.y1 for w in cells), [])
+        for ln in out_rows:
+            ln.table = box
         top = min(top_y for top_y, _ in table.rows)
         rest = [ln for ln in rest if ln.y0 < top] + out_rows + [ln for ln in rest if ln.y0 >= top]
     return rest, True
@@ -918,6 +931,7 @@ def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
     levels: dict[int, int] = {}
     inert: set[int] = set()
     table_pages: list[int] = []
+    cell_tables: dict[int, list[tuple[float, float, list[int]]]] = {}
 
     block_state: dict = {}
     block_lines: list[int] = []
@@ -1126,6 +1140,11 @@ def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
                     inert.add(len(out_lines))
                 if id(ln) in starts:
                     block_lines.append(len(out_lines))
+                box = getattr(ln, "table", None)
+                if box is not None:
+                    if box not in cell_tables.setdefault(pno, []):
+                        cell_tables[pno].append(box)
+                    box[2].append(len(out_lines))
                 out_lines.append(ln.text)
                 out_pages.append(getattr(ln, "src_page", pno))
             prev = ln
@@ -1155,4 +1174,4 @@ def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
                    footnotes=footnotes,
                    heading_levels=levels, pages=out_pages, no_marker_lines=frozenset(inert),
                    footnote_pages=footnote_pages, furniture=furniture, table_pages=table_pages,
-                   block_starts=block_lines, figure_text=figure_text)
+                   block_starts=block_lines, figure_text=figure_text, cell_tables=cell_tables)

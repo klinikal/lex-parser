@@ -210,3 +210,29 @@ class TaggedTables:
                 table.rows.append((min(w.y0 for col in cols for w in col), cols))
             out.append(table)
         return out
+
+
+def bands_outside(tables, height: float) -> list[tuple[float, float]]:
+    """The (top, bottom) strips of a page that hold none of its `tables` [(top, bottom, ...)], in order down the page."""
+    out, at = [], 0.0
+    for top, bottom in sorted((t[0], t[1]) for t in tables):
+        if top - at > 1:
+            out.append((at, top))
+        at = max(at, bottom)
+    if height - at > 1:
+        out.append((at, height))
+    return out
+
+
+def poppler_outside_tables(pdf, page: int, tables, width: int = 2000, height: float = 2000.0) -> str:
+    """`pdftotext -layout` of a page without the strips its cell-read `tables` stand in (the whole page if it has none): a
+    second reader for the rest of a page whose table is read by cell. (Default units are points; the strip past the page's
+    own edge is empty.)"""
+    import subprocess
+
+    out = []
+    for top, bottom in bands_outside(tables, height) if tables else [(None, None)]:
+        crop = [] if top is None else ["-x", "0", "-y", str(round(top)), "-W", str(width), "-H", str(max(round(bottom) - round(top), 1))]
+        out.append(subprocess.run(["pdftotext", "-layout", "-f", str(page), "-l", str(page), *crop, str(pdf), "-"],
+                                  capture_output=True, text=True, check=True).stdout)
+    return "\n".join(out)

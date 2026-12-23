@@ -32,23 +32,16 @@ LAYOUT = FcaLayout(
             caption="Figure 1: summary of actions that firms should take to treat vulnerable consumers fairly",
             area=(200.0, 640.0, 360.0, 790.0), lines=15,
             description=(
-                "A diagram printed across pp 4-5: six boxes, each with a heading and bullet points, joined by lines. "
-                "Arrows run from Understanding customers' needs to Skills and capability, then to Product and service design, "
-                "then to Customer service, and down to Communications. "
-                "A line joins Communications to Monitoring and evaluation, and a line from Understanding customers' needs runs "
-                "down to a small cycle graphic beside Monitoring and evaluation, with four clockwise arrows labelled Develop, "
-                "Monitor, Analyse and Learn. "
-                "The words in the boxes are served in the text; the four cycle labels are not."),
+                "Six boxes across two pages, joined by arrows and lines to show how the actions follow on from each other, "
+                "with a small four-step cycle beside the last. The boxes' words are served in the text."),
         ),
         Figure(
             page=12,
             caption="Figure 2 – spectrum of vulnerability",
             area=(150.0, 125.0, 520.0, 400.0), lines=20,
             description=(
-                "A funnel-shaped graphic that narrows from left to right, filled with small figures of people, and ending "
-                "at a point labelled Harm. "
-                "An arrow along its upper edge is labelled \"More likely to have differentiated needs\" and an arrow along its "
-                "lower edge is labelled \"Vulnerability/Risk of harm\"."),
+                "A funnel filled with small figures of people that narrows from left to right towards harm, with an arrow "
+                "along each edge showing what increases."),
         ),
     ),
     # p10 is a table of drivers of vulnerability, read cell by cell

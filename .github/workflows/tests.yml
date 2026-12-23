@@ -89,19 +89,25 @@ jobs:
 
       # One run, spread over the runner's cores (same ids and outcomes as a
       # serial run; --dist loadfile keeps a module on one worker so its module-scoped
-      # document build is made once, ~20% faster on 4 cores). Its output is saved so the skip budget reads the summary
+      # document build is made once, ~20% faster on 4 cores). Its output is saved so the pass floor reads the summary
       # line from it instead of running the whole suite a second time.
       - name: Run test suite
         if: steps.changes.outputs.docs_only != 'true'
         run: |
           set -o pipefail
-          python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE 2>&1 | tee pytest-output.txt
+          python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE --junitxml=pytest-junit.xml 2>&1 | tee pytest-output.txt
 
       # Fails on too many skips, too few passes, failures, or a missing summary
       # line. Locally: python scripts/check_skip_budget.py --from <saved output>.
-      - name: Check skip budget
+      - name: Check pass floor
         if: steps.changes.outputs.docs_only != 'true'
         run: python scripts/check_skip_budget.py --from pytest-output.txt
+
+      # Rule 12: CI has no fetched data, so every test that skips is listed in tests/skip_baseline.txt.
+      # A test that newly skips fails here, and so does a listed id that no longer skips.
+      - name: Check no new skipped tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: python scripts/check_new_skips.py --junit pytest-junit.xml
 
       - name: Check AGENTS.md is generated from CLAUDE.md
         run: python3 scripts/gen-agents.py --check

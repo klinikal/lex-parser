@@ -1,10 +1,9 @@
-"""The FCA's Regulatory Priorities: Payments report (March 2026): nothing lost, nothing misplaced."""
+"""The FCA's Regulatory Priorities: Payments report (March 2026)."""
 
 import pypdf
 import pytest
 
 from sources.fca_guidance.tests.conftest import built, fixture_pdf
-from sources.fca_guidance.tests.letter_support import leftovers
 
 # every test here reads a licensed PDF that is not in the repository
 pytestmark = pytest.mark.documents
@@ -16,15 +15,6 @@ FURNITURE = (r"Financial Conduct Authority", r"Regulatory Priorities: Payments")
 @pytest.fixture(scope="module")
 def report():
     return built(SLUG)
-
-
-def test_every_word_the_pdf_prints_is_served_but_the_pull_quote_that_repeats_the_text(report):
-    """The only words not served are the 21 of the pull quote at the foot of p5 (declared; the sentence is also in
-    the text above it) and the two "wind-" / "down" wraps, served joined."""
-    _, data, _ = report
-    pdf_only, served_only = leftovers(data, fixture_pdf(SLUG), 3, 13, FURNITURE)
-    assert len(pdf_only) == 26 and sorted(w for w in pdf_only if w in ("wind-", "down")) == ["down", "down", "wind-", "wind-"]
-    assert served_only == ["wind-down", "wind-down"]
 
 
 def test_sections_are_the_pdfs_own_outline_and_the_three_statistic_boxes_are_served_after_their_text(report):

@@ -15,7 +15,7 @@ import re
 from bisect import bisect_right
 from collections import Counter
 
-from common.narrative_pdf import _parse_repair, tidy
+from common.narrative_pdf import tidy
 from common.narrative import (
     SPACED_DASH, _slug, join_pieces, live_position, next_suffix, point_label, restart_ns, restart_prefix, sequence, split, successor,
 )
@@ -222,6 +222,29 @@ def _guidance_point_positions(points, parent_id, parent_label, scheme):
         plabel = f"{parent_label}{point_label(scheme, pt.get('key'))}"
         yield pt, pid, plabel
         yield from _guidance_point_positions(pt.get("sub_points") or [], pid, plabel, scheme)
+
+
+def _retired_number_problems(articles, scheme) -> list[str]:
+    """A number a scheme retires (`retired_positions`, `retired_unnumbered`) is checked from the served ids and words alone,
+    not with the parser's `live_position`: the number is not in use, live numbers stand on both sides of it, and the words
+    the scheme says are printed there are served between those two. A wrong or stale entry moves every later id, and the
+    words are then somewhere else."""
+    problems = []
+    heads = [(re.fullmatch(r"s-(\d+)", a.get("id") or ""), " ".join([a.get("title") or "", *(_figure_unit_text(p) for p in a.get("paragraphs") or [])]))
+             for a in articles]
+    units = [(re.fullmatch(r"(?!.*\.r\d+\.).*\.u(\d+)", p.get("id") or ""), _figure_unit_text(p))
+             for a in articles for p in a.get("paragraphs") or []]
+    for what, seq, retired in (("retired_positions", heads, scheme.retired_positions), ("retired_unnumbered", units, scheme.retired_unnumbered)):
+        live = [(int(m.group(1)), i) for i, (m, _) in enumerate(seq) if m]
+        for n, words in retired:
+            before, after = [i for k, i in live if k < n], [i for k, i in live if k > n]
+            if any(k == n for k, _ in live):
+                problems.append(f"{what}: {n} is retired and still in use")
+            elif not before or not after:
+                problems.append(f"{what}: {n} has no live number on both sides, so it retires nothing")
+            elif not _canon(words) or _canon(words) not in _canon(" ".join(t for _, t in seq[max(before):min(after)])):
+                problems.append(f"{what}: {words!r} is not served between the numbers either side of {n}: a wrong or stale entry")
+    return problems
 
 
 def _figure_unit_text(node: dict) -> str:
@@ -763,6 +786,7 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
             problems.append(f"{numbered} numbered paragraphs parsed, the registry pins {expected_paragraphs} (wrong page range or a changed PDF?)")
 
     # --- 2d. headings against the PDF's own typography ----------------------
+    problems += _retired_number_problems(articles, scheme)
     # A heading the scheme does not know is glued onto the paragraph above it
     # and every word is still present, so containment is silent. The PDF sets
     # headings apart in a bold or italic face; the lines printed entirely in
@@ -904,7 +928,7 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
     # body.word_repairs, so an entry that matches only there would be reported unused.
     declared = getattr(layout, "word_repairs", None) or ()
     applied = {a for a, _ in body.word_repairs}
-    unused = sorted(e for e in declared if " ".join(_parse_repair(e)[0]) not in applied)
+    unused = sorted(e for e in declared if re.sub(r"~|\+(?!$)", " ", e) not in applied)
     if unused:
         problems.append(f"{data.get('id', '')}: declared word_repairs never applied (stale or mistyped): {unused}")
     # --- 2e. headings that must be served --------------------------------

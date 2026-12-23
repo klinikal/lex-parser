@@ -19,41 +19,24 @@ LAYOUT = FcaLayout(
             caption="Figure 1: Financial promotion marketing restrictions product categories",
             area=(200.0, 555.0, 450.0, 600.0), lines=1,
             description=(
-                "Three coloured columns side by side, headed Readily Realisable Securities (RRS), Restricted Mass Market "
-                "Investments (RMMI) and Non-Mass Market Investments (NMMI), with a long arrow beneath them pointing right "
-                "and labelled \"More restrictions\". The text of the three columns is served as a table; only the arrow's "
-                "label is not."),
+                "Three columns, one for each product category, over an arrow showing that the restrictions increase from left "
+                "to right. The columns' words are served as a table."),
         ),
         Figure(
             page=26,
             caption="Figure 2: Stylised example of how firms could apply the DOFP rules",
             area=(0.0, 120.0, 595.0, 552.0), lines=22,
             description=(
-                "A flow chart of seven boxes joined by downward arrows: the firm shows the consumer the financial promotion "
-                "(with the appropriate risk warning and no incentives to invest); the consumer requests to view the Direct "
-                "Offer Financial Promotion; the firm begins on-boarding and conducts relevant checks such as KYC/AML checks "
-                "and obtains the consumer's name; the firm shows the personalised risk warning; the consumer categorises "
-                "themselves as a restricted, high net worth, self-certified sophisticated or certified sophisticated investor; "
-                "the firm assesses the investment as appropriate for the consumer; and the firm shows the Direct Offer "
-                "Financial Promotion and the consumer is able to place their money in the investment. "
-                "Beside the boxes, a box with an hourglass reads \"At least 24 hours must elapse\", next to a tall arrow with "
-                "a head at each end that runs from the consumer's request down to the last box. "
-                "The note under the chart about the self-certified category is served in the text."),
+                "A flow chart of seven steps, from the first promotion a consumer sees to investing, with a mark beside them "
+                "for the minimum waiting period."),
         ),
         Figure(
             page=39,
             caption="Figure 3: When do firms need to comply with the consumer journey rules?",
             area=(0.0, 120.0, 595.0, 520.0), lines=24,
             description=(
-                "A flow chart of three yes/no questions, top to bottom: whether the consumer is an existing investor (has "
-                "previously received a DOFP from the firm); whether the consumer has signed a valid investor declaration "
-                "with the firm within the last 12 months; and whether the firm has assessed the specific investment as "
-                "appropriate for the consumer. "
-                "A No to the first leads to \"Firm must comply with all consumer journey rules\", a No to the second to \"Firm "
-                "must comply with the rules on client categorisation\" and a No to the third to \"Firm must comply with the "
-                "rules on the appropriateness assessment\". "
-                "A Yes to each of the first two leads to the next question, and a Yes to the third leads to \"Firm can "
-                "communicate DOFP to the consumer\"."),
+                "A flow chart of three yes/no questions about the consumer and the investment, leading to which of the "
+                "consumer journey rules the firm still has to follow."),
         ),
     ),
     # figures in Tables 4 and 5 whose last digits the kerning cut off; read off the page images (pp 61, 63)

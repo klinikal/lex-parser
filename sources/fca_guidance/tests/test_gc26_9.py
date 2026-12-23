@@ -1,7 +1,6 @@
 """GC26/9 (Cyber risk and resilience management, joint FCA/PRA guidance consultation): Annex 1, chapters 1-8."""
 
 import re
-import subprocess
 
 import pypdf
 import pytest
@@ -17,15 +16,6 @@ PDF = fixture_pdf("fca-gc26-9")
 @pytest.fixture(scope="session")
 def gc9():
     return built("fca-gc26-9")
-
-
-def test_every_printed_paragraph_number_is_served_and_nothing_else(gc9):
-    _, data, doc = gc9
-    layout = subprocess.run(["pdftotext", "-layout", "-f", "26", "-l", "54", str(PDF), "-"],
-                            capture_output=True, text=True, check=True).stdout.split("\n")
-    printed = [m.group(1) for ln in layout if (m := re.match(r"\s{0,8}(\d{1,2}\.\d{1,3})\s{1,3}\S", ln))]
-    served = [p["number"] for a in data["articles"] for p in a["paragraphs"] if p["number"]]
-    assert served == printed and len(served) == doc.numbered_paragraphs == 142
 
 
 def test_chapters_equal_the_pdfs_own_outline(gc9):

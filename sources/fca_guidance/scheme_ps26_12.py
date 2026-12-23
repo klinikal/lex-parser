@@ -18,14 +18,8 @@ LAYOUT = FcaLayout(
             caption="Figure 1 – Deduction of cryptoassets from regulatory capital",
             area=(0.0, 120.0, 595.0, 520.0), lines=31,
             description=(
-                "A flow chart that starts at \"Qualifying cryptoasset holding\" and asks four yes/no questions in turn: whether "
-                "the cryptoasset is classified as an intangible asset under applicable accounting standards; whether it is a "
-                "UK-issued qualifying stablecoin; whether it is not traded on a UK qualifying cryptoasset trading platform, or is "
-                "held in the trading book but cannot be valued in line with the prudent valuation requirements in CRYPTOPRU; and "
-                "whether it is issued by the firm or a connected party, or they are in control of the supply. "
-                "A Yes to the first, third or fourth question leads to \"Deducted from CET1 capital\" and a Yes to the second leads "
-                "to \"Not deducted from CET1\"; a No leads to the next question, and a No to the fourth leads to \"Not deducted "
-                "from CET1\"."),
+                "A flow chart of four yes/no questions about a cryptoasset holding, leading to whether or not it is deducted "
+                "from the firm's capital."),
         ),
     ),
     first_page=4,

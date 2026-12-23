@@ -56,49 +56,36 @@ LAYOUT = FcaLayout(
             anchor="The following diagram sets out the types of relationships between firms and individuals",
             area=(0.0, 460.0, 595.0, 665.0), lines=45,
             description=(
-                "A diagram of six arrows, lettered (a) to (f), between an applicant firm and other firms, with the firms that "
-                "are close links shaded red and the applicant firm unshaded. "
-                "Firm A (Parent) has an arrow (a) to the applicant firm and an arrow (d) to Firm B (Subsidiary); the applicant firm "
-                "has an arrow (b) to Firm D (Subsidiary), which Firm C (Parent) also has an arrow (c) to. "
-                "Firm E (Controller of the applicant firm) has an arrow (e), marked 20% or more, to the applicant firm, which has "
-                "an arrow (f), marked 20% or more, to Firm F. "
-                "Each arrow has a printed note, such as \"Firm A is the parent of the applicant firm\"."),
+                "Boxes for an applicant firm and six related firms, joined by lettered arrows that show who is a parent, "
+                "subsidiary or controller of whom. Shading marks which are close links."),
         ),
         Figure(
             page=164,
             caption="Figure 1 – Overview of ‘own funds’",
             description=(
-                "A flow chart of three boxes, CET1 capital (see Figure 2) and AT1 capital (see Figure 3) shaded as Tier 1 capital, "
-                "and T2 capital (see Figure 4) shaded as Tier 2 capital. "
-                "Each has an arrow down to a box: \"Allowable CET1 capital: 100%\", \"Allowable AT1 capital: 33⅓% of CET1\" and "
-                "\"Allowable T2 capital: 33⅓% of T1\". "
-                "Lines from these three boxes join and lead to a box \"Own Funds\"."),
+                "A flow chart from three types of capital, each through a limit on how much of it counts, to the firm's total "
+                "own funds."),
         ),
         Figure(
             page=165,
             caption="Figure 2 – Common Equity Tier 1 (CET1) capital",
             description=(
-                "A flow chart of five boxes joined by downward arrows: CET1 items, prudential filters, CET1 deductions, CET1 "
-                "temporary waiver and CET1 capital. "
-                "The words in the boxes, with their lettered items and CRR references, are served in the paragraph under the "
-                "caption; the boxes and arrows are not."),
+                "A flow chart of five boxes joined by downward arrows, from the capital items through the adjustments to the "
+                "resulting core capital. The boxes' words are served in the text."),
         ),
         Figure(
             page=166,
             caption="Figure 3 – Additional Tier 1 capital",
             description=(
-                "A flow chart of four boxes joined by downward arrows: AT1 items, AT1 deductions, AT1 temporary waiver and AT1 "
-                "capital. "
-                "The words in the boxes, with their lettered items and CRR references, are served in the paragraph under the "
-                "caption; the boxes and arrows are not."),
+                "A flow chart of four boxes joined by downward arrows, from the additional tier 1 items through the "
+                "adjustments to the resulting capital. The boxes' words are served in the text."),
         ),
         Figure(
             page=167,
             caption="Figure 4 – Tier 2 capital",
             description=(
-                "A flow chart of four boxes joined by downward arrows: T2 items, T2 deductions, T2 temporary waiver and T2 capital. "
-                "The words in the boxes, with their lettered items and CRR references, are served in the paragraph under the "
-                "caption; the boxes and arrows are not."),
+                "A flow chart of four boxes joined by downward arrows, from the tier 2 items through the adjustments to the "
+                "resulting capital. The boxes' words are served in the text."),
         ),
     ),
     first_page=3,

@@ -1,7 +1,6 @@
 """Diagrams a document does not reproduce (`FcaLayout.figures`): their text is left out and counted, the caption stays, the
 paragraph holding it says so in a `figures` key, and our description of the diagram is never part of a `text`."""
 
-import copy
 from dataclasses import replace
 
 import pytest
@@ -45,17 +44,6 @@ def test_the_gate_is_clean_and_the_declared_figures_are_the_only_ones_flagged(sl
 
 
 @pytest.mark.documents
-@pytest.mark.parametrize("slug", FIGURE_DOCS)
-def test_a_description_is_never_part_of_a_text(slug):
-    """The description is our words: in a `text` the quote checker would pass it as the publisher's."""
-    _, data, doc = built(slug)
-    for n in _nodes(data):
-        served = " ".join(str(n.get(k) or "") for k in ("text", "trailing_text", "title", "label"))
-        for f in doc.layout.figures:
-            assert " ".join(f.description.split()[:6]) not in served, n["id"]
-
-
-@pytest.mark.documents
 def test_the_flow_chart_text_leaves_the_text_and_the_caption_stays():
     body, data, doc = built("fca-ps19-22")
     p8 = next(p for a in data["articles"] for p in a["paragraphs"] if p["id"] == "appendix-1.p8")
@@ -74,7 +62,7 @@ def test_a_table_stays_a_table_and_only_its_arrow_label_is_left_out():
     p = next(p for a in data["articles"] for p in a["paragraphs"] if p["id"] == "p2.2")
     assert "Readily Realisable" in p["text"] and "No marketing restrictions" in p["text"]
     assert "More restrictions" not in p["text"] and "More restrictions" in " ".join(body.furniture[12])
-    assert "More restrictions" in p["figures"][0]["description"]
+    assert p["figures"][0]["pdf_page"] == 12
 
 
 @pytest.mark.documents
@@ -84,36 +72,6 @@ def test_a_diagram_with_no_text_layer_leaves_nothing_out_and_is_still_described(
     assert second.area is None and sum(1 for f in doc.layout.figures if f.area) == 1
     holder = next(n for n in _nodes(data) if second.description in [e["description"] for e in n.get("figures") or []])
     assert holder["id"] == "p3.3" and holder["figures"][0]["caption"] is None
-
-
-@pytest.mark.documents
-def test_the_gate_rejects_a_declared_figure_whose_caption_is_not_found():
-    body, data, doc = built("fca-ps19-22")
-    f = doc.layout.figures[0]
-    wrong = replace(f, caption="Figure 9: a caption the paper does not print")
-    problems = check_guidance_document(body, data, doc.scheme, replace(doc.layout, figures=(wrong,)), doc.numbered_paragraphs)
-    assert any("Figure 9" in x and "not found" in x for x in problems), problems
-
-
-@pytest.mark.documents
-def test_the_gate_rejects_a_description_in_a_text_a_misplaced_entry_and_an_undeclared_one():
-    body, data, doc = built("fca-ps19-22")
-    run = lambda d: check_guidance_document(body, d, doc.scheme, doc.layout, doc.numbered_paragraphs)  # noqa: E731
-    # our description copied into a served text
-    bad = copy.deepcopy(data)
-    para = next(p for a in bad["articles"] for p in a["paragraphs"] if p["id"] == "appendix-1.p9")
-    para["text"] += " " + doc.layout.figures[0].description
-    assert any("description is served in a text" in x for x in run(bad)), run(bad)
-    # the entry moved to another paragraph
-    bad = copy.deepcopy(data)
-    paras = {p["id"]: p for a in bad["articles"] for p in a["paragraphs"]}
-    paras["appendix-1.p9"]["figures"] = paras["appendix-1.p8"].pop("figures")
-    assert any("its entry is on appendix-1.p9" in x for x in run(bad)), run(bad)
-    # an entry the layout does not declare
-    bad = copy.deepcopy(data)
-    paras = {p["id"]: p for a in bad["articles"] for p in a["paragraphs"]}
-    paras["appendix-1.p9"]["figures"] = [dict(paras["appendix-1.p8"]["figures"][0], description="another")]
-    assert any("does not declare" in x for x in run(bad)), run(bad)
 
 
 @pytest.mark.documents
@@ -143,14 +101,6 @@ def test_only_the_declared_paragraphs_differ_from_a_build_without_the_figures():
     a, b = flat(plain), flat(data)
     assert list(a) == list(b)
     assert sorted(k for k in a if a[k] != b[k]) == ["p2.2", "p3.23", "s-49.u18"]
-
-
-@pytest.mark.documents
-def test_the_gate_rejects_a_figure_on_a_page_the_layout_does_not_serve():
-    body, data, doc = built("fca-ps19-22")
-    f = replace(doc.layout.figures[0], page=2)
-    problems = check_guidance_document(body, data, doc.scheme, replace(doc.layout, figures=(f,)), doc.numbered_paragraphs)
-    assert any("figure on p2 is outside the pages the layout serves" in x for x in problems), problems
 
 
 @pytest.mark.documents

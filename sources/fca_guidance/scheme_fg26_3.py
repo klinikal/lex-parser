@@ -16,11 +16,8 @@ LAYOUT = FcaLayout(
             page=10,
             caption="Figure 1: standard and enhanced reporting",
             description=(
-                "A flow chart in two columns, each a box with an arrow down to the next. Under \"Standard reporting\" (most firms, "
-                "all those not listed in 7.2) the firm reports as soon as practicable, and at least within 24 hours. Under "
-                "\"Enhanced reporting\" (firms listed in 7.2) the firm submits the initial phase of its report as soon as "
-                "practicable, and at least within 24 hours (see 7.4), then intermediate phase updates if relevant (see 7.9), "
-                "then finalises its report, usually within 30 working days of the incident being resolved (see 7.13)."),
+                "Two columns of steps, one for standard and one for enhanced reporting, showing what a firm reports and when. "
+                "Enhanced reporting has more steps."),
         ),
     ),
     first_page=3,

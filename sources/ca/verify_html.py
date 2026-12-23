@@ -20,7 +20,6 @@ Usage:  .venv/bin/python -m sources.ca.verify_html [--fetch] [document_id ...]
 import hashlib
 import json
 import re
-import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -114,7 +113,7 @@ def place_html(document_id, kind, source_file):
     payload = Path(source_file).read_bytes()
     if not _looks_like_document(payload):
         raise HtmlBlocked(f"{source_file} is not the Justice Laws full-text page")
-    shutil.copyfile(source_file, html_path(document_id))
+    write_bytes_atomic(html_path(document_id), payload)
     return _record(document_id, full_text_url(document_id, kind), payload, "placed by hand")
 
 

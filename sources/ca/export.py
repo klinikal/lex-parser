@@ -10,6 +10,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from common.atomic import write_text_atomic
 from common.tagging import tag_usages
 from sources.ca.fetch import read_meta
 from sources.ca.laws import Parser, load
@@ -80,6 +81,6 @@ def to_json(xml_path) -> dict:
 if __name__ == "__main__":
     text = json.dumps(to_json(sys.argv[1]), indent=2, ensure_ascii=False)
     if len(sys.argv) > 2:
-        Path(sys.argv[2]).write_text(text, encoding="utf-8")
+        write_text_atomic(sys.argv[2], text)
     else:
         print(text)

@@ -18,13 +18,8 @@ LAYOUT = FcaLayout(
             page=65,
             anchor="Note: This diagram assumes Firm A is carrying on Article 9N in the UK",
             description=(
-                "A matrix of nine numbered scenarios against columns headed Client, Firm A, Firm B and Firm C, with an "
-                "\"Application of CASS 17\" column at the right. "
-                "In the four party columns, icons mark who has control by any means defined in Article 9N (a steering-wheel icon), "
-                "who has a contractual arrangement to provide a custody service to the client (a document icon), who holds the "
-                "full key or enough shards to execute a transaction (a key icon), and who holds a key shard that cannot on its "
-                "own execute a transaction (a small round or bar-shaped icon); a legend under the matrix names the four icons. "
-                "The scenario text and the CASS 17 column are served; the icons are not."),
+                "A grid of nine scenarios showing with icons what each party holds or controls, and whether the custody rules "
+                "apply. The scenario and rule columns are served; the icons are not."),
         ),
     ),
     first_page=4,

@@ -20,15 +20,8 @@ LAYOUT = FcaLayout(
             caption="Figure 1: Do I need to be authorised by the FCA?",
             area=(0.0, 408.0, 595.0, 750.0), lines=29,
             description=(
-                "A flow chart of four yes/no questions, top to bottom: carrying on activities by way of business in the "
-                "United Kingdom; being involved with specified investments of any kind; carrying on a regulated activity; and "
-                "whether the activities are excluded in full under the RAO. "
-                "A No to the first or third question, or a Yes to the fourth, leads to \"Authorisation likely not required\"; "
-                "a Yes to each of the first three leads to the next question, a No to the second also leads to the third, "
-                "and the fourth question's other exit, unlabelled, leads to \"Authorisation likely required\". "
-                "Side notes beside the Yes arrows read \"Consult the business order\" and \"Consult section 418 of the Act\" "
-                "(first question), \"Consult part III of the RAO\" (second) and \"Consult part II of the RAO, and if an "
-                "investment firm, article 4 of the RAO\" (third)."),
+                "A flow chart of four yes/no questions about a firm's activities, with notes on where to look each one up, "
+                "leading to whether authorisation is likely to be needed."),
         ),
     ),
     first_page=3,

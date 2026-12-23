@@ -109,7 +109,8 @@ class JmlsgBody(NarrativeBody):
     footnote_pages: dict = field(default_factory=dict)
     footnote_printed: dict = field(default_factory=dict)  # running key -> the number printed beside it ("22A" is one)
     table_pages: list = field(default_factory=list)
-    cell_read_pages: list = field(default_factory=list)  # pages with a tagged data table, read by cell
+    # page -> [(top, bottom, the body lines that are its rows)] of each tagged data table read by cell on it
+    cell_tables: dict = field(default_factory=dict)
     furniture: dict = field(default_factory=dict)
     pages: list = field(default_factory=list)  # page number of each line
     margin_notes: dict = field(default_factory=dict)  # paragraph number -> [margin text, ...]
@@ -232,7 +233,7 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
     page_notes: dict[int, list[str]] = {}
     body_box: dict[int, tuple] = {}
     table_pages: list[int] = []
-    cell_read_pages: list[int] = []
+    cell_tables: dict[int, list[tuple[float, float, list[int]]]] = {}
     tagged = None
     previous_number: str | None = None  # the last paragraph number printed, for a margin note that leads a page
     number_rx = re.compile(layout.number_pattern)
@@ -330,6 +331,7 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
         if not flat:
             ex["heading_overprints"] += _claim_headings(words, prs)
         table_entries: list[tuple[str, list[Word]]] = []
+        row_of: dict[int, list[int]] = {}  # id of a table row's words -> the lines of its table
         if layout.read_tagged_tables:
             if tagged is None:
                 tagged = TaggedTables(pdf_path)
@@ -342,8 +344,10 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
                 for _, cell_words in table.rows:
                     ws = [w for c in cell_words for w in c]
                     table_entries.append((" | ".join(" ".join(w.text for w in c) for c in cell_words), ws))
+                own = table_entries[-len(table.rows):]
+                cell_tables.setdefault(pno, []).append((min(w.y0 for _, ws in own for w in ws), max(w.y1 for _, ws in own for w in ws), []))
+                row_of.update({id(ws): cell_tables[pno][-1][2] for _, ws in own})
             if table_entries:
-                cell_read_pages.append(pno)
                 if pno not in table_pages:
                     table_pages.append(pno)
         rows = _rows(words)
@@ -379,6 +383,8 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
             if layout.join_ordinals:
                 text = _ORDINAL.sub(lambda m: repairs.append((m.group(0), m.group(1) + m.group(2))) or m.group(1) + m.group(2), text)
             idx = len(lines)
+            if id(ws) in row_of:
+                row_of[id(ws)].append(idx)
             lines.append(text)
             page_of.append(pno)
             if head_n and i == 0:
@@ -437,7 +443,7 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
     body.footnote_pages = footnote_pages
     body.footnote_printed = footnote_printed
     body.table_pages = table_pages
-    body.cell_read_pages = cell_read_pages
+    body.cell_tables = cell_tables
     body.pages = page_of
     body.margin_notes = margin_notes
     body.margin_orphans = orphans

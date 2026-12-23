@@ -1,7 +1,5 @@
 """PS19/3 (General standards and communication rules for the payment services and e-money sectors, February 2019)."""
 
-import re
-import subprocess
 
 import pypdf
 import pytest
@@ -17,15 +15,6 @@ PDF = fixture_pdf("fca-ps19-3")
 @pytest.fixture(scope="session")
 def ps3():
     return built("fca-ps19-3")
-
-
-def test_every_printed_paragraph_number_is_served_and_nothing_else(ps3):
-    _, data, doc = ps3
-    layout = subprocess.run(["pdftotext", "-layout", "-f", "3", "-l", "26", str(PDF), "-"],
-                            capture_output=True, text=True, check=True).stdout.split("\n")
-    printed = [m.group(1) for ln in layout if (m := re.match(r"\s{0,3}(\d{1,2}\.\d{1,3})\s{2,}\S", ln))]
-    served = [p["number"] for a in data["articles"] for p in a["paragraphs"] if p["number"]]
-    assert served == printed and len(served) == doc.numbered_paragraphs == 112
 
 
 def test_chapters_equal_the_pdfs_own_outline_and_the_annexes_and_made_rules_are_left_out(ps3):

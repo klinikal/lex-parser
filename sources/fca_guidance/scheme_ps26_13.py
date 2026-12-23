@@ -18,15 +18,8 @@ LAYOUT = FcaLayout(
             anchor="have therefore published an indicative timeline in this Policy Statement",
             area=(0.0, 470.0, 595.0, 740.0), lines=41,
             description=(
-                "A timeline along a horizontal line with dated markers above it: final questions published (PS26/13, June 2026), "
-                "the gateway application period closing (28 February 2027) and regime go-live (25 October 2027), and a banner "
-                "\"Ongoing post go-live supervisory review of regulatory return data\" over a box \"Post-implementation refinement\" "
-                "(supplementary questions added, removed or amended based on supervisory need, data quality, and proportionality "
-                "and firm burden). "
-                "Boxes below the line read: initial supplementary questions developed, tested and iterated based on voluntary "
-                "engagement with firms; a demonstration form published as an example; authorised firms to begin submitting "
-                "'Baseline' and 'Existing' regulatory returns, with initial supplementary questions added to the flexible "
-                "returns platform beneath; and a post implementation consultation on cryptoasset regulatory returns."),
+                "A timeline of dated milestones, from the final questions to after the regime starts, with a row of boxes "
+                "below saying what firms and the FCA do at each stage."),
         ),
     ),
     first_page=4,

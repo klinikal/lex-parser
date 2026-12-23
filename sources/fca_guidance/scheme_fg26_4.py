@@ -16,21 +16,15 @@ LAYOUT = FcaLayout(
             page=11,
             caption="Figure 1: submitting notifications",
             description=(
-                "A flow chart of three yes/no questions, top to bottom, each with a grey side note: whether it is a new "
-                "arrangement, or a significant change to an existing one (see SUP 15.19.6R and Chapter 4); whether the "
-                "arrangement is material under this regime (see the Glossary definition 'material third party arrangement' and "
-                "Chapter 3); and whether the arrangement is excluded (see SUP 15.19.7R). "
-                "A No to either of the first two questions, or a Yes to the third, leads to \"Do not submit a notification\"; a "
-                "Yes to each of the first two leads to the next question, and a No to the third leads to \"Submit a notification\"."),
+                "A flow chart of three yes/no questions, each with cross-references, that decides whether a firm has to "
+                "submit a notification."),
         ),
         Figure(
             page=14,
             caption="Figure 2: when to include a third party arrangement in the register",
             description=(
-                "A flow chart of two yes/no questions: whether the arrangement is material under this regime (see the Glossary "
-                "definition 'material third party arrangement' and Chapter 3), and whether it is excluded (see SUP 16.33.7R). "
-                "A No to the first, or a Yes to the second, leads to \"Do not include in register\"; a Yes to the first leads to "
-                "the second question, and a No to the second leads to \"Include in register\"."),
+                "A flow chart of two yes/no questions, each with cross-references, that decides whether an arrangement goes "
+                "in the register."),
         ),
     ),
     first_page=3,

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.4.0] - text checked against its source
+
 ### Added
 
 - Forgiving terms (#93): `define` (and the term leg of `search(mode="auto")`) finds a defined term through a hyphen, space or case variant, a short or long form (`common/term_abbreviations.json`, exported data) or a small typo, says how in `result.matched`, answers several plausible terms `ambiguous`, and never a bare `not_found` (`result.reason` `no_term_match`, `result.nearest`, hint). FCA `not_searched` no longer says "only N chapters" once the whole Handbook (Glossary cached) is held; the FCA warning's chapter count no longer counts the Glossary.
@@ -30,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - EU: a runtime gate (`sources/eu/invariants.py`): every parse is compared with its EUR-Lex source by an independent reader, word for word and in order, per recital, article, point and annex, before it is written; exclusions are structural and counted, and reported in each document as `source_check`. A failing parse returns `gate_failed` and is kept under `_failed/` (#148).
 - EU: text printed between two lists of a paragraph is served as its own unit in print order (`<owner id>.cont_<n>`, `kind` `continuation`, label "<owner label>, continued"), no longer after the last list. Seven `-closing` ids are replaced by `.cont_1` ids (DORA Art 36(1), PSD2 Art 3(1)(l), MiFID II Arts 2, 4 and 58, 32025R1142 Art 6) (#148).
 - `docs/engineering-rules.md`: the rules for changing parsers, gates, served text, errors and tests, each with the bug that led to it (#154).
+- Mechanical checks for four of the engineering rules (`tests/test_engineering_rules.py`, #154): no output or cache file is written in `sources/` or `gateway/adapters/` except through `common/atomic.py`; a gate module imports nothing new from its own parser; every regen and ingest script goes through `scripts/_runner.py` and does no work at import; and in CI `scripts/check_new_skips.py` fails when a test starts to skip without fetched data (`tests/skip_baseline.txt` lists the ids that may).
 
 ### Changed
 
@@ -45,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Per-source gates for UK, Sweden, Canada and the Netherlands moved from `common/invariants.py` to `sources/<name>/invariants.py`; `common/invariants.py` no longer imports from `sources/` (#138).
 - CI runs once per change (`pull_request` and pushes to `main`); the docs-only shortcut excludes Markdown that tests read (#115, #135).
 - The `CLAUDE.md` word budget is 2225 (was 2200) (#154).
+- The skip-count ceiling in `scripts/check_skip_budget.py` is replaced by the per-test baseline above; the floor on passed tests stays (#154).
 
 ### Fixed
 

@@ -18,13 +18,8 @@ LAYOUT = FcaLayout(
             caption="Figure 1 – CATP serving UK customers through branch model",
             anchor="Figure 1 shows one potential example of a legal entity structure",
             description=(
-                "A box chart: an overseas parent company at the top is joined by lines to an overseas trading platform company on "
-                "the left, which is joined to a UK Branch, and to a UK subsidiary on the right. "
-                "The UK Branch and the UK subsidiary sit in a shaded band that the key labels UK physical presence. "
-                "Beneath the branch, text says it handles the core matching and execution activities of a trading platform to "
-                "facilitate access to international liquidity; beneath the subsidiary, that it handles various other activities "
-                "such as safeguarding. "
-                "A key distinguishes legal entity, branch and UK physical presence."),
+                "A company structure chart: a parent over an overseas company with a UK branch and over a UK subsidiary, with "
+                "notes on what the branch and the subsidiary each do."),
         ),
     ),
     first_page=1,

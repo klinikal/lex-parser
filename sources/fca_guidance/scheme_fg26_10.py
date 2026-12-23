@@ -21,18 +21,15 @@ LAYOUT = FcaLayout(
             anchor="The diagram below illustrates how the OFR is determined for firms on each of the 3 distinct bases.",
             area=(0.0, 55.0, 595.0, 235.0), lines=16,
             description=(
-                "A bar chart with a vertical axis from 0 to 900, showing for each of Issuer 1, Issuer 2 and Issuer 3 three "
-                "bars, labelled PMR, FOR and KFR in the legend, and a dashed horizontal line across each issuer's group of "
-                "bars. No values are printed apart from the axis scale."),
+                "A bar chart comparing three issuers: three bars for each, and a dashed line across each group. No values are "
+                "printed apart from the axis scale."),
         ),
         Figure(
             page=11,
             anchor="diagram below showing the different bases for the OFTR.",
             description=(
-                "A second bar chart, an image with no text layer, with a vertical axis from 0 to 1800 and, for each of "
-                "Issuer 1, Issuer 2 and Issuer 3, three bars labelled in the legend OFR, \"Overall Risk Assessment - Ongoing "
-                "work activities\" and \"Overall Risk Assessment - Wind-Down\", with a dashed horizontal line across each "
-                "issuer's group of bars. No values are printed apart from the axis scale."),
+                "A second bar chart comparing three issuers, on a different basis: three bars for each, and a dashed line "
+                "across each group. No values are printed apart from the axis scale."),
         ),
     ),
     first_page=1,

@@ -54,3 +54,41 @@ def test_a_risk_table_that_was_not_cell_read_is_read_by_cell_in_part_2_8_5_page_
     # "Customers represented Medium These tend to be subject to Evidence of official Low by a third party ..."
     text = _text("jmlsg-part-2", "JMLSG-Part-II.pdf", "p8.5")
     assert "Customers represented by a third party | Medium | These tend to be subject to court approval" in text
+
+
+def test_a_neighbouring_number_in_part_2s_retired_lists_fails_the_gate():
+    """The parser would use a wrong list too, and every id would agree with it: only the served words give it away."""
+    from dataclasses import asdict, replace
+
+    from common.invariants import _retired_number_problems
+    from common.narrative import split
+
+    body, data, doc = _body("jmlsg-part-2", "JMLSG-Part-II.pdf")
+    assert _retired_number_problems(data["articles"], doc.scheme) == []
+    for name in ("retired_positions", "retired_unnumbered"):
+        ((right, words),) = getattr(doc.scheme, name)
+        for n in {right + k for k in range(-4, 11)} - {right}:  # (the near ones: a common word would also be found there)
+            wrong = replace(doc.scheme, **{name: ((n, words),)})
+            assert _retired_number_problems([asdict(a) for a in split(body, wrong).articles], wrong), (name, n)
+
+
+@pytest.mark.parametrize("slug, pdf", [("jmlsg-part-2", "JMLSG-Part-II.pdf"), ("jmlsg-part-3", "JMLSG-Part-III.pdf")])
+def test_the_text_around_a_table_is_still_compared_with_poppler(slug, pdf):
+    """Only the table read by cell is left out of the reading-order check: two lines swapped elsewhere on its page are seen."""
+    from dataclasses import replace
+
+    from sources.jmlsg.order_check import order_problems
+
+    body, _, doc = _body(slug, pdf)
+    rows = {i for tables in body.cell_tables.values() for t in tables for i in t[2]}
+    assert set(order_problems(body, doc, FIXTURES_DIR / pdf)) == set(doc.layout.cell_order_pages)
+    lines, damaged = list(body.lines), set()
+    for page in set(body.cell_tables) - set(doc.layout.cell_order_pages):
+        around = [i for i, p in enumerate(body.pages) if p == page and i not in rows and len(lines[i]) > 30]
+        if len(around) > 1:
+            lines[around[0]], lines[around[-1]] = lines[around[-1]], lines[around[0]]
+            damaged.add(page)
+    changed = replace(body, lines=lines)
+    for name in ("pages", "footnote_pages", "footnote_printed", "page_notes", "margin_rows", "cell_tables"):
+        setattr(changed, name, getattr(body, name))
+    assert damaged and damaged <= set(order_problems(changed, doc, FIXTURES_DIR / pdf))

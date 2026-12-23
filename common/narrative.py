@@ -211,9 +211,10 @@ class NumberingScheme:
     # "Exclusions" under every chapter), and a repeated slug is a duplicate id.
     positional_heading_ids: bool = False
     # Positions that once held a unit which was not one (a table's label read as a heading), so its number is not used again
-    # and every later id stays as it was: the n of a retired `s-<n>`, and the k of a retired `<article>.u<k>`.
-    retired_positions: tuple[int, ...] = ()
-    retired_unnumbered: tuple[int, ...] = ()
+    # and every later id stays as it was: (n of the retired `s-<n>`, words printed where it stood), and the same for the k of
+    # a retired `<article>.u<k>`. The gate looks for the words between the live ids on both sides of the number.
+    retired_positions: tuple[tuple[int, str], ...] = ()
+    retired_unnumbered: tuple[tuple[int, str], ...] = ()
     # Marker-shaped tokens the gate's in-text scan must let through, as
     # (regex, reason): the matched span is blanked before the scan, so only
     # that exact token in that exact context is excused, and every entry says
@@ -346,9 +347,9 @@ class _Heading:
 SPACED_DASH = re.compile(r"\w+ - (?!(?:and|or)\b)\w+")
 
 
-def live_position(n: int, retired: tuple[int, ...]) -> int:
+def live_position(n: int, retired: tuple[tuple[int, str], ...]) -> int:
     """The n-th position when the `retired` ones are skipped."""
-    for r in sorted(retired):
+    for r, _ in sorted(retired):
         n += n >= r
     return n
 

@@ -149,8 +149,8 @@ SCHEME = NumberingScheme(
     ),
     positional_heading_ids=True,
     # "Investment", a label in the table of 20.29, was once read as a heading (s-305, with s-305.u54 under it)
-    retired_positions=(305,),
-    retired_unnumbered=(54,),
+    retired_positions=((305, "Any other investment manager"),),
+    retired_unnumbered=((54, "Any other investment manager"),),
     title_unit_levels=(1, 2),
     title_unit_h_levels=(2,),  # the levels whose title units are new: their ids are "h-<n>", so no body unit's id moves
 )
