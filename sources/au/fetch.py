@@ -30,6 +30,8 @@ import http.client
 import urllib.request
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic
+from common.fetching import BadPayload, check_docx, check_pdf, validate_cached
 from common.paths import SOURCE_DIR
 
 BASE_URL = "https://api.prod.legislation.gov.au/v1"
@@ -183,6 +185,10 @@ def download(row: dict, fmt: str) -> bytes:
         raise AuBadPayload(
             f"{row['registerId']} {fmt}: {len(body)} bytes that are not a {fmt} file ({body[:40]!r})"
         )
+    try:
+        (check_docx if fmt == "Word" else check_pdf)(body, f"{row['registerId']} {fmt}")  # whole, not cut short
+    except BadPayload as error:
+        raise AuBadPayload(str(error)) from error
     return body
 
 
@@ -205,13 +211,15 @@ def fetch_files(row: dict, force: bool = False, want_pdf: bool = True) -> tuple[
     stem = cache_stem(row)
     docx = AU_SOURCE_DIR / f"{stem}.docx"
     if force or not docx.exists():
-        docx.write_bytes(download(row, "Word"))
+        write_bytes_atomic(docx, download(row, "Word"))
+    else:
+        validate_cached(docx, check_docx, AuBadPayload)
     pdf = None
     if want_pdf:
         pdf = AU_SOURCE_DIR / f"{stem}.pdf"
         if force or not pdf.exists():
             try:
-                pdf.write_bytes(download({**row}, "Pdf"))
+                write_bytes_atomic(pdf, download({**row}, "Pdf"))
             except AuApiError:
                 pdf = None  # the PDF is a cross-check, not the parse target
     return docx, pdf

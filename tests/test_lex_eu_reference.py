@@ -67,7 +67,7 @@ def test_wrong_instrument_type_suggests_cached_directive(cached_act):
     assert "32015L2366" in eu.uncached_hint("32015R2366")
 
 
-def test_regen_refreshes_ondemand_from_base_capture_and_refuses_missing_source(cached_act, tmp_path, monkeypatch):
+def test_regen_refreshes_ondemand_from_base_capture_and_refuses_missing_source(cached_act, tmp_path, monkeypatch, capsys):
     out, data = cached_act
     src = tmp_path / "sources"
     src.mkdir()
@@ -75,13 +75,17 @@ def test_regen_refreshes_ondemand_from_base_capture_and_refuses_missing_source(c
     monkeypatch.setattr(regen, "SOURCE_DIR", src)
     monkeypatch.setattr(regen, "OUTPUT_DIR", out)
     monkeypatch.setattr(regen, "BASE", ["psd2"])
-    monkeypatch.setattr(regen, "to_json", lambda _: data)
+    monkeypatch.setattr("sources.eu.ingest.to_json", lambda _: data)
+    monkeypatch.setattr("sources.eu.ingest.eu_source_check", lambda text, parsed: ([], {}))
+    monkeypatch.setattr(regen, "load", lambda path: path)
+    monkeypatch.setattr(regen, "act_celex", lambda path: "32015L2366")  # the capture's own CELEX, read up front
     # The old schema lacked the labels needed to select an article.
     (out / "ondemand/32015L2366.json").write_text('{"articles": []}')
     assert verbs.get("32015L2366 Article 10")["status"] == "not_found"
-    regen.main()
+    assert regen.main([]) == 0
     assert json.loads((out / "ondemand/32015L2366.json").read_text()) == data
     assert verbs.get("32015L2366 Article 10")["status"] == "ok"
     (out / "ondemand/32015R9999.json").write_text("{}")
-    with pytest.raises(FileNotFoundError, match="32015R9999"):
-        regen.main()
+    # a document with no cached source fails that document, not the whole run, and is reported
+    assert regen.main([]) == 1
+    assert "32015R9999" in capsys.readouterr().err

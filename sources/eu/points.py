@@ -10,7 +10,8 @@ document variants).
 
 import re
 
-from common.schema import QUOTE_CHARS, Point, clean_text
+from common.schema import QUOTE_CHARS, clean_text
+from sources.eu.schema import EuPoint
 
 _PARAGRAPH_DIV_ID_RE = re.compile(r"^\d{3}\.\d{3}$")
 
@@ -184,12 +185,15 @@ def parse_point_table(table, paragraph_id, dash_index=0):
     content_children = cells[1].find_all(["p", "div", "span", "table"], recursive=False)
     lead_parts, trailing_parts = [], []
     seen_table = False
+    bridging = bridging_blocks(content_children)
     for child in content_children:
         if child.name == "table":
             seen_table = True
             continue
         if child.name == "p" and child.get("class") and "oj-note" in child["class"]:
             continue
+        if id(child) in bridging:
+            continue  # stored with the sub-list it follows, below
         (trailing_parts if seen_table else lead_parts).append(clean_text(child))
     text = " ".join(t for t in lead_parts if t) if content_children else clean_text(cells[1])
     trailing_text = " ".join(t for t in trailing_parts if t)
@@ -199,18 +203,39 @@ def parse_point_table(table, paragraph_id, dash_index=0):
     # A point can carry two separate sub-lists split by a sentence (MiFID II
     # Art 4(1)(1): an (a)/(b) list, "However, ...", then its own (a)-(d)
     # list), so group the tables into runs exactly as parse_points does.
-    sub_runs, current_run = [], []
+    sub_runs, current_run, bridges = [], [], {}
     for child in content_children:
         if child.name == "table":
             current_run.append(child)
         elif current_run and not (child.get("class") and "oj-note" in child["class"]):
             sub_runs.append(current_run)
             current_run = []
+        if id(child) in bridging and sub_runs:
+            bridges.setdefault(len(sub_runs) - 1, []).append(clean_text(child))
     if current_run:
         sub_runs.append(current_run)
-    sub_points = _parse_runs(sub_runs, point_id, continuous_bullets=True)
+    sub_points, interstitial = _parse_runs(sub_runs, point_id, continuous_bullets=True, bridges=bridges)
 
-    return Point(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text)
+    return EuPoint(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text,
+                   interstitial=interstitial)
+
+
+def _is_note(block):
+    return bool(block.get("class")) and "oj-note" in block["class"]
+
+
+def bridging_blocks(blocks):
+    """Ids of the non-table blocks that sit BETWEEN two point-list runs ("provided that:", "However, ...",
+    "... shall mean any of the following:"). They belong to neither list: the parent keeps them as its own
+    `interstitial` entries, each after the last point of the list above it (served as a continuation unit
+    between the two lists); text after the last list stays the parent's trailing text."""
+    tables = [i for i, block in enumerate(blocks) if block.name == "table" and not is_data_table(block)]
+    if len(tables) < 2:
+        return set()
+    return {
+        id(block) for i, block in enumerate(blocks)
+        if tables[0] < i < tables[-1] and block.name != "table" and not _is_note(block)
+    }
 
 
 def parse_points(paragraph_div, paragraph_id):
@@ -233,8 +258,10 @@ def parse_points(paragraph_div, paragraph_id):
     untouched, or every downstream reference/citation to them silently
     breaks and from-scratch reproducibility is lost for no reason.
     """
-    runs, current_run = [], []
-    for child in iter_blocks(paragraph_div, f"paragraph {paragraph_id}"):
+    blocks = list(iter_blocks(paragraph_div, f"paragraph {paragraph_id}"))
+    bridging = bridging_blocks(blocks)
+    runs, bridges, current_run = [], {}, []
+    for child in blocks:
         if child.name == "table":
             if not is_data_table(child):
                 current_run.append(child)
@@ -242,18 +269,20 @@ def parse_points(paragraph_div, paragraph_id):
         if current_run:
             runs.append(current_run)
             current_run = []
+        if id(child) in bridging and runs:
+            bridges.setdefault(len(runs) - 1, []).append(clean_text(child))
     if current_run:
         runs.append(current_run)
 
-    return _parse_runs(runs, paragraph_id)
+    return _parse_runs(runs, paragraph_id, bridges=bridges)
 
 
-def _parse_runs(runs, paragraph_id, continuous_bullets=False):
+def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None):
     """Parse each run of point tables; a later run whose keys collide with an
     earlier run's gets a `.grpN` id suffix (see parse_points). Nested
     sub-points number dash bullets across the whole list, not per run
     (`continuous_bullets`), so their ids stay as they were before runs."""
-    points = []
+    points, interstitial = [], []
     used_keys = set()
     seen = 0
     for run_index, run in enumerate(runs):
@@ -276,6 +305,9 @@ def _parse_runs(runs, paragraph_id, continuous_bullets=False):
                 parse_point_table(table, run_paragraph_id, dash_index=base + i + 1)
                 for i, table in enumerate(run)
             ]
+        text = " ".join(t for t in (bridges or {}).get(run_index, []) if t)
+        if text and run_points:
+            interstitial.append({"after": run_points[-1].id, "text": text})
         points.extend(run_points)
         used_keys.update(pt.key for pt in run_points)
-    return points
+    return points, interstitial

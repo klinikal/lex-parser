@@ -16,6 +16,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from common.atomic import write_json_atomic
 from sources.au import apra, endnotes, opc
 from sources.au.definitions import extract_definitions
 from sources.au import volumes as au_volumes
@@ -108,7 +109,7 @@ def _plain(entry: dict) -> dict:
 
 
 def write_json(data: dict, path) -> None:
-    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(path, data)
 
 
 if __name__ == "__main__":

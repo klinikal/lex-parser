@@ -21,6 +21,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic
+from common.fetching import check_pdf, validate_cached
 from common.paths import SOURCE_DIR
 from sources.se.verify_pdf import check
 
@@ -72,6 +74,7 @@ def fetch_pdf(identifier, source_url):
     stem = pdf_stem(identifier)
     target = PDF_DIR / f"{stem}.pdf"
     if target.exists():
+        validate_cached(target, check_pdf, ValueError)
         return target
 
     request = urllib.request.Request(source_url, headers=UA)
@@ -85,7 +88,9 @@ def fetch_pdf(identifier, source_url):
             url = "https://www.fi.se" + href.group(0)
             request = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(request, timeout=120) as response:
-                target.write_bytes(response.read())
+                payload = response.read()
+            check_pdf(payload, url)  # an error page or a cut-off body must not be cached under the .pdf name
+            write_bytes_atomic(target, payload)
             return target
     return None
 

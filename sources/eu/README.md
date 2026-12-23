@@ -9,9 +9,9 @@ licence: "EU reuse policy (EUR-Lex)"
 redistributable_fixtures: true
 entry_point: "scripts/ingest_cli.py"
 regen: "scripts/regen_eu_outputs.py"
-gate: "none"
-proves: "Parsed counts and text reconciled against committed oracle JSON and the Official Journal PDF text (verify loop, whole-document QA fan-out); generic invariants in tests."
-does_not_prove: "Exact byte match to the authentic Official Journal text; embedded images (32024R1503 Article 5 formula) have no text."
+gate: "sources/eu/invariants.py::check_eu_document"
+proves: "The ordered word sequence of every recital, article and annex in the source HTML equals what is served, in both directions, with footnote bodies, list markers, data-table captions and the page frame declared and counted, and each point equal to its own source row; unit ids, counts and heading numbers agree; unique ids."
+does_not_prove: "Exact byte match to the authentic Official Journal text; the text of images (32024R1503 Article 5 formula); where an annex data table sat among its prose; the Official Journal PDF."
 verbs: ["define", "get", "ingest", "search", "validate"]
 status: "validated"
 limits: ["32024R1503 partial (formula image)", "generic use of a defined term can be tagged"]
@@ -28,7 +28,7 @@ skill: "eurlex-reg-parser-loop"
 - **A missing Definitions article is a legitimate zero-definitions case** (secondary legislation inherits definitions from its parent regulation), not an error.
 - **Defined-term tagging is generic.** A generic use of a defined word can be tagged; this is an accepted, documented limitation.
 - **`common/query.py` is EU-only** and indexes top-level `output/*.json`, not `output/secondary/` or `output/uk/`. Bulk tasks should call `parse_recitals`/`parse_articles`/`parse_annexes` directly rather than `export.to_json()` if they do not need definitions tagging.
-- `number` is a string; `Paragraph` and `Point` carry `trailing_text` for closing text after a point-list table.
+- `number` is a string; `Paragraph` and `Point` carry `trailing_text` for closing text after a point-list table. Text printed BETWEEN two lists of one paragraph or point ("provided that:", "However, ...") is its `interstitial` (`after` = the last point above it): the adapter serves it as its own unit `<owner id>.cont_<n>` (`kind` `continuation`, label "<owner label>, continued"), in print order, never as a point's text.
 - Tests use real-text fixtures verified against the PDF; `tests/test_guards.py` is the one deliberate synthetic exception.
 
 ## What the source is
@@ -99,13 +99,20 @@ service providers"; it parses with the same code if wanted.
 lives at the top-level `scripts/` as a thin CLI wrapper. See
 `sources.eu.ingest.ingest()` for the importable form.
 
+### Fetch checks
+Both files must pass their check before they are cached: the HTML carries `id="art_"` articles and its closing `</html>`, the PDF its `%PDF` header and `%%EOF` trailer, so a page or download cut short is refused (`FetchUnavailable`). A cached file that fails is refused with a hint to delete it. A `FetchBlocked` (WAF challenge or outage page) is retried once after 5 s; a 404 never is. `ingest` checks the parse against its source (`invariants.py`) and then writes `output/ondemand/<celex>.json` atomically; a parse that fails the check is written to `output/ondemand/_failed/<celex>.json` (status `gate_failed`, `kept_existing` says whether an earlier file is still served) and the served file is left as it was. The same gate-first write is used by `scripts/regen_eu_outputs.py` and `scripts/batch_parse_secondary.py`.
+
 ## Mapping to the shared schema
 
 n/a as a separate section: the shared schema is defined in `common/schema.py`; EU labels are `Article 5(1)(a)`.
 
 ## Verification gate
 
-n/a as a separate section: the verification method is described in the sections below.
+`sources/eu/invariants.py::check_eu_document(source_html, document)` runs on every parse, original acts and consolidated texts, before anything is written. It reads the source HTML with its own dumb reader (it shares no code with `core.py`, `points.py`, `annexes.py` or `consolidated.py`): every element's text in document order, whatever its tag. Each unit boundary the source gives structurally is checked too: every served point must equal the words of its own source row (the point table), and a numbered paragraph's lead, the text between two of its lists and its closing text must be the source's blocks at those positions, so text attached to the neighbouring unit fails. Per recital, article and annex it compares that word sequence with the served one (title, paragraphs, points, sub-points, trailing text, annex parts, data tables), in order, both directions; units must come in source order; ids are unique; the printed "Article N" / "ANNEX X" heading matches the served number. The report (`source_check` in the JSON) gives the words compared and each declared exclusion with its word count.
+
+Declared exclusions, found structurally and counted (a declared one that is not in the source fails): footnote bodies (`oj-note`, `footnote`); amendment markers (`modref`); list markers, paragraph numbers and unit headings (checked against `key`, `number`, `id`); a list marker's key cell (a bullet dash, a form tick box; elsewhere a dash, a box or a slash is a word like any other and is compared; the parser's " / " between the rows of an article data table is reproduced, not dropped) and quotation marks round quoted text, trimmed from both sides; captions of annex data tables; the page frame (header, title, preamble, chapter and section headings, signature), where only known classes are accepted and any text between two articles or two recitals that is not a heading fails; frame text under the generic classes (`oj-normal`, `p`, `table`, `norm`, `normal`) is a named exclusion, `page frame text under generic classes`, counted per document (`frame_words_by_class`): in the three base acts it is the preamble formulae, the closing formula ("This Regulation shall be binding in its entirety...") and the "Done at ..." line, none of it served; images (only `32024R1503`, by declaration). The scratch tier `-m documents` runs the gate over every cached document.
+
+What a clean run does not prove: **where an annex data table sat among its prose** (data tables are served as `data_table` at the end, so the data and the prose are each compared in order but not against each other); **the order of an annex's loose prose against its item lists** (a part keeps lead-in and closing sentences together in `trailing_text`, so the two are compared as separate ordered lanes); **text inside another act's quoted amending text** (its point rows are not compared one by one, only as part of the enclosing unit's words); **consolidated texts** (they mark lists with classes, not point tables, so only the word sequence is compared, not point rows or paragraph blocks); **the position of a heading printed before a bold annex title** ("SECTION 1" / "PART A" is served as the first part's title, after the annex title, and the gate moves it the same way); **the closing formula and signature of an act**, which are the frame and not served; a lone "(a)" or "1." printed inside running prose is treated as a marker on both sides; the text of images; the wording inside footnotes; quotation marks; that the Official Journal PDF says the same (the gate reads the HTML, which EUR-Lex derives from it).
 
 ## Documents tested against
 
@@ -120,15 +127,13 @@ n/a as a separate section: the verification method is described in the sections 
 ## Known limits and not modelled
 
 ### Gate blind spots (original-act walkers)
-There is no runtime gate (`gate: "none"`); the checks are the tests. The oracle JSON fixtures are
-parser-derived, so they could not see text the walker never reached: MiCA Art 6(3) and 51(3) lost
-their mandatory statement (a wrapper `<div>`) until 2026-12. Two guards now exist: the original-act
-walkers (`points.iter_blocks`) descend into wrapper `<div>`s and raise on any other element that
-carries text, and `test_no_source_paragraph_text_is_silently_dropped` checks every source `<p>` of a
-paragraph or annex against the output. That test compares letters and digits only (no order, no
-duplicates), skips keys and `ANNEX` labels, and skips consolidated texts (their walker raises).
-Data tables and their captions (`oj-ti-tbl`) in annex bodies are not served; a caption is kept (as part `trailing_text`) only when its table is emitted as items, and a caption with no table raises.
-The source-to-output text test is in the `documents` tier.
+The runtime gate (see "Verification gate") closed the gap the oracle JSON fixtures could not see (they are
+parser-derived, so they could not see text the walker never reached: MiCA Art 6(3) and 51(3) lost their
+mandatory statement, and Art 144(1) and 145(1) their quoted amending paragraph, each in a wrapper `<div>`).
+The gate's own blind spots are listed there. Data tables in annex bodies are served as `data_table`; their
+captions (`oj-ti-tbl`) are a declared exclusion, and a caption with no table raises. A text between two list
+runs ("provided that:", "However, ...") is the owner's `interstitial`, served as a `.cont_<n>` continuation unit (a second one on the same owner is labelled "..., continued 2"; several source paragraphs between the same two lists are joined into one). The consolidated walker serves the same situation differently, as a `.grp` unit (the consolidated PSD2 copy); the two shapes are not unified.
+The whole-corpus run is in the `documents` tier; the committed fixtures run the gate in the default tier.
 
 ### Known limitation
 **Fetching EUR-Lex pages needs a real browser.** Plain `curl`/`urllib`

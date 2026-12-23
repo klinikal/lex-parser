@@ -45,6 +45,17 @@ def roman_to_int(roman):
     return result
 
 
+def _bold_title_follows(tag):
+    """True if a bold `oj-ti-grseq-1` heading comes after `tag` before the annex's first table."""
+    for sibling in tag.find_next_siblings(["p", "table"]):
+        if sibling.name == "table":
+            return False
+        if "oj-ti-grseq-1" in (sibling.get("class") or []):
+            return bool(sibling.find("span", class_="oj-bold"))
+        return False
+    return False
+
+
 def parse_annexes(soup):
     annexes = []
     for div in soup.find_all("div", class_="eli-container", id=re.compile(r"^anx_([IVXLCDM]+|\d+)$")):
@@ -98,6 +109,10 @@ def parse_annexes(soup):
         # kept with that table's content when the table is emitted as item(s),
         # dropped with it when the table is a data table (not served).
         pending_caption = []
+        # A heading printed before the bold annex title ("SECTION 1" / "PART A", then the bold title line) is
+        # the title of the first part, like "SECTION 2", "SECTION 3" after it; the bold line alone is the
+        # annex title. It is read first but served after the title (the gate knows).
+        pre_title = []
 
         def flush():
             if current_title is not None or current_items or current_trailing:
@@ -137,6 +152,12 @@ def parse_annexes(soup):
                 text = clean_text(tag)
                 if not title and tag.find("span", class_="oj-bold"):
                     title = text
+                    if pre_title:
+                        current_title = " ".join(pre_title)
+                        pre_title = []
+                    continue
+                if not title and not parts and current_title is None and not current_items and _bold_title_follows(tag):
+                    pre_title.append(text)
                     continue
                 flush()
                 current_title = text

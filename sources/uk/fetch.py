@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic
+from common.fetching import BadPayload, check_xml, validate_cached, with_retry
 from common.paths import SOURCE_DIR
 from sources.uk.resolve import resolve
 
@@ -46,10 +48,11 @@ def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
     target = UK_SOURCE_DIR / f"{slug}.xml"
 
     if target.exists() and not force:
+        validate_cached(target, check_xml, FetchFailed)
         return target
 
     try:
-        payload = _download(url)
+        payload = with_retry(lambda: _download(url))
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise FetchNotFound(f"{url} returned 404 — no such document") from error
@@ -67,6 +70,12 @@ def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
             "(no <Legislation> root element in the first 2KB)"
         )
 
+    # A body cut short (a close-delimited response raises nothing) must not be cached either.
+    try:
+        check_xml(payload, url)
+    except BadPayload as error:
+        raise FetchFailed(str(error)) from error
+
     # Refuse a dated request the source does not identify as that date (a
     # redirect to the current text) before anything reaches the cache.
     if "@" in slug:
@@ -78,6 +87,5 @@ def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
                 f"asked for the {requested} version but the source identifies itself as {identifier!r}"
             )
 
-    UK_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
+    write_bytes_atomic(target, payload)
     return target

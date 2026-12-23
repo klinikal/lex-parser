@@ -34,7 +34,7 @@ def _key_repeated_ids(data, reserved):
     """Give every emitted unit a unique id. Real CLML sometimes reuses one id
     on two different elements (uksi/2011/99, uksi/2005/1529, ukpga/2007/3 ...);
     both are real text, so both are kept, and every occurrence after the first,
-    in document order, is keyed "<id>-dup<n>". common.invariants maps that back
+    in document order, is keyed "<id>-dup<n>". sources.uk.invariants maps that back
     to the source id. An Article's only unnumbered Paragraph shares the
     Article's id by convention and is left alone.
     """

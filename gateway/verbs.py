@@ -281,6 +281,28 @@ def _warn_fca_suffix(verb):
     return wrapped
 
 
+def _target(ref, source, provision, jurisdictions):
+    """What `get` and `validate` both settle before reading: (adapter, document_id, provision_label, provision),
+    or the envelope that refuses (unresolved, ambiguous, a bare number that names no one provision, a collision).
+    A reference with a pinpoint inside it is split as in "FG17/6 p10.7", "MiCA Article 59"."""
+    resolved = _resolve(ref, source, jurisdictions)
+    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
+        split = _split_reference(ref, source, jurisdictions)
+        if split is not None:
+            resolved = split
+    if isinstance(resolved, dict):
+        return resolved
+    adapter, document_id, provision_label = resolved
+    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
+    if refusal is not None:
+        return refusal
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
+    return adapter, document_id, provision_label, provision
+
+
 @_never_raises
 @_warn_fca_suffix
 @_carry_licence
@@ -304,21 +326,10 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
-    resolved = _resolve(ref, source, jurisdictions)
-    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
-        split = _split_reference(ref, source, jurisdictions)
-        if split is not None:
-            resolved = split
-    if isinstance(resolved, dict):
-        return resolved
-    adapter, document_id, provision_label = resolved
-    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
-    if refusal is not None:
-        return refusal
-    with index.LOCK:
-        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
-    if clash is not None:
-        return clash
+    target = _target(ref, source, provision, jurisdictions)
+    if isinstance(target, dict):
+        return target
+    adapter, document_id, provision_label, provision = target
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).
@@ -405,6 +416,12 @@ def _note_fallback(envelope, why):
     if why and isinstance(envelope.get("result"), dict):
         envelope["result"]["index"] = f"not used: {why}"
     return envelope
+
+
+def _uncached_note(adapter, document_id):
+    """"; <why>" when the adapter can say why a document is not cached (e.g. its parse failed the gate), else ""."""
+    extra = getattr(adapter, "uncached_hint", lambda _: None)(document_id)
+    return f"; {extra}" if extra else ""
 
 
 def _get_from_json(adapter, document_id, ref, provision_label, provision, granularity, limit, offset):
@@ -838,7 +855,7 @@ def _scope(names, source, document, jurisdiction, issuer, layer, tags=None, read
                 return None, response(
                     "not_cached", source=adapter.NAME,
                     error=f"{ref!r} ({document_id}) is not among the cached documents {reader} reads",
-                    hint=f"call ingest with ref={ref!r}")
+                    hint=f"call ingest with ref={ref!r}" + _uncached_note(adapter, document_id))
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
     if any(v is not None for v in (tags or {}).values()):
@@ -1981,21 +1998,10 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
-    resolved = _resolve(citation, source, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
-    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
-        split = _split_reference(citation, source, jurisdictions)  # as get: "FG17/6 p10.7", "MiCA Article 59"
-        if split is not None:
-            resolved = split
-    if isinstance(resolved, dict):
-        return resolved
-    adapter, document_id, provision_label = resolved
-    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
-    if refusal is not None:
-        return refusal
-    with index.LOCK:
-        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
-    if clash is not None:
-        return clash
+    target = _target(citation, source, provision, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
+    if isinstance(target, dict):
+        return target
+    adapter, document_id, provision_label, provision = target
 
     with index.LOCK:
         view, why = _view(adapter, document_id)
@@ -2025,7 +2031,7 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
             "not_cached",
             source=adapter.NAME,
             error=f"{document_id!r} is not in the local cache",
-            hint=f"call ingest with ref={citation!r}",
+            hint=f"call ingest with ref={citation!r}" + _uncached_note(adapter, document_id),
         )
 
     units, wanted = _select(units, provision_label, provision, adapter.NAME)
@@ -2085,13 +2091,14 @@ def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, f
     )
 
 
-# Underlying entry points return three different status vocabularies.
-# "incomplete" maps to ok on purpose: sources.uk writes the JSON regardless
-# so an agent can inspect what was produced, and the invariant problems
-# travel in `error` rather than being hidden.
+# Underlying entry points return different status vocabularies. "gate_failed" (uk, ie, ca, nl, se, au: the
+# parse failed its check, was not served, and the problems travel in `error`) is an error. "incomplete" is
+# what the guidance sources (eba, esma, fca_guidance, jmlsg) return for the same thing; it is also an error,
+# and `ingest` below turns it into "error" for the guidance adapter.
 _INGEST_STATUS = {
     "ok": "ok",
-    "incomplete": "ok",
+    "gate_failed": "error",
+    "incomplete": "error",
     "blocked": "blocked",
     "not_found": "not_found",
 }
@@ -2126,12 +2133,7 @@ def ingest(ref, source=None, force=False):
     if not refreshed:
         result = {**result, "index": refreshed.message(), "warnings": [*result.get("warnings", []), f"the index was not updated ({refreshed.message()}): the document is written; the next read retries"]}
 
-    # EBA refuses to write a failed invariant check; unlike UK, there is no
-    # incomplete document available to inspect, so it cannot be reported ok.
-    if adapter.NAME == "guidance" and result.get("status") == "incomplete":
-        status = "error"
-    else:
-        status = _INGEST_STATUS.get(result.get("status"), "error")
+    status = _INGEST_STATUS.get(result.get("status"), "error")
     return response(
         status,
         source=adapter.NAME,

@@ -6,7 +6,7 @@ file is the oracle: mutate a value and the matching test must go red.
 
 import pytest
 
-from common.invariants import check_uk_document
+from sources.uk.invariants import check_uk_document
 from sources.uk.clml import parse_annexes, parse_articles, parse_explanatory_notes
 from sources.uk.definitions import extract_definitions
 from sources.uk.tests.conftest import (

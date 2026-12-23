@@ -12,6 +12,9 @@ and at the skill for the kind of change you are making (listed below).
 
 ## Ground rules
 
+- **Read [`docs/engineering-rules.md`](docs/engineering-rules.md) before
+  writing code.** It lists the rules for parsers, gates, served text,
+  errors and tests, each with the bug that led to it.
 - **Never commit source documents or output you may not redistribute.**
   `source_documents/` and `output/` are gitignored for this reason. FCA
   and JMLSG guidance PDFs, and any text taken from them, must not be
@@ -54,7 +57,7 @@ document, and add a fixture.
 
 Same idea: try `ingest` first. To add it as a verified document, follow
 [`.claude/skills/uk-legislation-parser-loop/SKILL.md`](.claude/skills/uk-legislation-parser-loop/SKILL.md).
-The `check_uk_document` checks in `common/invariants.py` are the main
+The `check_uk_document` checks in `sources/uk/invariants.py` are the main
 gate.
 
 ## Adding a guidance document (EBA, ESMA, FCA, JMLSG)

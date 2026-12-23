@@ -86,8 +86,8 @@ The UK shape (`document`, `preliminary`, `recitals`, `articles`, `annexes`, `def
 ## Verification gate
 
 ### The gate (`check_ie_document`)
-Run on every document `ingest` and `regen` write (the JSON is written either way; a failing gate returns
-`incomplete`). Every document, Act or S.I., must also pass `check_shape`: every id unique (a lead paragraph never
+Run on every document `ingest` and `regen` write, before anything is written to `output/ie/`: a failing parse goes to
+`output/ie/_failed/` (never served) and `ingest` returns `gate_failed` with `kept_existing`: a first ingest that fails serves nothing; a re-ingest that fails keeps the previously served file. Every document, Act or S.I., must also pass `check_shape`: every id unique (a lead paragraph never
 reuses its article's id), no unit that is only "and"/"or", no node with neither text nor children, no
 stray ">", no ordinal with the wrong suffix. Mechanical, not LLM QA.
 

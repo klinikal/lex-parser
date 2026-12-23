@@ -41,6 +41,19 @@ def act_celex(soup):
         return None
 
 
+def _drop_empty_interstitial(tree):
+    """`interstitial` exists only where text splits a list; elsewhere the key is left out."""
+    if isinstance(tree, dict):
+        if tree.get("interstitial") == []:
+            del tree["interstitial"]
+        for value in tree.values():
+            _drop_empty_interstitial(value)
+    elif isinstance(tree, list):
+        for value in tree:
+            _drop_empty_interstitial(value)
+    return tree
+
+
 def to_json(html_path):
     soup = load(html_path)
     lead_text = None
@@ -72,8 +85,8 @@ def to_json(html_path):
     return {
         **({"celex": celex} if celex else {}),
         "recitals": [asdict(r) for r in recitals],
-        "articles": [asdict(a) for a in articles],
-        "annexes": [asdict(a) for a in annexes],
+        "articles": _drop_empty_interstitial([asdict(a) for a in articles]),
+        "annexes": _drop_empty_interstitial([asdict(a) for a in annexes]),
         "definitions": [asdict(d) for d in definitions],
     }
 

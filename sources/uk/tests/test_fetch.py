@@ -119,7 +119,7 @@ def test_dated_and_current_versions_never_share_a_cache_file(tmp_path, monkeypat
     def download(url):
         urls.append(url)
         ident = url.removesuffix("/data.xml").replace("https://www.", "http://")
-        return b"<Legislation><dc:identifier>" + ident.encode() + b"</dc:identifier></Legislation>"
+        return b'<Legislation xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier>' + ident.encode() + b"</dc:identifier></Legislation>"
 
     monkeypatch.setattr(f, "_download", download)
     current = fetch("ukpga/2007/3")

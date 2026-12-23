@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from common.invariants import check_ca_document
+from sources.ca.invariants import check_ca_document
 from sources.ca.export import to_json
 from sources.ca.laws import Parser, load
 from sources.ca.resolve import UnresolvableReference, resolve

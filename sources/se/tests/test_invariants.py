@@ -6,7 +6,7 @@ insists for the PDF check — it has to be shown catching a loss, because a
 checker that reports nothing is indistinguishable from one that does nothing.
 """
 
-from common.invariants import check_se_document
+from sources.se.invariants import check_se_document
 from gateway.adapters import se as se_adapter
 from sources.se.export import to_json
 
@@ -81,7 +81,7 @@ def test_a_document_serving_nothing_is_loud():
 
 def test_editorial_notes_are_an_explicit_named_exclusion():
     """lagen.nu's own "Har upphävts genom ..." notes are not the instrument's
-    text. They are excluded by NAME in common/invariants.py, never by a type
+    text. They are excluded by NAME in sources/se/invariants.py, never by a type
     filter inside a walker — a quiet filter is how the first loss hid."""
     data = to_json(ARTIFACT, "fffs/2020:1")
     served = _served(data)

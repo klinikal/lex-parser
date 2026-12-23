@@ -1,0 +1,124 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "4",
+      "id": "art_4",
+      "title": "Definitions",
+      "paragraphs": [
+        {
+          "id": "004.001",
+          "number": "1",
+          "text": "For the purposes of this Directive, the following definitions apply:",
+          "points": [
+            {
+              "id": "004.001.point_1",
+              "key": "1",
+              "text": "‘investment firm’ means any legal person whose regular occupation or business is the provision of one or more investment services to third parties and/or the performance of one or more investment activities on a professional basis. Member States may include in the definition of investment firms undertakings which are not legal persons, provided that:",
+              "sub_points": [
+                {
+                  "id": "004.001.point_1.point_a",
+                  "key": "a",
+                  "text": "their legal status ensures a level of protection for third parties’ interests equivalent to that afforded by legal persons; and",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "004.001.point_1.point_b",
+                  "key": "b",
+                  "text": "they are subject to equivalent prudential supervision appropriate to their legal form.",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "004.001.point_1.grp1.point_a",
+                  "key": "a",
+                  "text": "the ownership rights of third parties in instruments and funds must be safeguarded, especially in the event of the insolvency of the firm or of its proprietors, seizure, set-off or any other action by creditors of the firm or of its proprietors;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(a)",
+                  "amendments": []
+                },
+                {
+                  "id": "004.001.point_1.grp1.point_b",
+                  "key": "b",
+                  "text": "the firm must be subject to rules designed to monitor the firm’s solvency and that of its proprietors;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(b)",
+                  "amendments": []
+                },
+                {
+                  "id": "004.001.point_1.grp1.point_c",
+                  "key": "c",
+                  "text": "the firm’s annual accounts must be audited by one or more persons empowered, under national law, to audit accounts;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(c)",
+                  "amendments": []
+                },
+                {
+                  "id": "004.001.point_1.grp1.point_d",
+                  "key": "d",
+                  "text": "where the firm has only one proprietor, that person must make provision for the protection of investors in the event of the firm’s cessation of business following the proprietor’s death or incapacity or any other such event;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Article 4(1)(1)(d)",
+                  "amendments": []
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 4(1)(1)",
+              "amendments": [],
+              "interstitial": [
+                {
+                  "after": "004.001.point_1.point_b",
+                  "text": "However, where a natural person provides services involving the holding of third party funds or transferable securities, that person may be considered to be an investment firm for the purposes of this Directive and of Regulation (EU) No 600/2014 only if, without prejudice to the other requirements imposed in this Directive, in Regulation (EU) No 600/2014, and in Directive 2013/36/EU, that person complies with the following conditions:"
+                }
+              ]
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 4(1)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 4",
+      "amendments": [],
+      "ordinal": 4,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": [
+    {
+      "term": "investment firm",
+      "aliases": [],
+      "text": "‘investment firm’ means any legal person whose regular occupation or business is the provision of one or more investment services to third parties and/or the performance of one or more investment activities on a professional basis. Member States may include in the definition of investment firms undertakings which are not legal persons, provided that:",
+      "citation_id": "004.001.point_1"
+    }
+  ]
+}
