@@ -7,6 +7,8 @@ import subprocess
 import unicodedata
 from dataclasses import replace
 
+import pytest
+
 import pypdf
 
 from common.invariants import check_guidance_document
@@ -81,6 +83,7 @@ def test_the_closing_paragraph_after_a_bullet_list_is_its_own_unit(ps12):
     assert any("runs across the start of a closing block" in x for x in problems), problems
 
 
+@pytest.mark.documents
 def test_the_decision_tree_figure_is_left_out_of_the_text_and_described(ps12):
     """Figure 1 (p12, a decision tree): its boxes were once read box by box (block order); now its text is left out, counted and
     described, so the page needs no declared reading order."""
@@ -133,7 +136,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # the eight "Chapter" labels, and three words wrapped at a hyphen that are joined; the table cell joiners
     assert dict(theirs - mine) == {"Chapter": 8, "issued": 1, "non-UK-": 1, "near-": 1, "instantaneous.": 1,
                                    "wind-": 1, "down.": 1}
-    assert dict(mine - theirs) == {"|": 32, "non-UK-issued": 1, "near-instantaneous.": 1, "wind-down.": 1}
+    assert dict(mine - theirs) == {"|": 57, "non-UK-issued": 1, "near-instantaneous.": 1, "wind-down.": 1}
 
 
 def test_the_new_heading_key_is_off_unless_declared():

@@ -125,7 +125,7 @@ def test_cli_date_without_value_prints_usage_and_exits_2(capsys, monkeypatch):
     for argv in (["x", REF, "--date"], ["x", REF, "--date", "--force"]):
         monkeypatch.setattr("sys.argv", argv)
         assert cli.main() == 2
-        assert "--date needs" in capsys.readouterr().err
+        assert "argument --date: expected one argument" in capsys.readouterr().err
 
 
 def test_refused_dated_fetch_caches_nothing(monkeypatch, tmp_path):

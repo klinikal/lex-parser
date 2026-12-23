@@ -137,3 +137,15 @@ def test_definitions_glossary_entries_are_well_formed(html_path):
     citation_ids = [d.citation_id for d in definitions]
     assert len(citation_ids) == len(set(citation_ids)), f"{html_path.name}: duplicate definitions"
     assert all(d.term.strip() for d in definitions), f"{html_path.name}: a definition has no term"
+
+
+@pytest.mark.documents
+@pytest.mark.parametrize("html_path", HTML_FILES, ids=_ids)
+def test_parse_passes_the_source_check(html_path):
+    """The runtime gate (`sources/eu/invariants.py`) over every fixture and every cached source document, the
+    original acts and the consolidated texts alike: every source word is served or in a declared, counted
+    exclusion, every served word is in the source, in order. The same check runs on every ingest."""
+    from sources.eu.invariants import check_eu_document
+
+    problems = check_eu_document(html_path.read_text(encoding="utf-8"), to_json(html_path))
+    assert not problems, f"{html_path.name}: {problems[:5]}"

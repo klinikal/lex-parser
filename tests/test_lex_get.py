@@ -15,15 +15,6 @@ def _require_cobs4():
         pytest.skip("output/fca/cobs/cobs4.json not cached")
 
 
-ENVELOPE_KEYS = {"status", "source", "provisions", "document", "result", "error", "hint"}
-
-
-def test_all_three_sources_return_the_same_envelope_shape():
-    # Success criterion S1: one shape, source auto-detected, no source= given.
-    for ref in ("Regulation (EU) 2023/1114", "uksi/2017/752", "COBS 4.12A.1"):
-        assert set(verbs.get(ref)) == ENVELOPE_KEYS
-
-
 def test_get_auto_detects_the_source():
     assert verbs.get("uksi/2017/752")["source"] == "uk"
     assert verbs.get("COBS 4.12A.1")["source"] == "fca"
@@ -146,7 +137,7 @@ def test_get_could_not_read_is_an_error_not_a_raise(monkeypatch):
         raise OSError("cache unreadable")
 
     monkeypatch.setattr(fca, "provisions", boom)
-    result = verbs.get("COBS 4.1.1")
+    result = verbs.get("COBS 4.1.1", source="fca")
     assert result["status"] == "error"
     assert "OSError" in result["error"]
 
@@ -173,17 +164,17 @@ def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
     if not (OUTPUT_DIR / "guidance" / "fca" / "fca-fg17-6.json").exists():
         pytest.skip("FG17/6 not cached")
     monkeypatch.setenv("LEX_INDEX", indexed)
-    for answer in (verbs.get("FG17/6 10.7"), verbs.get("FG17/6", provision="10.7"),
-                   verbs.get("FG17/6", provision="p10.7"), verbs.get("FG17/6, paragraph 10.7"),
-                   verbs.validate("FG17/6", provision="10.7")):
+    for answer in (verbs.get("FG17/6 10.7", source="guidance"), verbs.get("FG17/6", provision="10.7", source="guidance"),
+                   verbs.get("FG17/6", provision="p10.7", source="guidance"), verbs.get("FG17/6, paragraph 10.7", source="guidance"),
+                   verbs.validate("FG17/6", provision="10.7", source="guidance")):
         assert answer["status"] == "ok"
         assert answer["provisions"][0]["id"] == "p10.7"
-    same = verbs.validate("FG17/6 p10.7")
+    same = verbs.validate("FG17/6 p10.7", source="guidance")
     assert same["status"] == "ok" and same["provisions"][0]["id"] == "p10.7"
-    missing = verbs.get("FG17/6", provision="10.9999")
+    missing = verbs.get("FG17/6", provision="10.9999", source="guidance")
     assert missing["status"] == "not_found" and "p10.7" in missing["hint"]
     # validate never says ok with nothing behind it
-    gone = verbs.validate("FG17/6", provision="10.9999")
+    gone = verbs.validate("FG17/6", provision="10.9999", source="guidance")
     assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
 
 

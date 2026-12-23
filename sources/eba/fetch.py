@@ -19,6 +19,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from common.atomic import write_bytes_atomic, write_text_atomic
 from common.paths import SOURCE_DIR
 from sources.eba.documents import GuidanceDocument
 
@@ -94,8 +95,9 @@ def fetch(doc: GuidanceDocument, force: bool = False, directory: Path | None = N
         raise FetchFailed(f"{doc.pdf_url} failed while reading: {type(error).__name__}: {error}") from error
     check_is_pdf(payload, doc.pdf_url)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
-    meta_path(doc, directory).write_text(
+    write_bytes_atomic(target, payload)
+    write_text_atomic(
+        meta_path(doc, directory),
         json.dumps(
             {
                 "source_url": doc.pdf_url,

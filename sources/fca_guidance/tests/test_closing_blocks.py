@@ -12,6 +12,7 @@ import pytest
 
 from common.invariants import check_guidance_document
 from common.licensed_fixtures import require
+from common.tests.guidance_support import tiered
 from sources.fca_guidance.documents import DOCUMENTS
 from sources.fca_guidance.export import build
 from sources.fca_guidance.tests import conftest
@@ -44,7 +45,7 @@ def _units(data):
     return [re.sub(r"\s+", " ", p["text"]) for a in data["articles"] for p in a["paragraphs"]]
 
 
-@pytest.fixture(scope="module", params=sorted(PDFS))
+@pytest.fixture(scope="module", params=tiered(sorted(PDFS), key=str))
 def built(request):
     doc = DOCUMENTS[request.param]
     data, body = build(require(PDFS[request.param]), doc)

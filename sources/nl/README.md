@@ -9,7 +9,7 @@ licence: "Dutch government open data (BWB)"
 redistributable_fixtures: true
 entry_point: "scripts/ingest_nl_cli.py"
 regen: "scripts/regen_nl_outputs.py"
-gate: "common/invariants.py::check_nl_document"
+gate: "sources/nl/invariants.py::check_nl_document"
 proves: "The ordered word sequence of each source region (intitule, aanhef, body, bijlagen, footnotes, closing) equals what the gateway adapter serves, plus ordered numbering, counts and unique ids."
 does_not_prove: "That a list sits under the same lid as in the source when the word order is unchanged; BWB's own consolidation."
 verbs: ["get", "ingest", "search", "validate"]
@@ -24,7 +24,7 @@ skill: "legislation-parser-loop"
 ## Read this first
 
 - **Dutch only.** `document.language` is `"nl"`; nothing is translated and there is no English to lean on.
-- **A toestand is keyed by geldigheidsdatum + zichtdatum** (zichtdatum is always today; geldigheidsdatum today or `--date`, stored `<BWBR>@<date>`). `document.toestand` records which was served. A date BWB holds no toestand for is `not_found`, never today's text.
+- **A toestand is keyed by geldigheidsdatum + zichtdatum** (zichtdatum is always today; geldigheidsdatum today or `--date`, stored `<BWBR>@<date>`). `document.toestand` records which was served. An undated request is "the law as it is now": its cached toestand is fetched again once more than `STALE_DAYS` (7) old (age is `now - zichtdatum`), and `ingest` returns `age_days` and a `hint` while it is not fresh from today; a dated toestand is fixed and never goes stale. A parse that fails the gate goes to `output/nl/_failed/` (never served) and `ingest` returns `gate_failed` with `kept_existing`: a first ingest that fails serves nothing; a re-ingest that fails keeps the previously served file. If BWB cannot be reached when the cache is stale, the stale cache is used and the result says `stale: true` with its `age_days`. A date BWB holds no toestand for is `not_found`, never today's text.
 - **Read `status` on a unit before quoting.** `vervallen` articles are kept as "Vervallen" stubs; `nog_niet_in_werking` articles are in the consolidation but not yet in force (`in_force_from`).
 - **No `define`.** Terms are italic `nadruk` text with no definition marker, so a glossary would be guessed; definitions are served as ordinary units.
 - **Numbers are strings** (`3:17a`, `2:3.0b`, `3:288i1`, `4:62o.a`, `5:25kbis`, BGfo `38n*`); labels are unique within a document (definitions by term, unnumbered text by counted place such as `tweede alinea`, a repeated article number by date). **Type a citation any way a lawyer would**: the adapter folds case (the act cites `3A:93`, BWB numbers `3a:93`), `tweede lid` / `lid 2`, `onderdeel` / `onder`, quoted or bare terms and missing commas, and looks the result up among the document's labels, so every label the gateway serves (headings, `Hoofdstuk 3.2`, `§ 3.3.7.4`, definitions, bijlage entries) can be typed back after the abbreviation (`Wft artikel 1:1, onder bank`) or after a bare BWBR id. The gate fails a document whose labels fold to the same citation.
@@ -147,7 +147,7 @@ units (each defined term is its own `al`, so its own unit).
 ## Verification gate
 
 ### Verification
-`common/invariants.py::check_nl_document` runs on every ingest and regen, reading the output back through the
+`sources/nl/invariants.py::check_nl_document` runs on every ingest and regen, reading the output back through the
 gateway adapter. Per region (intitulé, aanhef, body, bijlagen, footnotes, closing) it compares the *ordered word
 sequence* of the source (written independently of the walker) with the served units, so dropped, invented,
 duplicated and reordered words all fail; plus the ordered sequence of printed numbers, counts (artikel, lid,

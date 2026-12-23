@@ -9,8 +9,10 @@ An adapter is indexed when it has `cache_paths()` ({document_id: path} for every
 `documents()`); one without it (a test double, a future source) is read from its JSON as
 before. `shared_files()` is optional: files every document of that source depends on.
 
-Freshness: a document's rows are replaced when its file's size or modification time differs
-from what `documents` records. That comparison (`sweep`) runs once when a process first reads,
+Freshness: a document's rows are replaced when its file's size, modification time or identity (inode,
+ctime) differs from what `documents` records, or when the code that produces its units changed (a hash of
+the adapter, its `sources/<x>/` package and the `common/`/`gateway/` modules they import: see `_code_print`).
+A document that failed to index keeps its stamp too, and is tried again only when one of those changes. That comparison (`sweep`) runs once when a process first reads,
 after `ingest`, at the end of a regen script and on `gateway.cli reindex`. LEX_INDEX_CHECK=always
 runs it before every call; =never skips the start-up run (an index with nothing yet is still
 filled). LEX_INDEX=off reads the JSON on every call; LEX_INDEX_PATH moves the file.
@@ -19,10 +21,12 @@ Every function here that a verb calls returns None or a fallback marker rather t
 """
 
 import collections
+import hashlib
 import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -32,8 +36,9 @@ from common.paths import OUTPUT_DIR
 from gateway import registry, schema
 from gateway import scope as scoping
 
-SCHEMA = 8  # 5: units.data carries `_place` (heading and within; see schema.place). 6: index units_doc_unit. 7: guidance units carry `tags`; 8: FCA rules carry their section and chapter as ancestor_refs
+SCHEMA = 9  # 9: indexes on definitions and definition_keys (doc, pos); the stamp carries a code fingerprint, a file identity and is kept for failed documents. 5: units.data carries `_place` (heading and within; see schema.place). 6: index units_doc_unit. 7: guidance units carry `tags`; 8: FCA rules carry their section and chapter as ancestor_refs
 BUSY_SECONDS = 5  # how long a read waits for another process's write before reading the JSON instead
+RETRY_SECONDS = 30  # after a sweep could not take the write lock, how long a read serves the index as it is before trying again
 DEFINED_TERM = re.compile(r'onder "([^"]+)"$')
 LOCK = threading.RLock()
 
@@ -61,6 +66,8 @@ CREATE TABLE refs (doc INTEGER NOT NULL, ref NOT NULL, pos INTEGER NOT NULL);
 CREATE INDEX refs_ref ON refs (doc, ref);
 CREATE TABLE definitions (doc INTEGER NOT NULL, pos INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE definition_keys (doc INTEGER NOT NULL, pos INTEGER NOT NULL, key TEXT NOT NULL);
+CREATE INDEX definitions_doc_pos ON definitions (doc, pos);
+CREATE INDEX definition_keys_doc ON definition_keys (doc, pos);
 CREATE INDEX definition_keys_key ON definition_keys (key);
 CREATE VIRTUAL TABLE units_fts USING fts5(text, content='units', content_rowid='id');
 """
@@ -69,6 +76,8 @@ _connection = None
 _connection_path = None
 _swept = set()  # sources brought up to date by this process (LEX_INDEX_CHECK default)
 _checked = {}  # source -> when this process last found it up to date
+_retry_after = {}  # source -> time.monotonic() before which a read does not try to sweep it again (the write lock was held)
+_code_prints = {}  # adapter file -> fingerprint of the code that produces its units, computed once per process
 last_error = None
 
 
@@ -130,6 +139,7 @@ def connect():
             _connection, _connection_path = _open(target), target
             _swept.clear()
             _checked.clear()
+            _retry_after.clear()
             last_error = None
             return _connection
         except (sqlite3.Error, OSError) as error:
@@ -155,21 +165,68 @@ def _close():
 
 
 def _stat(file):
+    """(size, mtime_ns, identity) of a file; the identity (inode, ctime_ns) cannot be preserved by a copy, so a
+    same-size rewrite that keeps the old mtime (cp -p, rsync -t) is still seen."""
     try:
         stat = os.stat(file)
-        return stat.st_size, stat.st_mtime_ns
+        return stat.st_size, stat.st_mtime_ns, f"{stat.st_ino}:{stat.st_ctime_ns}"
     except OSError:
-        return None, None
+        return None, None, None
+
+
+_REPO = Path(__file__).resolve().parent.parent
+_IMPORT = re.compile(r"^\s*(?:from|import)\s+(common|gateway|sources)(?:\.(\w+))?(?:\s+import\s+([\w, ]+|\([^)]*\)))?", re.M)
+
+
+def _code_files(adapter):
+    """The files whose code or data decides what `adapter.provisions()` and friends return: the adapter module,
+    the `sources/<x>/` packages it imports (and its own), and the `common/` and `gateway/` modules those import.
+    Followed through import lines only; tests are not part of it."""
+    start = getattr(adapter, "__file__", None)
+    if not start:
+        return []
+    found, queue = set(), [Path(start)]
+    own = _REPO / "sources" / str(getattr(adapter, "NAME", ""))
+    if own.is_dir():
+        queue += sorted(own.glob("*.py"))
+    while queue:
+        file = queue.pop()
+        if file in found or not file.is_file():
+            continue
+        found.add(file)
+        for top, name, names in _IMPORT.findall(file.read_text(encoding="utf-8", errors="replace")):
+            if top == "sources" and name:
+                queue += sorted((_REPO / "sources" / name).glob("*.py"))
+            elif name:
+                queue.append(_REPO / top / f"{name}.py")
+            elif names:
+                queue += [_REPO / top / f"{n.strip()}.py" for n in names.strip("()").replace("\n", " ").split(",") if n.strip()]
+    queue = {_REPO / "gateway" / "schema.py", _REPO / "gateway" / "names.py"}
+    found |= {f for f in queue if f.is_file()}
+    return sorted(found | {j for f in found for j in f.parent.glob("*.json")})
+
+
+def _code_print(adapter):
+    """One hash of `_code_files`, so a parser or adapter change re-indexes the sources it touches (and only those)."""
+    key = getattr(adapter, "__file__", None) or repr(adapter)
+    if key not in _code_prints:
+        digest = hashlib.sha1()
+        for file in _code_files(adapter):
+            name = file.relative_to(_REPO) if file.is_relative_to(_REPO) else file  # an adapter outside the repo: its full path
+            digest.update(name.as_posix().encode() + b"\0" + file.read_bytes() + b"\0")
+        _code_prints[key] = digest.hexdigest()[:16]
+    return _code_prints[key]
 
 
 def _shared(adapter):
     """What every document of a source depends on besides its own file: the files it names, and which
-    functions read it (a replaced reader is a different corpus, as the in-memory search always held)."""
+    functions read it (a replaced reader is a different corpus, as the in-memory search always held).
+    The code fingerprint makes a parser or adapter change re-index its source without a SCHEMA bump."""
     readers = [f"{getattr(fn, '__module__', '')}.{getattr(fn, '__qualname__', '')}" for fn in (
         getattr(adapter, name, None) for name in ("provisions", "warnings", "definitions", "document"))]
     files = getattr(adapter, "shared_files", None)
     named = [] if files is None else [(str(f), *_stat(f)) for f in sorted(files(), key=str)]
-    return repr((readers, named))
+    return repr((readers, named, _code_print(adapter)))
 
 
 def _layer(source, document_id):
@@ -218,7 +275,12 @@ def _index_document(connection, adapter, source, document_id, doc_id, prefixed):
             warnings = json.dumps(list(notices(document_id)) if notices is not None else [], ensure_ascii=False)
         except Exception as failure:
             index_error = _error(failure)  # a read that raises is served from the JSON, as before
-    ids = collections.Counter(unit["id"] for unit in units)
+    ids = collections.Counter()
+    try:
+        ids = collections.Counter(unit["id"] for unit in units)
+    except Exception as failure:  # a unit without an id: this document is not indexed, the sweep goes on
+        index_error = _error(failure)
+        units = []
     for pos, unit in enumerate(units):
         try:
             keys = list(unit)
@@ -241,8 +303,8 @@ def _index_document(connection, adapter, source, document_id, doc_id, prefixed):
     if reader is not None:
         try:
             facts = json.dumps(reader(document_id), ensure_ascii=False)
-        except Exception:
-            facts = None  # not stored: a caller that wants it reads the document, as before
+        except Exception as failure:
+            index_error = index_error or _error(failure)  # facts missing would hide the document from resolve: serve it from the JSON
     if "define" in adapter.CAPABILITIES:
         try:
             for pos, entry in enumerate(adapter.definitions(document_id)):
@@ -279,8 +341,8 @@ def _plan(connection, source_ord, source, adapter):
         "SELECT document_id, id, stamp, seq, source_ord FROM documents WHERE source=?", (source,))}
     for seq, document_id in enumerate(ids):
         file = paths.get(document_id)
-        size, mtime = _stat(file) if file is not None else (None, None)
-        stamp = f"{file}|{size}|{mtime}|{shared}|{_layer(source, document_id)}"
+        size, mtime, identity = _stat(file) if file is not None else (None, None, None)
+        stamp = f"{file}|{size}|{mtime}|{identity}|{shared}|{_layer(source, document_id)}"
         have = known.pop(document_id, None)
         if have is not None and have[1] == stamp:
             if (have[2], have[3]) != (seq, source_ord):
@@ -321,14 +383,19 @@ def _apply(connection, source_ord, source, adapter, work):
             layer = registry.layer_of(source, document_id)
         except ValueError as unclassified:
             layer, error = None, error or _error(unclassified)  # surfaces in result.skipped
-        failed = error or definitions_error or index_error
-        issuer = document_issuer(adapter, document_id)
+        reader = getattr(adapter, "issuer_of", None)
+        try:
+            issuer = (reader(document_id) or "").casefold() or None if reader is not None else None
+        except Exception as failure:  # not stored as an issuer: say so and serve the document from the JSON
+            issuer, index_error = None, index_error or _error(failure)
+            _clear(connection, doc_id)
+            count = 0
         connection.execute(
             "UPDATE documents SET source_ord=?, seq=?, jurisdiction=?, issuer=?, layer=?, path=?, size=?, mtime_ns=?, stamp=?, "
             "units=?, warnings=?, facts=?, error=?, definitions_error=?, index_error=? WHERE id=?",
             (source_ord, seq, schema.jurisdiction_for({"source": source, "issuer": issuer}), issuer,
              layer, str(file), size, mtime,
-             None if failed else stamp, count, warnings, facts, error, definitions_error, index_error, doc_id))
+             stamp, count, warnings, facts, error, definitions_error, index_error, doc_id))
     return len(work["drop"]) + len(work["index"])
 
 
@@ -346,28 +413,39 @@ def _drop(connection, doc_id):
     connection.execute("DELETE FROM documents WHERE id=?", (doc_id,))
 
 
-def sweep(connection, names=None):
+def sweep(connection, names=None, failures=None):
     """Bring the index up to date for `names` (default every indexed source). Returns documents changed.
 
     A source that is already current is only read, never locked for writing, so a reader is not held up
-    by a writer it does not need.
+    by a writer it does not need. Sources are swept independently: a source that fails (the write lock is
+    held elsewhere, an adapter fault) is left un-swept and the rest go on. With a `failures` dict the
+    errors are recorded there ({source: error}); without one the first is raised once all have been tried.
     """
-    changed = 0
+    changed, errors = 0, {}
     for source_ord, (source, adapter) in enumerate(registry.ADAPTERS.items()):
         if (names is not None and source not in names) or not indexed(adapter):
             continue
-        if _plan(connection, source_ord, source, adapter)["changed"]:
-            connection.execute("BEGIN IMMEDIATE")
-            try:
-                work = _plan(connection, source_ord, source, adapter)  # another process may have done it meanwhile
-                changed += _apply(connection, source_ord, source, adapter, work)
-                connection.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (f"updated:{source}", _now()))
-                connection.execute("COMMIT")
-            except BaseException:
-                connection.execute("ROLLBACK")
-                raise
+        try:
+            if _plan(connection, source_ord, source, adapter)["changed"]:
+                connection.execute("BEGIN IMMEDIATE")
+                try:
+                    work = _plan(connection, source_ord, source, adapter)  # another process may have done it meanwhile
+                    changed += _apply(connection, source_ord, source, adapter, work)
+                    connection.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (f"updated:{source}", _now()))
+                    connection.execute("COMMIT")
+                except BaseException:
+                    connection.execute("ROLLBACK")
+                    raise
+        except Exception as failure:
+            errors[source] = failure
+            continue
         _swept.add(source)
+        _retry_after.pop(source, None)
         _checked[source] = _now()
+    if failures is not None:
+        failures.update({source: _error(failure) for source, failure in errors.items()})
+    elif errors:
+        raise next(iter(errors.values()))
     return changed
 
 
@@ -378,7 +456,9 @@ def _now():
 def ready(names=None):
     """The connection to answer from, brought up to date as LEX_INDEX_CHECK says, or None (read the JSON).
 
-    Call with LOCK held, and keep holding it while using the connection.
+    Call with LOCK held, and keep holding it while using the connection. A source that could not be swept
+    that could not be swept (the write lock is held elsewhere, an adapter fault) is tried again after RETRY_SECONDS; until then the JSON is
+    read at once, so a busy writer costs one wait, not one per call.
     """
     global last_error
     if not enabled():
@@ -397,31 +477,74 @@ def ready(names=None):
             if mode == "never":
                 recorded = {k[len("updated:"):] for (k,) in connection.execute("SELECT key FROM meta WHERE key LIKE 'updated:%'")}
                 need = need - recorded
-        if need:
-            sweep(connection, need)
+        now = time.monotonic()
+        waiting = {source for source in need if _retry_after.get(source, 0) > now}
+        failures = {}
+        if need - waiting:
+            sweep(connection, need - waiting, failures)
+        for source, message in failures.items():
+            last_error = message
+            _retry_after[source] = time.monotonic() + RETRY_SECONDS  # any failure: do not re-plan (stat every file) on each read
+        if waiting:
+            last_error = last_error or "index is being written by another process"
+        if failures or waiting:
+            return None  # stale rows are never served: the caller reads the JSON, without waiting on the lock again
         return connection
-    except sqlite3.Error as failure:
+    except Exception as failure:  # an index or adapter fault must not take a verb down
         last_error = _error(failure)
         return None
-    except Exception as failure:  # an adapter fault must not take a verb down
-        last_error = _error(failure)
-        return None
+
+
+class Refresh:
+    """What `refresh` did. Truthy when every source asked for is up to date; otherwise `error` says why and
+    `failed` names the sources that were not swept (the next read sweeps them again)."""
+
+    def __init__(self, changed=0, failed=None, error=None):
+        self.changed, self.failed, self.error = changed, failed or {}, error
+
+    @property
+    def ok(self):
+        return self.error is None and not self.failed
+
+    def __bool__(self):
+        return self.ok
+
+    def message(self):
+        if self.error:
+            return self.error
+        return "; ".join(f"{source}: {why}" for source, why in self.failed.items()) or None
+
+    def __repr__(self):
+        return f"Refresh(changed={self.changed}, failed={self.failed}, error={self.error})"
 
 
 def refresh(names=None):
-    """Bring the index up to date now (after an ingest or a regen). Never raises."""
+    """Bring the index up to date now (after an ingest or a regen). Never raises; returns a `Refresh`.
+
+    A failure (index off or unusable, the write lock held past BUSY_SECONDS, an adapter fault) is in the
+    result, and the sources concerned are marked un-swept so the next read in this process tries again.
+    """
+    global last_error
     with LOCK:
         if not enabled():
-            return None
+            return Refresh()  # nothing to bring up to date
         connection = connect()
         if connection is None:
-            return None
+            _swept.difference_update(names if names is not None else set(registry.ADAPTERS))
+            return Refresh(error=last_error or "index could not be opened")
+        failures = {}
         try:
-            return sweep(connection, names)
+            changed = sweep(connection, names, failures)
         except Exception as failure:
-            global last_error
             last_error = _error(failure)
-            return None
+            _swept.difference_update(names if names is not None else set(registry.ADAPTERS))
+            return Refresh(error=last_error)
+        if failures:
+            last_error = "; ".join(failures.values())
+            _swept.difference_update(failures)
+            for source in failures:
+                _retry_after.pop(source, None)  # the next read tries at once: an ingest has just written new files
+        return Refresh(changed, failures)
 
 
 def reindex(full=False):
@@ -577,7 +700,7 @@ def unit_extras(connection, hits, keys, optional=False, present_only=False):
     for source, document_id, unit_id in hits:
         row = connection.execute(
             "SELECT u.data FROM units u JOIN documents d ON d.id = u.doc "
-            "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.pos LIMIT 1",
+            "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.id LIMIT 1",
             (source, document_id, unit_id)).fetchone()
         data = json.loads(row[0])
         out[(source, document_id, unit_id)] = {key: (data.get(key) if optional else data[key]) for key in keys
@@ -725,7 +848,8 @@ def _unit(text, text_at, data):
 def view(adapter, document_id, connection):
     """The View of a document the index holds in full, or None (not cached, unreadable, not yet indexed)."""
     row = connection.execute(
-        "SELECT id, units, warnings FROM documents WHERE source=? AND document_id=? AND stamp IS NOT NULL",
+        "SELECT id, units, warnings FROM documents WHERE source=? AND document_id=? "
+        "AND error IS NULL AND index_error IS NULL AND definitions_error IS NULL",
         (adapter.NAME, document_id)).fetchone()
     if row is None or row[2] is None:
         return None

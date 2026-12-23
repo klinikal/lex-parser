@@ -6,6 +6,8 @@ Converts legislation and regulator guidance into one structured JSON schema at a
 
 **Stack:** Python 3.14, venv at `.venv` (pip is externally-managed via Homebrew: always use the venv, never `pip install` globally). Deps pinned in `requirements.txt`: `beautifulsoup4`, `pypdf`, `pytest` (+ `pytest-xdist`).
 
+**Before changing code, read `docs/engineering-rules.md`:** the rules for parsers, gates, served text, errors and tests, each with the bug it prevents.
+
 ## Where things are
 
 - **Use the gateway first** (`.venv/bin/python -m gateway.cli <verb>`, skill `lex-gateway`, reference `gateway/README.md`). Per-source entry points also work.
@@ -17,7 +19,7 @@ Converts legislation and regulator guidance into one structured JSON schema at a
 
 ## Verification philosophy
 
-Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-source check (`common/invariants.py` and `sources/*/invariants.py`) for counts, unique ids and text containment in both directions, and a failing document is not written. **A clean run does not prove exact byte match to the source.** Read it as "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for", a strong regression net, not a formal proof. Each source README states its own blind spots; read them before saying a document is verified. Fail-loud `NotImplementedError` on an unknown element is deliberate: never add it to a skip list to turn a run green.
+Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-source check (`common/invariants.py` and `sources/*/invariants.py`) for counts, unique ids and text containment in both directions, and a failing document is not written: a first ingest that fails leaves the parse under `<output>/_failed/` (the gateway never reads it), and a re-ingest that fails keeps the previously served file and says so (`kept_existing`) (outputs and cached sources are written atomically, `common/atomic.py`). **A clean run does not prove exact byte match to the source.** Read it as "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for", a strong regression net, not a formal proof. Each source README states its own blind spots; read them before saying a document is verified. Fail-loud `NotImplementedError` on an unknown element is deliberate: never add it to a skip list to turn a run green.
 
 ## Dev and tests
 
@@ -28,13 +30,13 @@ Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-s
 - **Deselected by default** (`pytest.ini`): `network`, `fca_network`, `documents`, `slow`, `batch_end`. Run deliberately with `-m`. `tests/test_skip_budget.py -m batch_end` re-runs the whole suite; run it once at the end of a batch. A test needing a document you have not fetched skips cleanly, so measure any baseline on a clean checkout with the default filters.
 - **Poppler output is cached for tests** under `.pytest_cache/poppler/` by the root `conftest.py` (keyed by PDF bytes, arguments and poppler build; read-only calls only). `LEXPARSER_NO_POPPLER_CACHE=1` turns it off. A gateway test that is not about the whole corpus passes `source=`: an unscoped `search` indexes every cached document.
 - EU tests use real-text fixtures verified against the PDF; `sources/eu/tests/test_guards.py` is the one deliberate synthetic exception.
-- `scripts/check_conflict_markers.py`; enable the tracked pre-push hook once per clone: `git config core.hooksPath .githooks`.
+- `scripts/check_conflict_markers.py`; the tracked pre-push hook is opt-in per clone (`git config core.hooksPath .githooks`), CI detects after the push (the hook prevents). `scripts/check_skip_budget.py` reproduces CI's skip/pass-count check locally.
 
 ## Public repo and secrets
 
-`scripts/check_publishable.py` blocks any commit that adds downloaded law or output (`source_documents/`, `output/`), a PDF outside the EBA/ESMA fixtures, anything but the README in the FCA guidance or JMLSG fixture folders, a `.env` file or a likely secret. It checks every commit in a push or PR (deleting a file later does not remove it from public history), in the pre-push hook and CI. **Never bypass it (`--no-verify`)**; if it fires, rewrite the branch to remove the file. `.env` is gitignored; `FCA_HANDBOOK_API_TOKEN` is the one key, needed only for `sources/fca/`.
+`scripts/check_publishable.py` blocks any commit that adds downloaded law or output (`source_documents/`, `output/`), a PDF outside the EBA/ESMA fixtures (PDFs and archives are recognised by content as well as name), a file over 5 MB, anything but the README in the FCA guidance or JMLSG fixture folders, a `.env` file or a likely secret. It checks every commit in a push or PR (deleting a file later does not remove it from public history), in the pre-push hook and CI. **Never bypass it (`--no-verify`)**; if it fires, rewrite the branch to remove the file. `.env` is gitignored; `FCA_HANDBOOK_API_TOKEN` is the one key, needed only for `sources/fca/`.
 
-**`output/` is regenerable working data, never a source of truth.** Every file is a cached parse, never hand-edited, and stale the moment the producing code changes. After any change to `common/` or a source, run its `scripts/regen_*_outputs.py` (EU, UK, SE, NL, IE, CA, AU, guidance). Treat any claim about output content as unverified until regenerated and re-checked.
+**`output/` is regenerable working data, never a source of truth.** Every file is a cached parse, never hand-edited, and stale the moment the producing code changes. After any change to `common/` or a source, run its `scripts/regen_*_outputs.py` (EU, UK, SE, NL, IE, CA, AU, guidance). Each but guidance takes `--only <id>` and `--dry-run` (guidance takes no arguments); a document that fails its gate keeps its old file and the exit code is non-zero. Treat any claim about output content as unverified until regenerated and re-checked.
 
 ## Caller traps
 
@@ -43,13 +45,14 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### eu
 - Fetching EUR-Lex needs a real browser (Playwright): plain `curl`/`urllib` meets an AWS WAF challenge.
 - `32024R1503` is `partial` (Article 5 formula is an image with no text): a product decision, not a parser bug.
-- A missing Definitions article is a legitimate zero-definitions case in secondary legislation. A generic use of a defined word can be tagged (accepted limitation).
+- A missing Definitions article is a legitimate zero-definitions case in secondary legislation. A generic use of a defined word can be tagged (accepted).
+- Every parse is checked against its source (`sources/eu/invariants.py`); a failing ingest is `gate_failed`. Text between two lists is a `.cont_<n>` unit, not a point's text.
 - `common/query.py` is EU-only and does not index `output/secondary/` or `output/uk/`; bulk jobs call `parse_*` directly.
 
 ### uk
 - `label` says "regulation" or "section"; quoted amending text (`BlockAmendment`) belongs to another instrument and is excluded from provisions and glossary.
-- One term can have several definition sites (per Part): `define` returns them all. Provision ids can collide (`uksi/2011/99`); `common/invariants.py` documents the case.
-- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served) before quoting as current. A definition limited by its own words tags only inside its scope.
+- One term can have several definition sites (per Part): `define` returns them all. Provision ids can collide (`uksi/2011/99`); `sources/uk/invariants.py` documents the case.
+- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served; `amended_pending`: words inside the unit, `text` is in force now and `pending_text`/`pending_title` the wording after it commences) before quoting as current. A definition limited by its own words tags only inside its scope.
 - Tables are flattened to `" | "` text. Point in time: `--date` (stored `<slug>@<date>`). Gate blind spots (separators, word-for-word substitution) are in the README.
 
 ### fca

@@ -6,7 +6,7 @@ insists for the PDF check — it has to be shown catching a loss, because a
 checker that reports nothing is indistinguishable from one that does nothing.
 """
 
-from common.invariants import check_se_document
+from sources.se.invariants import check_se_document
 from gateway.adapters import se as se_adapter
 from sources.se.export import to_json
 
@@ -81,7 +81,7 @@ def test_a_document_serving_nothing_is_loud():
 
 def test_editorial_notes_are_an_explicit_named_exclusion():
     """lagen.nu's own "Har upphävts genom ..." notes are not the instrument's
-    text. They are excluded by NAME in common/invariants.py, never by a type
+    text. They are excluded by NAME in sources/se/invariants.py, never by a type
     filter inside a walker — a quiet filter is how the first loss hid."""
     data = to_json(ARTIFACT, "fffs/2020:1")
     served = _served(data)
@@ -114,3 +114,12 @@ def test_the_same_label_served_twice_without_a_date_is_reported():
 def test_a_dated_pending_twin_may_repeat_its_label():
     artifact = _two_provisions_one_number(date="2099-01-01")
     assert check_se_document(artifact, _served(to_json(artifact, "2099:1"), "2099:1")) == []
+
+
+def test_a_none_inside_a_label_or_chapter_prefixed_id_is_caught():
+    """#126: "5 kap. None §" slipped past a check that only saw ids starting with None."""
+    served = _served(to_json(ARTIFACT, "fffs/2099:1"))
+    broken = [dict(served[0], id="5 kap. None §", label="5 kap. None §")] + served[1:]
+    problems = check_se_document(ARTIFACT, broken)
+    assert any("missing source id" in p for p in problems)
+    assert any("label" in p and "missing source value" in p for p in problems)

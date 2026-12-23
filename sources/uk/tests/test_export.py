@@ -25,7 +25,7 @@ def test_top_level_keys_match_the_eu_shape_plus_uk_additions():
     data = psr_json()
     assert set(data) == {
         "document", "preliminary", "recitals", "articles",
-        "annexes", "definitions", "explanatory_notes",
+        "annexes", "definitions", "explanatory_notes", "unextracted_definitions",
     }
 
 

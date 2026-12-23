@@ -9,7 +9,7 @@ licence: "Swedish state legal text carries no copyright; lagen.nu code BSD-2"
 redistributable_fixtures: true
 entry_point: "sources/se/ingest.py"
 regen: "scripts/regen_se_outputs.py"
-gate: "common/invariants.py::check_se_document"
+gate: "sources/se/invariants.py::check_se_document"
 proves: "Every text-bearing node of the lagen.nu tree appears in what the gateway adapter serves (containment, not counts); a separate PDF page cross-check finds invented, moved or mangled words."
 does_not_prove: "Reordering or duplication; a provision dropped entirely (the PDF check is one direction only); anything about lagen.nu's own errors beyond the PDF spot-checks."
 verbs: ["get", "ingest", "search", "validate"]
@@ -116,6 +116,9 @@ must be flagged as such. Nothing in this module machine-translates.
 
 ## Fetch and versions
 
+### Write order
+`ingest` and `scripts/convert.py` run the gate (`check_se_document` over the provisions the adapter builds from the JSON about to be written) before writing. A parse that fails goes to `output/se/_failed/` (never served) and `ingest` returns `gate_failed` with `kept_existing`: a first ingest that fails serves nothing (so it is not answered `ok` on the next call); a re-ingest that fails keeps the previously served file. `gateway.adapters.se.documents()` ignores a file whose name is not `<series>-<year>-<number>.json`.
+
 ### Mirroring the corpus
 ```bash
 mkdir -p source_documents/se && cd source_documents/se
@@ -221,6 +224,13 @@ before quoting a provision as current.** Silently returning one of the two
 would answer "what does 2 § say" with a date-dependent guess, which is exactly
 the failure this repo exists to refuse. In the source the future twin has no
 id of its own, so it is keyed by the date it takes effect.
+
+Repealed stubs carry no designation field, so their real number is read from
+their text ("13 f § Har upphävts ..." is `13 f §`, `number` "13 f"; a repealed
+chapter is `13 kap.`). A bare "Allmänna råd" block with no § is cited through
+the preceding provision (`Allmänna råd till 3 §`); several such blocks in one
+document share a label and are told apart by the `#n` id suffix. The gate fails
+any "None" in an id, label or number.
 
 The twin is not the only id-less node: repealed (`upphavd`) provisions and
 `allmanna_rad` blocks can lack an id too. Every child id is built from the id
@@ -355,7 +365,7 @@ between `_eng` and `-eng` suffixes), caches them under
 It is **one direction only**: it catches text that lagen.nu's reformatter
 invented, moved, or mangled. It does **not** prove the PDF's content all
 survived into the artifact — a provision dropped entirely leaves no node to
-check. Read a clean run the way `common/invariants.py` asks its own UK
+check. Read a clean run the way `sources/uk/invariants.py` asks its own UK
 result to be read: "no invented words, within what this check knows how to
 look for", not "verified correct".
 
@@ -365,7 +375,7 @@ node type, a field the adapter never reads, a document classed as preamble)
 while this check still counts it as checked. A second, mapping-level check
 closes that gap, below.
 
-#### The mapping invariant (`common/invariants.py::check_se_document`)
+#### The mapping invariant (`sources/se/invariants.py::check_se_document`)
 
 Every text-bearing node in the lagen.nu tree must appear, verbatim after
 whitespace normalisation, somewhere in what `gateway/adapters/se.py` serves

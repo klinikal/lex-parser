@@ -791,7 +791,7 @@ def test_unicodedata_derived_character_name():
 def test_unresolvable_character_name_substitutes_space_and_is_surfaced():
     """A Name that resolves via neither path must not abort the parse \u2014 a
     single space is substituted, and the element is tagged so
-    common.invariants.check_uk_document can surface the occurrence rather
+    sources.uk.invariants.check_uk_document can surface the occurrence rather
     than swallow it silently."""
     root = ET.fromstring(
         f'<Legislation xmlns="{NS}" NumberOfProvisions="1"><Secondary><Body>'

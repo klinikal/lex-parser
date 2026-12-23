@@ -16,7 +16,8 @@ legislation ones, all of them real properties of the source:
 import re
 
 from gateway.schema import place, provision
-from sources.fca.citation import UnparsableCitation, derive_chapter_id, sourcebook_of
+from sources.fca.chapters import locate
+from sources.fca.citation import CHAPTER_TOKEN_RE, KIND_RE, UnparsableCitation, derive_chapter_id
 from sources.fca.crawl import FCA_CACHE_DIR, cached_chapter
 from sources.fca.glossary import GLOSSARY_ID
 from sources.fca.query import strip_html
@@ -27,10 +28,14 @@ LAYERS = ("rules",)  # what every document of this source is (gateway/README.md,
 CAPABILITIES = frozenset({"get", "search", "validate", "ingest", "define"})
 
 _CHAPTER_RE = re.compile(r"^([a-z]+)(\d+[a-z]?)$")
-# A rule name is "<sourcebook> <chapter>.<section>.<rule>" ("SYSC 8.1.-2", "PRIN 3.2.2-A", "MCOB 7A.4.-1"): the
-# section is the token between the first and second dot, compared whole, so section 8.1 never takes 8.10.
-_RULE_NAME = re.compile(r"^([A-Z][A-Z0-9-]*(?: App)? -?[0-9]+[A-Z]*(?:-[A-Z])?)\.([^.\s]+)\.\S")
-_TYPED_CITATION = re.compile(r"^([A-Z]+\s*[1-9]\d*[A-Z]?(?:\.\d+[A-Z]?){2,})\s*(UK|[RGED])$", re.I)
+_CHAPTER_TOKEN = CHAPTER_TOKEN_RE.replace("A-Za-z", "A-Z")
+# A provision name starts with its chapter: "<sourcebook> [App|Sch|Schedule|TP ]<chapter>" ("COBS 4", "DISP App 5",
+# "MAR 5-A", "RFCCBS -1"), then ".<section>.<rule>" ("SYSC 8.1.-2", "PRIN 3.2.2-A", "MCOB 7A.4.-1"), or an Annex.
+# The section is the token between the first and second dot, compared whole, so section 8.1 never takes 8.10.
+_CHAPTER_OF_NAME = re.compile(rf"^([A-Z][A-Z0-9-]*(?: {KIND_RE})? {_CHAPTER_TOKEN})(?=[. ]|$)")
+_RULE_NAME = re.compile(rf"^([A-Z][A-Z0-9-]*(?: {KIND_RE})? {_CHAPTER_TOKEN})\.([^.\s]+)\.\S")
+_TYPED_CITATION = re.compile(
+    rf"^([A-Z]+(?:-[A-Z]+)?\s*(?:{KIND_RE}\s+)?{CHAPTER_TOKEN_RE}(?:\.\d+[A-Z]?){{2,}})\s*(UK|[RGED])$", re.I)
 _TYPE_CODES = {"rules": "R", "guidance": "G", "evidential provisions": "E",
                "directions": "D", "uk legislative provisions": "UK"}
 
@@ -108,21 +113,36 @@ def documents():
     return sorted(path.stem for path in FCA_CACHE_DIR.glob("*/*.json"))
 
 
+def _code(provision_name):
+    """The sourcebook code a provision name starts with ("IPRU-INV 1.1.2" is IPRUINV, "DISP App 5.1" is DISP)."""
+    return provision_name.split()[0].replace("-", "")
+
+
 def resolve(ref):
     """Claims only references whose sourcebook code is a real Handbook sourcebook."""
     resolved = resolve_explicit(ref)
-    if resolved is None or not is_sourcebook(sourcebook_of(resolved[0])):
+    if resolved is None or not is_sourcebook(_code(resolved[1])):
         return None
     return resolved
 
 
 def resolve_explicit(ref):
-    """Any letters-then-digits code, for an explicit source="fca": a new sourcebook is never unreachable."""
+    """Any letters-then-digits code, for an explicit source="fca": a new sourcebook is never unreachable.
+
+    The cache decides where a cited provision lives when it holds the citation (`MAR 5-A.1.1` is in `mar5a2`,
+    which no rule derives); otherwise the rule's chapter id stands and the chapter is simply not cached."""
+    normalised = normalise_provision(ref)
+    found = locate(normalised)
+    if found is not None:
+        return found
     try:
-        chapter_id, provision_name = derive_chapter_id(normalise_provision(ref))
+        return derive_chapter_id(normalised)
     except UnparsableCitation:
         return None
-    return chapter_id, provision_name
+
+
+def _compact(text):
+    return re.sub(r"[\s-]", "", text).casefold()
 
 
 def names_document(document_id, label):
@@ -183,7 +203,7 @@ def provisions(document_id):
                 for e in data.get("definitions", [])]
     url = _url_for(document_id)
     chapter = _CHAPTER_RE.match(document_id)
-    chapter_ref = f"{chapter[1].upper()} {chapter[2].upper()}" if chapter else None
+    id_ref = f"{chapter[1].upper()} {chapter[2].upper()}" if chapter else None
     out = []
     for item in data.get("provision", []):
         name = item.get("ProvisionName")
@@ -203,7 +223,12 @@ def provisions(document_id):
         # the API holds rules only: the section and the chapter are cited too, so each is the rules inside it
         rule = _RULE_NAME.match(name)
         refs = [f"{rule[1]}.{rule[2]}"] if rule else []
-        refs += [chapter_ref] if chapter_ref else []
+        # the chapter as the name spells it (so `DISP App 5` and `MAR 5-A`, whose ids say otherwise), and the
+        # compact id form ("DISPAPP 5") when it names the same chapter
+        of_name = _CHAPTER_OF_NAME.match(name)
+        refs += [of_name[1]] if of_name else []
+        if id_ref and (not of_name or id_ref != of_name[1] and _compact(id_ref) == _compact(of_name[1])):
+            refs.append(id_ref)
         if refs:
             out[-1]["ancestor_refs"] = refs
         # the Handbook gives a provision no heading of its own: it stands in a chapter, section and sub-section
@@ -211,8 +236,36 @@ def provisions(document_id):
     return out
 
 
+def cache_date(document_id):
+    """The day the cached chapter was fetched: its own record, else the file's modification time."""
+    from datetime import datetime, timezone
+
+    data = cached_chapter(document_id) or {}
+    meta = data.get("_meta", {})
+    stamp = meta.get("fetched_at") or meta.get("timeline_date")
+    if stamp:
+        return str(stamp)[:10]
+    path = cache_paths().get(document_id)
+    return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).date().isoformat() if path else None
+
+
+def _refresh_advice(document_id):
+    from sources.fca.crawl import is_bulk_converted
+
+    day = cache_date(document_id)
+    when = f" as of {day}" if day else ""
+    how = ("refresh with sources/fca/scripts/bulk.py (the chapter is bulk-loaded)"
+           if is_bulk_converted(cached_chapter(document_id)) else "ingest it with force=True to refresh")
+    return f"{document_id} is cached{when}; a newer provision would not be in it: {how}"
+
+
 def not_found_hint(document_id, wanted):
-    """What a reader can cite instead: the sections the chapter holds, in reading order."""
+    """What a reader can cite instead: the sections the chapter holds, in reading order, and how to refresh."""
+    held = _sections_hint(document_id, wanted)
+    return f"{held}. {_refresh_advice(document_id)}" if held else _refresh_advice(document_id)
+
+
+def _sections_hint(document_id, wanted):
     names = (_RULE_NAME.match(u["id"]) for u in provisions(document_id) or ())
     sections = list(dict.fromkeys(f"{m[1]}.{m[2]}" for m in names if m))
     if not sections:
@@ -222,21 +275,33 @@ def not_found_hint(document_id, wanted):
 
 
 def ingest(ref, force=False):
-    """Fetch and cache the chapter this reference names. Network.
+    """Fetch and cache the chapter this reference names. Network, and only when the chapter is not cached or
+    `force` is set. A bulk-converted chapter is never replaced by the plain crawl shape (refresh those with
+    sources/fca/scripts/bulk.py).
 
     Imported lazily so reading the cache never pulls in the HTTP stack.
     """
-    from sources.fca.crawl import crawl_chapter
+    from sources.fca.crawl import _chapter_path, crawl_chapter
+    from sources.fca.fetch import FcaApiError
 
     resolved = resolve_explicit(ref)
     if resolved is None:
         return {"status": "error", "error": f"{ref!r} is not an FCA Handbook citation"}
     chapter_id, _provision_name = resolved
-    data = crawl_chapter(chapter_id)
-    return {
-        "status": "ok",
-        "id": chapter_id,
-        "path": str(FCA_CACHE_DIR / sourcebook_of(chapter_id) / f"{chapter_id}.json"),
-        "provision_count": len(data.get("provision", [])),
-        "error": None,
-    }
+    path = _chapter_path(chapter_id)
+    cached = cached_chapter(chapter_id)
+    if cached is not None and not force:
+        return {"status": "ok", "id": chapter_id, "path": str(path), "cached": True, "cached_as_of": cache_date(chapter_id),
+                "note": "already cached, no fetch made; call ingest with force=True to refresh",
+                "provision_count": len(cached.get("provision", [])), "error": None}
+    try:
+        data = crawl_chapter(chapter_id)
+    except FcaApiError as error:
+        return {"status": "error", "id": chapter_id, "error": f"{type(error).__name__}: {error}"}
+    answer = {"status": "ok", "id": chapter_id, "path": str(path), "provision_count": len(data.get("provision", [])),
+              "error": None}
+    if data["_meta"].get("kept_existing"):
+        answer["cached"] = True
+        answer["note"] = ("the cached chapter is bulk-converted (units, links) and was kept; "
+                          "refresh it with sources/fca/scripts/bulk.py")
+    return answer

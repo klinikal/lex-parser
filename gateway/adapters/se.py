@@ -31,8 +31,17 @@ CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 SE_OUTPUT_DIR = OUTPUT_DIR / "se"
 
 
+_STEM = re.compile(r"([a-z]+)-(\d{4})-(\d+)")  # what slug() writes: sfs-2017-630, fffs-2017-2
+
+
 def _path_for(document_id):
     return SE_OUTPUT_DIR / f"{slug(document_id)}.json"
+
+
+def uncached_hint(document_id):
+    from common.atomic import failed_parse_note
+
+    return failed_parse_note(_path_for(document_id))
 
 
 def cache_files():
@@ -60,7 +69,10 @@ def documents():
         return []
     ids = []
     for path in sorted(SE_OUTPUT_DIR.glob("*.json")):
-        series, year, number = path.stem.split("-", 2)
+        found = _STEM.fullmatch(path.stem)
+        if found is None:  # a stray file is not a document; it must not take the whole source down
+            continue
+        series, year, number = found.groups()
         ids.append(f"{year}:{number}" if series == "sfs" else f"{series}/{year}:{number}")
     return ids
 
@@ -75,7 +87,9 @@ def resolve(ref):
 
 def normalise_provision(provision):
     """An explicit provision= gets the case-fold pinpoint() applies to a reference ("3 kap. 8 A §" == "3 kap. 8 a §")."""
-    return normalise_label(provision) if "§" in provision else provision  # a unit id is matched as given
+    if "§" not in provision:
+        return provision  # a unit id is matched as given
+    return re.sub(r"\bkap\b\.?", "kap.", normalise_label(provision))  # "3 kap 1 §" == "3 kap. 1 §"
 
 
 def document(document_id):
@@ -121,6 +135,12 @@ def provisions(document_id):
     data = document(document_id)
     if data is None:
         return None
+    return build_provisions(data, document_id)
+
+
+def build_provisions(data, document_id):
+    """The flat provisions of one document's JSON `data` (what `provisions` serves from the cached file); lets
+    ingest gate a parse before anything is written."""
     meta = data.get("document") or {}
     url = meta.get("source_url") or meta.get("uri")
     out = []
@@ -128,7 +148,7 @@ def provisions(document_id):
     # is made under), a statute's enacting formula. Served, unlike the UK
     # adapter's `preliminary`: this is the instrument's own text, not
     # commentary, and every text-bearing node in the source must reach the
-    # query path (common/invariants.py::check_se_document).
+    # query path (sources/se/invariants.py::check_se_document).
     if data.get("preliminary"):
         out.append(provision(NAME, document_id, "preliminary", "Ingress", data["preliminary"], url))
     # Swedish instruments have no recitals; the loop is a no-op but keeps this
@@ -150,6 +170,8 @@ def provisions(document_id):
             for key in ("in_force_from", "ceases", "type", "title")
             if article.get(key)
         }
+        if article.get("type") == "upphavd":
+            status["number"] = article.get("number")  # lets the gate prove a stub's number is its printed one
         paragraphs = article.get("paragraphs", [])
         # Swedish citation works at two levels: "1 kap. 2 §" is the whole
         # provision, "1 kap. 2 § andra stycket" one sub-paragraph of it. Both

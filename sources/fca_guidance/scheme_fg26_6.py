@@ -12,6 +12,7 @@ from sources.fca_guidance.extract import FcaLayout
 
 LAYOUT = FcaLayout(
     first_page=1,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=18,
     header_patterns=(),
     has_running_head=False,

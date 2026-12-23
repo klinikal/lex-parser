@@ -37,6 +37,12 @@ def _path_for(document_id):
     return UK_OUTPUT_DIR / f"{document_id.replace('/', '-')}.json"
 
 
+def uncached_hint(document_id):
+    from common.atomic import failed_parse_note
+
+    return failed_parse_note(_path_for(document_id))
+
+
 def cache_files():
     """Every file documents() and provisions() read, for the search index's staleness check."""
     return sorted(UK_OUTPUT_DIR.glob("*.json")) if UK_OUTPUT_DIR.exists() else []
@@ -133,6 +139,16 @@ def _text_id(annex_id, n, taken):
     return candidate
 
 
+def describe_units(document_id, units):
+    """A warning for each answer that holds a unit with an amendment enacted but not yet in force."""
+    if any(u.get("status") in ("repeal_pending", "insertion_pending", "amended_pending") for u in units):
+        return {"warnings": ["Some units carry an amendment enacted but not yet in force (status repeal_pending, "
+                             "insertion_pending or amended_pending): text is the wording in force now; pending_text / "
+                             "pending_title (or the insertion_pending unit) is the wording once it commences. "
+                             "Check status before quoting."]}
+    return {}
+
+
 def _own(owners, where, unit_id):
     """Record that the field `where` is served by unit `unit_id` (several, if ids repeat)."""
     if owners is not None:
@@ -145,7 +161,10 @@ def _status(node, inherited=""):
     A repealed article's paragraphs are as repealed as the article, so a caller
     reading one unit (a search hit, a `get` of "regulation 45B(1)") is told."""
     status = node.get("status") or inherited
-    return {"status": status} if status else {}
+    extra = {"status": status} if status else {}
+    if node.get("pending_text"):  # the unit's own wording once a pending substitution commences (never inherited)
+        extra["pending_text"] = node["pending_text"]
+    return extra
 
 
 def _add_node(node, children, document_id, url, out, taken, owners=None, inherited=""):
@@ -160,6 +179,8 @@ def _add_node(node, children, document_id, url, out, taken, owners=None, inherit
     _own(owners, node["id"] + ".text", node["id"])
     if not children:
         _own(owners, node["id"] + ".trailing_text", node["id"])
+        if extra.get("pending_text"):  # served text is text + trailing_text: so is the pending wording
+            extra["pending_text"] = _full_text({**node, "text": node["pending_text"]})
         out.append(provision(NAME, document_id, node["id"], label, _full_text(node), url, **extra))
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
@@ -168,7 +189,8 @@ def _add_node(node, children, document_id, url, out, taken, owners=None, inherit
     if node.get("trailing_text"):
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
-        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url, **extra))
+        out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url,
+                             **{k: v for k, v in extra.items() if k != "pending_text"}))
     mark_descendants(out, start, node)
 
 
@@ -211,10 +233,13 @@ def _build(data, document_id):
             closing = _closing_id(article["id"], taken)
             _own(owners, article["id"] + ".trailing_text", closing)
             out.append(
-                provision(NAME, document_id, closing, label, article["trailing_text"], url, **_status(article))
+                provision(NAME, document_id, closing, label, article["trailing_text"], url, **{k: v for k, v in _status(article).items() if k != "pending_text"})
             )
         mark_descendants(out, start, article)
         place(out[start:], article.get("title"))
+        if article.get("pending_title"):  # the heading these units sit under, once a pending substitution commences
+            for unit in out[start:]:
+                unit["pending_title"] = article["pending_title"]
     for annex in data.get("annexes", []):
         start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):

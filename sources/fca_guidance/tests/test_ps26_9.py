@@ -90,7 +90,7 @@ def test_the_served_words_equal_poppler_token_for_token_and_every_page_has_pypdf
     # leaves split at a line-end hyphen ("on-" "chain") that are joined here; mine - theirs: those joined words and the
     # cell joiners of the row-read tables. Nothing else differs.
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_theirs["Chapter"] == 4 and only_mine["|"] == 58
+    assert only_theirs["Chapter"] == 4 and only_mine["|"] == 84
     rest_t = collections.Counter({k: v for k, v in only_theirs.items() if k != "Chapter"})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k != "|"})
     assert all("-" in k for k in rest_m)

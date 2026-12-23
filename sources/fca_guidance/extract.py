@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from common.narrative_pdf import COMMON_SHORT_WORDS, NarrativeBody, repair_split_words
+from common.table_cells import TaggedTables
 
 SMALL = 0.72  # a word shorter than this fraction of the page's body height is footnote-sized
 SAME_LINE = 0.6  # fraction of a line's height two lines must overlap vertically to be one row
@@ -160,11 +161,12 @@ class FcaLayout:
     # The table is the run of rows with two or more cells, down to a line left of its first column (a paragraph number) or
     # a heading. Empty by default.
     cell_order_pages: tuple = ()
+    # Opt-in, per document: every page with a tagged data table is read by cell, from the PDF's own table tags (see
+    # `common.table_cells`), as `cell_order_pages` are; a table that is layout (a box, paragraphs set in cells) is left to the
+    # page's own reading. `cell_order_pages` then only has to list the pages that have no table tags (a diagram of boxes).
+    read_tagged_tables: bool = False
     # Opt-in, {page: y (pt)}: on that page the table ends above this line (a box under it, an "Example" panel, is not a cell).
     cell_order_stop: dict = field(default_factory=dict)
-    # Opt-in: the rows of those pages come from the PDF's own table tags (where each tagged row starts) instead of from the
-    # first column's blocks: needed where a row's first cell holds several paragraphs, which look like several rows.
-    cell_rows_from_tags: bool = False
     # Pages whose lines are put in position order (top to bottom, left to right in a row) because poppler's block
     # order attaches a side-by-side box's text to the wrong paragraph. Declared per page; empty by default.
     y_order_pages: tuple = ()
@@ -462,9 +464,37 @@ def _row_order(lines: list[Line]) -> tuple[list[Line], bool]:
     return [ln for _, ln in sorted(out, key=lambda t: t[0])], True
 
 
-def _cell_order(lines: list[Line], marker_rx=None, stop: float | None = None,
-                tag_starts: list[float] | None = None) -> tuple[list[Line], bool]:
-    """Read the table of a page by cell (see `FcaLayout.cell_order_pages`). Returns (lines, whether a table was read)."""
+def _cell_order_tagged(lines: list[Line], tagged: TaggedTables, page_index: int, stop: float | None = None) -> tuple[list[Line], bool]:
+    """Read the tagged tables of a page by cell (see `FcaLayout.read_tagged_tables`): each word is the cell the PDF's own tags
+    give it (`common.table_cells`), a row is served "whole cell | whole cell". (lines, whether a table was read.)"""
+    plain = [ln for ln in lines if not ln.heading_level and ln.block >= 0]
+    tables = [t for t in tagged.cut(page_index, [w for ln in plain for w in ln.words], stop) if t.is_data()]
+    if not tables:
+        return lines, False
+    taken = set().union(*(t.words for t in tables))
+    rest: list[Line] = []
+    for ln in lines:
+        kept = [w for w in ln.words if id(w) not in taken]
+        if kept:
+            ln.words = kept
+            rest.append(ln)
+    for table in tables:
+        out_rows: list[Line] = []
+        for top_y, cols in table.rows:
+            words: list[Word] = []
+            for c, cell in enumerate(cols):
+                if c:
+                    words.append(Word(table.starts[c], top_y, table.starts[c], top_y + 1, "|"))
+                words.extend(cell)
+            out_rows.append(Line(words))
+        top = min(top_y for top_y, _ in table.rows)
+        rest = [ln for ln in rest if ln.y0 < top] + out_rows + [ln for ln in rest if ln.y0 >= top]
+    return rest, True
+
+
+def _cell_order(lines: list[Line], marker_rx=None, stop: float | None = None) -> tuple[list[Line], bool]:
+    """Read the table of a page that has no table tags by cell, from poppler's blocks and the page's geometry (see
+    `FcaLayout.cell_order_pages`). Returns (lines, whether a table was read)."""
     plain = [ln for ln in lines if not ln.heading_level and ln.block >= 0]
     rows: list[list[Line]] = []
     for ln in sorted(plain, key=lambda l: ((l.y0 + l.y1) / 2, l.x0)):
@@ -553,45 +583,22 @@ def _cell_order(lines: list[Line], marker_rx=None, stop: float | None = None,
         if last_bottom is None or y - last_bottom >= 6 or any(row_tops[-1] + 3 < t <= y + 3 for t in other_tops):
             row_tops.append(y)
         last_bottom = max(l.y1 for l in ls)
-    if tag_starts:
-        row_tops = [t - 12 for t in tag_starts if t - 12 >= top - 8]  # baselines to the top of a line
     if len(starts) < 2 or not row_tops:
         return lines, False
     # column heads above the first row label; a head that runs down level with the label (a two-line head over a label
     # centred in the same row) is that row's own cell
     first_top = row_tops[0]
-    header = [] if tag_starts else [t for t in cells.values() if t[1] < first_top - 3 and max(l.y1 for l in t[2]) <= first_top + 1]
+    header = [t for t in cells.values() if t[1] < first_top - 3 and max(l.y1 for l in t[2]) <= first_top + 1]
     if header:
         row_tops = [min(t[1] for t in header)] + row_tops
     grid: dict[int, dict[int, list]] = {i: {} for i in range(len(row_tops))}
-    if tag_starts:
-        # rows are the publisher's, so a cell is simply the lines in its column and row (a poppler block can run across two
-        # adjacent cells whose lines interleave): a line is in the last column that starts at or left of it
-        def col_at(x):
-            return max((i for i, x0 in enumerate(starts) if x0 <= x + 5), default=0)
-        pieces: list[Line] = []
-        for ln in table:  # (and a poppler line that runs across two cells is cut where the words change column)
-            seg: list[Word] = []
-            for w in ln.words:
-                # (only across a visible gap: a cell that spans two columns is one running sentence)
-                if seg and col_at(w.x0) != col_at(seg[-1].x0) and w.x0 - seg[-1].x1 > 8:
-                    pieces.append(Line(seg))
-                    seg = []
-                seg.append(w)
-            pieces.append(Line(seg))
-        for ln in sorted(pieces, key=lambda l: (l.y0, l.x0)):
-            c = col_at(ln.x0)
-            k = max((i for i, t in enumerate(row_tops) if t - 3 <= ln.y0), default=0)
-            cell = grid[k].setdefault(c, [])
-            cell.append([ln]) if not cell else cell[0].append(ln)
-    else:
-        for c, y, ls in sorted(cells.values(), key=lambda t: (t[1], t[0])):
-            k = max((i for i, t in enumerate(row_tops) if t - 3 <= y), default=0)
-            grid[k].setdefault(c, []).append(ls)  # one entry per block: a cell's paragraphs
+    for c, y, ls in sorted(cells.values(), key=lambda t: (t[1], t[0])):
+        k = max((i for i, t in enumerate(row_tops) if t - 3 <= y), default=0)
+        grid[k].setdefault(c, []).append(ls)  # one entry per block: a cell's paragraphs
     row_list = [(row_tops[k], grid[k]) for k in range(len(row_tops))]
     # a page that opens with the tail of a row of the page before has the table's header repeated above it: the header
     # (every cell one line) is a row, and the lower blocks of its columns are that row's tail, not more header
-    first = row_list[0][1] if not tag_starts else {}
+    first = row_list[0][1]
     # (the tail may sit in the header cell's own poppler block, set in from the header's left edge)
     for c, bl in list(first.items()):
         if c and len(bl[0]) > 1 and bl[0][1].x0 > bl[0][0].x0 + 8 and all(len(b[0]) == 1 for b in first.values()
@@ -879,17 +886,7 @@ def _join_open_boxes(body: list[Line], pending: list[Line], height: float, pno: 
 
 def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
     first, last = layout.first_page, layout.last_page
-    tag_cache: dict = {}
-
-    def tag_row_starts(pno):
-        """Where each tagged table row on page `pno` starts (see `FcaLayout.cell_rows_from_tags`)."""
-        if "reader" not in tag_cache:
-            import pypdf
-
-            tag_cache["reader"] = pypdf.PdfReader(str(pdf_path))
-        from common.pdf_tags import tagged_row_starts
-
-        return tagged_row_starts(tag_cache["reader"], pno - 1)
+    tagged = TaggedTables(pdf_path) if layout.cell_order_pages or layout.read_tagged_tables else None
 
     pages = read_pages(pdf_path, first, last)
     if layout.bullet_glyphs or layout.unmapped_words:
@@ -1063,7 +1060,8 @@ def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
         if layout.column_headers:
             body = _split_bullets(body)
         # (list bullets are joined to their text at once, as everywhere: a bullet line read apart reads as a different font)
-        body = _attach_margin_markers(body, marker_rx if pno not in layout.cell_order_pages else _BULLET)
+        cell_page = pno in layout.cell_order_pages or (layout.read_tagged_tables and tagged.has_tables(pno - 1))
+        body = _attach_margin_markers(body, marker_rx if not cell_page else _BULLET)
         if pno in layout.y_order_pages:
             body = _by_position(body)
         for ln in body:
@@ -1088,9 +1086,10 @@ def extract_body(pdf_path, layout: FcaLayout) -> FcaBody:
         if pno in layout.panel_x_min:
             panel = sorted((ln for ln in body if ln.x0 >= layout.panel_x_min[pno]), key=lambda ln: (ln.y0, ln.x0))
             body = _by_position([ln for ln in body if ln.x0 < layout.panel_x_min[pno]])
-        if pno in layout.cell_order_pages:
-            body, tabular = _cell_order(body, marker_rx, layout.cell_order_stop.get(pno),
-                                        tag_row_starts(pno) if layout.cell_rows_from_tags else None)
+        if cell_page:
+            body, tabular = _cell_order_tagged(body, tagged, pno - 1, layout.cell_order_stop.get(pno))
+            if not tabular and pno in layout.cell_order_pages:  # a page the PDF does not tag as a table (a diagram of boxes)
+                body, tabular = _cell_order(body, marker_rx, layout.cell_order_stop.get(pno))  # read by the page's own geometry
             body = _attach_margin_markers(body, marker_rx)
         else:
             body, tabular = _row_order(body) if layout.row_order and pno not in layout.block_order_pages else (body, False)

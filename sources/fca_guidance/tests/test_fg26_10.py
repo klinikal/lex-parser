@@ -7,6 +7,9 @@ import pytest
 
 from sources.fca_guidance.tests.conftest import built, fixture_pdf
 
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
+
 FIXTURE = fixture_pdf("fca-fg26-10")
 
 
@@ -41,4 +44,6 @@ def test_the_chapter_6_group_risk_paragraphs_and_the_encumbered_asset_table_are_
     _, data, _ = fg10
     units = {p["number"]: p["text"] for a in data["articles"] for p in a["paragraphs"] if p["number"]}
     assert units["6.4"].rstrip().endswith("market-making arrangements.")
-    assert "Cash & Cash equivalents Debt securities Equity instruments Total Assets" in units["4.14"]
+    # each asset beside its own amounts (the labels used to be read down their column, apart from the figures)
+    assert ("Cash & Cash equivalents | £10m | £0 | £10m Debt securities | £30m | £15M (Repo Collateral) | £15m "
+            "Equity instruments | £5m | £2M (Borrowed) | £3m Total Assets | £45m | £17m | £28m") in units["4.14"]

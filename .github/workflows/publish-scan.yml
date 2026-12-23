@@ -1,0 +1,36 @@
+name: publish-scan
+
+# Detects (after the push; it cannot prevent) a licensed file, secret or
+# conflict marker in any commit pushed to ANY branch, including branches with no
+# pull request, where the test workflow does not run. The pre-push hook is the
+# preventive control. No dependencies are installed and no tests run.
+on:
+  push:
+
+concurrency:
+  group: publish-scan-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Check the pushed commits
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          BASE="$BEFORE"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git fetch --quiet origin main
+            BASE=$(git merge-base origin/main HEAD)
+          fi
+          python3 scripts/check_publishable.py "$BASE..HEAD"
+          python3 scripts/check_conflict_markers.py --check

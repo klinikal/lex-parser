@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from common.invariants import check_nl_document
+from sources.nl.invariants import check_nl_document
 from common.paths import SOURCE_DIR
 from gateway.adapters import nl as nl_adapter
 from sources.nl import bwb, export

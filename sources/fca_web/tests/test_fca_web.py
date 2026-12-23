@@ -76,3 +76,21 @@ def test_an_error_page_is_refused_and_the_text_hash_ignores_scripts():
 def test_a_page_resolves_by_slug_reference_and_address():
     for doc in DOCUMENTS.values():
         assert resolve(doc.slug) is resolve(doc.reference.upper()) is resolve(doc.url) is doc
+
+
+def test_a_page_that_fails_the_check_never_replaces_the_served_copy(tmp_path, monkeypatch):
+    from sources.fca_web import ingest as module
+
+    slug = next(iter(DOCUMENTS))
+    monkeypatch.setattr(module, "SOURCE_DIR", tmp_path / "source")
+    monkeypatch.setattr(module, "OUTPUT_DIR", tmp_path / "out")
+    source = tmp_path / "source" / "fca_web" / f"{slug}.html"
+    source.parent.mkdir(parents=True)
+    source.write_text(PAGE, encoding="utf-8")
+    assert module.ingest(slug)["status"] == "ok"
+    served = tmp_path / "out" / "guidance" / "fca_web" / f"{slug}.json"
+    good = served.read_bytes()
+    monkeypatch.setattr(module, "problems", lambda html, data: ["a word is missing"])
+    result = module.ingest(slug)
+    assert result["status"] == "incomplete" and result["kept_existing"] is True
+    assert served.read_bytes() == good and (served.parent / "_failed" / served.name).exists()

@@ -64,7 +64,7 @@ def test_the_served_words_equal_poppler_and_every_page_has_pypdfs_letters(cp37):
     # ("ofits", "introducedin", "andFCA", "theand", "PRAthe", "onthrough", "\x07Government": this extractor reads them
     # word by word); mine - theirs: the same words, correctly separated, and the " | " cell joiners of the row-read tables.
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_theirs["Chapter"] == 7 and only_mine["|"] == 31
+    assert only_theirs["Chapter"] == 7 and only_mine["|"] == 44
     rest_t = collections.Counter({k: v for k, v in only_theirs.items() if k != "Chapter"})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k != "|"})
     assert sorted(re.sub(r"[-\s\x07]", "", "".join(rest_t.elements()))) == sorted(re.sub(r"[-\s]", "", "".join(rest_m.elements())))
@@ -72,14 +72,13 @@ def test_the_served_words_equal_poppler_and_every_page_has_pypdfs_letters(cp37):
 
 
 def test_no_page_reads_in_a_different_order_from_poppler(cp37):
-    """Page 4 (Table 1: a left label cell, "Senior Managers" / "Regime", beside a tall bullet cell) is declared a
-    block-order page: the check against poppler's -layout order skips declared pages, so it is asserted here that the
-    page still differs only by that label's second line, and that every other page matches poppler exactly."""
+    """Page 4 (Table 1) was a block-order page while its table was not read by cell; it is read by cell now, like every
+    other tagged table, and no page is declared."""
     body, data, doc = cp37
-    assert doc.layout.block_order_pages == (4,)
-    assert order_problems(body, doc, CP37_FIXTURE) == {4: ["Regime"]}
+    assert doc.layout.block_order_pages == ()
+    assert order_problems(body, doc, CP37_FIXTURE) == {}
     # pp 9, 14 and 15 held the three figures and were read as tables; their text is left out now
-    assert body.table_pages == [5, 7, 19, 37]
+    assert body.table_pages == [4, 5, 7, 19, 37]
 
 
 def test_the_closing_paragraphs_after_a_list_are_their_own_units(cp37):

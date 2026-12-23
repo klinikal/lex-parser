@@ -96,3 +96,11 @@ def test_explicit_provision_letter_is_case_folded_like_a_reference():
     assert se.normalise_provision("K3P8a") == "K3P8a"
     from gateway import verbs
     assert verbs._spell(se, "3 kap. 8 A §") == "3 kap. 8 a §" and verbs._spell(se, None) is None
+
+
+def test_provision_without_the_dot_after_kap_matches_the_cited_form():
+    """#109: "3 kap 1 §" (no dot) was not_found through the name path."""
+    from gateway.adapters import se
+    assert se.normalise_provision("3 kap 1 §") == "3 kap. 1 §"
+    assert se.normalise_provision("3 KAP 8 A §") == "3 kap. 8 a §"
+    assert se.normalise_provision("3 kap. 1 §") == "3 kap. 1 §"

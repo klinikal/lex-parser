@@ -16,6 +16,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from common.atomic import write_json_atomic
 from sources.au import apra, endnotes, opc
 from sources.au.definitions import extract_definitions
 from sources.au import volumes as au_volumes
@@ -69,10 +70,11 @@ def document_block(meta: dict, fam: str, noun: str, stats: dict, history: dict |
     }
 
 
-def to_json(docx_path, meta: dict) -> dict:
-    """`docx_path` is one file, or the list of a multi-volume compilation's files in volume order."""
+def to_json(docx_path, meta: dict, loaded=None) -> dict:
+    """`docx_path` is one file, or the list of a multi-volume compilation's files in volume order.
+    `loaded` is the result of `au_volumes.load(paths)` when the caller already holds it (the gate needs it too)."""
     paths = [Path(p) for p in (docx_path if isinstance(docx_path, (list, tuple)) else [docx_path])]
-    doc, _volumes, report = au_volumes.load(paths)
+    doc, _volumes, report = loaded or au_volumes.load(paths)
     fam = family(doc)
     collection = meta["title"].get("collection")
     parsed = opc.parse(doc, collection) if fam == "opc" else apra.parse(doc, collection)
@@ -107,7 +109,7 @@ def _plain(entry: dict) -> dict:
 
 
 def write_json(data: dict, path) -> None:
-    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(path, data)
 
 
 if __name__ == "__main__":

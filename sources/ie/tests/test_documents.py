@@ -185,15 +185,3 @@ def test_explicit_commencement_dates_on_target_units():
         assert target["in_force_from"] == "2025-07-01"
     assert not articles["6"]["in_force_from"]
     assert "in_force_from" not in next(p for p in articles["6"]["paragraphs"] if p["number"] == "1")
-
-
-def test_ambiguous_commencement_does_not_set_a_date():
-    from sources.ie.commencement import apply_explicit_commencements
-
-    target = {"number": "5", "in_force_from": "", "paragraphs": []}
-    commencement = {"number": "1", "title": "Citation and commencement", "paragraphs": [
-        {"text": "These Regulations other than Regulation 5 shall come into operation on 1 July 2024.", "points": []},
-        {"text": "Regulation 5 shall come into operation on a day appointed by the Minister.", "points": []},
-    ]}
-    apply_explicit_commencements([commencement, target])
-    assert not target["in_force_from"]

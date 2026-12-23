@@ -15,6 +15,7 @@ import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from common.atomic import write_json_atomic
 from common.paths import OUTPUT_DIR
 from sources.fca.citation import UnparsableCitation, sourcebook_of
 from sources.fca.fetch import post_json
@@ -61,6 +62,11 @@ def cached_chapter(chapter_id: str) -> dict | None:
     return None
 
 
+def is_bulk_converted(data: dict | None) -> bool:
+    """True for a chapter the bulk loader wrote (units, links, resolved targets); the plain crawl shape lacks this."""
+    return bool(data) and "converter_version" in data.get("_meta", {})
+
+
 def crawl_chapter(chapter_id: str, timeline_date: str | None = None, cache: bool = True) -> dict:
     """Fetch one chapter's provisions live, optionally caching them.
 
@@ -69,6 +75,10 @@ def crawl_chapter(chapter_id: str, timeline_date: str | None = None, cache: bool
     historical snapshot into it would silently corrupt future
     date-less/current lookups for that chapter. See sources.fca.lookup,
     the caller that actually sets this.
+
+    A chapter the bulk loader already converted is never overwritten with
+    this plain shape: the fetched data is returned with
+    `_meta["kept_existing"]` set and the file is left alone.
     """
     body = {"chapter_id": chapter_id}
     if timeline_date:
@@ -88,8 +98,12 @@ def crawl_chapter(chapter_id: str, timeline_date: str | None = None, cache: bool
 
     if cache:
         path = _chapter_path(chapter_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        if path.exists() and is_bulk_converted(json.loads(path.read_text(encoding="utf-8"))):
+            # the plain shape has no units, links or targets: never replace a bulk-converted chapter with it
+            # (refresh those with sources/fca/scripts/bulk.py)
+            data["_meta"]["kept_existing"] = True
+        else:
+            write_json_atomic(path, data)
     return data
 
 

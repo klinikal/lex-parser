@@ -418,7 +418,7 @@ def _strings(node, path="document"):
 
 
 def _label_units(data: dict):
-    """Every served unit of an AU document as a `common.invariants.label_duplicates` unit (plus where, kind)."""
+    """Every served unit of an AU document as a `label_duplicates` unit (plus where, kind)."""
     def unit(node, parent, where):
         return {"id": node["id"], "label": node.get("label", ""), "parent": parent, "where": where,
                 "numbered": bool(node.get("key") or node.get("number")) or bool(node.get("term")),

@@ -4,8 +4,9 @@ Returns a status dict rather than raising, like sources.uk.ingest: the caller is
 that has to report a failure, not crash on one.
 """
 
-import json
+import logging
 
+from common.atomic import kept_existing, write_gated_json
 from common.paths import OUTPUT_DIR
 from sources.ie.export import source_name, to_json
 from sources.ie.fetch import FetchFailed, FetchNotFound, fetch
@@ -13,6 +14,7 @@ from sources.ie.invariants import check_ie_document
 from sources.ie.resolve import UnresolvableReference, resolve
 
 IE_OUTPUT_DIR = OUTPUT_DIR / "ie"
+log = logging.getLogger(__name__)
 
 
 def _error(message, doc_id=None):
@@ -20,18 +22,15 @@ def _error(message, doc_id=None):
 
 
 def write_document(source_path, slug) -> tuple[dict, list[str], str]:
-    """Parse one cached source, gate it, write output/ie/<slug>.json (always, even when the gate
-    finds problems: an agent investigating an incomplete result needs to see what was produced).
+    """Parse one cached source, gate it, write output/ie/<slug>.json when the gate passes. A failing parse is
+    written to output/ie/_failed/<slug>.json instead (not served) and any existing good file is left alone.
     Returns (data, problems, path)."""
     data = to_json(source_path)
     notes: list[str] = []
     problems = check_ie_document(source_path, data, notes=notes)
     if notes:
         data["parse_notes"]["pdf_differences"] = notes
-    IE_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = IE_OUTPUT_DIR / f"{slug}.json"
-    out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    return data, problems, str(out_path)
+    return data, problems, str(write_gated_json(IE_OUTPUT_DIR, slug, data, problems))
 
 
 def ingest(reference: str, force: bool = False) -> dict:
@@ -50,7 +49,9 @@ def ingest(reference: str, force: bool = False) -> dict:
         source_name(source_path)
         data, problems, path = write_document(source_path, ref.slug)
     except Exception as error:
+        log.exception("ie ingest: %s failed", doc_id)
         return _error(f"{type(error).__name__}: {error}", doc_id)
     if problems:
-        return {"status": "incomplete", "id": doc_id, "path": path, "error": "; ".join(problems)}
+        return {"status": "gate_failed", "id": doc_id, "path": path, "error": "; ".join(problems),
+                **kept_existing(IE_OUTPUT_DIR, ref.slug)}
     return {"status": "ok", "id": doc_id, "path": path, "error": None}

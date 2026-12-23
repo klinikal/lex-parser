@@ -1,14 +1,21 @@
 """Public entry point: resolve a EUR-Lex reference/URL/CELEX, fetch it,
-parse it, write JSON."""
+parse it, check it against the source (`invariants.py`), write JSON. A parse that fails the check is
+written under `_failed/` and not served (status `gate_failed`)."""
 
 import json
+import logging
 
+from pathlib import Path
+
+from common.atomic import kept_existing, write_gated_json
 from sources.eu.export import to_json
+from sources.eu.invariants import eu_source_check
 from sources.eu.fetch import FetchBlocked, FetchNotFound, fetch
 from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
 from sources.eu.resolve import UnresolvableReference, resolve
 
 ONDEMAND_DIR = OUTPUT_DIR / "ondemand"
+log = logging.getLogger(__name__)
 
 
 def _qa_status_for(celex):
@@ -20,6 +27,22 @@ def _qa_status_for(celex):
             if entry.get("celex") == celex and entry.get("qa_status") == "full":
                 return "full"
     return "unreviewed"
+
+
+def parse_checked(html_path):
+    """Parse a cached capture and check it against its own source: (data, problems). The check's report (words
+    compared, declared exclusions with their word counts) is written into the document as `source_check`."""
+    data = to_json(html_path)
+    problems, report = eu_source_check(Path(html_path).read_text(encoding="utf-8"), data)
+    data["source_check"] = report
+    return data, problems
+
+
+def write_checked(html_path, out_dir, slug):
+    """Gate first, then write: a passing parse becomes `<out_dir>/<slug>.json`, a failing one
+    `<out_dir>/_failed/<slug>.json` and the served file is left as it was. Returns (path, data, problems)."""
+    data, problems = parse_checked(html_path)
+    return write_gated_json(out_dir, slug, data, problems), data, problems
 
 
 def _error_result(error):
@@ -56,6 +79,7 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     except FetchNotFound as e:
         return {"status": "not_found", "celex": celex, "qa_status": None, "path": None, "error": str(e)}
     except Exception as e:
+        log.exception("eu ingest: fetching %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
@@ -65,8 +89,9 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
         }
 
     try:
-        data = to_json(html_path)
+        path, _data, problems = write_checked(html_path, ONDEMAND_DIR, celex)
     except Exception as e:
+        log.exception("eu ingest: parsing %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
@@ -75,7 +100,15 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
             "error": f"{type(e).__name__}: {e}",
         }
 
-    out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    if problems:
+        return {
+            "status": "gate_failed",
+            "celex": celex,
+            "qa_status": None,
+            "path": str(path),
+            "error": "; ".join(problems[:10]) + (f" (+{len(problems) - 10} more)" if len(problems) > 10 else ""),
+            **kept_existing(ONDEMAND_DIR, celex),
+        }
     return {
         "status": "ok",
         "celex": celex,

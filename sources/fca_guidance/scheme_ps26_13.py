@@ -30,17 +30,15 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=4,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=90,
     # the tables, read cell by cell with rows from the PDF's table tags; the question boxes (pp 13, 39, 73) and the cost table (p81) stay read by row
-    cell_rows_from_tags=True,
     cell_order_stop={30: 359.0},  # the footnote under the SYSC table ("* Except for the TC Sourcebook ...", from y 361) is not a cell
-    cell_order_pages=(30, 33, 38, 43, 45, 46, 47, 90,),
     header_patterns=(),
     has_running_head=False,
     
-    # p65: the lone "Question 12:" box (label and text side by side) is read after the next paragraph's first lines;
-    # p80: Table 1 starts the page's table, whose header "Benefits | Costs" is split from its columns in block order
-    y_order_pages=(65, 80),
+    # p65: the lone "Question 12:" box (label and text side by side) is read after the next paragraph's first lines
+    y_order_pages=(65,),
     # closing paragraphs after a bullet list: recorded (and counted as closing_blocks), read by the scheme
     block_starts=True,
     footnote_first=1,

@@ -2,7 +2,7 @@
 
 Whole-document verification of each ingested instrument is in
 test_nl_documents.py (marker `documents`). The ingest-time invariant
-(common/invariants.py::check_nl_document) is the proof for a document; here it
+(sources/nl/invariants.py::check_nl_document) is the proof for a document; here it
 is only shown to be clean on the slice and to catch the three ways text goes wrong.
 """
 
@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from common.invariants import check_nl_document
+from sources.nl.invariants import check_nl_document
 from gateway.verbs import _select
 from sources.nl import bwb
 from sources.nl.resolve import UnresolvableReference, resolve

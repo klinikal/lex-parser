@@ -221,7 +221,7 @@ silently dropping content. Out of scope: pre-1988 PDF-only legislation
 and Northern Ireland/Scotland-specific document classes.
 
 **What the mechanical invariants prove, and what they don't.** Every UK
-document is checked against `common/invariants.py` before being
+document is checked against `sources/uk/invariants.py` before being
 considered done — provision counts reconcile against the source's own
 declared totals, every id is present and unique, glossary entries
 aren't bare terms, amendment notes resolve, and parsed text for every
@@ -305,7 +305,7 @@ still fails, which a whole-document word check would miss.
 It is deliberately one direction. It catches text that was invented,
 moved or mangled; it cannot see a provision dropped entirely, because a
 dropped provision leaves no node to check. Read a clean run the way
-`common/invariants.py` asks its UK result to be read.
+`sources/uk/invariants.py` asks its UK result to be read.
 
 Spot-check result: 1,272 provisions across six financial-services FFFS,
 one flagged: a four-column form table whose stacked headers were
@@ -345,7 +345,7 @@ provision twice when an amendment is pending** — the version in force
 (`ceases`) and the one replacing it (`in_force_from`), under the same
 number, with the future twin carrying no id of its own. Both are kept,
 each dated, the future twin keyed by its effective date. This is the
-same id-collision case `common/invariants.py` documents for UK
+same id-collision case `sources/uk/invariants.py` documents for UK
 (`uksi/2011/99`); Sweden meets it on its first document.
 
 `define` is unsupported: Swedish statutes do define terms, but the
@@ -412,9 +412,9 @@ rules carried over from Sweden and the UK apply to all four:
 
 | source | official text read | language | gate | README |
 |---|---|---|---|---|
-| `nl` | BWB toestand XML (consolidated) | Dutch | `common/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
+| `nl` | BWB toestand XML (consolidated) | Dutch | `sources/nl/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
 | `ie` | Irish Statute Book XML and HTML; Law Reform Commission revised Acts | English | `sources/ie/invariants.py::check_ie_document` | [`sources/ie/README.md`](../sources/ie/README.md) |
-| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `common/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
+| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `sources/ca/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
 | `au` | Federal Register of Legislation Word compilations | English | `sources/au/invariants.py::check_au_document` | [`sources/au/README.md`](../sources/au/README.md) |
 
 Each gate reads the same source file the parser reads, so an error in the

@@ -18,6 +18,7 @@ import re
 import sys
 from datetime import datetime, timezone
 
+from common.atomic import write_bytes_atomic, write_json_atomic
 from sources.nl.fetch import NL_SOURCE_DIR
 
 BASE = "https://wetten.overheid.nl"
@@ -53,11 +54,11 @@ def fetch_html_browser(items, force=False):
             for bwbr, url in todo:
                 html = browser.get(url, _looks_like_document)
                 payload = html.encode("utf-8")
-                html_path(bwbr).write_bytes(payload)
-                meta_path(bwbr).write_text(
-                    json.dumps({"url": url, "how": "fetched in a visible Chrome", "sha256": hashlib.sha256(payload).hexdigest(),
-                                "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}, indent=2),
-                    encoding="utf-8")
+                write_bytes_atomic(html_path(bwbr), payload)
+                write_json_atomic(
+                    meta_path(bwbr),
+                    {"url": url, "how": "fetched in a visible Chrome", "sha256": hashlib.sha256(payload).hexdigest(),
+                     "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     return {b: html_path(b) for b, _u in items}
 
 

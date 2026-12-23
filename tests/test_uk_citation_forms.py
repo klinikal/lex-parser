@@ -7,6 +7,8 @@ import pytest
 from gateway import verbs
 from gateway.adapters import uk as uk_adapter
 
+from conftest import only_adapters
+
 
 def _doc(kind, number, extra=()):
     articles = [{"id": f"{kind}-{n}", "label": f"{kind} {n}", "number": n, "title": f"T{n}",
@@ -27,6 +29,7 @@ def held(monkeypatch, tmp_path, request):
                                       + _doc("article", "x")["articles"]}}.items():
         (uk / f"{slug}.json").write_text(json.dumps(doc))
     monkeypatch.setattr(uk_adapter, "UK_OUTPUT_DIR", uk)
+    only_adapters(monkeypatch, "uk", "ie")
     monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
     monkeypatch.setenv("LEX_INDEX_PATH", str(tmp_path / "index" / "lex.sqlite"))
     monkeypatch.setenv("LEX_INDEX_CHECK", "always")

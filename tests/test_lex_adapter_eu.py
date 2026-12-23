@@ -3,7 +3,7 @@
 from collections import Counter
 import pytest
 
-from conftest import require_output_json
+from conftest import require_documents, require_output_json
 from gateway.adapters import eu
 
 
@@ -41,13 +41,15 @@ def test_provisions_flattens_recitals_articles_points_and_annexes():
     assert "006.001.point_a" in ids       # point
     assert "anx_I.001.point_1" in ids     # annex item
     _assert_corpus_gains_only_annex_part_text()
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         assert eu.unserved_text(eu.document(document_id), eu.provisions(document_id)) == [], document_id
 
 
 def _words(node):
-    """Words of a node's text and trailing_text, then of its descendants."""
+    """Words of a node's text, trailing_text and text between its lists, then of its descendants."""
     yield from " ".join((node.get("text", ""), node.get("trailing_text", ""))).split()
+    for item in node.get("interstitial") or []:
+        yield from item["text"].split()
     for child in node.get("points", []) + node.get("sub_points", []):
         yield from _words(child)
 
@@ -56,7 +58,7 @@ def _assert_corpus_gains_only_annex_part_text():
     """Over every cached document, the served words are the pre-existing
     served fields plus annex-part trailing_text, article, annex and
     part titles and annex data tables, exactly."""
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         data = eu.document(document_id)
         expected = Counter()
         for recital in data.get("recitals", []):
@@ -133,7 +135,7 @@ def test_document_returns_the_rich_tree():
     require_output_json("mica")
     tree = eu.document("mica")
     core = {"recitals", "articles", "annexes", "definitions"}
-    assert core <= set(tree) <= core | {"celex"}  # `celex` is recorded by newer parses (part 1 of #71)
+    assert core <= set(tree) <= core | {"celex", "source_check"}  # `celex` is recorded by newer parses (part 1 of #71); `source_check` is the ingest gate's report
 
 
 def test_definitions_are_exposed():
@@ -271,7 +273,7 @@ def test_unserved_text_catches_a_field_split_across_units():
 
 
 def test_deleting_real_title_units_is_caught_in_every_cached_document():
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         data, units = eu.document(document_id), eu.provisions(document_id)
         kept = [u for u in units if not u["id"].endswith("-title")]
         missing = {where for where, _ in eu.unserved_text(data, kept)}
@@ -412,3 +414,29 @@ def test_a_short_name_is_case_insensitive_but_never_guesses(monkeypatch, tmp_pat
     monkeypatch.setattr(eu, "_paths", lambda: paths)
     assert registry.detect("widgets")[1] == "widgets" and registry.detect("WIDGETS")[1] == "WIDGETS"
     assert registry.detect("Widgets") is None
+
+
+def test_text_between_two_lists_is_a_continuation_unit_between_them_not_a_point_s_text():
+    """DORA Art 36(1) / 32025R1142 Art 6(1): the lead-in to the second list is not part of point (b)."""
+    from pathlib import Path
+    from sources.eu.export import to_json
+
+    path = Path(__file__).parents[1] / "sources/eu/tests/fixtures/duplicate_point_ids.html"
+    units = eu._build(to_json(path), "x", None)[0]
+    ids = [u["id"] for u in units]
+    point_b, cont, grp = (ids.index(i) for i in ("006.001.point_b", "006.001.cont_1", "006.001.grp1.point_a"))
+    assert point_b < cont < grp
+    assert units[cont]["kind"] == "continuation" and units[cont]["label"] == "Article 6(1), continued"
+    assert "family relationship" in units[cont]["text"] and "family relationship" not in units[point_b]["text"]
+
+
+def test_a_second_continuation_on_one_owner_gets_a_numbered_label():
+    from pathlib import Path
+    from sources.eu.export import to_json
+
+    path = Path(__file__).parents[1] / "sources/eu/tests/fixtures/duplicate_point_ids.html"
+    data = to_json(path)
+    para = data["articles"][0]["paragraphs"][0]
+    para["interstitial"].append({"after": "006.001.grp1.point_c", "text": "A second sentence."})
+    labels = [u["label"] for u in eu._build(data, "x", None)[0] if u.get("kind") == "continuation"]
+    assert labels == ["Article 6(1), continued", "Article 6(1), continued 2"]

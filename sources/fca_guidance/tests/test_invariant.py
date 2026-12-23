@@ -279,6 +279,6 @@ def test_a_word_the_pdf_cut_in_two_is_proposed_by_the_vocabulary_and_must_be_rev
     assert body.unreviewed_repairs == [] and "of ten" in doc.layout.not_splits
     bare = replace(doc.layout, not_splits=frozenset())
     unreviewed = extract_body(FIXTURE, bare).unreviewed_repairs
-    assert "of ten" in unreviewed and len(unreviewed) == 27
+    assert "of ten" in unreviewed and len(unreviewed) == 28
     problems = check_guidance_document(extract_body(FIXTURE, bare), data, doc.scheme, bare, doc.numbered_paragraphs)
     assert any("split-word candidates not reviewed" in x for x in problems), problems

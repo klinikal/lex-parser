@@ -1,4 +1,4 @@
-"""Fetch, parse, check, write one FCA web page. Nothing is written unless the check finds no problem.
+"""Fetch, parse, check, write one FCA web page. A page that fails the check goes to `_failed/`, never to the served folder.
 
     .venv/bin/python -m sources.fca_web.ingest all [--force]
 """
@@ -9,6 +9,8 @@ import urllib.request
 from datetime import datetime, timezone
 
 from common import guidance_tags
+from common.atomic import kept_existing, write_gated_json, write_json_atomic, write_text_atomic
+from common.fetching import with_retry
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.fca_web.check import problems
 from sources.fca_web.documents import DOCUMENTS, LICENCE, UnresolvableReference, WebDocument, resolve
@@ -53,22 +55,24 @@ def ingest(reference: str, force: bool = False) -> dict:
     try:
         if force or not source.exists():
             request = urllib.request.Request(doc.url, headers={"User-Agent": _USER_AGENT})
-            with urllib.request.urlopen(request, timeout=60) as response:
-                html = response.read().decode("utf-8")
+
+            def download():
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    return response.read().decode("utf-8")
+
+            html = with_retry(download)
             parse(html)  # an error or consent page is refused before it is cached
-            source.parent.mkdir(parents=True, exist_ok=True)
-            source.write_text(html, encoding="utf-8")
-            meta.write_text(json.dumps({"source_url": doc.url, "retrieved_at": datetime.now(timezone.utc).strftime(
-                "%Y-%m-%dT%H:%M:%SZ")}, indent=2) + "\n", encoding="utf-8")
+            write_text_atomic(source, html)
+            write_json_atomic(meta, {"source_url": doc.url, "retrieved_at": datetime.now(timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")}, trailing_newline=True)
         html = source.read_text(encoding="utf-8")
         data = build(html, doc, json.loads(meta.read_text())["retrieved_at"] if meta.exists() else None)
         found = problems(html, data)
+        written = write_gated_json(target.parent, doc.slug, data, found)
         if found:
-            raise ValueError("; ".join(found))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            return {"status": "incomplete", "id": doc.slug, "path": str(written), "error": "; ".join(found),
+                    **kept_existing(target.parent, doc.slug)}
     except Exception as error:
-        target.unlink(missing_ok=True)  # never leave the previous file to be served as the current parse
         return {"status": "error", "id": doc.slug, "path": None, "error": f"{type(error).__name__}: {error}"}
     return {"status": "ok", "id": doc.slug, "path": str(target), "error": None}
 

@@ -11,7 +11,7 @@ without an exception" to "provably complete". It differs from
 invariants as the primary gate, not an LLM QA fan-out** (see CLAUDE.md's
 "Verification strategy" paragraph in the UK section). CLML states its own
 provision count and gives every provision a stable id, which lets
-`common/invariants.py` prove completeness within its own scope rather than
+`sources/uk/invariants.py` prove completeness within its own scope rather than
 sample it. Read this whole skill even if the as-is parse looks clean: green
 invariants are a stronger signal than "zero exceptions" but still not proof
 of exact-to-source correctness (see Step 3).
@@ -73,10 +73,10 @@ looked like.
 
 ## Step 3 — `check_uk_document` is the primary gate, not LLM QA
 
-`common/invariants.py`'s `check_uk_document(root, data)` runs after every
+`sources/uk/invariants.py`'s `check_uk_document(root, data)` runs after every
 parse (via `sources.uk.ingest.ingest()`, which turns a non-empty problem
-list into `status: "incomplete"`; the JSON is still written so it can be
-inspected). Eight checks, roughly in strength order:
+list into `status: "gate_failed"`; the JSON goes to `output/uk/_failed/`, which
+the gateway does not read, so it can be inspected without being served). Eight checks, roughly in strength order:
 
 1. **Provision count** reconciles against the source's declared
    `NumberOfProvisions`, adjusted for BlockAmendment-quoted provisions. CLML
@@ -103,7 +103,7 @@ inspected). Eight checks, roughly in strength order:
 8. **Unresolved `<Character>` glyphs**: surfaces the Step 2 substitution as
    a visible problem.
 
-**What a clean run does NOT prove.** Read `common/invariants.py`'s module
+**What a clean run does NOT prove.** Read `sources/uk/invariants.py`'s module
 docstring in full before treating a green run as "verified correct". Known
 blind spots: a same-subtree word *substitution* (every swapped-in word
 already exists elsewhere in the subtree) can pass both 6a and 6b;
@@ -132,12 +132,12 @@ formal proof.
   real provision of this instrument carries an `id`; a BlockAmendment-quoted
   one never does. It is implemented independently in at least three places
   (`sources/uk/clml.py`'s provision walk, `sources/uk/definitions.py`'s
-  `_is_own_definition_site`, `common/invariants.py`'s own-term and
+  `_is_own_definition_site`, `sources/uk/invariants.py`'s own-term and
   BlockAmendment checks). If you touch one, check whether the others need
   the identical exclusion.
 - **CLML depth level-skipping.** Provisions nest as `P1` to `P5`, but a real
   document does not use every level in sequence for every branch. Do not
-  assume a fixed depth. `_PROVISION_TAGS` in `common/invariants.py`
+  assume a fixed depth. `_PROVISION_TAGS` in `sources/uk/invariants.py`
   includes all five levels for this reason.
 - **A `<Schedule>` nested inside a `<BlockAmendment>`.** `parse_annexes`
   must not match a quoted schedule substituting text into a different
@@ -148,7 +148,7 @@ formal proof.
   `<CommentaryRef>` provably cannot (Step 5).
 - **Duplicate source ids.** `uksi/2011/99` has two real `<P3>` elements
   sharing one id, a legislation.gov.uk data quirk, not a parser bug.
-  `_id_map` in `common/invariants.py` handles it as a list per id with
+  `_id_map` in `sources/uk/invariants.py` handles it as a list per id with
   "any candidate matches" tolerance. If a new document's invariant failure
   looks like a false positive, check for a duplicate id first.
 

@@ -134,3 +134,108 @@ def test_structure_flags_deleted_and_unlabelled_items():
     units = structure({"ProvisionName": "X 1.1.1", "Content": html})["units"]
     assert [u["id"] for u in units] == ["X 1.1.1(1)", "X 1.1.1[2]", "X 1.1.1(2)", "X 1.1.1(2)(a)"]
     assert units[0]["deleted"] is True
+
+
+def _fake_api(monkeypatch, behaviour):
+    """Replace the HTTP client: `behaviour(chapter_id)` returns provisions or raises."""
+    from sources.fca import fetch
+
+    def post_json(path, body, retries=3):
+        if path == "/get_latest_handbook_provisions":
+            return {"provision": behaviour(body["chapter_id"])}
+        raise AssertionError(path)  # tree and glossary are in the snapshot already
+
+    monkeypatch.setattr(fetch, "post_json", post_json)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+
+def test_pull_records_a_chapter_that_errors_and_carries_on(snap, monkeypatch):
+    from sources.fca.fetch import FcaTransientError
+
+    (snap / "progress.json").write_text(json.dumps({"done": {}, "failed": {}}))
+    for stale in (snap / "chapters").glob("*.json"):
+        stale.unlink()
+
+    def behaviour(chapter_id):
+        if chapter_id == "cobs4":
+            raise FcaTransientError("stalled")
+        return []
+
+    _fake_api(monkeypatch, behaviour)
+    result = bulk.pull(snap, ["cobs4", "cobs22"], pace=0, log=lambda *_: None)
+    progress = json.loads((snap / "progress.json").read_text())
+    assert list(result["errors"]) == ["cobs4"] and "cobs4" not in progress["done"]
+    assert "cobs22" in progress["done"]  # the run went on past the failure
+    assert "cobs4" in progress["errors"]  # and is retried next time without --retry-failed
+    behaviour_ok = lambda chapter_id: []  # noqa: E731
+    _fake_api(monkeypatch, behaviour_ok)
+    assert bulk.pull(snap, ["cobs4", "cobs22"], pace=0, log=lambda *_: None)["errors"] == {}
+    assert "cobs4" in json.loads((snap / "progress.json").read_text())["done"]
+
+
+def test_bulk_script_exits_non_zero_when_a_chapter_errored(snap, monkeypatch, capsys):
+    from sources.fca.scripts import bulk as script
+
+    monkeypatch.setattr(bulk, "pull", lambda *a, **k: {"fetched": 0, "done": 1, "failed": 0, "errors": {"cobs4": "x"}, "tree": 2})
+    assert script.main(["pull", "--snapshot", str(snap)]) == 1
+    assert "cobs4" in capsys.readouterr().err
+
+
+def test_prune_keeps_a_chapter_the_tree_lists_but_the_snapshot_lacks(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    cached = next(out.glob("*/cobs22.json"))
+    # cobs22 is listed in the tree, but this snapshot has no provisions for it (a 400/404 or an error)
+    (snap / "chapters" / "cobs22.json").unlink()
+    progress = json.loads((snap / "progress.json").read_text())
+    progress["done"].pop("cobs22")
+    progress["failed"]["cobs22"] = "No provisions available"
+    (snap / "progress.json").write_text(json.dumps(progress))
+    result = bulk.load(snap, out, prune=True)
+    assert cached.exists() and result["kept_unconfirmed"] == ["cobs22"] and result["pruned"] == []
+
+
+def test_prune_removes_a_chapter_the_tree_no_longer_lists(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    cached = next(out.glob("*/cobs22.json"))
+    tree = json.loads((snap / "tree.json").read_text())
+    for block in bulk._walk(tree["tree"]):
+        block["parts"] = [n for n in block.get("parts") or [] if n.get("entityId") != "cobs22"]
+    (snap / "tree.json").write_text(json.dumps(tree))
+    (snap / "chapters" / "cobs22.json").unlink()
+    result = bulk.load(snap, out, prune=True)
+    assert not cached.exists() and result["pruned"] == ["cobs22"]
+
+
+def test_an_unchanged_chapter_is_rewritten_when_a_link_target_it_holds_changes(snap, tmp_path):
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    path = next(out.glob("*/cobs22.json"))
+    doc = json.loads(path.read_text())
+    doc["provision"][0]["links"] = [{**link, "target": "STALE 1.1.1"} for link in doc["provision"][0]["links"]] or [
+        {"kind": "handbook", "provision_id": "x", "target": "STALE 1.1.1"}]
+    path.write_text(json.dumps(doc))
+    again = bulk.load(snap, out, dry_run=True)
+    assert str(path) in again["would_write"]
+
+
+def test_pull_stops_after_consecutive_failures_and_resumes_with_the_rest(snap, monkeypatch):
+    from sources.fca.fetch import FcaTransientError
+
+    (snap / "progress.json").write_text(json.dumps({"done": {}, "failed": {}}))
+    tree = json.loads((snap / "tree.json").read_text())
+    ids = list(bulk.tree_chapters(tree))
+    attempts = []
+
+    def down(chapter_id):
+        attempts.append(chapter_id)
+        raise FcaTransientError("api down")
+
+    _fake_api(monkeypatch, down)
+    result = bulk.pull(snap, pace=0, max_consecutive_errors=1, log=lambda *_: None)
+    assert result["aborted"] and len(attempts) == 1  # the breaker tripped, the API was not hammered
+    assert result["not_attempted"] == ids[1:] and list(result["errors"]) == ids[:1]
+    _fake_api(monkeypatch, lambda chapter_id: [])
+    again = bulk.pull(snap, pace=0, max_consecutive_errors=1, log=lambda *_: None)
+    assert not again["aborted"] and again["errors"] == {}  # the next run picks up where it stopped

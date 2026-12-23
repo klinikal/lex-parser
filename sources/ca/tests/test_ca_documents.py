@@ -5,7 +5,7 @@ Needs the XML under source_documents/ca/ (scripts/ingest_ca_cli.py fetches it); 
 
 import pytest
 
-from common.invariants import check_ca_document
+from sources.ca.invariants import check_ca_document
 from gateway.adapters import ca as adapter
 from sources.ca.export import to_json
 from sources.ca.fetch import CA_SOURCE_DIR

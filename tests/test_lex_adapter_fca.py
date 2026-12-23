@@ -67,3 +67,78 @@ def test_url_is_chapter_level_and_verified_shape():
 def test_document_is_always_none_no_rich_tree_exists():
     _require_cobs4()
     assert fca.document("cobs4") is None
+
+
+# ---- ingest: honours force, never downgrades a bulk-converted chapter, writes atomically (no live API: fake transport)
+
+@pytest.fixture
+def cache(monkeypatch, tmp_path):
+    import json
+
+    from sources.fca import crawl
+
+    monkeypatch.setattr(fca, "FCA_CACHE_DIR", tmp_path / "fca")
+    monkeypatch.setattr(crawl, "FCA_CACHE_DIR", tmp_path / "fca")
+    calls = []
+
+    def post_json(path, body, retries=3):
+        calls.append(body["chapter_id"])
+        return {"provision": [{"ProvisionName": "COBS 4.1.1", "Content": "live"}]}
+
+    monkeypatch.setattr(crawl, "post_json", post_json)
+    path = tmp_path / "fca" / "cobs" / "cobs4.json"
+    path.parent.mkdir(parents=True)
+    return path, calls, json
+
+
+def test_ingest_of_a_cached_chapter_does_not_call_the_api_unless_forced(cache):
+    path, calls, json = cache
+    path.write_text(json.dumps({"chapter_id": "cobs4", "provision": [{"ProvisionName": "COBS 4.1.1"}], "_meta": {}}))
+    answer = fca.ingest("COBS 4.1.1")
+    assert answer["status"] == "ok" and answer["cached"] is True and calls == []
+    assert fca.ingest("COBS 4.1.1", force=True)["status"] == "ok" and calls == ["cobs4"]
+    assert json.loads(path.read_text())["provision"][0]["Content"] == "live"  # a plain chapter is refreshed
+
+
+def test_ingest_never_replaces_a_bulk_converted_chapter_with_the_plain_shape(cache):
+    path, calls, json = cache
+    enriched = {"chapter_id": "cobs4", "provision": [{"ProvisionName": "COBS 4.1.1", "units": [{"id": "u"}]}],
+                "_meta": {"converter_version": 1}}
+    path.write_text(json.dumps(enriched))
+    answer = fca.ingest("COBS 4.1.1", force=True)
+    assert answer["status"] == "ok" and "bulk" in answer["note"]
+    assert json.loads(path.read_text()) == enriched
+    assert list(path.parent.glob("*.tmp")) == []
+
+
+def test_ingest_reports_an_api_failure_as_a_status_not_an_exception(cache, monkeypatch):
+    from sources.fca import crawl
+    from sources.fca.fetch import FcaTransientError
+
+    def stalled(path, body, retries=3):
+        raise FcaTransientError("stalled")
+
+    monkeypatch.setattr(crawl, "post_json", stalled)
+    answer = fca.ingest("COBS 4.1.1")
+    assert answer["status"] == "error" and "FcaTransientError" in answer["error"]
+
+
+def test_cached_ingest_says_how_old_the_chapter_is_and_how_to_refresh(cache):
+    path, calls, json = cache
+    path.write_text(json.dumps({"chapter_id": "cobs4", "provision": [{"ProvisionName": "COBS 4.1.1"}],
+                                "_meta": {"fetched_at": "2026-11-02T10:00:00+00:00"}}))
+    answer = fca.ingest("COBS 4.1.1")
+    assert answer["cached_as_of"] == "2026-11-02" and "force=True" in answer["note"] and calls == []
+
+
+def test_a_provision_the_cached_chapter_lacks_says_the_cache_date_and_how_to_refresh(cache, monkeypatch, tmp_path):
+    from gateway import verbs
+
+    path, _calls, json = cache
+    path.write_text(json.dumps({"chapter_id": "cobs4", "_meta": {"fetched_at": "2026-11-02T10:00:00+00:00"},
+                                "provision": [{"ProvisionName": "COBS 4.1.1", "Content": "x"}]}))
+    monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setenv("LEX_INDEX", "off")
+    answer = verbs.get("COBS 4.9.9", source="fca")
+    assert answer["status"] == "not_found"
+    assert "cached as of 2026-11-02" in answer["hint"] and "force=True" in answer["hint"]

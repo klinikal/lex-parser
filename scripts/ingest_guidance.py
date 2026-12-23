@@ -97,9 +97,9 @@ def _poppler(issuer, doc, pdf, data, body):
         from sources.jmlsg.order_check import order_problems
 
         bad = order_problems(body, doc, pdf)
-        declared = set(doc.layout.cell_order_pages)  # table and figure pages poppler orders differently: declared
+        declared = set(doc.layout.cell_order_pages) | set(body.cell_read_pages)  # table and figure pages poppler orders differently: declared, or read by cell
         unexpected = {p: w for p, w in bad.items() if p not in declared}
-        stale = sorted(declared - set(bad))
+        stale = sorted(set(doc.layout.cell_order_pages) - set(bad))
         detail = [f"page {p}: {words}" for p, words in sorted(unexpected.items())]
         detail += [f"declared cell_order_page {p} now reads in order: remove the declaration" for p in stale]
         return Check("poppler", FAIL if detail else PASS,
@@ -135,10 +135,14 @@ def _sections(issuer, doc, pdf, body):
                                   getattr(doc, "declared_sections", ()))
     if res.problems:
         return Check("sections", FAIL, f"{len(res.problems)} section(s) differ from the PDF's {res.source}", res.problems)
+    if res.source is None and res.unreadable:
+        return Check("sections", NOT_PROVED, "the PDF's outline or contents page could not be read: NOT PROVED", res.unreadable)
     if res.source is None:
         return Check("sections", NOT_PROVED, "the PDF has no outline or contents page to compare against: NOT PROVED")
     if res.compared == 0:  # a source was found but nothing was compared against it: that proves nothing
         return Check("sections", NOT_PROVED, f"the PDF's {res.source} was found but 0 sections were compared: NOT PROVED")
+    if res.unreadable:  # a source was found, but part of the read failed: said, not failed
+        print(f"WARNING sections: {len(res.unreadable)} read error(s): {res.unreadable[:3]}", file=sys.stderr)
     return Check("sections", PASS, f"{res.compared} top-level entries of the PDF's {res.source} are headings of the parse, in order, and "
                                    f"every listed heading the parse found, at any level, is carried by a served unit")
 

@@ -2,6 +2,8 @@
 HTML (not assumed), see sources/eu/annexes.py's module docstring.
 """
 
+from pathlib import Path
+
 import pytest
 
 from sources.eu.tests.conftest import require_source_document
@@ -57,3 +59,18 @@ def test_annex_v_infringement_list_span_content(annexes):
     assert items[0].key == "1"
     assert items[0].text.startswith("The issuer infringes Article 22(1)")
     assert items[-1].key == "87"
+
+
+def test_annex_wrapper_div_form_text_is_kept():
+    """32025R1126 Annex I prints its application form inside
+    <div class="oj-enumeration-spacing"> wrappers: tick-box options and the
+    certification sentence were silently dropped."""
+    soup = load(Path(__file__).parent / "fixtures" / "annex_wrapper_form.html")
+    annex = parse_annexes(soup)[0]
+    text = " ".join(
+        [part.trailing_text for part in annex.parts]
+        + [item.text for part in annex.parts for item in part.items]
+    )
+    assert "Type of application (tick the relevant box)" in text
+    assert "\u2610 First authorisation to offer to the public" in text
+    assert "We certify that the information provided in this application is true" in text

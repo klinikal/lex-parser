@@ -6,7 +6,7 @@ its rows, and which cell of the row. Marked-content ids (MCIDs) tie each cell
 to the operands of a page (`common/pdf_ops.Show.mcid`).
 
 This is the source of table rows for a layout that declares `tables="tagged"`.
-It is read, not trusted: `check_guidance_tables` in common/invariants.py
+It is read, not trusted: `check_guidance_document` (common/invariants.py, step 2c)
 re-derives the rows from the text positions alone (a different method) and
 fails when the two disagree. A PDF with no structure tree yields no tables;
 a layout that declares tagged tables then fails loudly instead of flattening.
@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 class Cell:
     kind: str  # "TH" | "TD"
     refs: list[tuple[int, int]] = field(default_factory=list)  # (0-based page index, MCID), print order
+    colspan: int = 1
+    rowspan: int = 1
 
 
 @dataclass
@@ -29,6 +31,29 @@ class Row:
 @dataclass
 class Table:
     rows: list[Row] = field(default_factory=list)
+
+    def columns(self) -> list[list[int]] | None:
+        """The column each cell of each row starts in, from the tags alone (a cell that spans columns or rows takes their
+        places), or None if they do not make a full grid: rows of different widths, which only the page can settle."""
+        out: list[list[int]] = []
+        held: dict[int, int] = {}  # column -> rows a cell above still covers
+        widths = set()
+        for row in self.rows:
+            taken = {c for c, n in held.items() if n > 0}
+            held = {c: n - 1 for c, n in held.items() if n > 1}
+            at, places = 0, []
+            for cell in row.cells:
+                while at in taken:
+                    at += 1
+                places.append(at)
+                for c in range(at, at + cell.colspan):
+                    taken.add(c)
+                    if cell.rowspan > 1:
+                        held[c] = cell.rowspan - 1
+                at += cell.colspan
+            out.append(places)
+            widths.add(max(taken, default=-1) + 1 if len(taken) == max(taken, default=-1) + 1 else -1)
+        return out if len(widths) == 1 and -1 not in widths else None
 
     @property
     def pages(self) -> list[int]:
@@ -68,6 +93,15 @@ def tagged_tables(reader) -> list[Table]:
             elif "/S" in kid or "/K" in kid:
                 collect(kid, page, sink)
 
+    def span(node, key) -> int:
+        attrs = node.get("/A")
+        attrs = attrs.get_object() if hasattr(attrs, "get_object") else attrs
+        for a in attrs if isinstance(attrs, list) else [attrs]:
+            a = a.get_object() if hasattr(a, "get_object") else a
+            if hasattr(a, "get") and a.get(key) is not None:
+                return max(int(a[key]), 1)
+        return 1
+
     def walk(node, page, table):
         pg = node.get("/Pg")
         page = page_index[pg.idnum] if pg is not None else page
@@ -80,6 +114,7 @@ def tagged_tables(reader) -> list[Table]:
         elif role in ("/TH", "/TD") and table is not None and table.rows:
             cell = Cell(role.lstrip("/"))
             collect(node, page, cell)
+            cell.colspan, cell.rowspan = span(node, "/ColSpan"), span(node, "/RowSpan")
             table.rows[-1].cells.append(cell)
             return
         for kid in kids_of(node):
@@ -88,68 +123,4 @@ def tagged_tables(reader) -> list[Table]:
                 walk(kid, page, table)
 
     walk(root, None, None)
-    return out
-
-
-def tagged_row_starts(reader, page_index: int) -> list[float]:
-    """Where each tagged table row that has text on this page starts, as a baseline y in poppler's page coordinates (down
-    from the top, in pt), in order. The publisher's own row boundaries: a row whose first column holds several paragraphs
-    is one row here, which geometry alone cannot tell. [] if the page is untagged or rotated."""
-    from common.pdf_ops import read_page
-
-    page = reader.pages[page_index]
-    if int(page.get("/Rotate", 0) or 0) % 360:
-        return []
-    height = float(page.mediabox.height) + float(page.mediabox.bottom)
-    by_mcid: dict[int, list[float]] = {}
-    for show in read_page(page):
-        if show.mcid is not None and not show.blank:
-            by_mcid.setdefault(show.mcid, []).append(height - show.y)
-    starts = []
-    for table in tagged_tables(reader):
-        for row in table.rows:
-            ys = [y for c in row.cells for pg, m in c.refs if pg == page_index for y in by_mcid.get(m, [])]
-            if ys:
-                starts.append(min(ys))
-    return sorted(starts)
-
-
-@dataclass
-class PageTable:
-    """One tagged table as it sits on a page, in poppler's coordinates (pt, down from the top)."""
-
-    top: float
-    bottom: float
-    rows: list[tuple[float, list[float]]] = field(default_factory=list)  # (row start baseline y, left x of each cell)
-
-
-def tagged_page_tables(reader, page_index: int) -> list[PageTable]:
-    """The tagged tables that have text on this page: their vertical extent and, per row, where it starts and where each
-    cell's text begins on the line. The publisher's own rows and cells, for a reader that must cut a page's words into
-    cells. [] if the page is untagged or rotated."""
-    from common.pdf_ops import read_page
-
-    page = reader.pages[page_index]
-    if int(page.get("/Rotate", 0) or 0) % 360:
-        return []
-    height = float(page.mediabox.height) + float(page.mediabox.bottom)
-    by_mcid: dict[int, list[tuple[float, float, float]]] = {}
-    for show in read_page(page):
-        if show.mcid is not None and not show.blank:
-            by_mcid.setdefault(show.mcid, []).append((show.x, height - show.y, show.size))
-    out: list[PageTable] = []
-    for table in tagged_tables(reader):
-        rows, ys = [], []
-        for row in table.rows:
-            xs, ry = [], []
-            for cell in row.cells:
-                pts = [p for pg, m in cell.refs if pg == page_index for p in by_mcid.get(m, [])]
-                if pts:
-                    xs.append(min(x for x, _, _ in pts))
-                    ry.extend(y for _, y, _ in pts)
-                    ys.extend((y - s, y + 0.3 * s) for _, y, s in pts)
-            if xs:
-                rows.append((min(ry), xs))
-        if rows:
-            out.append(PageTable(min(a for a, _ in ys), max(b for _, b in ys), rows))
     return out

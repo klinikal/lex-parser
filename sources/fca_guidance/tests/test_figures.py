@@ -31,6 +31,7 @@ def _nodes(data):
                 stack += (n.get("points") or []) + (n.get("sub_points") or [])
 
 
+@pytest.mark.documents
 @pytest.mark.parametrize("slug", FIGURE_DOCS)
 def test_the_gate_is_clean_and_the_declared_figures_are_the_only_ones_flagged(slug):
     body, data, doc = built(slug)
@@ -43,6 +44,7 @@ def test_the_gate_is_clean_and_the_declared_figures_are_the_only_ones_flagged(sl
     assert body.exclusions.get("figure_lines", 0) == sum(f.lines for f in doc.layout.figures)
 
 
+@pytest.mark.documents
 @pytest.mark.parametrize("slug", FIGURE_DOCS)
 def test_a_description_is_never_part_of_a_text(slug):
     """The description is our words: in a `text` the quote checker would pass it as the publisher's."""
@@ -53,6 +55,7 @@ def test_a_description_is_never_part_of_a_text(slug):
             assert " ".join(f.description.split()[:6]) not in served, n["id"]
 
 
+@pytest.mark.documents
 def test_the_flow_chart_text_leaves_the_text_and_the_caption_stays():
     body, data, doc = built("fca-ps19-22")
     p8 = next(p for a in data["articles"] for p in a["paragraphs"] if p["id"] == "appendix-1.p8")
@@ -65,6 +68,7 @@ def test_the_flow_chart_text_leaves_the_text_and_the_caption_stays():
     assert only == ["appendix-1.p8"]
 
 
+@pytest.mark.documents
 def test_a_table_stays_a_table_and_only_its_arrow_label_is_left_out():
     body, data, _ = built("fca-ps23-6")
     p = next(p for a in data["articles"] for p in a["paragraphs"] if p["id"] == "p2.2")
@@ -73,6 +77,7 @@ def test_a_table_stays_a_table_and_only_its_arrow_label_is_left_out():
     assert "More restrictions" in p["figures"][0]["description"]
 
 
+@pytest.mark.documents
 def test_a_diagram_with_no_text_layer_leaves_nothing_out_and_is_still_described():
     body, data, doc = built("fca-fg26-10")
     second = doc.layout.figures[1]
@@ -81,6 +86,7 @@ def test_a_diagram_with_no_text_layer_leaves_nothing_out_and_is_still_described(
     assert holder["id"] == "p3.3" and holder["figures"][0]["caption"] is None
 
 
+@pytest.mark.documents
 def test_the_gate_rejects_a_declared_figure_whose_caption_is_not_found():
     body, data, doc = built("fca-ps19-22")
     f = doc.layout.figures[0]
@@ -89,6 +95,7 @@ def test_the_gate_rejects_a_declared_figure_whose_caption_is_not_found():
     assert any("Figure 9" in x and "not found" in x for x in problems), problems
 
 
+@pytest.mark.documents
 def test_the_gate_rejects_a_description_in_a_text_a_misplaced_entry_and_an_undeclared_one():
     body, data, doc = built("fca-ps19-22")
     run = lambda d: check_guidance_document(body, d, doc.scheme, doc.layout, doc.numbered_paragraphs)  # noqa: E731
@@ -109,6 +116,7 @@ def test_the_gate_rejects_a_description_in_a_text_a_misplaced_entry_and_an_undec
     assert any("does not declare" in x for x in run(bad)), run(bad)
 
 
+@pytest.mark.documents
 def test_the_count_of_lines_left_out_is_declared_and_gated_both_ways():
     body, data, doc = built("fca-ps19-22")
     f = doc.layout.figures[0]
@@ -124,6 +132,7 @@ def test_a_figure_needs_a_caption_or_an_anchor_to_be_found_by():
         Figure(page=3, description="x")
 
 
+@pytest.mark.documents
 def test_only_the_declared_paragraphs_differ_from_a_build_without_the_figures():
     """Every other unit is identical, id, label and text, to the parse with no figure declared and the two flow-chart pages read
     whole (block order), as they were read before figures were declared."""
@@ -136,6 +145,7 @@ def test_only_the_declared_paragraphs_differ_from_a_build_without_the_figures():
     assert sorted(k for k in a if a[k] != b[k]) == ["p2.2", "p3.23", "s-49.u18"]
 
 
+@pytest.mark.documents
 def test_the_gate_rejects_a_figure_on_a_page_the_layout_does_not_serve():
     body, data, doc = built("fca-ps19-22")
     f = replace(doc.layout.figures[0], page=2)
@@ -143,6 +153,7 @@ def test_the_gate_rejects_a_figure_on_a_page_the_layout_does_not_serve():
     assert any("figure on p2 is outside the pages the layout serves" in x for x in problems), problems
 
 
+@pytest.mark.documents
 def test_a_caption_set_as_a_heading_puts_the_entry_on_the_first_paragraph_under_it_or_on_the_heading():
     """FG17/6's captions are headings: Figures 2-4 have the diagram's words under them (the entry goes there), Figure 1 has no
     text at all (the entry goes on the heading's own unit)."""

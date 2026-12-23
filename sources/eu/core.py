@@ -9,8 +9,9 @@ import re
 
 from bs4 import BeautifulSoup, Comment
 
-from sources.eu.points import is_data_table, parse_point_table, parse_points, table_row_text
+from sources.eu.points import bridging_blocks, is_data_table, iter_blocks, parse_point_table, parse_points, table_row_text
 from common.schema import QUOTE_CHARS, Article, Paragraph, Recital, clean_text
+from sources.eu.schema import EuParagraph
 
 _PARAGRAPH_LEAD_RE = re.compile(r"^\s*(\d+)\.\s*(.*)$", re.DOTALL)
 _PARAGRAPH_ID_RE = re.compile(r"^\d{3}\.\d{3}$")
@@ -47,7 +48,11 @@ def _parse_paragraph(div):
     # _parse_unnumbered_article_body's existing filters.
     lead_ps, trailing_parts = [], []
     seen_table = False
-    for child in div.find_all(["p", "table"], recursive=False):
+    blocks = list(iter_blocks(div, f"paragraph {paragraph_id}"))
+    bridging = bridging_blocks(blocks)
+    for child in blocks:
+        if id(child) in bridging:
+            continue  # stored with the list it follows, by parse_points
         if child.name == "table":
             seen_table = True
             if is_data_table(child):
@@ -80,18 +85,29 @@ def _parse_paragraph(div):
     for p in lead_ps[1:]:
         text_parts.append(clean_text(p))
 
-    points = parse_points(div, paragraph_id)
+    points, interstitial = parse_points(div, paragraph_id)
     trailing_text = " ".join(
         t for t in (p if isinstance(p, str) else clean_text(p) for p in trailing_parts) if t
     )
 
-    return Paragraph(
+    return EuParagraph(
         id=paragraph_id,
         number=str(number),
         text=" ".join(t for t in text_parts if t),
         points=points,
         trailing_text=trailing_text,
+        interstitial=interstitial,
     )
+
+
+def _flat_blocks(parent):
+    """The <p>/<div>/<table> children of `parent`, descending into a bare wrapper <div> (no id, no class:
+    MiCA Articles 144-145 wrap each quoted amending paragraph in one) so its text is not dropped."""
+    for tag in parent.find_all(["p", "div", "table"], recursive=False):
+        if tag.name == "div" and not tag.get("id") and not tag.get("class"):
+            yield from _flat_blocks(tag)
+        else:
+            yield tag
 
 
 def _parse_unnumbered_article_body(div, article_number):
@@ -123,7 +139,7 @@ def _parse_unnumbered_article_body(div, article_number):
     """
     paragraphs = []
     current = None
-    for tag in div.find_all(["p", "div", "table"], recursive=False):
+    for tag in _flat_blocks(div):
         if tag.name == "div":
             # A quoted paragraph borrowed from another document's own
             # numbering (e.g. PSD2 Art 110/32015L2366 quoting Directive
@@ -246,8 +262,12 @@ def parse_articles(soup):
     articles = []
     for div in soup.find_all("div", class_="eli-subdivision", id=re.compile(r"^art_\d+$")):
         number = int(div["id"].removeprefix("art_"))
-        title_tag = div.find("p", class_="oj-sti-art")
-        title = clean_text(title_tag) if title_tag else ""
+        # The heading block can carry more than one subtitle line (32017R0565 prints the empowering article
+        # under each title: "(Article 2(1) of Directive 2014/65/EU)"); all are the printed title.
+        title = " ".join(
+            clean_text(p) for t in div.find_all("div", class_="eli-title", recursive=False)
+            for p in t.find_all("p", class_="oj-sti-art")
+        ) or (clean_text(div.find("p", class_="oj-sti-art")) if div.find("p", class_="oj-sti-art") else "")
 
         # A direct-child NNN.NNN-shaped div only counts as this article's
         # OWN numbered paragraph if NNN matches this article's own number.

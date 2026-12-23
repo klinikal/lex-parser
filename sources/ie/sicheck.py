@@ -26,7 +26,7 @@ from collections import Counter
 from pathlib import Path
 
 from sources.ie import source_defects
-from sources.ie.invariants import _check_sequence, _diff, _node_words, _order_key, check_shape
+from sources.ie.invariants import _check_sequence, _diff, _node_words, check_shape
 from sources.ie.sihtml import _REF_LINE_RE, pdf_text_for, read_blocks
 from sources.ie.text import squash as _squash
 from sources.ie.text import tokens
@@ -267,7 +267,7 @@ def _pattern(text: str, refs=()) -> str:
     return "".join(out)
 
 
-def _block_pattern(block, title_plain) -> str:
+def _block_pattern(block) -> str:
     return _pattern(block.text, list(zip((m for m, _ in block.footnote_refs), block.ref_at)))
 
 
@@ -322,7 +322,7 @@ def _prepared_body(blocks, data, pdf_text):
     removable = [(f"footnote {n['id']}", _pattern(n["marker"] + n["text"])) for n in data["footnotes"]]
     for t in tiles:
         if t["unit"] == "preliminary":
-            removable += [("notice", _block_pattern(blocks[i], title)) for i in t["blocks"] if _NOTICE_RE.search(blocks[i].text)]
+            removable += [("notice", _block_pattern(blocks[i])) for i in t["blocks"] if _NOTICE_RE.search(blocks[i].text)]
     for name, pattern in removable:
         found = re.compile(pattern).search(body)
         if found is None:
@@ -338,7 +338,7 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
     tiles = data["parse_notes"]["tiling"]
 
     def locate(block_ids, start=0):
-        parts = [_block_pattern(blocks[i], title) for i in block_ids if not _is_furniture(blocks[i], title)]
+        parts = [_block_pattern(blocks[i]) for i in block_ids if not _is_furniture(blocks[i], title)]
         pattern = "".join(parts)
         if not pattern:
             return None
@@ -404,7 +404,7 @@ def _check_pdf(blocks, data, pdf_text, notes) -> list[str]:
             block = blocks[i]
             if _is_furniture(block, title) or not plain(block.text) or plain(block.text) in fn_plain:
                 continue
-            pattern = _block_pattern(block, title)
+            pattern = _block_pattern(block)
             if block.kind == "row":
                 found = first_free(pattern, start)  # identical rows each take their own occurrence
             else:
@@ -529,4 +529,3 @@ def check_si(path, data, pdf_text=None, notes=None) -> list[str]:
 
 
 __all__ = ["check_si"]
-_ = _order_key
