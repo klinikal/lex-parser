@@ -213,3 +213,106 @@ def test_preliminary_and_explanatory_notes_keep_word_boundaries(tmp_path):
     )
     # sibling elements are separated; an inline run inside one paragraph is not split mid-word
     assert parse_explanatory_notes(root)[1] == "one two"
+
+
+REPEAL = '<Repeal ChangeId="c-1" CommentaryRef="c1" RetainText="true" SubstitutionRef="{ref}">{old}</Repeal>'
+ADDITION = '<Addition ChangeId="{ref}" CommentaryRef="c1">{new}</Addition>'
+
+
+def pending_doc(tmp_path, text_children):
+    """uksi/2005/1529 article 12(1), cut down: a word-level substitution enacted but not in force."""
+    path = tmp_path / "uksi-2005-1529.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="1"><Secondary><Body>'
+        '<P1group><Title>Persons outside the UK</Title><P1 id="article-12"><Pnumber>12</Pnumber><P1para>'
+        '<P2 id="article-12-1"><Pnumber>1</Pnumber><P2para>'
+        f"<Text>{text_children}</Text></P2para></P2></P1para></P1></P1group></Body></Secondary>"
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words in art. 12(1) substituted (not yet in force)'
+        "</Text></Para></Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    return path
+
+
+def unit(data, unit_id):
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("id") == unit_id and "status" in node:
+                found.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(data["articles"])
+    return found[0]
+
+
+def test_inline_pending_substitution_is_one_marked_text_with_a_pending_status(tmp_path):
+    path = pending_doc(
+        tmp_path,
+        "Subject to "
+        + REPEAL.format(ref="r-1", old="paragraphs (2) and (7)")
+        + " "
+        + ADDITION.format(ref="r-1", new="paragraphs (2), (7) and (8)")
+        + ", the financial promotion restriction does not apply—",
+    )
+    data = to_json(path)
+    paragraph = unit(data, "article-12-1")
+    assert paragraph["text"] == (
+        "Subject to ⟦paragraphs (2) and (7) ⇒paragraphs (2), (7) and (8)⟧, "
+        "the financial promotion restriction does not apply—"
+    )
+    assert paragraph["status"] == "amended_pending"
+    assert unit(data, "article-12")["status"] == ""  # the neighbouring provision is not affected
+    assert check_uk_document(load(path), data) == []
+
+
+def test_several_repealed_spans_sharing_one_replacement_are_one_pair(tmp_path):
+    # FSMA 2000 section 22(3): "subsection (1)" and "or (1A)" are both replaced by "subsections (1) to (1B)"
+    path = pending_doc(
+        tmp_path,
+        "powers conferred by "
+        + REPEAL.format(ref="r-1", old="subsection (1) ")
+        + REPEAL.format(ref="r-1", old="or (1A)")
+        + " "
+        + ADDITION.format(ref="r-1", new="subsections (1) to (1B)")
+        + " .",
+    )
+    data = to_json(path)
+    assert unit(data, "article-12-1")["text"] == "powers conferred by ⟦subsection (1) or (1A) ⇒subsections (1) to (1B)⟧ ."
+    assert check_uk_document(load(path), data) == []
+
+
+def test_gate_fails_when_a_pending_substitution_reads_as_in_force(tmp_path):
+    path = pending_doc(
+        tmp_path,
+        REPEAL.format(ref="r-1", old="old") + " " + ADDITION.format(ref="r-1", new="new") + " words",
+    )
+    data = to_json(path)
+    root = load(path)
+    unit(data, "article-12-1")["status"] = ""
+    assert any("status says it is in force" in p for p in check_uk_document(root, data))
+    unit(data, "article-12-1")["status"] = "amended_pending"
+    unit(data, "article-12-1")["text"] = "old new words"  # the markers were lost
+    assert any("output marks 0" in p for p in check_uk_document(root, data))
+
+
+@pytest.mark.documents
+def test_fpo_article_12_1_marks_its_pending_wording():
+    data = to_json(cached("uksi-2005-1529"))
+    paragraph = unit(data, "article-12-1")
+    assert paragraph["status"] == "amended_pending"
+    assert "⟦paragraphs (2) and (7) ⇒paragraphs (2), (7) and (8)⟧" in paragraph["text"]
+    assert "⟦11 ⇒11A⟧" in unit(data, "article-11-1-b")["text"]
+
+
+@pytest.mark.documents
+def test_rao_investment_advice_is_defined():
+    data = to_json(cached("uksi-2001-544"))
+    assert "investment advice" in {d["term"] for d in data["definitions"]}
+    assert data["unextracted_definitions"] == []

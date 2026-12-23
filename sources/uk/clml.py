@@ -32,10 +32,14 @@ from common.schema import AnnexPart
 # The shared dataclasses plus UK-only `status` (see sources/uk/schema.py), under the shared names.
 from sources.uk.schema import UkAnnex as Annex, UkArticle as Article, UkParagraph as Paragraph, UkPoint as Point
 from sources.uk.amendments import (
+    PENDING_ARROW,
+    PENDING_CLOSE,
+    PENDING_OPEN,
     build_commentary_index,
     lead_and_trailing_text,
     merge_amendments,
     number_amendments,
+    inline_pending_pairs,
     number_of,
     plain_text,
     text_of,
@@ -350,7 +354,8 @@ def provision_status(element, commentaries, text="", has_content=False, inherite
     Schedule around it, passed as `inherited`); a number wrapped in
     <Repeal RetainText="true"> ("repeal_pending") or in an <Addition> whose
     ChangeId is the SubstitutionRef of such a repeal ("insertion_pending"),
-    the two halves of a substitution not yet fully in force; and a unit whose
+    the two halves of a substitution not yet fully in force; a unit with such a
+    pair among its words ("amended_pending"); and a unit whose
     entire text is dot fill with nothing nested under it ("repealed"). Empty
     when none applies. Nothing is read from the prose of a commentary note.
     """
@@ -367,12 +372,30 @@ def provision_status(element, commentaries, text="", has_content=False, inherite
                 return "insertion_pending"
     if _text_is_all_retained_repeal(element):
         return "repeal_pending"
+    if has_inline_pending(element):
+        return "amended_pending"
     if text and _DOT_FILL_RE.fullmatch(text) and not has_content:
         return "repealed"
     return ""
 
 
 _PARA_TAG_RE = re.compile(r"P[1-5]para$")
+
+
+def has_inline_pending(element) -> bool:
+    """True when the unit's OWN text (nested provisions and definition-list items
+    excluded) holds a word-level substitution that is enacted but not yet in force:
+    the old words in <Repeal RetainText="true"> and the new ones beside them. The
+    text then shows "old ⇒ new" between brackets (amendments.PENDING_OPEN) and the
+    unit is "amended_pending"."""
+    levels = {f"{NS}{level}" for level in LEVELS}
+    stack = [element]
+    while stack:
+        node = stack.pop()
+        if inline_pending_pairs(node):
+            return True
+        stack.extend(c for c in node if c.tag not in levels and not is_definition_list(c))
+    return False
 
 
 def _text_is_all_retained_repeal(element) -> bool:
@@ -437,7 +460,8 @@ def _list_item_points(list_element, commentaries, parent_label, id_for, first=1)
                 )
         points.append(
             Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
-                  trailing_text=trailing, amendments=amendments)
+                  trailing_text=trailing, amendments=amendments,
+                  status="amended_pending" if has_inline_pending(item) else "")
         )
     return points
 
@@ -676,19 +700,27 @@ def _with_provision_text(element, para_children, paragraphs, label, commentaries
             result.append(item)
             continue
         parts, found = [], []
+        pairs = inline_pending_pairs(item)
+        replacements = {id(new) for new in pairs.values()}
         for child in item:
             text, amendments = text_of(child, commentaries)
+            if text and id(child) in pairs:
+                text = f"{PENDING_OPEN}{text}"
+            elif text and id(child) in replacements:
+                text = f"{PENDING_ARROW}{text}{PENDING_CLOSE}"
             if text:
                 parts.append(text)
             found.extend(amendments)
         if not parts:
             continue
+        pending = bool(pairs) or any(has_inline_pending(child) for child in item)
         units += 1
         while f"{element.get('id', '')}-text-{units}" in reserved:
             units += 1  # never take an id the source document has
         result.append(
             Paragraph(id=f"{element.get('id', '')}-text-{units}", number="", ordinal=0,
-                      text=" ".join(parts), label=label, amendments=found)
+                      text=" ".join(parts), label=label, amendments=found,
+                      status="amended_pending" if pending else "")
         )
     for ordinal, paragraph in enumerate(result, start=1):
         paragraph.ordinal = ordinal

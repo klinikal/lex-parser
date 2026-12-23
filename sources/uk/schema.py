@@ -20,6 +20,10 @@ note:
                        purpose, so the text still applies in part
   "insertion_pending"  the replacement text that goes with a "repeal_pending"
                        unit (the two share one printed number, e.g. reg 54(1A))
+  "amended_pending"    the unit's own text holds a word-level substitution enacted
+                       but not yet in force, shown "⟦old ⇒new⟧" (FPO art 12(1):
+                       "⟦paragraphs (2) and (7) ⇒paragraphs (2), (7) and (8)⟧"); the
+                       old words apply until it commences, the new ones after
 
 Check it before quoting a unit as current law.
 """

@@ -114,6 +114,14 @@ _WHITESPACE_RE = re.compile(r"\s+")
 # approach produced on real documents).
 _WORD_RE = re.compile(r"[^\s;|]+")
 
+# The brackets and arrow a UK unit uses to show a pending word substitution ("⟦old ⇒ new⟧", see
+# sources.uk.amendments) are not words of the source: they are removed before words are compared.
+_PENDING_MARK_RE = re.compile("[\u27e6\u21d2\u27e7]")
+
+
+def _unit_words(*texts) -> list[str]:
+    return _WORD_RE.findall(_PENDING_MARK_RE.sub("", " ".join(texts)))
+
 _PROVISION_LOCALNAMES = {"P1", "P2", "P3", "P4", "P5"}
 
 # A provision's own <Pnumber> is a sibling of its PNpara, not part of its
@@ -604,9 +612,80 @@ def check_uk_document(root, data) -> list[str]:
     #    other check.
     problems.extend(_invariant_schedule_order(root, data))
 
+    # 11. Every word-level pending substitution in the source is marked in the unit that holds it
+    problems.extend(_invariant_uk_pending(root, data))
+
     # 10. Labels are citations: none may be malformed, and two units may not answer to one.
     problems.extend(_invariant_uk_labels(data))
 
+    return problems
+
+
+def _invariant_uk_pending(root, data) -> list[str]:
+    """A <Repeal RetainText="true" SubstitutionRef="X"> followed, beside it, by the <Addition
+    ChangeId="X"> is a substitution enacted but not in force. The unit holding it must show
+    "old ⇒ new" between brackets (the markers are not words: _unit_words removes them) and must
+    not read as in force. Counted from the source independently of the parser, per unit and in total."""
+    # A <Title> is a heading, served as `title`, not as unit text: a pending substitution in a
+    # heading (two in ukpga/2006/46) is not marked, a known gap listed in the UK README.
+    skip = {f"{NS}{tag}" for tag in ("ExplanatoryNotes", "Commentary", "Pnumber", "Number", "Title")}
+    parents = {id(child): parent for parent in root.iter() for child in parent}
+
+    def in_skipped(element):
+        while element is not None:
+            if element.tag in skip:
+                return True
+            element = parents.get(id(element))
+        return False
+
+    refs = set()  # one pair per replacement where its spans and it meet, however many spans it replaces
+    for element in root.iter():
+        # a nested provision is a unit of its own: a pair spanning two provisions is a twin pair
+        kids = [
+            k for k in element
+            if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"OrderedList", "UnorderedList"}  # lists: sub-points
+        ]
+        if element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition":
+            continue  # each item is a unit of its own
+        if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
+            continue  # a pair between a provision's own paragraphs is a twin, not a pair of words
+        for at, kid in enumerate(kids):
+            for repeal in kid.iter(f"{NS}Repeal"):
+                ref = repeal.get("SubstitutionRef")
+                if repeal.get("RetainText") != "true" or not ref or in_skipped(repeal):
+                    continue
+                if any(
+                    e.get("ChangeId") == ref and e.tag in (f"{NS}Addition", f"{NS}Substitution")
+                    for k in kids[at + 1:]
+                    for e in k.iter()
+                ):
+                    refs.add((id(element), ref))
+    wanted = len(refs)
+
+    problems, marked = [], 0
+    for node in _iter_text_nodes(data):
+        words = f"{node.get('text', '')} {node.get('trailing_text', '')}"
+        opened = words.count("\u27e6")
+        marked += opened
+        stack = []  # pairs may nest (a whole list item replaced, with a word replaced inside it)
+        for mark in (c for c in words if c in "\u27e6\u21d2\u27e7"):
+            if mark == "\u27e6":
+                stack.append("open")
+            elif mark == "\u21d2" and stack and stack[-1] == "open":
+                stack[-1] = "arrow"
+            elif mark == "\u27e7" and stack and stack[-1] == "arrow":
+                stack.pop()
+            else:
+                stack.append("broken")
+                break
+        if stack:
+            problems.append(f"{node['id']}: pending-substitution markers are unbalanced")
+        elif opened and not node.get("status"):
+            problems.append(f"{node['id']}: holds a pending substitution but its status says it is in force")
+    if marked != wanted:
+        problems.append(
+            f"pending substitutions: source has {wanted} retained-repeal/replacement pair(s), output marks {marked}"
+        )
     return problems
 
 
@@ -821,13 +900,13 @@ def _unmatched(nodes, candidates, fits):
 
 
 def _reconstructible(node, element) -> bool:
-    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    words = _unit_words(node.get('text', ''), node.get('trailing_text', ''))
     markers = _expected_markers(element)
     return _is_subsequence([w for w in words if w not in markers], _source_words(element))
 
 
 def _covers(node, element) -> bool:
-    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    words = _unit_words(node.get('text', ''), node.get('trailing_text', ''))
     return _is_subsequence(_WORD_RE.findall(_own_reference_render(element)), words)
 
 
@@ -983,10 +1062,10 @@ def _invariant_ids(data) -> list[str]:
 
 def _point_words(point):
     """Words of a Point's own text, its sub_points in order, then its trailing text."""
-    words = _WORD_RE.findall(point.get("text", ""))
+    words = _unit_words(point.get("text", ""))
     for sub in point.get("sub_points", []):
         words.extend(_point_words(sub))
-    words.extend(_WORD_RE.findall(point.get("trailing_text", "")))
+    words.extend(_unit_words(point.get("trailing_text", "")))
     return words
 
 
@@ -1113,7 +1192,7 @@ def _text_units_fit(article, element, key) -> bool:
 
 
 def _unit_matches(unit, elements) -> bool:
-    output_words = _WORD_RE.findall(f"{unit.get('text', '')} {unit.get('trailing_text', '')}")
+    output_words = _unit_words(unit.get('text', ''), unit.get('trailing_text', ''))
     expected = [w for e in elements for w in _WORD_RE.findall(_own_reference_render(e))]
     markers = set().union(*(_expected_markers(e) for e in elements))
     reference = [w for e in elements for w in _source_words(e)]

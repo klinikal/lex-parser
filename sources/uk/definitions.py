@@ -36,7 +36,7 @@ import re
 import warnings
 
 from common.schema import Definition
-from sources.uk.amendments import build_commentary_index, text_of
+from sources.uk.amendments import build_commentary_index, strip_pending_marks, text_of
 from sources.uk.scope import ScopeResolver
 
 NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
@@ -338,6 +338,7 @@ def _add_unmarked(text_element, parents, commentaries, resolver, add):
         return
     marked = {" ".join("".join(t.itertext()).split()) for t in text_element.iter(f"{NS}Term")}
     text, _ = text_of(text_element, commentaries)
+    text = strip_pending_marks(text)  # a quote inside a pending pair must not hide the term
     for match in _UNMARKED_RE.finditer(text):
         term = " ".join(match.group(1).split())
         if term in marked or _LABEL_SINGLE_RE.fullmatch(term) or _LABEL_CAPS_RE.fullmatch(term):
