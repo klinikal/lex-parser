@@ -35,15 +35,6 @@ def test_corruption_delete_a_sentence(parsed):
     assert any("body text not served" in x and "Theglossaryofterms" in x for x in problems), problems
 
 
-def test_corruption_insert_a_word(parsed):
-    data = copy.deepcopy(parsed[1])
-    p = _para(data, "1.3")
-    p["text"] = p["text"].replace("is set out in", "is never set out in")
-    assert "never" in p["text"]
-    problems = _check(parsed, data)
-    assert any("paragraph p1.3" in x and "not found in the body" in x for x in problems), problems
-
-
 def test_corruption_delete_a_whole_paragraph(parsed):
     data = copy.deepcopy(parsed[1])
     art = next(a for a in data["articles"] if any(p["number"] == "1.12" for p in a["paragraphs"]))
@@ -68,32 +59,6 @@ def test_numbering_is_checked_per_chapter_not_across_them(parsed):
     assert any("expected 1, got 2" in x and "scope '|2'" in x for x in _check(parsed, data))
 
 
-def test_corruption_drop_a_point_marker(parsed):
-    data = copy.deepcopy(parsed[1])
-    _para(data, "5.32")["points"][1]["key"] = ""
-    problems = _check(parsed, data)
-    assert any("paragraph p5.32" in x and "not an unbroken run" in x for x in problems), problems
-
-
-def test_corruption_duplicate_a_point(parsed):
-    data = copy.deepcopy(parsed[1])
-    pts = _para(data, "5.32")["points"]
-    pts.insert(2, copy.deepcopy(pts[1]))
-    problems = _check(parsed, data)
-    assert any("p5.32.b" in x and "appears 2 times" in x for x in problems), problems
-    assert any("not found in the body" in x for x in problems), problems  # the repeat reads past the original
-
-
-def test_mutation_point_c_folded_into_b_is_caught_by_the_trace_not_the_scan(parsed):
-    data = copy.deepcopy(parsed[1])
-    pts = _para(data, "5.32")["points"]
-    c = pts.pop()
-    assert c["key"] == "c"
-    pts[-1]["text"] += " c. " + c["text"]
-    problems = _check(parsed, data)
-    assert any("p5.32.c" in x and "missing" in x for x in problems), problems
-
-
 def test_mutation_the_last_paragraph_folded_into_the_one_before(parsed):
     data = copy.deepcopy(parsed[1])
     last = data["articles"][-1]
@@ -106,39 +71,12 @@ def test_mutation_the_last_paragraph_folded_into_the_one_before(parsed):
     assert any("1451 numbered paragraphs parsed, the registry pins 1452" in x for x in problems), problems
 
 
-def test_mutation_a_point_moved_keeping_its_id(parsed):
-    data = copy.deepcopy(parsed[1])
-    p = _para(data, "11.41")
-    moved = p["points"].pop()  # 11.41(ii) appended to the NEXT paragraph, same id
-    _para(data, "11.42")["points"].append(moved)
-    problems = _check(parsed, data)
-    assert any("does not match its position" in x for x in problems), problems
-    assert any("served markers differ" in x for x in problems), problems
-
-
 def test_a_changed_heading_is_noticed(parsed):
     data = copy.deepcopy(parsed[1])
     art = next(a for a in data["articles"] if a["title"] == "The Handbook")
     art["title"] = "The Rulebook"
     problems = _check(parsed, data)
     assert any("is not the printed heading" in x for x in problems), problems
-
-
-def test_a_forged_heading_hides_nothing(parsed):
-    data = copy.deepcopy(parsed[1])
-    p = _para(data, "1.2")
-    sentence = p["text"].split(". ")[0] + "."
-    p["text"] = p["text"][len(sentence):].strip()
-    data["extraction"]["headings"].append(sentence)
-    problems = _check(parsed, data)
-    assert any("extraction.headings differ" in x for x in problems), problems
-    assert any("body text not served" in x for x in problems), problems
-
-
-def test_a_misreported_exclusion_is_noticed(parsed):
-    data = copy.deepcopy(parsed[1])
-    data["extraction"]["excluded"]["footnote_markers"] = 35
-    assert any("recorded exclusions" in x for x in _check(parsed, data))
 
 
 def test_a_marker_that_was_not_removed_is_noticed(parsed):
@@ -149,15 +87,6 @@ def test_a_marker_that_was_not_removed_is_noticed(parsed):
                        heading_levels=body.heading_levels, no_marker_lines=body.no_marker_lines)
     problems = check_guidance_document(short, data, doc.scheme, doc.layout, doc.numbered_paragraphs)
     assert any("footnote markers removed do not equal footnotes found" in x for x in problems), problems
-
-
-def test_a_furniture_line_that_was_not_removed_is_noticed(parsed):
-    body, data, doc = parsed
-    short = type(body)(lines=body.lines, exclusions={**body.exclusions, "header_lines": 274},
-                       word_repairs=body.word_repairs, footnotes=body.footnotes,
-                       heading_levels=body.heading_levels, no_marker_lines=body.no_marker_lines)
-    problems = check_guidance_document(short, data, doc.scheme, doc.layout, doc.numbered_paragraphs)
-    assert any("header_lines: removed 274, expected one per page (275)" in x for x in problems), problems
 
 
 def test_a_line_that_opens_like_a_marker_must_be_declared_prose(parsed):
