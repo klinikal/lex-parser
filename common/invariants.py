@@ -596,7 +596,71 @@ def check_uk_document(root, data) -> list[str]:
     #    other check.
     problems.extend(_invariant_schedule_order(root, data))
 
+    # 10. Labels are citations: none may be malformed, and two units may not answer to one.
+    problems.extend(_invariant_uk_labels(data))
+
     return problems
+
+
+# Ids the parser or the source gives a unit that legitimately repeats another unit's label: a repeated
+# printed number ("<id>n", "<id>n2"), a repeated source id ("<id>-dup2"), unnumbered prose inside a
+# provision ("<id>-text-2"), a bare-<P> wrapper ("<scope>-wrapper1", cited as its Part). The part before the
+# suffix must itself be a served id (except a numbered "<id>nK" twin), so a stray id that merely ends in "n" is not excused.
+_UK_REPEAT_ID = re.compile(r"(?:n\d*|-dup\d+|-text-\d+|-wrapper\d+)$")
+
+
+def _invariant_uk_labels(data) -> list[str]:
+    problems = []
+    units = list(_iter_units(data))
+    served = {node["id"] for node in units}
+    by_label = {}
+    for node in units:
+        label = node.get("label") or ""
+        if "()" in label:
+            problems.append(f"{node['id']}: label {label!r} has empty brackets (an unnumbered item cited as if numbered)")
+        by_label.setdefault(label, set()).add(node["id"])
+
+    # A schedule with no Parts and one unnumbered wrapper: the wrapper is the schedule's own words.
+    own_words = set()
+    for annex in data.get("annexes", []):
+        same = [
+            item["id"]
+            for part in annex.get("parts", [])
+            for item in part.get("items", [])
+            if item.get("label") == annex.get("label") and not item.get("key")
+        ]
+        if len(same) == 1:
+            own_words.update(same)
+
+    def repeat(unit_id):
+        if unit_id in own_words:
+            return True
+        found = _UK_REPEAT_ID.search(unit_id)
+        if not found:
+            return False
+        numbered_twin = re.search(r"n\d+$", unit_id)  # "<id>n1", "<id>n2": every occurrence is keyed, none is bare
+        return bool(numbered_twin) or unit_id[: found.start()] in served
+
+    clashes = {}
+    for label, ids in by_label.items():
+        if not label:
+            continue
+        organic = [i for i in sorted(ids) if not repeat(i)]
+        if len(organic) > 1:
+            clashes[label] = organic
+    if clashes:
+        label = next(iter(clashes))
+        problems.append(
+            f"{len(clashes)} label(s) are carried by more than one unit that is not a generated repeat, "
+            f"e.g. {label!r}: {clashes[label][:4]}"
+        )
+    return problems
+
+
+def _expected_part_label(number: str) -> str:
+    """The printed Part number as a label: first word capitalised, the rest as printed.
+    Written independently of the parser's helper so a shared mistake cannot hide."""
+    return re.sub(r"^\S+", lambda m: m.group().capitalize(), " ".join(number.split()))
 
 
 def _invariant_schedule_order(root, data) -> list[str]:
@@ -640,7 +704,7 @@ def _invariant_schedule_order(root, data) -> list[str]:
         labels = []
         for part in parts_src:
             number = _text(part.find(f"{NS}Number"))
-            labels.append(f"{printed}, {number.title()}" if number else printed)
+            labels.append(f"{printed}, {_expected_part_label(number)}" if number else printed)
         labels = labels or [printed]
         if parts_src and _stray_prose(body, commentaries, skip_wrappers={"Part"})[0]:
             labels.append(printed)  # prose beside the Parts gets its own, item-less Part

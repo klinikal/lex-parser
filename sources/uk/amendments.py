@@ -420,4 +420,10 @@ def number_of(element) -> str:
     pnumber = element.find(f"{NS}Pnumber")
     if pnumber is None:
         return ""
-    return _clean("".join(pnumber.itertext()))
+    printed = _clean("".join(pnumber.itertext()))
+    if not printed:
+        # A source defect (GDPR Article 13(5)(a)): the number sits in PuncBefore="(a" with no text.
+        opener = (pnumber.get("PuncBefore") or "").lstrip("(")
+        if opener.isalnum():
+            return opener
+    return printed
