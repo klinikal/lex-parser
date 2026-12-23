@@ -238,24 +238,24 @@ def test_a_changed_an_added_and_a_removed_file_each_update_exactly_the_affected_
     changed = _uk_doc()
     changed["articles"][0]["paragraphs"][1]["text"] = "Rewritten words about escrow."
     _write(corpus / "uk", "uksi-2099-2.json", changed)
-    assert index.refresh() == 1
+    assert index.refresh().changed == 1
     assert units_of("uksi/2099/1") == before["uksi/2099/1"], "an untouched document was re-read"
     assert [text for _id, text in units_of("uksi/2099/2")][3] == "Rewritten words about escrow."
     assert verbs.search(["escrow"])["provisions"][0]["document_id"] == "uksi/2099/2"
     assert verbs.search(["custody"], source="uk")["provisions"][0]["document_id"] == "uksi/2099/1", "the old text is still indexed"
 
     _write(corpus / "uk", "uksi-2099-4.json", _uk_doc())
-    assert index.refresh() == 1
+    assert index.refresh().changed == 1
     assert sorted(ids()) == ["uksi/2099/1", "uksi/2099/2", "uksi/2099/4"]
 
     (corpus / "uk" / "uksi-2099-1.json").unlink()
-    assert index.refresh() == 1
+    assert index.refresh().changed == 1
     assert sorted(ids()) == ["uksi/2099/2", "uksi/2099/4"]
     assert units_of("uksi/2099/1") == []
     assert verbs.get("uksi/2099/1", source="uk")["status"] == "not_cached"
     assert connection.execute("SELECT count(*) FROM units u JOIN documents d ON d.id=u.doc WHERE d.source='nl'").fetchone() == nl_before
     assert connection.execute("SELECT count(*) FROM refs WHERE doc NOT IN (SELECT id FROM documents)").fetchone() == (0,)
-    assert index.refresh() == 0, "a second sweep found work where there was none"
+    assert index.refresh().changed == 0, "a second sweep found work where there was none"
 
 
 def test_a_source_that_cannot_be_listed_or_read_is_reported_as_skipped_not_hidden(corpus, monkeypatch):
@@ -348,7 +348,7 @@ def test_the_check_runs_at_start_up_only_unless_asked_to_run_always(corpus, monk
     changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
     _write(corpus / "uk", "uksi-2099-1.json", changed)
     assert verbs.search(["escrow"])["status"] == "not_found", "the index was re-checked without being asked"
-    assert index.refresh() == 1  # what an ingest or a regen script does
+    assert index.refresh().changed == 1  # what an ingest or a regen script does
     assert verbs.search(["escrow"])["status"] == "ok"
     changed["articles"][0]["paragraphs"][0]["text"] = "Word about trust."
     _write(corpus / "uk", "uksi-2099-1.json", changed)
@@ -374,6 +374,131 @@ def test_ingest_brings_the_index_up_to_date(corpus, monkeypatch):
     monkeypatch.setattr(uk, "ingest", fake_ingest)
     assert verbs.ingest("uksi/2099/1", source="uk")["status"] == "ok"
     assert verbs.search(["escrow"])["status"] == "ok"
+
+
+def test_a_refresh_that_loses_the_write_lock_says_so_and_the_next_read_sweeps_again(corpus, monkeypatch):
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    index._close()
+    assert verbs.search(["escrow"])["status"] == "not_found"  # first sweep done: this process will not look again by itself
+    monkeypatch.setattr(index, "BUSY_SECONDS", 0.05)
+    index._close()
+    verbs.search(["escrow"])
+    holder = sqlite3.connect(str(index.path()), isolation_level=None)  # a second, real connection holding the write lock
+    holder.execute("BEGIN IMMEDIATE")
+
+    def fake_ingest(ref, force=False):
+        changed = _uk_doc()
+        changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
+        _write(corpus / "uk", "uksi-2099-1.json", changed)
+        return {"status": "ok"}
+
+    monkeypatch.setattr(uk, "ingest", fake_ingest)
+    try:
+        result = verbs.ingest("uksi/2099/1", source="uk")
+        assert result["status"] == "ok"
+        assert "locked" in result["result"]["index"]
+        assert any("index was not updated" in w for w in result["result"]["warnings"])
+        refreshed = index.refresh({"uk"})
+        assert not refreshed and "uk" in refreshed.failed
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    monkeypatch.setenv("LEX_INDEX_CHECK", "start")
+    assert verbs.search(["escrow"])["provisions"][0]["document_id"] == "uksi/2099/1", "the process never swept again"
+
+
+def test_a_busy_writer_costs_one_wait_not_one_per_read(corpus, monkeypatch):
+    monkeypatch.setenv("LEX_INDEX_CHECK", "always")
+    verbs.search(["safeguarding"])
+    monkeypatch.setattr(index, "BUSY_SECONDS", 0.3)
+    index._close()
+    holder = sqlite3.connect(str(index.path()), isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    changed = _uk_doc()
+    changed["articles"][0]["paragraphs"][0]["text"] = "Word about escrow."
+    _write(corpus / "uk", "uksi-2099-1.json", changed)
+    try:
+        verbs.search(["escrow"])
+        started = time.perf_counter()
+        assert verbs.search(["escrow"])["provisions"][0]["document_id"] == "uksi/2099/1"  # from the JSON
+        assert time.perf_counter() - started < 0.25, "the second read waited for the lock again"
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+
+
+def test_a_parser_or_adapter_code_change_re_indexes_its_source_only(corpus, monkeypatch):
+    index.reindex()
+    connection = _connection()
+    stamps = lambda source: connection.execute("SELECT stamp FROM documents WHERE source=?", (source,)).fetchall()  # noqa: E731
+    uk_before, nl_before = stamps("uk"), stamps("nl")
+    monkeypatch.setitem(index._code_prints, uk.__file__, "another build of the uk adapter")
+    assert index.refresh().changed == 2 and not index.refresh().failed
+    assert stamps("uk") != uk_before and stamps("nl") == nl_before
+
+
+def test_the_code_fingerprint_follows_the_adapter_and_what_it_imports():
+    names = {file.name for file in index._code_files(uk)}
+    assert {"uk.py", "schema.py", "resolve.py"} <= names
+    assert "test_index.py" not in names
+    assert index._code_print(uk) != index._code_print(nl)
+
+
+def test_a_same_size_rewrite_with_the_old_mtime_is_re_read(corpus):
+    index.reindex()
+    file = corpus / "uk" / "uksi-2099-1.json"
+    old = os.stat(file)
+    text = file.read_text(encoding="utf-8").replace("client money", "client monie")  # same size
+    file.write_text(text, encoding="utf-8")
+    os.utime(file, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert os.stat(file).st_size == old.st_size and os.stat(file).st_mtime_ns == old.st_mtime_ns
+    assert index.refresh().changed == 1
+
+
+def test_a_document_that_failed_to_index_is_not_parsed_again_until_it_changes(corpus, monkeypatch):
+    (corpus / "uk" / "uksi-2099-2.json").write_text("{not json", encoding="utf-8")
+    index.reindex()
+    row = _connection().execute("SELECT stamp, error FROM documents WHERE document_id='uksi/2099/2'").fetchone()
+    assert row[0] is not None and row[1]
+    index._code_prints.clear()  # a new process
+    work = index._plan(_connection(), list(registry.ADAPTERS).index("uk"), "uk", uk)
+    assert work["index"] == [] and not work["changed"], "a failed document would be parsed again with nothing changed"
+    _write(corpus / "uk", "uksi-2099-2.json", _uk_doc())
+    assert index.refresh().changed == 1
+    assert _connection().execute("SELECT error FROM documents WHERE document_id='uksi/2099/2'").fetchone() == (None,)
+
+
+def test_a_unit_without_an_id_fails_its_document_not_the_sweep(corpus, monkeypatch):
+    real = uk.provisions
+    monkeypatch.setattr(uk, "provisions", lambda document_id: [{"label": "x", "url": "u"}] if document_id == "uksi/2099/2" else real(document_id))
+    assert index.refresh().ok
+    errors = dict(_connection().execute("SELECT document_id, index_error FROM documents WHERE source='uk'"))
+    assert errors["uksi/2099/2"] and errors["uksi/2099/1"] is None
+    assert verbs.get("uksi/2099/1", source="uk")["status"] == "ok"
+
+
+def test_a_facts_or_issuer_reader_that_raises_is_recorded_not_swallowed(corpus, monkeypatch):
+    def broken(document_id):
+        raise ValueError("no facts")
+
+    monkeypatch.setattr(uk, "facts", broken, raising=False)
+    monkeypatch.setattr(uk, "issuer_of", broken, raising=False)
+    index.refresh({"uk"})
+    rows = _connection().execute("SELECT index_error, units FROM documents WHERE source='uk'").fetchall()
+    assert rows and all(error and "no facts" in error and units == 0 for error, units in rows)
+
+
+def test_definition_and_extras_lookups_use_an_index_not_a_scan(corpus):
+    index.reindex()
+    connection = _connection()
+    plan = " ".join(row[-1] for row in connection.execute(
+        "EXPLAIN QUERY PLAN SELECT d.source, d.document_id, f.data FROM definition_keys k JOIN definitions f ON f.doc = k.doc AND f.pos = k.pos "
+        "JOIN documents d ON d.id = k.doc WHERE k.key = ? GROUP BY k.doc, k.pos", ("client",)))
+    assert "SCAN f" not in plan and "definitions_doc_pos" in plan, plan
+    plan = " ".join(row[-1] for row in connection.execute(
+        "EXPLAIN QUERY PLAN SELECT u.data FROM units u JOIN documents d ON d.id = u.doc "
+        "WHERE d.source=? AND d.document_id=? AND u.unit_id=? ORDER BY u.id LIMIT 1", ("uk", "uksi/2099/1", "regulation-1")))
+    assert "units_doc_unit" in plan, plan
 
 
 def test_sources_reports_when_the_index_was_last_brought_up_to_date(corpus):
