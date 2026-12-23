@@ -332,6 +332,293 @@ def spaced_dashes(lines, scheme) -> Counter:
     return found
 
 
+def _guidance_typography_problems(body, narrative, scheme, layout) -> list[str]:
+    """The lines the PDF sets in bold or italic against the headings the scheme found (section 2d of the gate)."""
+    problems: list[str] = []
+    headings = narrative.headings
+    # A heading the scheme does not know is glued onto the paragraph above it
+    # and every word is still present, so containment is silent. The PDF sets
+    # headings apart in a bold or italic face; the lines printed entirely in
+    # one must be exactly the headings the splitter found, in order.
+    if layout is not None and getattr(layout, "positional_footnotes", False):
+        prose = set(scheme.emphasised_prose)
+        declared_prose, found_prose = Counter(scheme.emphasised_prose), Counter(x for x in body.emphasis_lines if x in prose)
+        if found_prose != declared_prose:
+            problems.append(
+                f"emphasised prose lines differ from the scheme's declaration: declared but not found "
+                f"{dict(declared_prose - found_prose)}, found more often than declared {dict(found_prose - declared_prose)}"
+            )
+        # A heading wraps onto a second line ("IV. Guidelines on ... the MiFID II compliance" / "function requirements"): that
+        # line is the rest of its title, so declaring it prose cuts the title short and leaves the words in a stray unit.
+        # A declared prose line that opens with a lower-case letter right under a heading line is read that way.
+        heading_lines = {k for first, last in narrative.heading_spans for k in range(first, last + 1)}
+        for k in range(1, len(body.lines)):
+            line = body.lines[k]
+            if line in prose and k - 1 in heading_lines and k not in heading_lines and line[:1].islower():
+                problems.append(
+                    f"emphasised prose line {line[:50]!r} sits right under a heading and opens in lower case: "
+                    f"is it the wrapped second line of that heading's title? (a heading's own line is not declared prose)"
+                )
+        seen = _canon("".join(x for x in body.emphasis_lines if x not in prose))
+        want = _canon("".join(narrative.title_lines + headings))
+        if seen != want:
+            at = next((i for i, (x, y) in enumerate(zip(seen, want)) if x != y), min(len(seen), len(want)))
+            problems.append(
+                f"the PDF's bold/italic lines are not the headings the scheme recognises "
+                f"(first difference near {seen[at:at + 50]!r} vs {want[at:at + 50]!r})"
+            )
+    return problems
+
+
+def _guidance_dash_problems(body, scheme) -> list[str]:
+    """The spaced dashes the body prints against the scheme's declared list."""
+    problems: list[str] = []
+    # The author's spaced dashes ("not - to") the scheme keeps are declared; the body must hold
+    # exactly those, so a new one cannot slip through as a wrap artefact or the reverse.
+    found_dashes = spaced_dashes(body.lines, scheme)
+    if scheme.keep_spaced_dashes or scheme.wrapped_compounds or found_dashes:
+        declared = Counter(scheme.keep_spaced_dashes + scheme.wrapped_compounds)
+        if (scheme.keep_spaced_dashes or scheme.wrapped_compounds) and found_dashes != declared:
+            problems.append(
+                f"spaced dashes in the body differ from the scheme's declared list: "
+                f"undeclared {dict(found_dashes - declared)}, declared but absent {dict(declared - found_dashes)}"
+            )
+    return problems
+
+
+def _guidance_table_problems(articles, data, narrative, scheme) -> list[str]:
+    """Served table rows, recorded tables and definitions against the rows the body yields (section 2c of the gate)."""
+    problems: list[str] = []
+    extraction = data.get("extraction") or {}
+    # Containment cannot see a row merged with its neighbour or split in two
+    # (every word is still there, in order), so rows are checked directly:
+    # the rows the BODY yields are re-derived above (narrative.rows), and what
+    # is served must be exactly those, one paragraph per row, text equal to
+    # the cells joined by " | ".
+    served_paras = {p.get("id"): p for a in articles for p in a.get("paragraphs") or []}
+    derived_ids = {r.paragraph_id for r in narrative.rows}
+    for r in narrative.rows:
+        served = served_paras.get(r.paragraph_id)
+        if served is None:
+            problems.append(f"table row {r.paragraph_id} is in the body but not served (merged into another unit?)")
+        elif (served.get("text") or "") != " | ".join(r.cells) or served.get("points"):
+            problems.append(f"table row {r.paragraph_id}: served text is not its cells joined by ' | ' ({(served.get('text') or '')[:60]!r})")
+    for a in articles:
+        for p in a.get("paragraphs") or []:
+            if re.fullmatch(r"s.*\.r\d+", p.get("id") or "") and p.get("id") not in derived_ids:
+                problems.append(f"paragraph {p.get('id')} is shaped like a table row but the body has no such row")
+    kinds = scheme.tables
+    row_articles = {r.article_id: r for r in narrative.rows}
+    for a in articles:
+        kind = kinds.get(a.get("number") or a.get("title") or "")
+        if kind is None:
+            if a.get("id") in row_articles and kinds:
+                problems.append(f"article {a.get('id')} holds table rows but the scheme does not declare its table kind")
+            continue
+        for r in (r for r in narrative.rows if r.article_id == a.get("id")):
+            if len(r.cells) != 2 or not all(c.strip() for c in r.cells):
+                problems.append(
+                    f"table row {r.paragraph_id} has cells {r.cells!r}: a {kind} table is term | text, anything "
+                    f"else is a matrix and needs a design decision"
+                )
+    derived_tables = {}
+    for r in narrative.rows:
+        derived_tables.setdefault((r.article_id, r.table), []).append(r.paragraph_id)
+    recorded_tables = [(t.get("article"), t.get("table"), t.get("rows")) for t in extraction.get("tables") or []]
+    if recorded_tables != [(a, t, ids) for (a, t), ids in derived_tables.items()]:
+        problems.append("recorded tables differ from the rows the body yields")
+    glossary = [
+        {"term": r.cells[0], "text": r.cells[1], "citation_id": r.paragraph_id}
+        for r in narrative.rows
+        if len(r.cells) == 2 and kinds.get(next((x.get("number") or x.get("title") for x in articles if x.get("id") == r.article_id), "")) == "definition"
+    ]
+    if (data.get("definitions") or []) != glossary:
+        problems.append("served definitions differ from the definition-table rows in the body")
+    return problems
+
+
+def _guidance_amendment_problems(body, articles, narrative, layout) -> list[str]:
+    """The consolidation's amendment spans, and the records served for them."""
+    problems: list[str] = []
+    # The consolidation's marks: an end needs a start, and a start left open at the end of the region is
+    # allowed only if the layout says the last span runs to the end. Then every served node's
+    # Amendment records must be exactly those of the span it sits in, re-derived from the body.
+    active = False
+    orphans = 0
+    for _, ref in body.amendment_marks:
+        if ref:
+            active = True
+        elif not active:
+            orphans += 1
+        else:
+            active = False
+    if orphans != getattr(layout, "amendment_orphan_ends", 0):
+        problems.append(f"{orphans} amendment marks end a span that was never started; the layout declares "
+                        f"{getattr(layout, 'amendment_orphan_ends', 0)}")
+    active = False
+    for _, ref in body.amendment_marks:
+        if ref:
+            active = True
+        elif not active:
+            pass
+        else:
+            active = False
+    if active and not (layout is not None and getattr(layout, "amendment_open_at_end", False)):
+        problems.append("an amendment span is never closed (A1 without a following O) and the layout does not "
+                        "declare amendment_open_at_end")
+    for a in articles:
+        for p in a.get("paragraphs") or []:
+            for node in _walk_nodes(p):
+                got = [x.get("ref") for x in node.get("amendments") or []]
+                want = [narrative.amended_ids[node.get("id")]] if node.get("id") in narrative.amended_ids else []
+                if got != want:
+                    problems.append(f"{node.get('id')}: amendment records {got} do not match its marked span {want}")
+    return problems
+
+
+def _guidance_repair_problems(body, data, layout) -> list[str]:
+    """Word repairs nobody reviewed, and declared ones that never applied."""
+    problems: list[str] = []
+    if body.unreviewed_repairs:
+        problems.append(
+            f"split-word candidates not reviewed (add to layout.word_repairs or layout.not_splits): "
+            f"{body.unreviewed_repairs}"
+        )
+    # Known limit: repairs applied only to the emphasis lines (narrative_pdf.py, the table path) are not recorded in
+    # body.word_repairs, so an entry that matches only there would be reported unused.
+    declared = getattr(layout, "word_repairs", None) or ()
+    applied = {a for a, _ in body.word_repairs}
+    unused = sorted(e for e in declared if re.sub(r"~|\+(?!$)", " ", e) not in applied)
+    if unused:
+        problems.append(f"{data.get('id', '')}: declared word_repairs never applied (stale or mistyped): {unused}")
+    return problems
+
+
+def _guidance_title_unit_problems(narrative, scheme) -> list[str]:
+    """Headings that must be served as a title unit and opened no article (section 2e of the gate)."""
+    problems: list[str] = []
+    headings = narrative.headings
+    # A scheme may declare heading levels whose headings are always served as a title unit. A heading of
+    # such a level that opened no article would be in the headings list and nowhere else: its words
+    # served by nothing, with every other check clean.
+    served_headings = set(narrative.article_heading.values())
+    for i, level in enumerate(getattr(narrative, "heading_levels", [])):
+        if level in getattr(scheme, "title_unit_levels", ()) and i not in served_headings:
+            problems.append(f"heading {headings[i][:60]!r} (level {level}) is declared to be served as a title unit "
+                            f"but opened no article, so its words are served nowhere")
+    return problems
+
+
+def _guidance_recorded_problems(body, extraction, layout, ids) -> list[str]:
+    """What the output records about the extraction against what the extractor counted. `ids`: every served id."""
+    problems: list[str] = []
+    recorded = extraction.get("excluded") or {}
+    if dict(recorded) != dict(body.exclusions):
+        problems.append(f"recorded exclusions {dict(recorded)} differ from what extraction counted {dict(body.exclusions)}")
+    for kind in body.exclusions:
+        if kind not in GUIDANCE_EXCLUSION_KINDS:
+            problems.append(f"exclusion kind {kind!r} is not a declared kind")
+    if [list(r) for r in body.word_repairs] != [list(r) for r in extraction.get("word_repairs") or []]:
+        problems.append("recorded word repairs differ from the extractor's")
+    if layout is not None and (getattr(layout, "drawn_marker_lines", None) is not None or getattr(layout, "drawn_lists", ())):
+        want = {"lines": layout.drawn_marker_lines, "lists": [list(x) for x in layout.drawn_lists]}
+        if layout.drawn_paths:
+            want["paths"] = {a: list(paths) for a, paths in layout.drawn_paths.items()}
+            for anchor, paths in layout.drawn_paths.items():
+                for path in paths:
+                    if f"p{anchor}{path}" not in ids:
+                        problems.append(f"declared drawn marker p{anchor}{path} not served")
+        got = getattr(body, "drawn", None) or {}
+        if layout.drawn_marker_lines is None:
+            want["lines"] = got.get("lines")
+        if got != want:
+            problems.append(f"glyph-less marker lines/lists found {got}, the layout declares {want}")
+        if (extraction.get("drawn_markers") or {}) != got:
+            problems.append("recorded drawn markers differ from the extractor's")
+    if body.wrapped_hyphens is not None and body.wrapped_hyphens != (extraction.get("wrapped_hyphens") or []):
+        problems.append("recorded wrapped-hyphen joins differ from the extractor's")
+    return problems
+
+
+def _guidance_furniture_problems(body, layout) -> list[str]:
+    """Running heads and page numbers removed, against one per page or the layout's declared count."""
+    problems: list[str] = []
+    pages = layout.last_page - layout.first_page + 1
+    for kind in ("header_lines", "page_number_lines"):
+        if kind == "header_lines" and not getattr(layout, "has_running_head", True):
+            if body.exclusions.get(kind):
+                problems.append(f"header_lines: removed {body.exclusions.get(kind)}, the layout declares no running head")
+            # and what was removed as furniture on each page must be nothing but its page number: a
+            # head-like line recorded as furniture is a head the declaration says does not exist
+            for page, lines in sorted((getattr(body, "furniture", None) or {}).items()):
+                # a page number, or a line the layout declares: a footer pattern (every page), or a
+                # decoration pattern on a declared decoration page (a cover sharing the page with the body)
+                declared = [re.compile(f) for f in getattr(layout, "footer_patterns", ())]
+                if page in getattr(layout, "decoration_pages", ()):
+                    declared += [re.compile(d) for d in getattr(layout, "decoration_patterns", ())]
+                # or the text of a declared figure, which is counted (figure_lines) and checked on its own
+                figure_words = (getattr(body, "figure_text", None) or {}).get(page, [])
+                odd = [t for t in lines if not t.strip().isdigit() and not any(d.fullmatch(t) for d in declared)
+                       and t not in figure_words]
+                if odd:
+                    problems.append(f"page {page}: furniture {odd[:3]} is not a page number, but the layout declares no running head")
+            continue
+        if kind == "header_lines" and getattr(layout, "positional_footnotes", False):
+            # furniture is tagged, not matched by pattern: the region's count of furniture
+            # lines other than the page number is declared in the layout, read off the PDF
+            if body.exclusions.get(kind) != layout.furniture_lines:
+                problems.append(
+                    f"header_lines: removed {body.exclusions.get(kind)} lines of tagged furniture, "
+                    f"the layout declares {layout.furniture_lines}"
+                )
+            continue
+        expected = pages * (getattr(layout, "header_lines_per_page", 1) if kind == "header_lines" else 1)
+        if kind == "header_lines" and not getattr(layout, "header_every_page", True):
+            if getattr(layout, "header_lines", None) is None:
+                problems.append("the layout has no header on every page but does not declare header_lines")
+                continue
+            expected = getattr(layout, "header_lines", None)
+        if body.exclusions.get(kind) != expected:
+            problems.append(
+                f"{kind}: removed {body.exclusions.get(kind)}, expected one per page ({pages})"
+                if expected == pages else
+                f"{kind}: removed {body.exclusions.get(kind)}, expected {expected} (declared in the layout)")
+    return problems
+
+
+def _guidance_declared_count_problems(body, layout) -> list[str]:
+    """Amendment markers, repeated box headers and decoration lines removed, against the layout's counts."""
+    problems: list[str] = []
+    if getattr(layout, "amendment_regions", ()):
+        if getattr(layout, "amendment_marker_count", None) is None:
+            problems.append("the layout has amendment regions but does not declare amendment_marker_count")
+        elif body.exclusions.get("amendment_markers") != getattr(layout, "amendment_marker_count", None):
+            problems.append(f"amendment_markers: removed {body.exclusions.get('amendment_markers')}, "
+                            f"the layout declares {getattr(layout, "amendment_marker_count", None)}")
+    declared = getattr(layout, "decoration_count", None)
+    if getattr(layout, "repeated_box_headers", None) is not None and body.exclusions.get("repeated_box_headers") != layout.repeated_box_headers:
+        problems.append(f"repeated_box_headers: removed {body.exclusions.get('repeated_box_headers')}, "
+                        f"the layout declares {layout.repeated_box_headers}")
+    if declared is not None and body.exclusions.get("decoration_lines") != declared:
+        problems.append(
+            f"decoration_lines: removed {body.exclusions.get('decoration_lines')}, the layout declares {declared}"
+        )
+    return problems
+
+
+def _guidance_footnote_problems(body, layout) -> list[str]:
+    """Footnote markers removed against footnotes found."""
+    problems: list[str] = []
+    if getattr(layout, "footnote_count", None) == 0 and (body.footnotes or body.exclusions.get("footnote_markers")):
+        problems.append("the layout declares no footnotes but the extraction found some")
+    cited_twice = 0  # a footnote the layout declares as cited more than once: each extra marker is one more removed
+    for n in getattr(layout, "repeated_footnote_markers", ()):
+        cited_twice += max(0, sum(1 for m, _pg, _sz in body.positional_markers if m == n) - 1)
+    if layout.footnote_first is not None and body.exclusions.get("footnote_markers") - cited_twice != len(body.footnotes):
+        problems.append("footnote markers removed do not equal footnotes found")
+    return problems
+
+
 def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs=None) -> list[str]:
     """Fidelity check for a narrative-PDF guidance document.
 
@@ -802,241 +1089,26 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
 
     # --- 2d. headings against the PDF's own typography ----------------------
     problems += _retired_number_problems(articles, scheme)
-    # A heading the scheme does not know is glued onto the paragraph above it
-    # and every word is still present, so containment is silent. The PDF sets
-    # headings apart in a bold or italic face; the lines printed entirely in
-    # one must be exactly the headings the splitter found, in order.
-    if layout is not None and getattr(layout, "positional_footnotes", False):
-        prose = set(scheme.emphasised_prose)
-        declared_prose, found_prose = Counter(scheme.emphasised_prose), Counter(x for x in body.emphasis_lines if x in prose)
-        if found_prose != declared_prose:
-            problems.append(
-                f"emphasised prose lines differ from the scheme's declaration: declared but not found "
-                f"{dict(declared_prose - found_prose)}, found more often than declared {dict(found_prose - declared_prose)}"
-            )
-        # A heading wraps onto a second line ("IV. Guidelines on ... the MiFID II compliance" / "function requirements"): that
-        # line is the rest of its title, so declaring it prose cuts the title short and leaves the words in a stray unit.
-        # A declared prose line that opens with a lower-case letter right under a heading line is read that way.
-        heading_lines = {k for first, last in narrative.heading_spans for k in range(first, last + 1)}
-        for k in range(1, len(body.lines)):
-            line = body.lines[k]
-            if line in prose and k - 1 in heading_lines and k not in heading_lines and line[:1].islower():
-                problems.append(
-                    f"emphasised prose line {line[:50]!r} sits right under a heading and opens in lower case: "
-                    f"is it the wrapped second line of that heading's title? (a heading's own line is not declared prose)"
-                )
-        seen = _canon("".join(x for x in body.emphasis_lines if x not in prose))
-        want = _canon("".join(narrative.title_lines + headings))
-        if seen != want:
-            at = next((i for i, (x, y) in enumerate(zip(seen, want)) if x != y), min(len(seen), len(want)))
-            problems.append(
-                f"the PDF's bold/italic lines are not the headings the scheme recognises "
-                f"(first difference near {seen[at:at + 50]!r} vs {want[at:at + 50]!r})"
-            )
+    problems += _guidance_typography_problems(body, narrative, scheme, layout)
 
     # --- 2c. tables --------------------------------------------------------
-    # Containment cannot see a row merged with its neighbour or split in two
-    # (every word is still there, in order), so rows are checked directly:
-    # the rows the BODY yields are re-derived above (narrative.rows), and what
-    # is served must be exactly those, one paragraph per row, text equal to
-    # the cells joined by " | ".
     problems += [f"table: {p}" for p in body.table_problems]
     if layout is not None:
         for n in getattr(layout, "heading_footnote_markers", ()):
             if n not in {m for m, _pg, _sz in body.positional_markers}:
                 problems.append(f"the layout declares footnote {n} as a heading marker but no marker {n} was read")
-    # The author's spaced dashes ("not - to") the scheme keeps are declared; the body must hold
-    # exactly those, so a new one cannot slip through as a wrap artefact or the reverse.
-    found_dashes = spaced_dashes(body.lines, scheme)
-    if scheme.keep_spaced_dashes or scheme.wrapped_compounds or found_dashes:
-        declared = Counter(scheme.keep_spaced_dashes + scheme.wrapped_compounds)
-        if (scheme.keep_spaced_dashes or scheme.wrapped_compounds) and found_dashes != declared:
-            problems.append(
-                f"spaced dashes in the body differ from the scheme's declared list: "
-                f"undeclared {dict(found_dashes - declared)}, declared but absent {dict(declared - found_dashes)}"
-            )
-    served_paras = {p.get("id"): p for a in articles for p in a.get("paragraphs") or []}
-    derived_ids = {r.paragraph_id for r in narrative.rows}
-    for r in narrative.rows:
-        served = served_paras.get(r.paragraph_id)
-        if served is None:
-            problems.append(f"table row {r.paragraph_id} is in the body but not served (merged into another unit?)")
-        elif (served.get("text") or "") != " | ".join(r.cells) or served.get("points"):
-            problems.append(f"table row {r.paragraph_id}: served text is not its cells joined by ' | ' ({(served.get('text') or '')[:60]!r})")
-    for a in articles:
-        for p in a.get("paragraphs") or []:
-            if re.fullmatch(r"s.*\.r\d+", p.get("id") or "") and p.get("id") not in derived_ids:
-                problems.append(f"paragraph {p.get('id')} is shaped like a table row but the body has no such row")
-    kinds = scheme.tables
-    row_articles = {r.article_id: r for r in narrative.rows}
-    for a in articles:
-        kind = kinds.get(a.get("number") or a.get("title") or "")
-        if kind is None:
-            if a.get("id") in row_articles and kinds:
-                problems.append(f"article {a.get('id')} holds table rows but the scheme does not declare its table kind")
-            continue
-        for r in (r for r in narrative.rows if r.article_id == a.get("id")):
-            if len(r.cells) != 2 or not all(c.strip() for c in r.cells):
-                problems.append(
-                    f"table row {r.paragraph_id} has cells {r.cells!r}: a {kind} table is term | text, anything "
-                    f"else is a matrix and needs a design decision"
-                )
-    derived_tables = {}
-    for r in narrative.rows:
-        derived_tables.setdefault((r.article_id, r.table), []).append(r.paragraph_id)
-    recorded_tables = [(t.get("article"), t.get("table"), t.get("rows")) for t in extraction.get("tables") or []]
-    if recorded_tables != [(a, t, ids) for (a, t), ids in derived_tables.items()]:
-        problems.append("recorded tables differ from the rows the body yields")
-    glossary = [
-        {"term": r.cells[0], "text": r.cells[1], "citation_id": r.paragraph_id}
-        for r in narrative.rows
-        if len(r.cells) == 2 and kinds.get(next((x.get("number") or x.get("title") for x in articles if x.get("id") == r.article_id), "")) == "definition"
-    ]
-    if (data.get("definitions") or []) != glossary:
-        problems.append("served definitions differ from the definition-table rows in the body")
-
-    # The consolidation's marks: an end needs a start, and a start left open at the end of the region is
-    # allowed only if the layout says the last span runs to the end. Then every served node's
-    # Amendment records must be exactly those of the span it sits in, re-derived from the body.
-    active = False
-    orphans = 0
-    for _, ref in body.amendment_marks:
-        if ref:
-            active = True
-        elif not active:
-            orphans += 1
-        else:
-            active = False
-    if orphans != getattr(layout, "amendment_orphan_ends", 0):
-        problems.append(f"{orphans} amendment marks end a span that was never started; the layout declares "
-                        f"{getattr(layout, 'amendment_orphan_ends', 0)}")
-    active = False
-    for _, ref in body.amendment_marks:
-        if ref:
-            active = True
-        elif not active:
-            pass
-        else:
-            active = False
-    if active and not (layout is not None and getattr(layout, "amendment_open_at_end", False)):
-        problems.append("an amendment span is never closed (A1 without a following O) and the layout does not "
-                        "declare amendment_open_at_end")
-    for a in articles:
-        for p in a.get("paragraphs") or []:
-            for node in _walk_nodes(p):
-                got = [x.get("ref") for x in node.get("amendments") or []]
-                want = [narrative.amended_ids[node.get("id")]] if node.get("id") in narrative.amended_ids else []
-                if got != want:
-                    problems.append(f"{node.get('id')}: amendment records {got} do not match its marked span {want}")
+    problems += _guidance_dash_problems(body, scheme)
+    problems += _guidance_table_problems(articles, data, narrative, scheme)
+    problems += _guidance_amendment_problems(body, articles, narrative, layout)
 
     # --- 3. exclusions ----------------------------------------------------
-    if body.unreviewed_repairs:
-        problems.append(
-            f"split-word candidates not reviewed (add to layout.word_repairs or layout.not_splits): "
-            f"{body.unreviewed_repairs}"
-        )
-    # Known limit: repairs applied only to the emphasis lines (narrative_pdf.py, the table path) are not recorded in
-    # body.word_repairs, so an entry that matches only there would be reported unused.
-    declared = getattr(layout, "word_repairs", None) or ()
-    applied = {a for a, _ in body.word_repairs}
-    unused = sorted(e for e in declared if re.sub(r"~|\+(?!$)", " ", e) not in applied)
-    if unused:
-        problems.append(f"{data.get('id', '')}: declared word_repairs never applied (stale or mistyped): {unused}")
+    problems += _guidance_repair_problems(body, data, layout)
     # --- 2e. headings that must be served --------------------------------
-    # A scheme may declare heading levels whose headings are always served as a title unit. A heading of
-    # such a level that opened no article would be in the headings list and nowhere else: its words
-    # served by nothing, with every other check clean.
-    served_headings = set(narrative.article_heading.values())
-    for i, level in enumerate(getattr(narrative, "heading_levels", [])):
-        if level in getattr(scheme, "title_unit_levels", ()) and i not in served_headings:
-            problems.append(f"heading {headings[i][:60]!r} (level {level}) is declared to be served as a title unit "
-                            f"but opened no article, so its words are served nowhere")
-    recorded = extraction.get("excluded") or {}
-    if dict(recorded) != dict(body.exclusions):
-        problems.append(f"recorded exclusions {dict(recorded)} differ from what extraction counted {dict(body.exclusions)}")
-    for kind in body.exclusions:
-        if kind not in GUIDANCE_EXCLUSION_KINDS:
-            problems.append(f"exclusion kind {kind!r} is not a declared kind")
-    if [list(r) for r in body.word_repairs] != [list(r) for r in extraction.get("word_repairs") or []]:
-        problems.append("recorded word repairs differ from the extractor's")
-    if layout is not None and (getattr(layout, "drawn_marker_lines", None) is not None or getattr(layout, "drawn_lists", ())):
-        want = {"lines": layout.drawn_marker_lines, "lists": [list(x) for x in layout.drawn_lists]}
-        if layout.drawn_paths:
-            want["paths"] = {a: list(paths) for a, paths in layout.drawn_paths.items()}
-            for anchor, paths in layout.drawn_paths.items():
-                for path in paths:
-                    if f"p{anchor}{path}" not in ids:
-                        problems.append(f"declared drawn marker p{anchor}{path} not served")
-        got = getattr(body, "drawn", None) or {}
-        if layout.drawn_marker_lines is None:
-            want["lines"] = got.get("lines")
-        if got != want:
-            problems.append(f"glyph-less marker lines/lists found {got}, the layout declares {want}")
-        if (extraction.get("drawn_markers") or {}) != got:
-            problems.append("recorded drawn markers differ from the extractor's")
-    if body.wrapped_hyphens is not None and body.wrapped_hyphens != (extraction.get("wrapped_hyphens") or []):
-        problems.append("recorded wrapped-hyphen joins differ from the extractor's")
+    problems += _guidance_title_unit_problems(narrative, scheme)
+    problems += _guidance_recorded_problems(body, extraction, layout, ids)
     if layout is not None:
-        pages = layout.last_page - layout.first_page + 1
-        for kind in ("header_lines", "page_number_lines"):
-            if kind == "header_lines" and not getattr(layout, "has_running_head", True):
-                if body.exclusions.get(kind):
-                    problems.append(f"header_lines: removed {body.exclusions.get(kind)}, the layout declares no running head")
-                # and what was removed as furniture on each page must be nothing but its page number: a
-                # head-like line recorded as furniture is a head the declaration says does not exist
-                for page, lines in sorted((getattr(body, "furniture", None) or {}).items()):
-                    # a page number, or a line the layout declares: a footer pattern (every page), or a
-                    # decoration pattern on a declared decoration page (a cover sharing the page with the body)
-                    declared = [re.compile(f) for f in getattr(layout, "footer_patterns", ())]
-                    if page in getattr(layout, "decoration_pages", ()):
-                        declared += [re.compile(d) for d in getattr(layout, "decoration_patterns", ())]
-                    # or the text of a declared figure, which is counted (figure_lines) and checked on its own
-                    figure_words = (getattr(body, "figure_text", None) or {}).get(page, [])
-                    odd = [t for t in lines if not t.strip().isdigit() and not any(d.fullmatch(t) for d in declared)
-                           and t not in figure_words]
-                    if odd:
-                        problems.append(f"page {page}: furniture {odd[:3]} is not a page number, but the layout declares no running head")
-                continue
-            if kind == "header_lines" and getattr(layout, "positional_footnotes", False):
-                # furniture is tagged, not matched by pattern: the region's count of furniture
-                # lines other than the page number is declared in the layout, read off the PDF
-                if body.exclusions.get(kind) != layout.furniture_lines:
-                    problems.append(
-                        f"header_lines: removed {body.exclusions.get(kind)} lines of tagged furniture, "
-                        f"the layout declares {layout.furniture_lines}"
-                    )
-                continue
-            expected = pages * (getattr(layout, "header_lines_per_page", 1) if kind == "header_lines" else 1)
-            if kind == "header_lines" and not getattr(layout, "header_every_page", True):
-                if getattr(layout, "header_lines", None) is None:
-                    problems.append("the layout has no header on every page but does not declare header_lines")
-                    continue
-                expected = getattr(layout, "header_lines", None)
-            if body.exclusions.get(kind) != expected:
-                problems.append(
-                    f"{kind}: removed {body.exclusions.get(kind)}, expected one per page ({pages})"
-                    if expected == pages else
-                    f"{kind}: removed {body.exclusions.get(kind)}, expected {expected} (declared in the layout)")
-        if getattr(layout, "amendment_regions", ()):
-            if getattr(layout, "amendment_marker_count", None) is None:
-                problems.append("the layout has amendment regions but does not declare amendment_marker_count")
-            elif body.exclusions.get("amendment_markers") != getattr(layout, "amendment_marker_count", None):
-                problems.append(f"amendment_markers: removed {body.exclusions.get('amendment_markers')}, "
-                                f"the layout declares {getattr(layout, "amendment_marker_count", None)}")
-        declared = getattr(layout, "decoration_count", None)
-        if getattr(layout, "repeated_box_headers", None) is not None and body.exclusions.get("repeated_box_headers") != layout.repeated_box_headers:
-            problems.append(f"repeated_box_headers: removed {body.exclusions.get('repeated_box_headers')}, "
-                            f"the layout declares {layout.repeated_box_headers}")
-        if declared is not None and body.exclusions.get("decoration_lines") != declared:
-            problems.append(
-                f"decoration_lines: removed {body.exclusions.get('decoration_lines')}, the layout declares {declared}"
-            )
+        problems += _guidance_furniture_problems(body, layout)
+        problems += _guidance_declared_count_problems(body, layout)
         problems += _guidance_figure_problems(body, articles, layout)
-        if getattr(layout, "footnote_count", None) == 0 and (body.footnotes or body.exclusions.get("footnote_markers")):
-            problems.append("the layout declares no footnotes but the extraction found some")
-        cited_twice = 0  # a footnote the layout declares as cited more than once: each extra marker is one more removed
-        for n in getattr(layout, "repeated_footnote_markers", ()):
-            cited_twice += max(0, sum(1 for m, _pg, _sz in body.positional_markers if m == n) - 1)
-        if layout.footnote_first is not None and body.exclusions.get("footnote_markers") - cited_twice != len(body.footnotes):
-            problems.append("footnote markers removed do not equal footnotes found")
+        problems += _guidance_footnote_problems(body, layout)
     return problems
