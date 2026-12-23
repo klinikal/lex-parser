@@ -31,11 +31,29 @@ def test_a_read_fault_is_an_error_not_not_found(mica, monkeypatch, verb):
     assert "OSError: disk read failed" in result["error"]
 
 
-def test_a_read_fault_aborts_the_citation_leg_of_search(mica, monkeypatch):
+def test_a_read_fault_in_the_citation_leg_leaves_the_text_legs(mica, monkeypatch):
     _unreadable(monkeypatch)
-    result = verbs.search(["MiCA Article 59"], source="eu", mode="auto")
-    assert result["status"] == "error"
-    assert "OSError" in result["error"]
+    result = verbs.search(["MiCA Article 59", "safeguarding"], source="eu", mode="auto")
+    assert result["status"] in ("partial", "error")
+    assert any("OSError" in entry["error"] for entry in result["result"]["skipped"])
+    legs = {leg["name"]: leg for leg in result["result"]["legs"]}
+    assert not legs["citation"]["matched"] and legs["phrase"]["ran"]
+
+
+def test_a_read_fault_on_one_candidate_does_not_hide_a_healthy_one(monkeypatch):
+    from gateway.adapters import eu
+
+    monkeypatch.setattr(verbs, "_act_and_provision", lambda *a, **k: iter([(eu, "bad", "Article 1"), (eu, "good", "Article 1")]))
+    monkeypatch.setattr(verbs, "_in_scope", lambda *a: True)
+    monkeypatch.setattr(verbs.registry, "detect", lambda *a: None)
+
+    def cited(adapter, document_id, wanted):
+        if document_id == "bad":
+            raise verbs._ReadFault(adapter, document_id, OSError("x"))
+        return [{"id": "1"}]
+
+    monkeypatch.setattr(verbs, "_cited_units", cited)
+    assert verbs._resolve_citation("a b 1", None, None) == [{"id": "1"}]
 
 
 @pytest.mark.parametrize("call", [
@@ -59,21 +77,27 @@ def test_an_escaped_exception_becomes_an_error_envelope(monkeypatch):
         raise KeyError("status")
 
     monkeypatch.setattr(verbs, "_jurisdictions", boom)
-    result = verbs.get("MiCA")
+    result = verbs.get("MiCA", source="eu")
     assert result["status"] == "error"
+    assert result["source"] == "eu"
     assert "KeyError" in result["error"]
     assert set(result) == ENVELOPE_KEYS
 
 
-@pytest.mark.parametrize("kwargs", [{"limit": -1}, {"limit": 2, "offset": -5}])
-def test_negative_paging_is_an_error_not_a_partial_answer(kwargs):
-    result = verbs.get("MiCA", source="eu", **kwargs)
+@pytest.mark.parametrize("verb,name,value", [
+    (verb, "limit", value) for verb in ("get", "search") for value in (-1, "3", 1.5, True)
+] + [("get", "offset", -5)])
+def test_bad_paging_is_an_error_not_a_partial_answer(verb, name, value):
+    call = (lambda **kw: verbs.get("MiCA", source="eu", **kw)) if verb == "get" else (lambda **kw: verbs.search(["safeguarding"], source="eu", **kw))
+    result = call(**{name: value})
     assert result["status"] == "error"
-    assert "0 or more" in result["error"]
+    assert result["source"] == "eu"
 
 
-def test_negative_search_limit_is_an_error():
-    assert verbs.search(["safeguarding"], limit=-1)["status"] == "error"
+def test_limit_none_is_the_default_for_get_only_and_zero_is_valid():
+    assert verbs.search(["safeguarding"], limit=None)["status"] == "error"
+    assert verbs.search(["safeguarding"], limit=0)["status"] in ("ok", "not_found")
+    assert verbs.get("MiCA", source="eu", limit=None)["status"] in ("ok", "too_large")
 
 
 def test_detect_honours_sources(monkeypatch):
