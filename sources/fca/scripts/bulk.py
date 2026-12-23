@@ -25,6 +25,8 @@ def main(argv=None) -> int:
     pull.add_argument("--chapters", help="comma-separated chapter ids (default: every chapter in the tree)")
     pull.add_argument("--pace", type=float, default=0.5)
     pull.add_argument("--retry-failed", action="store_true")
+    pull.add_argument("--max-consecutive-errors", type=int, default=5,
+                      help="stop the run after this many chapters in a row fail (the API is down); the next run resumes")
     load = sub.add_parser("load")
     load.add_argument("--snapshot", required=True, type=Path)
     load.add_argument("--out", type=Path, help="default: output/fca")
@@ -34,8 +36,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.command == "pull":
         chapters = args.chapters.split(",") if args.chapters else None
-        result = bulk.pull(args.snapshot, chapters, args.pace, args.retry_failed)
+        result = bulk.pull(args.snapshot, chapters, args.pace, args.retry_failed,
+                           max_consecutive_errors=args.max_consecutive_errors)
         print(json.dumps(result))
+        if result.get("aborted"):
+            print(f"ABORTED: {args.max_consecutive_errors} chapters in a row failed, so the API looks down; "
+                  f"{len(result['not_attempted'])} chapter(s) were not attempted. Run pull again to resume.", file=sys.stderr)
         if result["errors"]:
             print(f"{len(result['errors'])} chapter(s) failed and will be retried by the next pull: "
                   + ", ".join(sorted(result["errors"])), file=sys.stderr)

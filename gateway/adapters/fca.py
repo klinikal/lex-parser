@@ -236,8 +236,36 @@ def provisions(document_id):
     return out
 
 
+def cache_date(document_id):
+    """The day the cached chapter was fetched: its own record, else the file's modification time."""
+    from datetime import datetime, timezone
+
+    data = cached_chapter(document_id) or {}
+    meta = data.get("_meta", {})
+    stamp = meta.get("fetched_at") or meta.get("timeline_date")
+    if stamp:
+        return str(stamp)[:10]
+    path = cache_paths().get(document_id)
+    return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).date().isoformat() if path else None
+
+
+def _refresh_advice(document_id):
+    from sources.fca.crawl import is_bulk_converted
+
+    day = cache_date(document_id)
+    when = f" as of {day}" if day else ""
+    how = ("refresh with sources/fca/scripts/bulk.py (the chapter is bulk-loaded)"
+           if is_bulk_converted(cached_chapter(document_id)) else "ingest it with force=True to refresh")
+    return f"{document_id} is cached{when}; a newer provision would not be in it: {how}"
+
+
 def not_found_hint(document_id, wanted):
-    """What a reader can cite instead: the sections the chapter holds, in reading order."""
+    """What a reader can cite instead: the sections the chapter holds, in reading order, and how to refresh."""
+    held = _sections_hint(document_id, wanted)
+    return f"{held}. {_refresh_advice(document_id)}" if held else _refresh_advice(document_id)
+
+
+def _sections_hint(document_id, wanted):
     names = (_RULE_NAME.match(u["id"]) for u in provisions(document_id) or ())
     sections = list(dict.fromkeys(f"{m[1]}.{m[2]}" for m in names if m))
     if not sections:
@@ -263,7 +291,8 @@ def ingest(ref, force=False):
     path = _chapter_path(chapter_id)
     cached = cached_chapter(chapter_id)
     if cached is not None and not force:
-        return {"status": "ok", "id": chapter_id, "path": str(path), "cached": True,
+        return {"status": "ok", "id": chapter_id, "path": str(path), "cached": True, "cached_as_of": cache_date(chapter_id),
+                "note": "already cached, no fetch made; call ingest with force=True to refresh",
                 "provision_count": len(cached.get("provision", [])), "error": None}
     try:
         data = crawl_chapter(chapter_id)

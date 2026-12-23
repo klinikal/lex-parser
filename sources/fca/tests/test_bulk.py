@@ -218,3 +218,24 @@ def test_an_unchanged_chapter_is_rewritten_when_a_link_target_it_holds_changes(s
     path.write_text(json.dumps(doc))
     again = bulk.load(snap, out, dry_run=True)
     assert str(path) in again["would_write"]
+
+
+def test_pull_stops_after_consecutive_failures_and_resumes_with_the_rest(snap, monkeypatch):
+    from sources.fca.fetch import FcaTransientError
+
+    (snap / "progress.json").write_text(json.dumps({"done": {}, "failed": {}}))
+    tree = json.loads((snap / "tree.json").read_text())
+    ids = list(bulk.tree_chapters(tree))
+    attempts = []
+
+    def down(chapter_id):
+        attempts.append(chapter_id)
+        raise FcaTransientError("api down")
+
+    _fake_api(monkeypatch, down)
+    result = bulk.pull(snap, pace=0, max_consecutive_errors=1, log=lambda *_: None)
+    assert result["aborted"] and len(attempts) == 1  # the breaker tripped, the API was not hammered
+    assert result["not_attempted"] == ids[1:] and list(result["errors"]) == ids[:1]
+    _fake_api(monkeypatch, lambda chapter_id: [])
+    again = bulk.pull(snap, pace=0, max_consecutive_errors=1, log=lambda *_: None)
+    assert not again["aborted"] and again["errors"] == {}  # the next run picks up where it stopped

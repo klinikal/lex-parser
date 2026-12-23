@@ -76,12 +76,15 @@ def tree_chapters(tree: dict) -> dict[str, str]:
 # ---------------------------------------------------------------- pull
 
 def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, retry_failed: bool = False,
-         attempts: int = 4, log=print) -> dict:
+         attempts: int = 4, max_consecutive_errors: int = 5, log=print) -> dict:
     """Fetch the tree, Glossary and every chapter into `snapshot`. Resumable: a chapter already in
     progress.json is skipped; a chapter the API says has no provisions is recorded as `failed` (and tried again
     only with retry_failed). A chapter that still errors after the client's retries (timeout, reset, 429, 5xx)
     is recorded under `errors` and the run carries on; `errors` are always tried again on the next run and are
-    listed in the result, so the caller can exit non-zero. A rejected token stops the run at once."""
+    listed in the result, so the caller can exit non-zero. A rejected token stops the run at once, and so do
+    `max_consecutive_errors` transient failures in a row (the API is down): the chapters not attempted are listed
+    under `not_attempted` and the next run resumes with them. Worst case before the breaker trips: about 127 s per
+    failing chapter (3 retries, 30 s timeout each, 1+2+4 s backoff) times `max_consecutive_errors`."""
     from sources.fca.fetch import FcaApiError, FcaAuthError, FcaInvalidRequest, FcaNotFound, post_json
 
     snapshot = check_snapshot_location(snapshot)
@@ -103,9 +106,14 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
     wanted = [c for c in by_chapter if chapters is None or c in chapters]
     fetched = 0
     this_run_errors = {}
+    streak = 0
+    not_attempted = []
     for chapter_id in wanted:
         _validated(chapter_id)
         if chapter_id in progress["done"] or (chapter_id in progress["failed"] and not retry_failed):
+            continue
+        if streak >= max_consecutive_errors:
+            not_attempted.append(chapter_id)
             continue
         if fetched:
             time.sleep(pace)
@@ -114,21 +122,25 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
         except (FcaInvalidRequest, FcaNotFound) as error:
             progress["failed"][chapter_id] = str(error)
             progress["errors"].pop(chapter_id, None)
+            streak = 0
             log(f"no provisions: {chapter_id}")
         except FcaAuthError:
             raise
         except FcaApiError as error:
             progress["errors"][chapter_id] = this_run_errors[chapter_id] = str(error)
+            streak += 1
             log(f"error (will retry next run): {chapter_id}: {error}")
         else:
             _write(snapshot / "chapters" / f"{chapter_id}.json", {"provision": result.get("provision", [])})
             progress["done"][chapter_id] = by_chapter[chapter_id]
             progress["failed"].pop(chapter_id, None)
             progress["errors"].pop(chapter_id, None)
+            streak = 0
             fetched += 1
         _write(progress_path, progress)
     return {"fetched": fetched, "done": len(progress["done"]), "failed": len(progress["failed"]),
-            "errors": this_run_errors, "tree": len(by_chapter)}
+            "errors": this_run_errors, "not_attempted": not_attempted, "aborted": bool(not_attempted),
+            "tree": len(by_chapter)}
 
 
 # ---------------------------------------------------------------- convert

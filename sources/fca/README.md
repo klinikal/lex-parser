@@ -222,7 +222,7 @@ only when full-corpus search is wanted.
 `pull` stores the API's answers (`tree.json`, `glossary.json`, `chapters/<id>.json`, `progress.json`); a dropped
 connection or server error is retried with backoff; a chapter that still errors is recorded under `errors`, the pull
 carries on, tries it again on the next run and exits non-zero at the end; a chapter the API answers "No provisions
-available" for is recorded as `failed` (and skipped until `--retry-failed`). A snapshot inside the repo is refused. `load` converts to the cache format above: each chapter file keeps the
+available" for is recorded as `failed` (and skipped until `--retry-failed`). A run is bounded too: after 5 chapters in a row fail (`--max-consecutive-errors`) it stops, lists the chapters it did not attempt and exits non-zero; run `pull` again to resume. Worst case before it trips is about 127 s per failing chapter (3 retries of a 30 s timeout, plus 1+2+4 s of backoff), so about 11 minutes. A snapshot inside the repo is refused. `load` converts to the cache format above: each chapter file keeps the
 API's records unchanged and adds `type_code` (R, G, E, D, UK, EU; null for the ~730 untyped, which are loaded),
 `content_hash`, plain `text`, `links` (Glossary terms by `term_id`; Handbook cross-references with `target`, or `targets`
 when the API's ProvisionId is shared by several provisions; external) and `units`: the sub-paragraphs with stable ids such as

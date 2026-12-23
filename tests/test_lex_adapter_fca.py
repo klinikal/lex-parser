@@ -121,3 +121,24 @@ def test_ingest_reports_an_api_failure_as_a_status_not_an_exception(cache, monke
     monkeypatch.setattr(crawl, "post_json", stalled)
     answer = fca.ingest("COBS 4.1.1")
     assert answer["status"] == "error" and "FcaTransientError" in answer["error"]
+
+
+def test_cached_ingest_says_how_old_the_chapter_is_and_how_to_refresh(cache):
+    path, calls, json = cache
+    path.write_text(json.dumps({"chapter_id": "cobs4", "provision": [{"ProvisionName": "COBS 4.1.1"}],
+                                "_meta": {"fetched_at": "2026-11-02T10:00:00+00:00"}}))
+    answer = fca.ingest("COBS 4.1.1")
+    assert answer["cached_as_of"] == "2026-11-02" and "force=True" in answer["note"] and calls == []
+
+
+def test_a_provision_the_cached_chapter_lacks_says_the_cache_date_and_how_to_refresh(cache, monkeypatch, tmp_path):
+    from gateway import verbs
+
+    path, _calls, json = cache
+    path.write_text(json.dumps({"chapter_id": "cobs4", "_meta": {"fetched_at": "2026-11-02T10:00:00+00:00"},
+                                "provision": [{"ProvisionName": "COBS 4.1.1", "Content": "x"}]}))
+    monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setenv("LEX_INDEX", "off")
+    answer = verbs.get("COBS 4.9.9", source="fca")
+    assert answer["status"] == "not_found"
+    assert "cached as of 2026-11-02" in answer["hint"] and "force=True" in answer["hint"]
