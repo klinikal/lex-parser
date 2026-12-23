@@ -8,7 +8,6 @@ from conftest import require_output_json
 from gateway import cli
 
 
-
 def _run(capsys, argv):
     code = cli.main(argv)
     return code, json.loads(capsys.readouterr().out)

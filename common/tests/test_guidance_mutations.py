@@ -238,3 +238,10 @@ def test_fg24_6_questions_served_on_the_end_of_a_paragraph_are_caught():
     for unit, q in (("p2.12", "Q2:"), ("p2.19", "Q4:"), ("p2.28", "Q6:"), ("p2.38", "Q10:")):
         assert any(p.startswith(f"{unit}: marker '{q}'") for p in problems), (unit, problems)
     assert any("not served as units (not units: ['Q2:', 'Q4:', 'Q6:', 'Q7:', 'Q8:', 'Q10:']" in p for p in problems), problems
+
+
+def test_a_hyphen_difference_is_tolerated_only_for_a_declared_compound():
+    """Synthetic tokens: poppler's spaced hyphen is explained for a DECLARED compound, never for an undeclared word."""
+    ref, srv = ["the", "risk", "sensitive", "firm"], ["the", "risk-sensitive", "firm"]
+    assert unexplained(ref, srv, set(), compounds=()) != []
+    assert unexplained(ref, srv, set(), compounds=("risk-sensitive",)) == []
