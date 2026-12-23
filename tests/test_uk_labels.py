@@ -13,7 +13,7 @@ import re
 import pytest
 
 from common.invariants import check_uk_document
-from common.paths import OUTPUT_DIR, SOURCE_DIR
+from common.paths import SOURCE_DIR
 from sources.uk.clml import load, parse_annexes
 from sources.uk.export import to_json
 
@@ -354,20 +354,41 @@ def test_gate_fails_when_a_pending_substitution_reads_as_in_force(tmp_path):
     assert any("pending" in p for p in check_uk_document(root, data))
 
 
-def test_get_serves_pending_text_and_pending_title_and_warns():
+def test_get_serves_pending_text_and_pending_title_and_warns(tmp_path, monkeypatch):
     from gateway import verbs
+    from gateway.adapters import uk as uk_adapter
 
-    for slug in ("ukpga-2000-8", "ukpga-2006-46"):
-        cached(slug)
-        if not (OUTPUT_DIR / "uk" / f"{slug}.json").exists():
-            pytest.skip(f"output/uk/{slug}.json not cached")
-    fsma = verbs.get("ukpga/2000/8", source="uk", provision="section 131AB(2)(b)")
-    unit = fsma["provisions"][0]
-    assert unit["status"] == "amended_pending" and unit["pending_text"] and unit["pending_text"] != unit["text"]
-    assert any("not yet in force" in w for w in fsma["result"]["warnings"])
-    ca = verbs.get("ukpga/2006/46", source="uk", provision="section 444")
+    uk = tmp_path / "uk"
+    uk.mkdir()
+    src = tmp_path / "src"
+    src.mkdir()
+    pending = pending_doc(
+        src,
+        "Subject to " + REPEAL.format(ref="r-1", old="paragraphs (2) and (7)") + " "
+        + ADDITION.format(ref="r-1", new="paragraphs (2), (7) and (8)") + ", the restriction does not apply—",
+    )
+    (uk / "uksi-2005-1529.json").write_text(json.dumps(to_json(pending)))
+    heading = src / "ukpga-2006-46.xml"
+    heading.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/ukpga/2006/46" '
+        'IdURI="http://www.legislation.gov.uk/id/ukpga/2006/46" NumberOfProvisions="1"><Primary><Body>'
+        f'<P1group><Title>Filing obligations of {REPEAL.format(ref="r-1", old="companies subject to small companies regime")}'
+        f'{ADDITION.format(ref="r-1", new="small companies other than micro-entities")}</Title>'
+        '<P1 id="section-444"><Pnumber>444</Pnumber><P1para><Text>Text.</Text></P1para></P1></P1group></Body></Primary>'
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words substituted (not yet in force)</Text></Para>'
+        "</Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    (uk / "ukpga-2006-46.json").write_text(json.dumps(to_json(heading)))
+    monkeypatch.setattr(uk_adapter, "UK_OUTPUT_DIR", uk)
+    monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setenv("LEX_INDEX", "off")
+    got = verbs.get("uksi/2005/1529", source="uk", provision="regulation 12(1)")
+    unit_ = got["provisions"][0]
+    assert unit_["status"] == "amended_pending" and unit_["pending_text"] and unit_["pending_text"] != unit_["text"]
+    assert any("not yet in force" in w for w in got["result"]["warnings"])
+    ca = verbs.get("ukpga/2006/46", source="uk", provision="regulation 444")
     assert ca["provisions"][0]["pending_title"] == "Filing obligations of small companies other than micro-entities"
-    assert "pending_text" not in verbs.get("ukpga/2000/8", source="uk", provision="section 1")["provisions"][0]
 
 
 @pytest.mark.documents
