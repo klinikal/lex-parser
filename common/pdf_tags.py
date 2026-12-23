@@ -6,7 +6,7 @@ its rows, and which cell of the row. Marked-content ids (MCIDs) tie each cell
 to the operands of a page (`common/pdf_ops.Show.mcid`).
 
 This is the source of table rows for a layout that declares `tables="tagged"`.
-It is read, not trusted: `check_guidance_tables` in common/invariants.py
+It is read, not trusted: `check_guidance_document` (common/invariants.py, step 2c)
 re-derives the rows from the text positions alone (a different method) and
 fails when the two disagree. A PDF with no structure tree yields no tables;
 a layout that declares tagged tables then fails loudly instead of flattening.

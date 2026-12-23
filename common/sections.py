@@ -30,7 +30,7 @@ WHAT A CLEAN RUN DOES NOT PROVE
     is a different title and fails; a contents page that words a title differently declares the pair (`variants`).
   * The served-unit rule above covers the entries the PDF's list names. A parent heading the list leaves out (a
     contents page that stops at the chapters) is not compared, so it is served or not by the scheme's declaration
-    alone; the gate's `title_unit_levels` rule (common/invariants.py) holds every declared level to it.
+    alone; `check_guidance_document` (common/invariants.py) holds every declared level to it.
   * A front or back matter section the parse DOES carry (a "Preface") is never reported missing: reaching one ends
     the walk outward from the parsed sections (see _BOUNDARY), so dropping it is not seen. Neither is a section
     the contents page leaves out, or an outline that files a top-level section below the top (EBA/GL/2024/01's

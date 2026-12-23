@@ -5,9 +5,7 @@ Each legislation source keeps its own gate in `sources/<name>/invariants.py`
 (`check_uk_document`, `check_se_document`, `check_ca_document`,
 `check_nl_document`, `check_ie_document`, `check_au_document`); read the
 module docstring there, and the source README, for what that gate does and
-does not prove. This module imports nothing from `sources/`: the old names
-(`common.invariants.check_uk_document` and so on) still resolve, loaded on
-first use by `__getattr__` below.
+does not prove. This module imports nothing from `sources/`.
 
 Returns a list of human-readable problems rather than raising, so a caller
 can report every failure at once instead of one per run.
@@ -30,28 +28,48 @@ def _clean(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", text).strip()
 
 
-# Each legislation source's gate lives in its own package. The old import path
-# still works, resolved lazily so that importing this module never imports
-# sources/ (common/ stays jurisdiction-neutral, and sources/<name>/invariants.py
-# can import the shared helpers above without a cycle).
-_MOVED = {
-    "check_uk_document": "sources.uk.invariants",
-    "check_se_document": "sources.se.invariants",
-    "SE_UNCHECKED_TYPES": "sources.se.invariants",
-    "SE_KNOWN_DUPLICATE_LABELS": "sources.se.invariants",
-    "check_ca_document": "sources.ca.invariants",
-    "label_duplicates": "sources.ca.invariants",
-    "check_nl_document": "sources.nl.invariants",
-}
+def label_duplicates(units, *, allow_split_containers=True):
+    """Served labels that more than one unit carries, minus the cases where sharing is the design.
 
+    `units`: dicts with `id`, `label`, `parent` (id or None), `numbered` (the unit has its own printed number)
+    and `has_text`. A label is a citation, so two units answering to one is a unit a reader cannot name. Allowed,
+    by category (each only where stated):
 
-def __getattr__(name):
-    module = _MOVED.get(name)
-    if module is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    import importlib
+    - ``own_words``: a container and its ONE unnumbered child, which is the container's own words ("section 5"
+      and its lead paragraph, a schedule and its single unnamed part, a quoted block and the block inside it).
+      A second unnumbered child of the same container is not allowed: it is a duplicate.
+    - ``split_container`` (when allowed): text-less containers that repeat one label because the source splits one provision's
+      children between two blocks (Bank Act, quoted amendments of section 316): every child carries its own label.
 
-    return getattr(importlib.import_module(module), name)
+    Returns [(label, [ids of the units that cannot be told apart])], in served order, empty if every label is
+    unique or allowed.
+    """
+    units = list(units)
+    by_label = {}
+    for unit in units:
+        by_label.setdefault(unit["label"], []).append(unit)
+    children = {}
+    for unit in units:
+        children.setdefault(unit["parent"], []).append(unit)
+    out = []
+    for label, group in by_label.items():
+        if len(group) < 2 or not label:
+            continue
+        ids = {u["id"] for u in group}
+        allowed, claimed = set(), set()
+        for unit in group:
+            parent = unit["parent"]
+            if parent in ids and not unit["numbered"] and parent not in claimed:
+                claimed.add(parent)  # the parent's own words: one per parent
+                allowed.add(unit["id"])
+        rest = [u for u in group if u["id"] not in allowed]
+        if allow_split_containers and len(rest) > 1 and all(not u["has_text"] and children.get(u["id"]) for u in rest):
+            child_labels = [c["label"] for u in rest for c in children[u["id"]]]
+            if len(child_labels) == len(set(child_labels)):
+                continue  # split_container
+        if len(rest) > 1:
+            out.append((label, [u["id"] for u in rest]))
+    return out
 
 
 # --- Guidance (narrative PDFs) ----------------------------------------------

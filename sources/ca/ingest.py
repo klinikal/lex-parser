@@ -9,7 +9,7 @@ not read, and an existing good file is left as it was.
 import logging
 
 from common.atomic import kept_existing, write_gated_json
-from common.invariants import check_ca_document
+from sources.ca.invariants import check_ca_document
 from common.paths import OUTPUT_DIR
 from sources.ca.export import to_json
 from sources.ca.fetch import FetchFailed, FetchNotFound, fetch

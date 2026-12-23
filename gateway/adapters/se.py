@@ -148,7 +148,7 @@ def build_provisions(data, document_id):
     # is made under), a statute's enacting formula. Served, unlike the UK
     # adapter's `preliminary`: this is the instrument's own text, not
     # commentary, and every text-bearing node in the source must reach the
-    # query path (common/invariants.py::check_se_document).
+    # query path (sources/se/invariants.py::check_se_document).
     if data.get("preliminary"):
         out.append(provision(NAME, document_id, "preliminary", "Ingress", data["preliminary"], url))
     # Swedish instruments have no recitals; the loop is a no-op but keeps this

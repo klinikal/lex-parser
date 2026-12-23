@@ -10,7 +10,7 @@ can be inspected.
 import logging
 
 from common.atomic import kept_existing, write_gated_json
-from common.invariants import check_nl_document
+from sources.nl.invariants import check_nl_document
 from common.paths import OUTPUT_DIR
 from sources.nl import bwb, fetch, resolve
 from sources.nl.export import to_json
