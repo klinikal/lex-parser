@@ -1,0 +1,66 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "4",
+      "id": "art_4",
+      "title": "Provision of investment service in an incidental manner (Article 2(1) of Directive 2014/65/EU)",
+      "paragraphs": [
+        {
+          "id": "004.001",
+          "number": "1",
+          "text": "For the purpose of the exemption in point (c) of Article 2(1) of Directive 2014/65/EU, an investment service shall be deemed to be provided in an incidental manner in the course of a professional activity where the following conditions are satisfied:",
+          "points": [
+            {
+              "id": "004.001.point_a",
+              "key": "a",
+              "text": "a close and factual connection exists between the professional activity and the provision of the investment service to the same client, such that the investment service can be regarded as accessory to the main professional activity;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 4(1)(a)",
+              "amendments": []
+            },
+            {
+              "id": "004.001.point_b",
+              "key": "b",
+              "text": "the provision of investment services to the clients of the main professional activity does not aim to provide a systematic source of income to the person providing the professional activity; and",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 4(1)(b)",
+              "amendments": []
+            },
+            {
+              "id": "004.001.point_c",
+              "key": "c",
+              "text": "the person providing the professional activity does not market or otherwise promote his ability to provide investment services, except where these are disclosed to clients as being accessory to the main professional activity.",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Article 4(1)(c)",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 4(1)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 4",
+      "amendments": [],
+      "ordinal": 4,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

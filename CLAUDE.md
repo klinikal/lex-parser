@@ -41,7 +41,8 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### eu
 - Fetching EUR-Lex needs a real browser (Playwright): plain `curl`/`urllib` meets an AWS WAF challenge.
 - `32024R1503` is `partial` (Article 5 formula is an image with no text): a product decision, not a parser bug.
-- A missing Definitions article is a legitimate zero-definitions case in secondary legislation. A generic use of a defined word can be tagged (accepted limitation).
+- A missing Definitions article is a legitimate zero-definitions case in secondary legislation. A generic use of a defined word can be tagged (accepted).
+- Every parse is checked against its source (`sources/eu/invariants.py`); a failing ingest is `gate_failed`. Text between two lists is a `.cont_<n>` unit, not a point's text.
 - `common/query.py` is EU-only and does not index `output/secondary/` or `output/uk/`; bulk jobs call `parse_*` directly.
 
 ### uk

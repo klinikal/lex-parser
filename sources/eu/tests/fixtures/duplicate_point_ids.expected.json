@@ -102,11 +102,17 @@
               "amendments": []
             }
           ],
-          "trailing_text": "For the purposes of the first subparagraph, point (b)(ii), person with whom a connected person has a family relationship shall mean any of the following:",
+          "trailing_text": "",
           "terms_used": [],
           "label": "Article 6(1)",
           "amendments": [],
-          "ordinal": 1
+          "ordinal": 1,
+          "interstitial": [
+            {
+              "after": "006.001.point_b",
+              "text": "For the purposes of the first subparagraph, point (b)(ii), person with whom a connected person has a family relationship shall mean any of the following:"
+            }
+          ]
         }
       ],
       "label": "Article 6",

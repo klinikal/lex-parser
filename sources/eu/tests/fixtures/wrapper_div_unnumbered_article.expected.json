@@ -1,0 +1,43 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "144",
+      "id": "art_144",
+      "title": "Amendment to Regulation (EU) No 1093/2010",
+      "paragraphs": [
+        {
+          "id": "144.001",
+          "number": "1",
+          "text": "In Article 1(2) of Regulation (EU) No 1093/2010, the first subparagraph is replaced by the following:",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 144(1)",
+          "amendments": [],
+          "ordinal": 1
+        },
+        {
+          "id": "144.002",
+          "number": "2",
+          "text": "‘The Authority shall act within the powers conferred by this Regulation and within the scope of Directive 2002/87/EC, Directive 2008/48/EC ( *1 ) , Directive 2009/110/EC, Regulation (EU) No 575/2013 ( *2 ) , Directive 2013/36/EU ( *3 ) , Directive 2014/49/EU ( *4 ) , Directive 2014/92/EU ( *5 ) , Directive (EU) 2015/2366 ( *6 ) , Regulation (EU) 2023/1114 ( *7 ) of the European Parliament and of the Council and, to the extent that those acts apply to credit and financial institutions and the competent authorities that supervise them, within the relevant parts of Directive 2002/65/EC, including all directives, regulations, and decisions based on those acts, and of any further legally binding Union act which confers tasks on the Authority. The Authority shall also act in accordance with Council Regulation (EU) No 1024/2013 ( *8 ) .",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 144(2)",
+          "amendments": [],
+          "ordinal": 2
+        }
+      ],
+      "label": "Article 144",
+      "amendments": [],
+      "ordinal": 144,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

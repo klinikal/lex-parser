@@ -2,7 +2,7 @@
 
 Deterministic, no manual intervention. Also caches each act's PDF text beside it
 (source_documents/secondary/<celex>.txt). One failing act does not stop the run; the exit status
-is non-zero if any failed. `--only <celex>` parses one act, `--dry-run` lists them.
+is non-zero if any failed, and an act whose parse fails the source check is written under `_failed/`, not served. `--only <celex>` parses one act, `--dry-run` lists them.
 """
 
 import sys
@@ -12,18 +12,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.paths import OUTPUT_DIR, SOURCE_DIR  # noqa: E402
 from common.pdf_text import get_pdf_text  # noqa: E402
-from common.atomic import write_json_atomic  # noqa: E402
-from scripts._runner import OK, Outcome, regen_main  # noqa: E402
-from sources.eu.export import to_json  # noqa: E402
+from scripts._runner import gate_outcome, regen_main  # noqa: E402
+from sources.eu.ingest import write_checked  # noqa: E402
 
 RAW_DIR = SOURCE_DIR / "secondary"
 OUT_DIR = OUTPUT_DIR / "secondary"
 
 
 def parse_one(celex, html_path):
-    data = to_json(html_path)
+    path, _data, problems = write_checked(html_path, OUT_DIR, celex)
     get_pdf_text(html_path.with_suffix(".pdf"))  # writes source_documents/secondary/<celex>.txt, cached
-    return Outcome(OK, str(write_json_atomic(OUT_DIR / f"{celex}.json", data)))  # EU has no invariant gate
+    return gate_outcome(path, problems)
 
 
 def main(argv=None):

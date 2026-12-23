@@ -82,6 +82,7 @@ def test_regen_is_additive_apart_from_number(slug, tmp_path):
         pytest.skip(f"{baseline_path} not present")
 
     old = json.loads(baseline_path.read_text(encoding="utf-8"))
+    old.pop("source_check", None)  # the ingest gate's report, written beside the parse, not part of it
     new = to_json(src)
     problems = compare(old, new)
     assert not problems, "\n".join(problems[:20])

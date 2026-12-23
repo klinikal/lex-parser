@@ -2,8 +2,8 @@
 
 Deliberately unconditional: it rewrites base, secondary and cached on-demand acts. A stable diff
 across runs is itself the reproducibility proof; skipping existing files would make "no change"
-indistinguishable from "did not run". EU has no invariant gate, so nothing here can be rejected. One act failing does not stop the run or touch its previous
-output; outputs are written atomically. `--only <id>` regenerates one document (`mica`,
+indistinguishable from "did not run". Each parse is checked against its own source (`sources/eu/invariants.py`) before it is written: a failing one goes to
+`_failed/` and the served file is left as it was. One act failing does not stop the run; outputs are written atomically. `--only <id>` regenerates one document (`mica`,
 `secondary/<celex>`, `ondemand/<celex>`, or the bare name), `--dry-run` lists them.
 """
 
@@ -13,10 +13,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.paths import OUTPUT_DIR, SOURCE_DIR  # noqa: E402
-from common.atomic import write_json_atomic  # noqa: E402
-from scripts._runner import OK, SKIP, Outcome, regen_main  # noqa: E402
-from sources.eu.export import act_celex, to_json  # noqa: E402
+from scripts._runner import SKIP, Outcome, gate_outcome, regen_main  # noqa: E402
+from sources.eu.export import act_celex  # noqa: E402
 from sources.eu.core import load  # noqa: E402
+from sources.eu.ingest import write_checked  # noqa: E402
 
 BASE = ["mica", "dora", "gdpr", "psd2"]
 
@@ -31,7 +31,6 @@ def main(argv=None):
         documents[f"ondemand/{out.stem}"] = (None, out)
 
     celex_sources = {}  # celex -> cached capture of a base or secondary act, built once, before any regeneration
-    noted = []
 
     def known_sources():
         if not celex_sources:
@@ -45,9 +44,6 @@ def main(argv=None):
 
     def regenerate(key, item):
         src, out = item
-        if not noted:
-            noted.append(True)
-            print("EU has no invariant gate: outputs are written as parsed, nothing is rejected")
         if src is None:
             # Explicit ingests take precedence in the gateway. Leaving these untouched lets an old
             # schema hide a freshly regenerated base act's provision labels.
@@ -58,7 +54,8 @@ def main(argv=None):
                 raise FileNotFoundError(f"no cached HTML source for {out.stem}")
         elif not src.exists():
             return Outcome(SKIP, None, f"{src} not fetched")
-        return Outcome(OK, str(write_json_atomic(out, to_json(src))))
+        path, _data, problems = write_checked(src, out.parent, out.stem)
+        return gate_outcome(path, problems)
 
     return regen_main("regen_eu_outputs.py", __doc__, documents, regenerate, argv)
 
