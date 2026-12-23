@@ -32,4 +32,4 @@ Shared by `sources/eba`, `sources/esma`, `sources/fca_guidance` and `sources/jml
 
 ## Invariants
 
-`invariants.py` holds the mechanical completeness checks run on every parsed document: `check_uk_document`, `check_se_document`, `check_ca_document`, `check_nl_document` (Ireland's and Australia's live in their own packages). Each is a strong regression net, not a proof: "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for". Each source README states what its own check does not prove.
+`invariants.py` holds the guidance gate and the helpers more than one gate shares. Each legislation source's gate lives in its own package: `sources/<name>/invariants.py` (`check_uk_document`, `check_se_document`, `check_ca_document`, `check_nl_document`, `check_ie_document`, `check_au_document`). The old `common.invariants.check_<name>_document` names still resolve, loaded lazily, so `common/` imports nothing from `sources/`. Each is a strong regression net, not a proof: "no invention, no dropped run, no wholly silent unit, within what the check knows how to look for". Each source README states what its own check does not prove.

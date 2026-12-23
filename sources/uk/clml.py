@@ -77,7 +77,7 @@ _WHITESPACE_RE = re.compile(r"\s+")
 # resolves neither way, we do NOT abort the whole parse over one
 # typographic glyph: a single space is substituted (never worse than the
 # old silent-drop behaviour that motivated this guard) and the element is
-# tagged with UNRESOLVED_CHARACTER_ATTR so common.invariants.check_uk_document
+# tagged with UNRESOLVED_CHARACTER_ATTR so sources.uk.invariants.check_uk_document
 # surfaces it as an "incomplete" problem instead of staying silent —
 # fail-loud about the gap, without making the gap fail-total.
 _NAMED_CHARACTERS = {
@@ -88,7 +88,7 @@ _NAMED_CHARACTERS = {
 
 # Set on a <Character> element when its Name resolved via neither the
 # explicit map nor unicodedata.lookup(). Read by
-# common.invariants.check_uk_document, which is handed the same
+# sources.uk.invariants.check_uk_document, which is handed the same
 # freshly-loaded, already-normalized root.
 UNRESOLVED_CHARACTER_ATTR = "_unresolved_character_name"
 
@@ -695,7 +695,7 @@ def _with_provision_text(element, para_children, paragraphs, label, commentaries
     in source position, labelled with the provision (a citation of subsection
     (1) must not quote words that are not part of subsection (1)). Its id is
     "<provision id>-text-<n>"; it has no source element of its own, so
-    common.invariants checks each unit against the source text between the
+    sources.uk.invariants checks each unit against the source text between the
     same two neighbouring subsections.
     """
     sequence = []  # ("p2", paragraph) | ("text", [elements])

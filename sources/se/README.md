@@ -9,7 +9,7 @@ licence: "Swedish state legal text carries no copyright; lagen.nu code BSD-2"
 redistributable_fixtures: true
 entry_point: "sources/se/ingest.py"
 regen: "scripts/regen_se_outputs.py"
-gate: "common/invariants.py::check_se_document"
+gate: "sources/se/invariants.py::check_se_document"
 proves: "Every text-bearing node of the lagen.nu tree appears in what the gateway adapter serves (containment, not counts); a separate PDF page cross-check finds invented, moved or mangled words."
 does_not_prove: "Reordering or duplication; a provision dropped entirely (the PDF check is one direction only); anything about lagen.nu's own errors beyond the PDF spot-checks."
 verbs: ["get", "ingest", "search", "validate"]
@@ -365,7 +365,7 @@ between `_eng` and `-eng` suffixes), caches them under
 It is **one direction only**: it catches text that lagen.nu's reformatter
 invented, moved, or mangled. It does **not** prove the PDF's content all
 survived into the artifact — a provision dropped entirely leaves no node to
-check. Read a clean run the way `common/invariants.py` asks its own UK
+check. Read a clean run the way `sources/uk/invariants.py` asks its own UK
 result to be read: "no invented words, within what this check knows how to
 look for", not "verified correct".
 
@@ -375,7 +375,7 @@ node type, a field the adapter never reads, a document classed as preamble)
 while this check still counts it as checked. A second, mapping-level check
 closes that gap, below.
 
-#### The mapping invariant (`common/invariants.py::check_se_document`)
+#### The mapping invariant (`sources/se/invariants.py::check_se_document`)
 
 Every text-bearing node in the lagen.nu tree must appear, verbatim after
 whitespace normalisation, somewhere in what `gateway/adapters/se.py` serves

@@ -2,7 +2,7 @@
 
 The law text is never altered: a defect here is something the BWB toestand itself contains that a reader would
 otherwise take for a bug in this parser. Each is declared once, with where it sits, what the source says and why it
-is a defect, and `common/invariants.py::check_nl_document` re-derives the same list from the toestand XML and fails
+is a defect, and `sources/nl/invariants.py::check_nl_document` re-derives the same list from the toestand XML and fails
 the current consolidation of a document if the two differ, in either direction: an undeclared defect, or a declared one
 the source no longer has (BWB corrected it: delete the entry). A dated toestand (`BWBR…@YYYY-MM-DD`) is not held to
 the list, because the defects are those of the current consolidation (a dated one lists others: in 2018 the Wft's

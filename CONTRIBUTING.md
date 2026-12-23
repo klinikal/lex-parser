@@ -54,7 +54,7 @@ document, and add a fixture.
 
 Same idea: try `ingest` first. To add it as a verified document, follow
 [`.claude/skills/uk-legislation-parser-loop/SKILL.md`](.claude/skills/uk-legislation-parser-loop/SKILL.md).
-The `check_uk_document` checks in `common/invariants.py` are the main
+The `check_uk_document` checks in `sources/uk/invariants.py` are the main
 gate.
 
 ## Adding a guidance document (EBA, ESMA, FCA, JMLSG)

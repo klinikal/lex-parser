@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from common.invariants import check_uk_document
+from sources.uk.invariants import check_uk_document
 from common.tagging import _find_usages  # noqa: F401  (documents where the scope logic lives)
 from sources.uk.amendments import amendment_type
 from sources.uk.clml import parse_annexes, parse_articles

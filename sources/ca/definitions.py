@@ -6,7 +6,7 @@ inline glossary site is a Text in which a term is followed by the verb that defi
 "X includes", "X has the same meaning as", "X of a body corporate is a person who"), and is not preceded by
 "definition"/"defining" (a cross-reference to somebody else's definition).
 
-Shared by the parser (sources.ca.laws) and the invariant (common.invariants.check_ca_document), so the
+Shared by the parser (sources.ca.laws) and the invariant (sources.ca.invariants.check_ca_document), so the
 glossary and the count of sites it is reconciled against use one rule. Not a claim that Parliament's
 drafting is parsed: a drafting form this rule does not know is left OUT of the glossary (the text is still
 served), never invented into it.
