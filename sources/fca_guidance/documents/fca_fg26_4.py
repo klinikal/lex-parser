@@ -13,19 +13,22 @@ DOCUMENT = GuidanceDocument(
     # FG26/4 has no publication page of its own; the PS26/2 page hosts and links the PDF (read 2026-11-22),
     # so it is the landing page, as for FG17/6
     landing_url="https://www.fca.org.uk/publications/policy-statements/ps26-2-operational-incident-third-party-reporting",
-    # the PDF prints "March 2026"; no day is printed anywhere
-    published="2026-03-01",
+    # the version control table (p2): "18 March 2026 First published", "11 December 2026 Updated to reflect changes to
+    # select taxonomies"
+    published="2026-03-18",
+    published_precision="day",
+    updated="2026-12-11",
     applies_from="2027-03-18",
     applies_note="The material third party reporting rules that this guidance supports come into force on 18 March 2027 "
                  "(PS26/2 1.15). Not yet applicable.",
     status="published",
-    status_as_of="2026-11-22",
-    version="March 2026",
+    status_as_of="2026-12-23",
+    version="March 2026, updated 11 December 2026",
     numbered_paragraphs=63,
     layout=scheme_fg26_4.LAYOUT,
     scheme=scheme_fg26_4.SCHEME,
     not_modelled=(
-        "cover (p1) and contents (p2)",
+        "cover (p1), contents and version control table (p2)",
     ),
     tags=GuidanceTags(
         about='FCA guidance on reporting material third-party arrangements, with the notification and register templates.',
@@ -43,5 +46,5 @@ LANDING = dict(declared_lists=("s-23.u1:1.01", "s-23.u1:2.01", "s-23.u1:3.01", "
                              "p3.4:(a)", "p3.5:(a)", "p3.13:(a)", "p3.16:(a)"),
                # three field ids of the template tables that read as the next paragraph number ("1.05" after 1.4): row ids
                declared_interior=("1.05", "2.08", "4.09"),
-               # the template tables (pp 16-35), read cell by cell, hold the unit that starts in them (s-23.u1)
+               # the template tables (pp 16-37), read cell by cell, hold the unit that starts in them (s-23.u1)
                tables=(("ID", "reintegration."),))

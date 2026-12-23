@@ -57,6 +57,8 @@ class GuidanceDocument:
     published_precision: str = "month"
     # where a date the PDF does not print was read (the landing page's "First published"), if it was
     published_source: str | None = None
+    # the date the PDF says it was last updated (ISO), when the FCA re-issues a paper under the same reference; same precision as `published`
+    updated: str | None = None
     # a consultation's closing date (ISO), when there is one; reported as lifecycle.responses_close
     responses_close: str | None = None
     # when the rules this document makes come into force, if it says (ISO), and what that covers

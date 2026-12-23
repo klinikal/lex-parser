@@ -17,7 +17,7 @@ The FCA's copyright notice (https://www.fca.org.uk/legal) bars redistribution, s
 | `FG25-3.pdf` | FG25/3 | <https://www.fca.org.uk/publication/finalised-guidance/fg25-3.pdf> | `29ffeb6d1b95383b0e93769013827d8e6c068bba0d7d2bb95f8a9706c8082420` |
 | `FG26-10.pdf` | FG26/10 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-10.pdf> | `0b4bf5151e8891af42cdae3f52f9408470b375e2eb953d3ba674183e6c175c59` |
 | `FG26-3.pdf` | FG26/3 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-3.pdf> | `3ee4f9a5abe622c3102d59ec11be3d108a9a4edec13255f7c1b3aa8d8c3d6b7d` |
-| `FG26-4.pdf` | FG26/4 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-4.pdf> | `9021c53718a4a5a6d97e573fdaae3d77aebb0163a640e42005e3858074a6c41b` |
+| `FG26-4.pdf` | FG26/4 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-4.pdf> | `0b0483eafe371a67809b4c62575182bfce0484f78b78af0cf4e046bc42cfc34d` |
 | `FG26-5.pdf` | FG26/5 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-5.pdf> | `fce32046026dfbd6664b7576c9ce66be32588b6bf505bc8a71edb61ce3028436` |
 | `FG26-6.pdf` | FG26/6 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-6.pdf> | `66c0a945e8df4033f1169563b34dd8033da46cf4226a6f6091e876cef8f93f52` |
 | `FG26-7.pdf` | FG26/7 | <https://www.fca.org.uk/publication/finalised-guidance/fg26-7.pdf> | `00d9160d78315e42882c9c90d3f38001ae5deacc7df6d0669582319efa7c39da` |

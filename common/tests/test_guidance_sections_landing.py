@@ -41,8 +41,7 @@ KNOWN_BLIND = {
     ("jmlsg-part-2", "drop last"): "as above",
     ("fca-fg17-6", "drop first"): "the first top-level section is the Preface, front matter by title (_BOUNDARY)",
     ("fca-cp26-36", "drop first"): "Chapter 1 is titled \"Background\", which is in sections._BOUNDARY (front matter by title)",
-    ("fca-fg26-4", "drop first"): "the first top-level section (Chapter 1, \"Introduction\") is not seen when dropped or renamed; the cause was not isolated",
-    ("fca-fg26-4", "rename first"): "as above",
+    ("fca-fg26-4", "drop first"): "the first top-level section (Chapter 1, \"Introduction\") is not seen when dropped; the cause was not isolated",
 }
 
 
