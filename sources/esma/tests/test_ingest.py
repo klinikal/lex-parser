@@ -6,7 +6,6 @@ import shutil
 
 import pytest
 
-from sources.eba import fetch as eba_fetch
 from sources.esma import fetch as fetch_module
 from sources.esma import ingest as ingest_module
 from sources.esma.documents import DOCUMENTS
@@ -20,7 +19,7 @@ def _dirs(tmp_path, monkeypatch):
     src = tmp_path / "src"
     monkeypatch.setattr(fetch_module, "ESMA_SOURCE_DIR", src)
     monkeypatch.setattr(ingest_module, "ESMA_OUTPUT_DIR", tmp_path / "out")
-    monkeypatch.setattr(eba_fetch, "_download", lambda url: PDF_BYTES)
+    monkeypatch.setattr(fetch_module, "_download", lambda url: PDF_BYTES)
     return src
 
 
@@ -44,7 +43,7 @@ def test_ingest_fetches_gates_and_writes_with_the_recorded_fetch_time(ingested):
 
 def test_a_page_that_is_not_a_pdf_is_never_cached(tmp_path, monkeypatch):
     src = _dirs(tmp_path, monkeypatch)
-    monkeypatch.setattr(eba_fetch, "_download", lambda url: b"<html>cookie consent</html>")
+    monkeypatch.setattr(fetch_module, "_download", lambda url: b"<html>cookie consent</html>")
     result = ingest_module.ingest("ESMA35-43-3448")
     assert result["status"] == "fetch_failed" and "not a PDF" in result["error"]
     assert not (src / "esma35-43-3448.pdf").exists() and not (tmp_path / "out").exists()

@@ -16,107 +16,41 @@ fetched, so a later rebuild from the cached file reproduces the same
 """
 
 import hashlib
-import http.client
-import json
-import urllib.error
-import urllib.request
-from datetime import datetime, timezone
 from pathlib import Path
 
+from common import guidance_fetch
+from common.guidance_fetch import FetchFailed, FetchNotFound, check_is_pdf  # noqa: F401  (re-exported)
 from common.paths import SOURCE_DIR
 from sources.jmlsg.documents import GuidanceDocument
 
 JMLSG_SOURCE_DIR = SOURCE_DIR / "jmlsg"
 
-_TIMEOUT = 60
-_USER_AGENT = "lex-parser/0.2 (+https://github.com/klinikal/lex-parser)"
-
-
-class FetchNotFound(Exception):
-    """The document is not at the registered URL (HTTP 404)."""
-
-
-class FetchFailed(Exception):
-    """The fetch failed, or returned something that is not a PDF."""
+_FORBIDDEN = (
+    "(the publisher's edge blocks scripted downloads): download it in a "
+    "browser and place it with sources.jmlsg.fetch.place(doc, <file>)"
+)
 
 
 def _download(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
-        return response.read()
-
-
-def check_is_pdf(payload: bytes, url: str = "") -> None:
-    if not payload.startswith(b"%PDF"):
-        raise FetchFailed(
-            f"{url} returned {len(payload)} bytes that are not a PDF "
-            f"(starts {payload[:20]!r}); refusing to cache it as the source"
-        )
-    if b"%%EOF" not in payload[-2048:]:
-        raise FetchFailed(f"{url} returned a truncated PDF ({len(payload)} bytes, no %%EOF trailer)")
+    return guidance_fetch.download(url)
 
 
 def pdf_path(doc: GuidanceDocument, directory: Path | None = None) -> Path:
-    return (directory or JMLSG_SOURCE_DIR) / f"{doc.slug}.pdf"
+    return guidance_fetch.pdf_path(doc, directory or JMLSG_SOURCE_DIR)
 
 
 def meta_path(doc: GuidanceDocument, directory: Path | None = None) -> Path:
-    return (directory or JMLSG_SOURCE_DIR) / f"{doc.slug}.meta.json"
+    return guidance_fetch.meta_path(doc, directory or JMLSG_SOURCE_DIR)
 
 
 def read_meta(doc: GuidanceDocument, directory: Path | None = None) -> dict:
-    """The fetch record, or {} if there is none worth trusting: a missing,
-    unreadable or malformed sidecar, or one whose recorded sha256 is not the
-    PDF's (the PDF was replaced; the old retrieved_at is not its)."""
-    path, pdf = meta_path(doc, directory), pdf_path(doc, directory)
-    if not path.exists() or not pdf.exists():
-        return {}
-    try:
-        meta = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(meta, dict) or meta.get("sha256") != hashlib.sha256(pdf.read_bytes()).hexdigest():
-        return {}
-    return meta
+    """The fetch record, or {} if there is none worth trusting (see common.guidance_fetch.read_meta)."""
+    return guidance_fetch.read_meta(doc, directory or JMLSG_SOURCE_DIR, hashlib.sha256)
 
 
 def fetch(doc: GuidanceDocument, force: bool = False, directory: Path | None = None) -> Path:
     """Return the cached PDF's path, downloading it first if absent."""
-    target = pdf_path(doc, directory)
-    if target.exists() and not force:
-        return target
-    try:
-        payload = _download(doc.pdf_url)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            raise FetchNotFound(f"{doc.pdf_url} returned 404") from error
-        if error.code == 403:
-            raise FetchFailed(
-                f"{doc.pdf_url} returned 403 (the publisher's edge blocks scripted downloads): download it in a "
-                f"browser and place it with sources.jmlsg.fetch.place(doc, <file>)"
-            ) from error
-        raise FetchFailed(f"{doc.pdf_url} returned HTTP {error.code}: {error.reason}") from error
-    except urllib.error.URLError as error:
-        raise FetchFailed(f"{doc.pdf_url} could not be reached: {error.reason}") from error
-    except (OSError, http.client.HTTPException) as error:
-        # a timeout or a body cut short (IncompleteRead) while reading
-        raise FetchFailed(f"{doc.pdf_url} failed while reading: {type(error).__name__}: {error}") from error
-    check_is_pdf(payload, doc.pdf_url)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
-    meta_path(doc, directory).write_text(
-        json.dumps(
-            {
-                "source_url": doc.pdf_url,
-                "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    return target
+    return guidance_fetch.fetch(doc, force, directory or JMLSG_SOURCE_DIR, _download, hashlib.sha256, _FORBIDDEN)
 
 
 def place(doc: GuidanceDocument, source: Path, directory: Path | None = None) -> Path:
@@ -124,20 +58,4 @@ def place(doc: GuidanceDocument, source: Path, directory: Path | None = None) ->
     next to a sidecar that says so (`manual_download`); retrieved_at is when it was placed."""
     payload = Path(source).read_bytes()
     check_is_pdf(payload, str(source))
-    target = pdf_path(doc, directory)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
-    meta_path(doc, directory).write_text(
-        json.dumps(
-            {
-                "source_url": doc.pdf_url,
-                "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-                "manual_download": True,
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    return target
+    return guidance_fetch.store(doc, payload, directory or JMLSG_SOURCE_DIR, hashlib.sha256, manual_download=True)
