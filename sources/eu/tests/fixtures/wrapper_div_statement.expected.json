@@ -1,0 +1,32 @@
+{
+  "recitals": [],
+  "articles": [
+    {
+      "type": "article",
+      "number": "6",
+      "id": "art_6",
+      "title": "Content and form of the crypto-asset white paper",
+      "paragraphs": [
+        {
+          "id": "006.003",
+          "number": "3",
+          "text": "The crypto-asset white paper shall contain the following clear and prominent statement on the first page: ‘This crypto-asset white paper has not been approved by any competent authority in any Member State of the European Union. The offeror of the crypto-asset is solely responsible for the content of this crypto-asset white paper.’. Where the crypto-asset white paper is drawn up by the person seeking admission to trading or by an operator of a trading platform, then, instead of ‘offeror’, a reference to ‘person seeking admission to trading’ or ‘operator of the trading platform’ shall be included in the statement referred to in the first subparagraph.",
+          "points": [],
+          "trailing_text": "",
+          "terms_used": [],
+          "label": "Article 6(3)",
+          "amendments": [],
+          "ordinal": 1
+        }
+      ],
+      "label": "Article 6",
+      "amendments": [],
+      "ordinal": 6,
+      "trailing_text": "",
+      "in_force_from": "",
+      "ceases": ""
+    }
+  ],
+  "annexes": [],
+  "definitions": []
+}

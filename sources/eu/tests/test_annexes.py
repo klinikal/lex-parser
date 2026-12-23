@@ -2,6 +2,8 @@
 HTML (not assumed), see sources/eu/annexes.py's module docstring.
 """
 
+from pathlib import Path
+
 import pytest
 
 from sources.eu.tests.conftest import require_source_document
@@ -63,8 +65,8 @@ def test_annex_wrapper_div_form_text_is_kept():
     """32025R1126 Annex I prints its application form inside
     <div class="oj-enumeration-spacing"> wrappers: tick-box options and the
     certification sentence were silently dropped."""
-    soup = load(require_source_document("source_documents/secondary/32025R1126.html"))
-    annex = {a.roman: a for a in parse_annexes(soup)}["I"]
+    soup = load(Path(__file__).parent / "fixtures" / "annex_wrapper_form.html")
+    annex = parse_annexes(soup)[0]
     text = " ".join(
         [part.trailing_text for part in annex.parts]
         + [item.text for part in annex.parts for item in part.items]
