@@ -163,6 +163,18 @@ def _inside_proper_name(tokens, start, length, term):
     return capitalised >= 2
 
 
+_MAX_LEN = {}  # id(stem_index) -> (stem_index, longest term in words); holding the index keeps the id stable
+
+
+def _max_len(stem_index):
+    hit = _MAX_LEN.get(id(stem_index))
+    if hit is None or hit[0] is not stem_index:
+        if len(_MAX_LEN) > 8:
+            _MAX_LEN.clear()
+        hit = _MAX_LEN[id(stem_index)] = (stem_index, max(e[2] for entries in stem_index.values() for e in entries))
+    return hit[1]
+
+
 def _find_usages(text, stem_index, exclude_citation, node_id=None):
     """Deduplicated list of TermUse for every defined term found in `text`,
     excluding a term's own defining point (no self-reference). Longest match
@@ -179,7 +191,7 @@ def _find_usages(text, stem_index, exclude_citation, node_id=None):
         return []
     tokens = _tokenize(text)
     stems = [_stem(t) for t in tokens]
-    max_len = max(e[2] for entries in stem_index.values() for e in entries)
+    max_len = _max_len(stem_index)
     idiom = _idiom_positions(stems)
     seen = {}
     i = 0

@@ -158,7 +158,6 @@ def parse(doc: Docx, collection: str | None = None) -> Parsed:
             })
             continue
         if b.number and _TOP.match(b.number) and b.ilvl == 0:
-            cur_annex = None if cur_annex is None else cur_annex
             if cur_group is not None:
                 pending.append((cur_art, cur_group))
             number = _TOP.match(b.number).group(1)
