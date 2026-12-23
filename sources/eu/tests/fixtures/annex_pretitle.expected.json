@@ -1,0 +1,59 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "IV",
+      "number": "4",
+      "id": "anx_IV",
+      "title": "SECTION 1 Record keeping of client orders and decision to deal",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_IV.001.point_1",
+              "key": "1",
+              "text": "Name and designation of the client",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            },
+            {
+              "id": "anx_IV.001.point_2",
+              "key": "2",
+              "text": "Name and designation of any relevant person acting on behalf of the client",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            },
+            {
+              "id": "anx_IV.001.point_3",
+              "key": "3",
+              "text": "A designation to identify the trader (Trader ID) responsible within the investment firm for the investment decision",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "",
+              "amendments": []
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex IV",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex IV"
+    }
+  ],
+  "definitions": []
+}
