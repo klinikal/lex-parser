@@ -2,6 +2,7 @@
 
 import re
 
+from common.invariants import label_duplicates
 from sources.ca.definitions import inline_terms, is_repealed_text
 
 # --- Canada (Justice Canada LIMS XML) -------------------------------------
@@ -371,50 +372,6 @@ def _ca_expected_status(element, pit):
     if texts and is_repealed_text(texts[0]):
         return "repealed"
     return ""
-
-
-def label_duplicates(units, *, allow_split_containers=True):
-    """Served labels that more than one unit carries, minus the cases where sharing is the design.
-
-    `units`: dicts with `id`, `label`, `parent` (id or None), `numbered` (the unit has its own printed number)
-    and `has_text`. A label is a citation, so two units answering to one is a unit a reader cannot name. Allowed,
-    by category (each only where stated):
-
-    - ``own_words``: a container and its ONE unnumbered child, which is the container's own words ("section 5"
-      and its lead paragraph, a schedule and its single unnamed part, a quoted block and the block inside it).
-      A second unnumbered child of the same container is not allowed: it is a duplicate.
-    - ``split_container`` (when allowed): text-less containers that repeat one label because the source splits one provision's
-      children between two blocks (Bank Act, quoted amendments of section 316): every child carries its own label.
-
-    Returns [(label, [ids of the units that cannot be told apart])], in served order, empty if every label is
-    unique or allowed.
-    """
-    units = list(units)
-    by_label = {}
-    for unit in units:
-        by_label.setdefault(unit["label"], []).append(unit)
-    children = {}
-    for unit in units:
-        children.setdefault(unit["parent"], []).append(unit)
-    out = []
-    for label, group in by_label.items():
-        if len(group) < 2 or not label:
-            continue
-        ids = {u["id"] for u in group}
-        allowed, claimed = set(), set()
-        for unit in group:
-            parent = unit["parent"]
-            if parent in ids and not unit["numbered"] and parent not in claimed:
-                claimed.add(parent)  # the parent's own words: one per parent
-                allowed.add(unit["id"])
-        rest = [u for u in group if u["id"] not in allowed]
-        if allow_split_containers and len(rest) > 1 and all(not u["has_text"] and children.get(u["id"]) for u in rest):
-            child_labels = [c["label"] for u in rest for c in children[u["id"]]]
-            if len(child_labels) == len(set(child_labels)):
-                continue  # split_container
-        if len(rest) > 1:
-            out.append((label, [u["id"] for u in rest]))
-    return out
 
 
 def _ca_walk_ids(data):

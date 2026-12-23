@@ -8,7 +8,7 @@ report a failure, not crash on one.
 import logging
 
 from common.atomic import kept_existing, write_gated_json
-from common.invariants import check_uk_document
+from sources.uk.invariants import check_uk_document
 from common.paths import OUTPUT_DIR
 from sources.uk.clml import load
 from sources.uk.export import to_json

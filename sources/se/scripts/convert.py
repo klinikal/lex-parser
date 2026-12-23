@@ -23,7 +23,7 @@ import sys
 import time
 
 from common.atomic import write_gated_json
-from common.invariants import check_se_document
+from sources.se.invariants import check_se_document
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from gateway.adapters import se as se_adapter
 from sources.se.artifact import UnmappedNode

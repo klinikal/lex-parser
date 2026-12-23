@@ -281,6 +281,28 @@ def _warn_fca_suffix(verb):
     return wrapped
 
 
+def _target(ref, source, provision, jurisdictions):
+    """What `get` and `validate` both settle before reading: (adapter, document_id, provision_label, provision),
+    or the envelope that refuses (unresolved, ambiguous, a bare number that names no one provision, a collision).
+    A reference with a pinpoint inside it is split as in "FG17/6 p10.7", "MiCA Article 59"."""
+    resolved = _resolve(ref, source, jurisdictions)
+    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
+        split = _split_reference(ref, source, jurisdictions)
+        if split is not None:
+            resolved = split
+    if isinstance(resolved, dict):
+        return resolved
+    adapter, document_id, provision_label = resolved
+    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
+    if refusal is not None:
+        return refusal
+    with index.LOCK:
+        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
+    if clash is not None:
+        return clash
+    return adapter, document_id, provision_label, provision
+
+
 @_never_raises
 @_warn_fca_suffix
 @_carry_licence
@@ -304,21 +326,10 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
-    resolved = _resolve(ref, source, jurisdictions)
-    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
-        split = _split_reference(ref, source, jurisdictions)
-        if split is not None:
-            resolved = split
-    if isinstance(resolved, dict):
-        return resolved
-    adapter, document_id, provision_label = resolved
-    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
-    if refusal is not None:
-        return refusal
-    with index.LOCK:
-        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
-    if clash is not None:
-        return clash
+    target = _target(ref, source, provision, jurisdictions)
+    if isinstance(target, dict):
+        return target
+    adapter, document_id, provision_label, provision = target
 
     # Answered from the index when it holds this document; the JSON is read otherwise (and the
     # envelope says so in result.index when the index itself was the problem).
@@ -1987,21 +1998,10 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
-    resolved = _resolve(citation, source, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
-    if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
-        split = _split_reference(citation, source, jurisdictions)  # as get: "FG17/6 p10.7", "MiCA Article 59"
-        if split is not None:
-            resolved = split
-    if isinstance(resolved, dict):
-        return resolved
-    adapter, document_id, provision_label = resolved
-    provision, refusal = _bare_number(adapter, document_id, _spell(adapter, provision))
-    if refusal is not None:
-        return refusal
-    with index.LOCK:
-        clash = _bare_collision(adapter, document_id, provision if provision is not None else provision_label)
-    if clash is not None:
-        return clash
+    target = _target(citation, source, provision, jurisdictions)  # a name several cached documents carry is `ambiguous`, never checked
+    if isinstance(target, dict):
+        return target
+    adapter, document_id, provision_label, provision = target
 
     with index.LOCK:
         view, why = _view(adapter, document_id)
