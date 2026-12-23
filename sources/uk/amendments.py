@@ -19,6 +19,7 @@ document's <Commentaries> block to prose describing what changed and when.
 """
 
 import re
+from contextlib import contextmanager
 
 from common.schema import Amendment
 
@@ -246,7 +247,7 @@ _LIST_ITEM_ALREADY_TERMINATED_RE = re.compile(r"[.,;:]\s*$|;\s*(or|and)\s*$", re
 # but deliberately NOT in _ATTACHES_TO_FOLLOWING below: "substituted—"
 # immediately followed by a <BlockAmendment> DOES need the space after it
 # that was fixed before this round ("substituted— provided...").
-_ATTACHES_TO_PRECEDING = set(").,;:!?”’\"'—\u27e7")
+_ATTACHES_TO_PRECEDING = set(").,;:!?”’\"'—")
 
 # The mirror case: an opening bracket/quote always attaches to whatever
 # FOLLOWS it — real: "(“the foreign provisions”)" (EMR reg 6(8)(b)) is one
@@ -254,7 +255,7 @@ _ATTACHES_TO_PRECEDING = set(").,;:!?”’\"'—\u27e7")
 # provisions”", with the "(" and opening “ meant to sit hard against the
 # word with no space. Checked on the PREVIOUS fragment's last character,
 # same way _ATTACHES_TO_PRECEDING is checked on the next fragment's first.
-_ATTACHES_TO_FOLLOWING = set("(“‘\"'\u27e6\u21d2")
+_ATTACHES_TO_FOLLOWING = set("(“‘\"'")
 
 # A repealed-text placeholder — real: "<ListItem>...</ListItem>" (MLR
 # Schedule 3ZA, EMR Schedule 3) prints literally as three dots with nothing
@@ -295,8 +296,7 @@ def _emit(parts, text):
     # both sides for exactly this reason), and printing it twice in a row
     # is never the intended reading. Drop the redundant leading one rather
     # than glue two into "administration; or;;".
-    last = next((p for p in reversed(parts) if p and p != PENDING_CLOSE), "")  # a closing marker is not text
-    if last and last[-1] == ";" and text[0] == ";":
+    if parts and parts[-1] and parts[-1][-1] == ";" and text[0] == ";":
         text = text[1:]
         if not text:
             return
@@ -322,12 +322,24 @@ def _with_separator(rendered: str, separator: str, already_terminated_re=_ALREAD
     return rendered + separator
 
 
-# Markers for a word-level substitution that is enacted but not yet in force:
-# "<old wording> ⇒ <new wording>" between the two brackets. CLML keeps the old
-# words (<Repeal RetainText="true" SubstitutionRef="X">) and gives the new ones
-# (<Addition ChangeId="X">) right after them; served with no mark the unit read
-# as both wordings glued together. A unit carrying them has a pending `status`.
-PENDING_OPEN, PENDING_ARROW, PENDING_CLOSE = "\u27e6", "\u21d2", "\u27e7"
+# A word-level substitution that is enacted but not yet in force: CLML keeps the
+# words that still apply (<Repeal RetainText="true" SubstitutionRef="X">) and gives
+# the replacement (<Addition ChangeId="X">) beside them. Text is rendered in one of
+# two views: "now" (the retained words, the replacement dropped: the wording in
+# force) and "after" (the replacement, the retained words dropped: the wording once
+# every pending pair commences). No marker is ever written into the text.
+_view = "now"
+
+
+@contextmanager
+def pending_view(view):
+    """Render every text in this block in the given view ("now" or "after")."""
+    global _view
+    before, _view = _view, view
+    try:
+        yield
+    finally:
+        _view = before
 
 
 def _retained_refs(element):
@@ -340,44 +352,56 @@ def _retained_refs(element):
 
 
 def _holds_replacement(element, ref) -> bool:
-    return any(
+    """`element` holds the <Addition>/<Substitution> whose ChangeId is `ref`, and not the retained repeal
+    itself: where one Addition wraps both the old words and the new (a provision inserted, then substituted),
+    it carries the same ChangeId and is no replacement of its own words."""
+    return ref not in _retained_refs(element) and any(
         e.get("ChangeId") == ref
         for tag in ("Addition", "Substitution")
         for e in element.iter(f"{NS}{tag}")
     )
 
 
-def strip_pending_marks(text: str) -> str:
-    """`text` without the pending-substitution markers, for reading it as plain prose."""
-    return text.replace(PENDING_OPEN, "").replace(PENDING_ARROW, "").replace(PENDING_CLOSE, "")
-
-
-def inline_pending_pairs(element) -> dict:
-    """{id(child): its replacement child} for each direct child of `element` that holds a
-    retained repeal (<Repeal RetainText="true" SubstitutionRef="X">, possibly inside another
-    amendment wrapper) and is followed, as a sibling, by a child holding the <Addition> or
-    <Substitution> whose ChangeId is X. Where several repealed spans share one replacement,
-    the first is the one returned."""
+def inline_pending_pairs(element) -> tuple[set, set]:
+    """(ids of the children holding a retained repeal, ids of the children holding its
+    replacement) for each direct child of `element` whose retained repeal
+    (<Repeal RetainText="true" SubstitutionRef="X">, possibly inside another amendment
+    wrapper) is followed, as a sibling, by a child holding the <Addition> or
+    <Substitution> whose ChangeId is X."""
     # a nested provision, or an item of a definition list, is a unit of its own: a pair spanning
     # two of them is a twin pair (repeal_pending / insertion_pending), not a word-level one
     if getattr(element, "tag", None) == f"{NS}UnorderedList" and element.get("Class") == "Definition":
-        return {}
+        return set(), set()
     # (a list child is not paired either: its items are served as sub-points, not in this text)
     skip = {"Pnumber", "Number", "OrderedList", "UnorderedList"}
     children = [  # `element` may be a plain list of children
         c for c in element if c.tag not in _PROVISION_TAGS and c.tag.split("}")[-1] not in skip
     ]
-    pairs, seen = {}, set()
+    spans, replacements = set(), set()
     for index, child in enumerate(children):
         for ref in _retained_refs(child):
-            if ref in seen:
-                continue
             for later in children[index + 1:]:
                 if _holds_replacement(later, ref):
-                    pairs[id(child)] = later
-                    seen.add(ref)
+                    spans.add(id(child))
+                    replacements.add(id(later))
                     break
-    return pairs
+    return spans, replacements
+
+
+def dropped_children(element) -> set:
+    """Ids of the children of `element` the current view leaves out."""
+    spans, replacements = inline_pending_pairs(element)
+    return replacements if _view == "now" else spans - replacements
+
+
+def _drop_gap(parts, child) -> str:
+    """The tail of a dropped child. "(7) " + <dropped> + " , the" would read "(7)  , the": when the tail
+    starts with punctuation that attaches to what precedes it, the space before it goes."""
+    tail = child.tail or ""
+    if parts and tail.lstrip()[:1] in _ATTACHES_TO_PRECEDING:
+        parts[-1] = parts[-1].rstrip()
+        tail = tail.lstrip()
+    return tail
 
 
 def _render_text(element) -> str:
@@ -402,14 +426,12 @@ def _render_text(element) -> str:
     parts = []
     if element.text:
         _emit(parts, element.text)
-    pairs = inline_pending_pairs(element)
-    replacements = {id(new) for new in pairs.values()}
+    dropped = dropped_children(element)
     for child in element:
         local = child.tag.split("}")[-1]
-        if id(child) in pairs:
-            _emit(parts, PENDING_OPEN)
-        elif id(child) in replacements:
-            _emit(parts, PENDING_ARROW)
+        if id(child) in dropped:
+            _emit(parts, _drop_gap(parts, child))
+            continue
         if local == "Pnumber":
             pass  # rendered as this provision's "(n)" marker by the caller, not inline
         elif local in _PROVISION_LOCALNAMES:
@@ -423,8 +445,6 @@ def _render_text(element) -> str:
             _emit(parts, _with_separator(rendered, ";", _LIST_ITEM_ALREADY_TERMINATED_RE))
         else:  # _WRAPPER_LOCALNAMES and every other tag, including <Para>
             _emit(parts, _render_text(child))
-        if id(child) in replacements:
-            _emit(parts, PENDING_CLOSE)
         if child.tail:
             _emit(parts, child.tail)
     return "".join(parts)
@@ -469,23 +489,20 @@ def lead_and_trailing_text(element, commentaries, is_nested=None) -> tuple[str, 
     seen_child = False
     found: dict[tuple[str, str], Amendment] = {}
 
-    pairs = inline_pending_pairs(element)
-    replacements = {id(new) for new in pairs.values()}
+    dropped = dropped_children(element)
     for child in element:
         if child.tag in _PROVISION_TAGS or (is_nested is not None and is_nested(child)):
             seen_child = True
             continue
         _collect_amendments(child, commentaries, found)
         target = trailing_parts if seen_child else lead_parts
-        if id(child) in pairs:
-            _emit(target, PENDING_OPEN)
-        elif id(child) in replacements:
-            _emit(target, PENDING_ARROW)
-        _emit(target, _render_text(child))
-        if id(child) in replacements:
-            _emit(target, PENDING_CLOSE)
-        if child.tail:
-            _emit(target, child.tail)
+        if id(child) in dropped:
+            tail = _drop_gap(target, child)
+        else:
+            _emit(target, _render_text(child))
+            tail = child.tail
+        if tail:
+            _emit(target, tail)
 
     return _clean("".join(lead_parts)), _clean("".join(trailing_parts)), list(found.values())
 

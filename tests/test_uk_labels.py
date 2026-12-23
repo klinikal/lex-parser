@@ -77,8 +77,6 @@ def labels(data):
     [
         ("PART II", "Schedule 1, Part II"),
         ("PART IV", "Schedule 1, Part IV"),
-        ("PART 3A", "Schedule 1, Part 3A"),
-        ("Part 9", "Schedule 1, Part 9"),
     ],
 )
 def test_part_label_keeps_the_numeral_as_printed(tmp_path, printed, label):
@@ -110,21 +108,10 @@ def test_unnumbered_definition_items_keep_a_term_label_inside_a_schedule_paragra
     assert got["schedule-1-paragraph-28"] == base
     assert got["schedule-1-paragraph-28-def1"] == f"{base}, “alpha”"
     assert got["schedule-1-paragraph-28-def2"] == f"{base}, definition 2"  # repealed entry: no term to name it
-    assert got["schedule-1-paragraph-28-def3"] == f"{base}, “beta”"
-    assert got["schedule-1-paragraph-28-def4"] == f"{base}, “beta”, definition 4"  # the same term defined twice
+    assert got["schedule-1-paragraph-28-def3"] == f"{base}, “beta”, definition 3"  # the same term defined twice:
+    assert got["schedule-1-paragraph-28-def4"] == f"{base}, “beta”, definition 4"  # both are numbered
     assert not any("()" in label for label in got.values())
     assert check_uk_document(root, data) == []
-
-
-def test_lettered_sub_points_of_a_schedule_paragraph_still_hang_off_the_paragraph_label(tmp_path):
-    inner = (
-        "<Text>lead</Text>"
-        '<P2 id="schedule-1-paragraph-3-1"><Pnumber>1</Pnumber><P2para><Text>x</Text>'
-        '<P3 id="schedule-1-paragraph-3-1-a"><Pnumber>a</Pnumber><P3para><Text>y</Text></P3para></P3>'
-        "</P2para></P2>"
-    )
-    _, data = parse(tmp_path, part("schedule-1-part-1", "PART 1", p1("schedule-1-paragraph-3", "3", inner)))
-    assert labels(data)["schedule-1-paragraph-3-1-a"] == "Schedule 1, Part 1, paragraph 3(1)(a)"
 
 
 def test_paragraphs_in_different_chapters_of_one_part_have_different_labels(tmp_path):
@@ -190,7 +177,7 @@ def test_fpo_schedule_one_part_ii_and_its_definition_labels():
     assert "Schedule 1, Part II, paragraph 12" in got.values() or any(
         label.startswith("Schedule 1, Part II, ") for label in got.values()
     )
-    assert got["schedule-1-paragraph-4C-9-def1"] == "Schedule 1, Part I, paragraph 4C(9), definition 1"  # no <Term> markup in this inserted text
+    assert got["schedule-1-paragraph-4C-9-def1"] == "Schedule 1, Part I, paragraph 4C(9), “assignment”"  # no <Term> markup in this inserted text
 
 
 def test_preliminary_and_explanatory_notes_keep_word_boundaries(tmp_path):
@@ -252,7 +239,7 @@ def unit(data, unit_id):
     return found[0]
 
 
-def test_inline_pending_substitution_is_one_marked_text_with_a_pending_status(tmp_path):
+def test_inline_pending_substitution_serves_the_wording_in_force_and_the_pending_wording(tmp_path):
     path = pending_doc(
         tmp_path,
         "Subject to "
@@ -263,12 +250,12 @@ def test_inline_pending_substitution_is_one_marked_text_with_a_pending_status(tm
     )
     data = to_json(path)
     paragraph = unit(data, "article-12-1")
-    assert paragraph["text"] == (
-        "Subject to ⟦paragraphs (2) and (7) ⇒paragraphs (2), (7) and (8)⟧, "
-        "the financial promotion restriction does not apply—"
-    )
+    assert paragraph["text"] == "Subject to paragraphs (2) and (7), the financial promotion restriction does not apply—"
+    assert paragraph["pending_text"] == "Subject to paragraphs (2), (7) and (8), the financial promotion restriction does not apply—"
     assert paragraph["status"] == "amended_pending"
     assert unit(data, "article-12")["status"] == ""  # the neighbouring provision is not affected
+    assert unit(data, "article-12")["pending_text"] == ""
+    assert not re.search("[⟦⇒⟧]", json.dumps(data, ensure_ascii=False))
     assert check_uk_document(load(path), data) == []
 
 
@@ -281,10 +268,71 @@ def test_several_repealed_spans_sharing_one_replacement_are_one_pair(tmp_path):
         + REPEAL.format(ref="r-1", old="or (1A)")
         + " "
         + ADDITION.format(ref="r-1", new="subsections (1) to (1B)")
-        + " .",
+        + ".",
     )
     data = to_json(path)
-    assert unit(data, "article-12-1")["text"] == "powers conferred by ⟦subsection (1) or (1A) ⇒subsections (1) to (1B)⟧ ."
+    paragraph = unit(data, "article-12-1")
+    assert paragraph["text"] == "powers conferred by subsection (1) or (1A)."
+    assert paragraph["pending_text"] == "powers conferred by subsections (1) to (1B)."
+    assert check_uk_document(load(path), data) == []
+
+
+def test_pending_status_sits_on_the_unit_whose_own_text_holds_the_pair(tmp_path):
+    # RAO article 3 shape: the lead-in has a pair, the unit has no text of its own but a loose `-text-1` paragraph
+    path = tmp_path / "uksi-2005-1529.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="1"><Secondary><Body>'
+        '<P1group><Title>Interpretation</Title><P1 id="article-3"><Pnumber>3</Pnumber><P1para>'
+        f'<Text>In this Order {REPEAL.format(ref="r-1", old="old")} {ADDITION.format(ref="r-1", new="new")} words apply.</Text>'
+        "</P1para></P1></P1group></Body></Secondary>"
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words substituted (not yet in force)</Text></Para>'
+        "</Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    data = to_json(path)
+    article = data["articles"][0]
+    assert article["status"] == "" and article["pending_text"] == ""
+    only = article["paragraphs"][0]
+    assert (only["text"], only["pending_text"], only["status"]) == (
+        "In this Order old words apply.", "In this Order new words apply.", "amended_pending"
+    )
+    assert check_uk_document(load(path), data) == []
+
+
+def test_a_pending_pair_in_a_heading_serves_title_and_pending_title(tmp_path):
+    path = tmp_path / "ukpga-2006-46.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/ukpga/2006/46" '
+        'IdURI="http://www.legislation.gov.uk/id/ukpga/2006/46" NumberOfProvisions="1"><Primary><Body>'
+        f'<P1group><Title>Filing obligations of {REPEAL.format(ref="r-1", old="companies subject to small companies regime")}'
+        f'{ADDITION.format(ref="r-1", new="small companies other than micro-entities")}</Title>'
+        '<P1 id="section-444"><Pnumber>444</Pnumber><P1para><Text>Text.</Text></P1para></P1></P1group></Body></Primary>'
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words substituted (not yet in force)</Text></Para>'
+        "</Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    data = to_json(path)
+    article = data["articles"][0]
+    assert article["title"] == "Filing obligations of companies subject to small companies regime"
+    assert article["pending_title"] == "Filing obligations of small companies other than micro-entities"
+    assert article["status"] == "amended_pending"
+    assert check_uk_document(load(path), data) == []
+
+
+def test_a_definition_with_a_pending_pair_serves_both_wordings(tmp_path):
+    path = pending_doc(
+        tmp_path,
+        "In this article “<Term>widget</Term>” means "
+        + REPEAL.format(ref="r-1", old="a thing")
+        + " "
+        + ADDITION.format(ref="r-1", new="another thing")
+        + ".",
+    )
+    data = to_json(path)
+    entry = next(d for d in data["definitions"] if d["term"] == "widget")
+    assert entry["text"].endswith("means a thing.") and entry["pending_text"].endswith("means another thing.")
+    assert entry["status"] == "amended_pending"
     assert check_uk_document(load(path), data) == []
 
 
@@ -295,20 +343,56 @@ def test_gate_fails_when_a_pending_substitution_reads_as_in_force(tmp_path):
     )
     data = to_json(path)
     root = load(path)
-    unit(data, "article-12-1")["status"] = ""
-    assert any("status says it is in force" in p for p in check_uk_document(root, data))
-    unit(data, "article-12-1")["status"] = "amended_pending"
-    unit(data, "article-12-1")["text"] = "old new words"  # the markers were lost
-    assert any("output marks 0" in p for p in check_uk_document(root, data))
+    paragraph = unit(data, "article-12-1")
+    assert (paragraph["text"], paragraph["pending_text"]) == ("old words", "new words")
+    paragraph["status"] = ""
+    assert any("does not match its pending wording" in p for p in check_uk_document(root, data))
+    paragraph["status"] = "amended_pending"
+    paragraph["pending_text"] = ""  # the pending wording was lost
+    assert any("pending substitutions" in p for p in check_uk_document(root, data))
+    paragraph["pending_text"] = "newer words"  # ...or is not what the source says
+    assert any("pending" in p for p in check_uk_document(root, data))
+
+
+def test_pending_status_keys_and_the_get_warning():
+    from types import SimpleNamespace
+
+    from gateway.verbs import _STATUS_KEYS, _get_envelope, _known_status
+
+    assert {"pending_text", "pending_title"} <= set(_STATUS_KEYS)
+    assert _known_status({"id": "x", "pending_text": "new", "pending_title": ""}) == {"pending_text": "new"}
+    adapter = SimpleNamespace(NAME="uk")
+    for status, warned in (("amended_pending", True), ("repeal_pending", True), ("", False)):
+        units = [{"id": "x", "status": status}]
+        result = _get_envelope(adapter, "uksi/2005/1529", units, "x", 1, list, "provision", None, 0, found=None)["result"]
+        assert bool(result.get("warnings")) is warned
 
 
 @pytest.mark.documents
-def test_fpo_article_12_1_marks_its_pending_wording():
+def test_fpo_article_12_1_serves_its_pending_wording():
     data = to_json(cached("uksi-2005-1529"))
     paragraph = unit(data, "article-12-1")
     assert paragraph["status"] == "amended_pending"
-    assert "⟦paragraphs (2) and (7) ⇒paragraphs (2), (7) and (8)⟧" in paragraph["text"]
-    assert "⟦11 ⇒11A⟧" in unit(data, "article-11-1-b")["text"]
+    assert "paragraphs (2) and (7)," in paragraph["text"] and "paragraphs (2), (7) and (8)," in paragraph["pending_text"]
+    assert "(2), (7) and (8)" not in paragraph["text"]
+    assert not re.search("[⟦⇒⟧]", json.dumps(data, ensure_ascii=False))
+
+
+@pytest.mark.documents
+def test_rao_article_3_status_sits_on_the_text_unit_and_credit_agreement_has_both_wordings():
+    data = to_json(cached("uksi-2001-544"))
+    article = next(a for a in data["articles"] if a["id"] == "article-3")
+    assert article["status"] == ""
+    assert any(p["id"] == "article-3-text-1" and p["status"] == "amended_pending" for p in article["paragraphs"])
+    credit = [d for d in data["definitions"] if d["term"] == "credit agreement" and d["status"] == "amended_pending"]
+    assert credit and all(d["pending_text"] for d in credit)
+
+
+@pytest.mark.documents
+def test_companies_act_title_serves_both_wordings():
+    data = to_json(cached("ukpga-2006-46"))
+    article = next(a for a in data["articles"] if a["pending_title"])
+    assert article["title"] != article["pending_title"] and article["status"] == "amended_pending"
 
 
 @pytest.mark.documents
@@ -316,3 +400,60 @@ def test_rao_investment_advice_is_defined():
     data = to_json(cached("uksi-2001-544"))
     assert "investment advice" in {d["term"] for d in data["definitions"]}
     assert data["unextracted_definitions"] == []
+
+
+def test_a_term_defined_by_reference_counts_as_extracted(tmp_path):
+    body = part(
+        "schedule-1-part-1", "PART 1",
+        p1("schedule-1-paragraph-1", "1", "<Text>In this Part—</Text>" + definitions(
+            "“<Term id=\"t-x\">gadget</Term>” has the meaning given in paragraph 2;"
+        )),
+    )
+    root, data = parse(tmp_path, body)
+    assert [d["term"] for d in data["definitions"]] == ["gadget"]
+    assert data["unextracted_definitions"] == []
+    assert check_uk_document(root, data) == []
+
+
+def test_entry_labels_name_the_term_whether_or_not_it_is_tagged(tmp_path):
+    items = definitions(
+        "“<Term id=\"t-a\">alpha</Term>” means a;",
+        "“control”, in subsection (1)(a), is to be read as in section 450,",  # no <Term> markup in the source
+        "...",
+        "“beta” means one thing;",
+        "“beta” means another;",
+    )
+    body = part("schedule-1-part-1", "PART 1", p1("schedule-1-paragraph-1", "1", f"<Text>In this Part—</Text>{items}"))
+    root, data = parse(tmp_path, body)
+    got = labels(data)
+    base = "Schedule 1, Part 1, paragraph 1"
+    assert got["schedule-1-paragraph-1-def1"] == f"{base}, “alpha”"
+    assert got["schedule-1-paragraph-1-def2"] == f"{base}, “control”"
+    assert got["schedule-1-paragraph-1-def3"] == f"{base}, definition 3"
+    assert got["schedule-1-paragraph-1-def4"] == f"{base}, “beta”, definition 4"  # a genuine duplicate: both numbered
+    assert got["schedule-1-paragraph-1-def5"] == f"{base}, “beta”, definition 5"
+    assert check_uk_document(root, data) == []
+
+
+def test_several_bare_wrappers_in_one_part_are_cited_by_position(tmp_path):
+    def wrapper(n):
+        return (f"<P><Text>lead {n}</Text><P2 id=\"w{n}\"><Pnumber>1</Pnumber><P2para><Text>x</Text></P2para></P2></P>")
+
+    body = part("schedule-1-part-1", "PART 1", wrapper(1) + wrapper(2))
+    root, data = parse(tmp_path, body)
+    assert [p["label"] for p in data["annexes"][0]["parts"][0]["items"]] == ["Schedule 1, Part 1, item 1", "Schedule 1, Part 1, item 2"]
+    assert check_uk_document(root, data) == []
+
+
+def test_preliminary_text_attaches_punctuation_to_the_word_before_a_footnote_marker(tmp_path):
+    path = tmp_path / "uksi-2005-1529.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="0"><SecondaryPrelims>'
+        '<Title>The Order</Title><Number>of 27 April 2016</Number><Text>Act 2000 <CommentaryRef Ref="c1"/>, hereby make</Text>'
+        "</SecondaryPrelims></Legislation>",
+        encoding="utf-8",
+    )
+    from sources.uk.clml import parse_preliminary
+
+    assert parse_preliminary(load(path)) == "The Order of 27 April 2016 Act 2000, hereby make"

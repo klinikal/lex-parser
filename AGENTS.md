@@ -49,7 +49,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### uk
 - `label` says "regulation" or "section"; quoted amending text (`BlockAmendment`) belongs to another instrument and is excluded from provisions and glossary.
 - One term can have several definition sites (per Part): `define` returns them all. Provision ids can collide (`uksi/2011/99`); `common/invariants.py` documents the case.
-- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served; `amended_pending`: a word-level one, shown `⟦old ⇒new⟧` in the text) before quoting as current. A definition limited by its own words tags only inside its scope.
+- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served; `amended_pending`: words inside the unit, `text` is in force now and `pending_text`/`pending_title` the wording after it commences) before quoting as current. A definition limited by its own words tags only inside its scope.
 - Tables are flattened to `" | "` text. Point in time: `--date` (stored `<slug>@<date>`). Gate blind spots (separators, word-for-word substitution) are in the README.
 
 ### fca

@@ -409,6 +409,10 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
         extra = dict(describe(document_id, units))
         found += extra.pop("warnings", [])
         result.update(extra)
+    if adapter.NAME == "uk" and any(u.get("status") in _UK_PENDING for u in units):
+        found.append("Some units carry an amendment enacted but not yet in force (status repeal_pending, insertion_pending or "
+                     "amended_pending): text is the wording in force now; pending_text / pending_title (or the insertion_pending "
+                     "unit) is the wording once it commences. Check status before quoting.")
     if found:
         result["warnings"] = found
     return response(
@@ -471,7 +475,8 @@ _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "res
 # what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
 _HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
 _OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
-_STATUS_KEYS = ("status", "in_force_from", "ceases")
+_UK_PENDING = ("repeal_pending", "insertion_pending", "amended_pending")
+_STATUS_KEYS = ("status", "in_force_from", "ceases", "pending_text", "pending_title")
 
 
 def _known_status(unit):

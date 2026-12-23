@@ -26,19 +26,18 @@ BlockAmendment's interior by accident.
 
 import re
 import unicodedata
+from collections import Counter
 import xml.etree.ElementTree as ET
 
 from common.schema import AnnexPart
 # The shared dataclasses plus UK-only `status` (see sources/uk/schema.py), under the shared names.
 from sources.uk.schema import UkAnnex as Annex, UkArticle as Article, UkParagraph as Paragraph, UkPoint as Point
 from sources.uk.amendments import (
-    PENDING_ARROW,
-    PENDING_CLOSE,
-    PENDING_OPEN,
     build_commentary_index,
     lead_and_trailing_text,
     merge_amendments,
     number_amendments,
+    dropped_children,
     inline_pending_pairs,
     number_of,
     plain_text,
@@ -207,6 +206,17 @@ def document_metadata(root) -> dict:
     }
 
 
+def _title_text(element):
+    """A heading's text. One with a pending substitution in it (<Repeal RetainText> beside its
+    <Addition>) is rendered by the amendments module, in the current pending view."""
+    if element is not None and any(any(inline_pending_pairs(node)) for node in element.iter()):
+        return plain_text(element)
+    return _text(element)
+
+
+_SPACE_BEFORE_PUNCTUATION_RE = re.compile(r"\s+([,;:]|\.(?!\.))")
+
+
 def parse_preliminary(root) -> str:
     """The prelims: long title, enacting text, and the powers relied on.
 
@@ -216,7 +226,9 @@ def parse_preliminary(root) -> str:
     for tag in ("SecondaryPrelims", "PrimaryPrelims", "EUPrelims"):
         prelims = root.find(f".//{NS}{tag}")
         if prelims is not None:
-            return plain_text(prelims)  # sibling title lines keep their word boundaries
+            # sibling title lines keep their word boundaries; a footnote marker between a word and the
+            # comma that follows it ("... Act 2000 <CommentaryRef/>, hereby") leaves no space before it
+            return _SPACE_BEFORE_PUNCTUATION_RE.sub(r"\1", plain_text(prelims))
     return ""
 
 
@@ -354,8 +366,7 @@ def provision_status(element, commentaries, text="", has_content=False, inherite
     Schedule around it, passed as `inherited`); a number wrapped in
     <Repeal RetainText="true"> ("repeal_pending") or in an <Addition> whose
     ChangeId is the SubstitutionRef of such a repeal ("insertion_pending"),
-    the two halves of a substitution not yet fully in force; a unit with such a
-    pair among its words ("amended_pending"); and a unit whose
+    the two halves of a substitution not yet fully in force; and a unit whose
     entire text is dot fill with nothing nested under it ("repealed"). Empty
     when none applies. Nothing is read from the prose of a commentary note.
     """
@@ -372,30 +383,12 @@ def provision_status(element, commentaries, text="", has_content=False, inherite
                 return "insertion_pending"
     if _text_is_all_retained_repeal(element):
         return "repeal_pending"
-    if has_inline_pending(element):
-        return "amended_pending"
     if text and _DOT_FILL_RE.fullmatch(text) and not has_content:
         return "repealed"
     return ""
 
 
 _PARA_TAG_RE = re.compile(r"P[1-5]para$")
-
-
-def has_inline_pending(element) -> bool:
-    """True when the unit's OWN text (nested provisions and definition-list items
-    excluded) holds a word-level substitution that is enacted but not yet in force:
-    the old words in <Repeal RetainText="true"> and the new ones beside them. The
-    text then shows "old ⇒ new" between brackets (amendments.PENDING_OPEN) and the
-    unit is "amended_pending"."""
-    levels = {f"{NS}{level}" for level in LEVELS}
-    stack = [element]
-    while stack:
-        node = stack.pop()
-        if inline_pending_pairs(node):
-            return True
-        stack.extend(c for c in node if c.tag not in levels and not is_definition_list(c))
-    return False
 
 
 def _text_is_all_retained_repeal(element) -> bool:
@@ -429,12 +422,16 @@ def _is_list(element) -> bool:
     return element.tag in (f"{NS}UnorderedList", f"{NS}OrderedList")
 
 
+_OPENING_TERM_RE = re.compile(r"[\u201c\"]([^\u201d\"]+)[\u201d\"]")
+
+
 def _list_item_points(list_element, commentaries, parent_label, id_for, first=1) -> list[Point]:
     """One Point per <ListItem>. A lettered item keeps its printed marker as
     `key` (NumberOverride); a definition has none, so its key is empty and its
-    label names the term, or, for an entry with no term (a repealed "..."
-    entry), its position in the provision's definitions: "definition 7", the
-    same number as in its id. Lists nested in the item become its sub_points."""
+    label names the term (its <Term>, else the quoted term the entry opens with),
+    or, for an entry with no term (a repealed "..." entry), its position in the
+    provision's definitions: "definition 7", the same number as in its id.
+    Lists nested in the item become its sub_points."""
     points = []
     taken = set()
     for position, item in enumerate(list_element.findall(f"{NS}ListItem"), start=1):
@@ -443,12 +440,15 @@ def _list_item_points(list_element, commentaries, parent_label, id_for, first=1)
         while item_id in taken:
             item_id += "-2"
         taken.add(item_id)
+        lead, trailing, amendments = lead_and_trailing_text(item, commentaries, _is_list)
         if key:
             label = f"{parent_label}({key})"
         else:
             term = next((" ".join("".join(t.itertext()).split()) for t in item.iter(f"{NS}Term")), "")
+            if not term:  # an entry the source leaves untagged: "\u201ccontrol\u201d, in subsection (1)(a), is ..."
+                opening = _OPENING_TERM_RE.match(lead.lstrip())
+                term = " ".join(opening.group(1).split()) if opening else ""
             label = f"{parent_label}, \u201c{term}\u201d" if term else f"{parent_label}, definition {first - 1 + position}"
-        lead, trailing, amendments = lead_and_trailing_text(item, commentaries, _is_list)
         sub_points = []
         for nested in item:
             if _is_list(nested):
@@ -460,8 +460,7 @@ def _list_item_points(list_element, commentaries, parent_label, id_for, first=1)
                 )
         points.append(
             Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
-                  trailing_text=trailing, amendments=amendments,
-                  status="amended_pending" if has_inline_pending(item) else "")
+                  trailing_text=trailing, amendments=amendments)
         )
     return points
 
@@ -483,17 +482,15 @@ def _child_points(para_children, commentaries, parent_id, parent_label, make_poi
                 )
             )
             definitions += len(child.findall(f"{NS}ListItem"))
-    # One term defined twice under one provision ("financial instrument" in
-    # section 131AB(1)) would give both entries one label: number the later ones.
-    seen = set()
-    for point in points:
-        if not point.id.startswith(f"{parent_id}-def"):
-            continue
-        if point.label in seen:
+    # A term defined twice under one provision ("financial instrument" in section 131AB(1)) would give
+    # both entries one label: both are numbered, by position, as an entry with no term is.
+    entries = [p for p in points if p.id.startswith(f"{parent_id}-def")]
+    counts = Counter(p.label for p in entries)
+    for point in entries:
+        if counts[point.label] > 1:
             old = point.label
             point.label = f"{old}, definition {point.id.rsplit('-def', 1)[1].split('-')[0]}"
             _relabel_sub_points(point, old)
-        seen.add(point.label)
     return points
 
 
@@ -700,27 +697,20 @@ def _with_provision_text(element, para_children, paragraphs, label, commentaries
             result.append(item)
             continue
         parts, found = [], []
-        pairs = inline_pending_pairs(item)
-        replacements = {id(new) for new in pairs.values()}
+        dropped = dropped_children(item)  # the pending view leaves some out (see amendments.pending_view)
         for child in item:
             text, amendments = text_of(child, commentaries)
-            if text and id(child) in pairs:
-                text = f"{PENDING_OPEN}{text}"
-            elif text and id(child) in replacements:
-                text = f"{PENDING_ARROW}{text}{PENDING_CLOSE}"
-            if text:
+            if text and id(child) not in dropped:
                 parts.append(text)
             found.extend(amendments)
         if not parts:
             continue
-        pending = bool(pairs) or any(has_inline_pending(child) for child in item)
         units += 1
         while f"{element.get('id', '')}-text-{units}" in reserved:
             units += 1  # never take an id the source document has
         result.append(
             Paragraph(id=f"{element.get('id', '')}-text-{units}", number="", ordinal=0,
-                      text=" ".join(parts), label=label, amendments=found,
-                      status="amended_pending" if pending else "")
+                      text=" ".join(parts), label=label, amendments=found)
         )
     for ordinal, paragraph in enumerate(result, start=1):
         paragraph.ordinal = ordinal
@@ -809,7 +799,7 @@ def parse_articles(root) -> list[Article]:
     articles = []
     grouped_ids = set()
     for group in body.iter(f"{NS}P1group"):
-        title = _text(group.find(f"{NS}Title"))
+        title = _title_text(group.find(f"{NS}Title"))
         for provision in group.findall(f"{NS}P1"):
             if not _is_own_provision(provision):
                 continue  # a BlockAmendment's quoted P1 — expected, not this instrument's law
