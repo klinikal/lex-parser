@@ -10,6 +10,10 @@ added and later deleted still sits in public history):
     random-looking value assigned to a name like token, secret, api_key or password
   - PDFs and archives (zip, tar, gz, 7z...) recognised by their first bytes, not their name
   - any single file over MAX_BLOB_BYTES
+Known limits: a secret split across lines or built from concatenated strings, an
+encoded (base64) secret, and law saved as .xml/.html/.json outside the blocked
+directories are not detected. Symlinks are rejected outright. Tag a legitimate
+high-entropy value with a trailing `publish-check: allow <reason>` comment.
 Path rules match anywhere in the tree and in any letter case; merge commits' own changes are checked.
 
 Usage:
@@ -33,7 +37,7 @@ MAX_BLOB_BYTES = 5_000_000  # largest committed file today is 1.7 MB (an EBA fix
 # File formats recognised by their first bytes, whatever the name says.
 # (label, magic, offset)
 MAGIC = [
-    ("PDF", b"%PDF-", 0),
+    ("PDF", b"%PDF-", -1),  # offset -1: anywhere in the first 1024 bytes (readers accept a junk prefix)
     ("zip archive", b"PK\x03\x04", 0),
     ("gzip archive", b"\x1f\x8b", 0),
     ("7z archive", b"7z\xbc\xaf\x27\x1c", 0),
@@ -72,6 +76,10 @@ _ASSIGNED = re.compile(
     ([A-Za-z0-9_+/=.~-]{20,})
     """
 )
+# A legitimate high-entropy value (a hash, an id) can carry a trailing comment
+# `publish-check: allow <reason>` (reason required). It silences only the entropy
+# rule on that line; known key patterns and path rules still apply.
+ENTROPY_ALLOW = re.compile(r"publish-check: allow\s+\S")
 ENTROPY_BITS = 3.5  # per character; English words and slugs sit near 3, random keys above 4
 
 
@@ -90,7 +98,10 @@ def _random_looking(value: str) -> bool:
 
 def _magic_kind(data: bytes) -> str | None:
     for label, magic, offset in MAGIC:
-        if data[offset : offset + len(magic)] == magic:
+        if offset < 0:
+            if magic in data[:1024]:
+                return label
+        elif data[offset : offset + len(magic)] == magic:
             return label
     return None
 
@@ -132,6 +143,8 @@ def secret_problems(text: str) -> list[tuple[int, str]]:
         for kind, pattern in SECRET_PATTERNS:
             if pattern.search(line):
                 hits.append((n, kind))
+        if ENTROPY_ALLOW.search(line):
+            continue  # suppresses the entropy rule only, never a known-key pattern
         for m in _ASSIGNED.finditer(line):
             if _random_looking(m.group(1)):
                 hits.append((n, "high-entropy value assigned to a secret-like name"))
@@ -194,6 +207,14 @@ def check(pairs: list[tuple[str, str]]) -> list[str]:
         if reason:
             problems.append(f"{commit[:8]} {path}: {reason}")
             continue
+        mode = _git("ls-tree", commit, "--", path).split(b" ", 1)[0].decode()
+        if mode == "120000":
+            problems.append(f"{commit[:8]} {path}: symlink (its target is never scanned)")
+            continue
+        leak = secret_problems(path)
+        if leak:
+            problems.append(f"{commit[:8]} {path}: the file name looks like a {leak[0][1]}")
+            continue
         try:
             size = int(_git("cat-file", "-s", f"{commit}:{path}"))
             if size > MAX_BLOB_BYTES:
@@ -203,7 +224,7 @@ def check(pairs: list[tuple[str, str]]) -> list[str]:
         except subprocess.CalledProcessError:
             problems.append(f"{commit[:8]} {path}: cannot read this entry (a submodule or missing object); not publishable unchecked")
             continue
-        reason = content_problem(path, data[:512])
+        reason = content_problem(path, data[:1024])
         if reason:
             problems.append(f"{commit[:8]} {path}: {reason}")
             continue

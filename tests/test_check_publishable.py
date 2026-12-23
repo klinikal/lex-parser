@@ -227,3 +227,37 @@ def test_file_that_exists_only_in_a_merge_commit_is_checked(tmp_path, monkeypatc
     merge = _git(tmp_path, "rev-parse", "HEAD")
     problems = cp.check([(merge, p) for p in cp._changed_paths(merge)])
     assert any(".env" in p for p in problems)
+
+
+def test_pdf_magic_is_found_after_a_junk_prefix():
+    assert cp.content_problem("a.txt", b"junk\n" * 20 + b"%PDF-1.4")
+    assert cp.content_problem("a.txt", b"x" * 1100 + b"%PDF-1.4") is None  # past the window readers accept
+
+
+def test_secret_in_a_file_name_is_caught(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / ("ghp_" + _rand(36, 3)[:36] + ".txt")).write_text("x\n")
+    (tmp_path / "ok.txt").write_text("x\n")
+    _commit_all(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    problems = cp.check(cp.pairs_for_head())
+    assert any("file name" in p for p in problems) and not any("ok.txt" in p for p in problems)
+
+
+def test_symlink_entries_are_rejected(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "t.txt").write_text("x\n")
+    (tmp_path / "link.txt").symlink_to("t.txt")
+    _commit_all(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    problems = cp.check(cp.pairs_for_head())
+    assert any("link.txt" in p and "symlink" in p for p in problems)
+
+
+def test_entropy_allow_marker_needs_a_reason_and_only_covers_the_entropy_rule():
+    value = _rand(40)
+    assert cp.secret_problems(f'token_hash = "{value}"')
+    assert cp.secret_problems(f'token_hash = "{value}"  # publish-check: allow content hash, not a credential') == []
+    assert cp.secret_problems(f'token_hash = "{value}"  # publish-check: allow')  # no reason
+    key = "ghp_" + _rand(36, 5)[:36]
+    assert cp.secret_problems(f'x = "{key}"  # publish-check: allow it is a test')  # known key still caught

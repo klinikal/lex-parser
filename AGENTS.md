@@ -28,7 +28,7 @@ Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-s
 - **Deselected by default** (`pytest.ini`): `network`, `fca_network`, `documents`, `slow`, `batch_end`. Run deliberately with `-m`. `tests/test_skip_budget.py -m batch_end` re-runs the whole suite; run it once at the end of a batch. A test needing a document you have not fetched skips cleanly, so measure any baseline on a clean checkout with the default filters.
 - **Poppler output is cached for tests** under `.pytest_cache/poppler/` by the root `conftest.py` (keyed by PDF bytes, arguments and poppler build; read-only calls only). `LEXPARSER_NO_POPPLER_CACHE=1` turns it off. A gateway test that is not about the whole corpus passes `source=`: an unscoped `search` indexes every cached document.
 - EU tests use real-text fixtures verified against the PDF; `sources/eu/tests/test_guards.py` is the one deliberate synthetic exception.
-- `scripts/check_conflict_markers.py`; the tracked pre-push hook is opt-in per clone (`git config core.hooksPath .githooks`), CI is the enforcing control. `scripts/check_skip_budget.py` reproduces CI's skip/pass-count check locally.
+- `scripts/check_conflict_markers.py`; the tracked pre-push hook is opt-in per clone (`git config core.hooksPath .githooks`), CI detects after the push (the hook prevents). `scripts/check_skip_budget.py` reproduces CI's skip/pass-count check locally.
 
 ## Public repo and secrets
 
