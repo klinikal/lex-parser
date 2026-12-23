@@ -459,7 +459,7 @@ def test_repealed_stub_takes_its_number_from_its_text():
         }
     ]
     assert _article_labels(structure) == [
-        ("5 kap. 13 f §", "5 kap. 13 f §", "13"),
+        ("5 kap. 13 f §", "5 kap. 13 f §", "13 f"),
         ("5 kap. 14 §", "5 kap. 14 §", "14"),
     ]
 

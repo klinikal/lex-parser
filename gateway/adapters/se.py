@@ -152,6 +152,8 @@ def provisions(document_id):
             for key in ("in_force_from", "ceases", "type", "title")
             if article.get(key)
         }
+        if article.get("type") == "upphavd":
+            status["number"] = article.get("number")  # lets the gate prove a stub's number is its printed one
         paragraphs = article.get("paragraphs", [])
         # Swedish citation works at two levels: "1 kap. 2 §" is the whole
         # provision, "1 kap. 2 § andra stycket" one sub-paragraph of it. Both

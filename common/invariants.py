@@ -1240,6 +1240,10 @@ def check_se_document(artifact, units) -> list[str]:
     # A pending-amendment twin legitimately repeats its label and carries the
     # date that tells the two apart, so units with a date are exempt.
     for u in units or []:
+        # A repealed stub is cited by its printed number; a list position
+        # standing in for it (number "353" on "13 kap.") is not that number.
+        if u.get("type") == "upphavd" and str(u.get("number") or "") not in str(u.get("label") or ""):
+            problems.append(f"repealed stub {u.get('label')!r} has number {u.get('number')!r}")
         for key in ("label", "number"):
             if "None" in str(u.get(key) or ""):
                 problems.append(f"{key} {u.get(key)!r} is built from a missing source value")

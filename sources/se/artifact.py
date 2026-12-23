@@ -132,8 +132,12 @@ def _printed_designation(node):
 
 
 def _designation_number(beteckning):
-    match = _DESIGNATION.match(beteckning or "")
-    return match.group(1) if match else None
+    """"13 a §" -> "13 a" (the form a normal provision's number takes); "13 kap." -> "13"."""
+    match = _DESIGNATION.match(beteckning or "") or _CHAPTER_REPEAL.match(beteckning or "")
+    if not match:
+        return None
+    number, letter = match.groups()
+    return f"{number} {letter}" if letter and "§" in match.group(0) else number
 
 
 def _parent_point_id(point_id):
