@@ -212,7 +212,8 @@ def _code_print(adapter):
     if key not in _code_prints:
         digest = hashlib.sha1()
         for file in _code_files(adapter):
-            digest.update(file.relative_to(_REPO).as_posix().encode() + b"\0" + file.read_bytes() + b"\0")
+            name = file.relative_to(_REPO) if file.is_relative_to(_REPO) else file  # an adapter outside the repo: its full path
+            digest.update(name.as_posix().encode() + b"\0" + file.read_bytes() + b"\0")
         _code_prints[key] = digest.hexdigest()[:16]
     return _code_prints[key]
 
@@ -456,7 +457,7 @@ def ready(names=None):
     """The connection to answer from, brought up to date as LEX_INDEX_CHECK says, or None (read the JSON).
 
     Call with LOCK held, and keep holding it while using the connection. A source that could not be swept
-    because another process holds the write lock is tried again after RETRY_SECONDS; until then the JSON is
+    that could not be swept (the write lock is held elsewhere, an adapter fault) is tried again after RETRY_SECONDS; until then the JSON is
     read at once, so a busy writer costs one wait, not one per call.
     """
     global last_error
@@ -483,8 +484,7 @@ def ready(names=None):
             sweep(connection, need - waiting, failures)
         for source, message in failures.items():
             last_error = message
-            if "locked" in message:
-                _retry_after[source] = time.monotonic() + RETRY_SECONDS
+            _retry_after[source] = time.monotonic() + RETRY_SECONDS  # any failure: do not re-plan (stat every file) on each read
         if waiting:
             last_error = last_error or "index is being written by another process"
         if failures or waiting:

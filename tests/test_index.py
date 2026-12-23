@@ -444,6 +444,14 @@ def test_the_code_fingerprint_follows_the_adapter_and_what_it_imports():
     assert index._code_print(uk) != index._code_print(nl)
 
 
+def test_an_adapter_outside_the_repo_still_gets_a_fingerprint(tmp_path):
+    outside = tmp_path / "adapter.py"
+    outside.write_text("NAME = 'x'\n", encoding="utf-8")
+    fake = type(sys)("fake_adapter")
+    fake.__file__, fake.NAME = str(outside), "x"
+    assert index._code_print(fake)
+
+
 def test_a_same_size_rewrite_with_the_old_mtime_is_re_read(corpus):
     index.reindex()
     file = corpus / "uk" / "uksi-2099-1.json"
