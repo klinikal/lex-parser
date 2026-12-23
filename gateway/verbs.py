@@ -2005,7 +2005,9 @@ def ingest(ref, source=None, force=False):
             source=adapter.NAME,
             error=f"{type(error).__name__}: {error}",
         )
-    index.refresh({adapter.NAME})  # the next read sees what was just written
+    refreshed = index.refresh({adapter.NAME})  # the next read sees what was just written
+    if not refreshed:
+        result = {**result, "index": refreshed.message(), "warnings": [*result.get("warnings", []), f"the index was not updated ({refreshed.message()}): the document is written; the next read retries"]}
 
     # EBA refuses to write a failed invariant check; unlike UK, there is no
     # incomplete document available to inspect, so it cannot be reported ok.

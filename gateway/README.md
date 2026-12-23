@@ -512,13 +512,20 @@ The index is derived from them by calling each adapter's `provisions()`,
 document into units, and it can be deleted at any time: it is rebuilt on the
 next call (a full build of the whole cache takes about 12 s and 360 MB). The `documents`
 table also holds each document's `jurisdiction`, `layer` and, for guidance, `issuer`, which
-the search filters compare in SQL; the layout is `SCHEMA` 8, and an older file
-is rebuilt on first use.
+the search filters compare in SQL; the layout is `SCHEMA` 9, and an older file
+is rebuilt on first use (so the first run after an upgrade re-indexes everything once).
 Answers are identical to reading the JSON, byte for byte (`tests/test_index.py`).
 
 It is brought up to date, per document, when that document's file differs in
-size or modification time from what the index recorded (only that document is
-re-read), at these moments:
+size, modification time or identity (inode and ctime, which a copy that keeps the
+mtime cannot preserve) from what the index recorded (only that document is
+re-read), or when the code that produces the source's units changed. That code is
+fingerprinted per source: the adapter, its `sources/<name>/` package, and the
+`common/` and `gateway/` modules those import (followed through import lines;
+tests are excluded). A parser or adapter edit therefore re-indexes the sources it
+touches, and no other, without a `SCHEMA` bump; `SCHEMA` is for table-layout changes
+only. A clone, backup restore or fresh copy of the data directory changes every inode and ctime, so it forces one full rebuild (about half a minute); the code fingerprint is computed once per process, so a long-running server sees a code edit after a restart. A document that failed to index keeps its stamp and is tried again only when its
+file or that code changes, not at every start. The check runs at these moments:
 
 - once, the first time a process reads a source;
 - after every `ingest`, and at the end of every `scripts/regen_*_outputs.py`;
@@ -530,6 +537,11 @@ while a server runs); `never` skips the first-use check (an index with nothing
 for a source is still filled). `LEX_INDEX=off` reads the JSON on every call.
 `sources` reports `result.index`: whether it is built, how many documents and
 units it holds and when it was last brought up to date.
+
+`index.refresh()` returns a `Refresh` (truthy when every source is up to date; `.changed`,
+`.failed`, `.message()`). If another process holds the write lock past 5 s it reports that, `ingest`
+adds it to `result.index` and `result.warnings`, and the next read sweeps again; reads that meet a
+busy writer, or a source whose sweep failed, read the JSON and do not try again for 30 s.
 
 A missing, damaged or locked index never reaches the caller: it is rebuilt, or
 the call reads the JSON and says why in `result.index` (`not used: ...`). A
