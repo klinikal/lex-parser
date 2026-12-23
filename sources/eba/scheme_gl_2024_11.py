@@ -48,7 +48,7 @@ LAYOUT = PdfLayout(
     # ..."), and the PDF prints no "4.6.1." before it: cut between them, the second is served as its own (unnumbered) heading
     line_splits=(("2023/1113", "Risk-based procedures for determining whether to execute, reject"),),
     # Kerning splits, reviewed in context (the PDF prints "3 1 July 2025", "Article s", ...).
-    word_repairs=frozenset({"l acking", "3 1", "Article s", "tak ing", "AML/ CFT", "asse ssment", "an other", "CA SPs", "CA SPs,",
+    word_repairs=frozenset({"l acking", "3 1", "Article s", "tak ing", "AML/ CFT", "asse ssment", "an other", "CA SPs,",
         # words broken at a line end whose spelling the document never shows elsewhere ("x-~y" drops the hyphen)
         "inde-~pendently", "in-~itiation", "par-~ticularly", "municipal-~ity,", "Recommen-~dations",
         "oc-~casions", "ex-~tending", "ade-~quately", "ex-~ceeds", "recog-~nised",

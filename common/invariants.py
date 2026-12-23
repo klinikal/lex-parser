@@ -2012,6 +2012,9 @@ def _guidance_positions(articles, scheme, narrative, row_ids=frozenset()):
             elif p.get("id") in continuations:
                 row_paragraph += 1
                 pid, plabel = f"{aid}.r{rows}.u{row_paragraph}", f"{alabel}, row {rows}, paragraph {row_paragraph}"
+                # deliberate mirror of narrative._disambiguate_unnumbered's suffix for these labels
+                if alabel in repeated and last_numbered:
+                    plabel += f" (after {scheme.noun} {last_numbered})"
             else:
                 unnumbered += 1
                 unnumbered_here += 1
@@ -2638,6 +2641,13 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
             f"split-word candidates not reviewed (add to layout.word_repairs or layout.not_splits): "
             f"{body.unreviewed_repairs}"
         )
+    # Known limit: repairs applied only to the emphasis lines (narrative_pdf.py, the table path) are not recorded in
+    # body.word_repairs, so an entry that matches only there would be reported unused.
+    declared = getattr(layout, "word_repairs", None) or ()
+    applied = {a for a, _ in body.word_repairs}
+    unused = sorted(e for e in declared if " ".join(re.split(r"[ +~]", e)) not in applied)
+    if unused:
+        problems.append(f"{data.get('id', '')}: declared word_repairs never applied (stale or mistyped): {unused}")
     # --- 2e. headings that must be served --------------------------------
     # A scheme may declare heading levels whose headings are always served as a title unit. A heading of
     # such a level that opened no article would be in the headings list and nowhere else: its words

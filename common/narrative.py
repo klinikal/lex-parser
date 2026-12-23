@@ -360,7 +360,7 @@ def _disambiguate_unnumbered(articles, scheme) -> None:
                 last = p.number
             elif last and not re.search(r"\.r\d+$", p.id):
                 old = p.label
-                new = old[:-1] + f" after {scheme.noun} {last})"
+                new = (old[:-1] + " " if old.endswith(")") else old + " (") + f"after {scheme.noun} {last})"
                 p.label = new
                 _relabel(p.points, old, new)
 

@@ -20,7 +20,7 @@ LAYOUT = PdfLayout(
     # Kerning splits and words broken at a line end, reviewed in context against the PDF.
     word_repairs=frozenset({
         "enter s", "(whitelist-~ing).", "Parlia-~ment", "identif ied", "ame nded", "s hould", "appropriat e", "posi tive", "situ ation", "contro lled", "th em",
-        "no-~tify", "other-~wise", "refer-~ence", "sta-~tus", "Com-~mission", "accompany-~ing", "man-~age",
+        "no-~tify", "other-~wise", "refer-~ence", "sta-~tus", "man-~age",
         "fre-~quency", "designa-~tion", "oc-~cur,", "free- format", "ad-~dress", "trigger-~ing", "sys-~tems",
     }),
     not_splits=frozenset({"CASPs s"}),  # the "s" belongs to "should" on the next word

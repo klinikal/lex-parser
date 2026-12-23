@@ -68,7 +68,7 @@ _BOUNDARY_START = ("annex", "appendix", "appendices")
 _PAGE = re.compile(r"\s(\d{1,3})\s*$")
 
 
-def _entry_pages(reader, entries, source):
+def _entry_pages(reader, entries, source, errors=None):
     """The page each entry points at: the number its title ends with (printed page), else, for an outline whose
     bookmarks open more than one page, the page its bookmark opens (1-based). None when it does not say."""
     pages = [int(m[1]) if (m := _PAGE.search(t.replace("\xa0", " "))) else None for _, t in entries]
@@ -87,8 +87,10 @@ def _entry_pages(reader, entries, source):
 
         try:
             walk(reader.outline)
-        except Exception:
+        except Exception as e:
             dests = []
+            if errors is not None:
+                errors.append(f"outline bookmarks unreadable: {e!r}")
         if len(dests) == len(entries) and len({d for d in dests if d}) > 1:
             pages = [p if p is not None else d for p, d in zip(pages, dests)]
     return pages
@@ -107,9 +109,12 @@ class Sections:
     source: str | None = None  # "outline", "contents" or None
     compared: int = 0  # independent entries compared
     problems: list[str] = field(default_factory=list)
+    # reasons a source could not be read (an outline or contents page that raised): a `source` of None with this
+    # set is "could not check", not "nothing to check"
+    unreadable: list[str] = field(default_factory=list)
 
 
-def _outline(reader) -> list[tuple[int, str]]:
+def _outline(reader, errors=None) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
 
     def walk(items, depth):
@@ -121,7 +126,9 @@ def _outline(reader) -> list[tuple[int, str]]:
 
     try:
         walk(reader.outline, 0)
-    except Exception:  # a malformed outline is "no outline", not a crash
+    except Exception as e:  # a malformed outline is "no outline", not a crash
+        if errors is not None:
+            errors.append(f"outline unreadable: {e!r}")
         return []
     return out
 
@@ -130,13 +137,15 @@ _FURNITURE = re.compile(r"\bPage \d{1,3} of \d{1,3}$")
 _LINE = re.compile(r"^(?P<t>\S.{3,}?)[\s.·…]*\s(?P<p>\d{1,3})$")
 
 
-def _contents(reader, first_page: int) -> list[tuple[int, str]]:
+def _contents(reader, first_page: int, errors=None) -> list[tuple[int, str]]:
     """Lines ending in a page number on the pages before the body (or the first ten)."""
     out = []
     for i in range(0, max(1, min(first_page, 10))):
         try:
             text = reader.pages[i].extract_text() or ""
-        except Exception:
+        except Exception as e:
+            if errors is not None:
+                errors.append(f"contents page {i + 1} unreadable: {e!r}")
             continue
         pending = ""
         for line in text.splitlines():
@@ -164,11 +173,11 @@ def check_sections(pdf_path, headings: list[str], levels: list[int], first_page:
         # one for the report around it): they are the independent list
         entries, res.source = [(0, t) for t in declared], "declared sections"
     else:
-        entries = _outline(reader)
+        entries = _outline(reader, res.unreadable)
         if len([1 for d, _ in entries if d == 0]) >= 3:
             res.source = "outline"
         else:
-            entries = _contents(reader, first_page)
+            entries = _contents(reader, first_page, res.unreadable)
             res.source = "contents" if len(entries) >= 3 else None
     if res.source is None:
         return res
@@ -202,7 +211,7 @@ def check_sections(pdf_path, headings: list[str], levels: list[int], first_page:
     # every independent top-level entry from the first to the last that the parse also has, is a parsed heading, in
     # order: the longest in-order match, so a title that recurs (a "Guidelines on x" chapter and its title) cannot
     # pull the window off
-    pages = _entry_pages(reader, entries, res.source)
+    pages = _entry_pages(reader, entries, res.source, res.unreadable)
     # a printed page number is a page off the PDF's page index; a bookmark's page is exact
     slack = [0 if (res.source == "outline" and not _PAGE.search(t.replace('\xa0', ' '))) else 1 for _, t in entries]
 
