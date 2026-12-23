@@ -66,7 +66,7 @@ LAYOUT = PdfLayout(
     # Kerning splits proposed from poppler's reading and reviewed in context; the ordered independent
     # comparison checks them.
     word_repairs=frozenset({
-        "1. 30", "1.3 1,", "20 15/849.", "1 8a(1)", "E - money",
+        "1. 30", "1.3 1,", "20 15/849.", "1 8a(1)",
         "C ompliance", "F or", "ML/ TF", "AML /CFT",
         "C EU", "Do es", "G uidelines", "a part", "a re", "accoun t", "alongsid e", "an d",
         "anot her", "anywhe re", "appro priate", "ascert ain", "assessm ent", "authori sed",

@@ -135,6 +135,8 @@ def _sections(issuer, doc, pdf, body):
                                   getattr(doc, "declared_sections", ()))
     if res.problems:
         return Check("sections", FAIL, f"{len(res.problems)} section(s) differ from the PDF's {res.source}", res.problems)
+    if res.source is None and res.unreadable:
+        return Check("sections", NOT_PROVED, "the PDF's outline or contents page could not be read: NOT PROVED", res.unreadable)
     if res.source is None:
         return Check("sections", NOT_PROVED, "the PDF has no outline or contents page to compare against: NOT PROVED")
     if res.compared == 0:  # a source was found but nothing was compared against it: that proves nothing
