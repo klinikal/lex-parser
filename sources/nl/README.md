@@ -9,7 +9,7 @@ licence: "Dutch government open data (BWB)"
 redistributable_fixtures: true
 entry_point: "scripts/ingest_nl_cli.py"
 regen: "scripts/regen_nl_outputs.py"
-gate: "common/invariants.py::check_nl_document"
+gate: "sources/nl/invariants.py::check_nl_document"
 proves: "The ordered word sequence of each source region (intitule, aanhef, body, bijlagen, footnotes, closing) equals what the gateway adapter serves, plus ordered numbering, counts and unique ids."
 does_not_prove: "That a list sits under the same lid as in the source when the word order is unchanged; BWB's own consolidation."
 verbs: ["get", "ingest", "search", "validate"]
@@ -147,7 +147,7 @@ units (each defined term is its own `al`, so its own unit).
 ## Verification gate
 
 ### Verification
-`common/invariants.py::check_nl_document` runs on every ingest and regen, reading the output back through the
+`sources/nl/invariants.py::check_nl_document` runs on every ingest and regen, reading the output back through the
 gateway adapter. Per region (intitulé, aanhef, body, bijlagen, footnotes, closing) it compares the *ordered word
 sequence* of the source (written independently of the walker) with the served units, so dropped, invented,
 duplicated and reordered words all fail; plus the ordered sequence of printed numbers, counts (artikel, lid,

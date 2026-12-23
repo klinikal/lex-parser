@@ -10,7 +10,7 @@ document_id is the BWBR id ("BWBR0020368"); a point-in-time toestand is its own
 document, "BWBR0020368@2025-01-01", and documents() lists the current text only.
 
 Every unit carries `region` (intitule | aanhef | body | annex | footnote |
-closing), which common/invariants.py::check_nl_document uses to compare each
+closing), which sources/nl/invariants.py::check_nl_document uses to compare each
 region of the source with what is served. Units of a repealed or not-yet-in-force
 article carry `status` (and `in_force_from`): check it before quoting as current law.
 

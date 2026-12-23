@@ -412,9 +412,9 @@ rules carried over from Sweden and the UK apply to all four:
 
 | source | official text read | language | gate | README |
 |---|---|---|---|---|
-| `nl` | BWB toestand XML (consolidated) | Dutch | `common/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
+| `nl` | BWB toestand XML (consolidated) | Dutch | `sources/nl/invariants.py::check_nl_document` | [`sources/nl/README.md`](../sources/nl/README.md) |
 | `ie` | Irish Statute Book XML and HTML; Law Reform Commission revised Acts | English | `sources/ie/invariants.py::check_ie_document` | [`sources/ie/README.md`](../sources/ie/README.md) |
-| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `common/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
+| `ca` | Justice Canada LIMS XML (consolidated) | English (French not served) | `sources/ca/invariants.py::check_ca_document` | [`sources/ca/README.md`](../sources/ca/README.md) |
 | `au` | Federal Register of Legislation Word compilations | English | `sources/au/invariants.py::check_au_document` | [`sources/au/README.md`](../sources/au/README.md) |
 
 Each gate reads the same source file the parser reads, so an error in the
