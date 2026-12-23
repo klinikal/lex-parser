@@ -412,6 +412,24 @@ def _text_is_all_retained_repeal(element) -> bool:
     return bool(whole) and whole == "".join(covered)
 
 
+def _item_is_all_retained_repeal(item) -> bool:
+    """A list item whose every own word sits in <Repeal RetainText="true">: the whole entry is repealed
+    but kept until the repeal is in force (FSMA s 131AB(1) "financial instrument")."""
+    total, covered = [], []
+    for para in item.findall(f"{NS}Para"):
+        for child in para:
+            if _is_list(child):
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(
+                "".join("".join(r.itertext()).split())
+                for r in child.iter(f"{NS}Repeal")
+                if r.get("RetainText") == "true"
+            )
+    whole = "".join(total)
+    return bool(whole) and whole == "".join(covered)
+
+
 def is_definition_list(element) -> bool:
     """A glossary list: <UnorderedList Class="Definition"> (reg 3(1) of the MLRs,
     reg 2(1) of the PSRs). The parser emits each of its items as a Point."""
@@ -460,7 +478,8 @@ def _list_item_points(list_element, commentaries, parent_label, id_for, first=1)
                 )
         points.append(
             Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
-                  trailing_text=trailing, amendments=amendments)
+                  trailing_text=trailing, amendments=amendments,
+                  status="repeal_pending" if _item_is_all_retained_repeal(item) else "")
         )
     return points
 

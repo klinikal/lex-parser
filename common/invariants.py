@@ -206,10 +206,20 @@ def _ref_view(view):
         _REF_VIEW = before
 
 
+def _repeal_refs(repeal) -> tuple:
+    """The ChangeIds the replacement of a retained repeal may carry: its SubstitutionRef or, where the source
+    points that at a wrapping Addition (FPO art 61(1)), its own ChangeId counted up by one."""
+    found = re.match(r"^(.*?)(\d+)$", repeal.get("ChangeId") or "")
+    return tuple(dict.fromkeys([repeal.get("SubstitutionRef")] + ([f"{found.group(1)}{int(found.group(2)) + 1}"] if found else [])))
+
+
 def _holds_new_wording(element, ref) -> bool:
     """`element` holds the <Addition ChangeId=ref> that replaces the retained repeal of `ref`, and not that
     repeal itself (one Addition may wrap both the old words and the new, carrying the same ChangeId)."""
-    if any(r.get("SubstitutionRef") == ref and r.get("RetainText") == "true" for r in element.iter(f"{NS}Repeal")):
+    if any(
+        r.get("RetainText") == "true" and ref in _repeal_refs(r) for r in element.iter(f"{NS}Repeal")
+        if r.get("SubstitutionRef")
+    ):
         return False
     return any(
         e.get("ChangeId") == ref and e.tag in (f"{NS}Addition", f"{NS}Substitution") for e in element.iter()
@@ -218,10 +228,16 @@ def _holds_new_wording(element, ref) -> bool:
 
 def _pending_dropped(element) -> set:
     """Ids of the children of `element` the current view leaves out of its text."""
+    spans, replacements = _pending_sets(element)
+    return replacements if _REF_VIEW == "now" else spans - replacements
+
+
+def _pending_sets(element):
+    """(children holding a retained repeal, children holding its replacement) of `element`."""
     if element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition":
-        return set()
+        return set(), set()
     if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
-        return set()  # a pair between a provision's own paragraphs is a twin, not a pair of words
+        return set(), set()  # a pair between a provision's own paragraphs is a twin, not a pair of words
     kids = [
         k for k in element
         if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"Pnumber", "Number", "OrderedList", "UnorderedList"}
@@ -229,24 +245,45 @@ def _pending_dropped(element) -> set:
     spans, replacements = set(), set()
     for at, kid in enumerate(kids):
         for repeal in kid.iter(f"{NS}Repeal"):
-            ref = repeal.get("SubstitutionRef")
-            if repeal.get("RetainText") != "true" or not ref:
+            if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
                 continue
-            for later in kids[at + 1:]:
-                if _holds_new_wording(later, ref):
+            for ref in _repeal_refs(repeal):
+                found = next((later for later in kids[at + 1:] if _holds_new_wording(later, ref)), None)
+                if found is not None:
                     spans.add(id(kid))
-                    replacements.add(id(later))
+                    replacements.add(id(found))
                     break
-    return replacements if _REF_VIEW == "now" else spans - replacements
+    return spans, replacements
 
 
-def _drop_gap_ref(parts, child) -> str:
-    """See sources.uk.amendments._drop_gap: the tail of a dropped child, with no space before punctuation."""
-    tail = child.tail or ""
-    if parts and tail.lstrip()[:1] in _ATTACHES_TO_PRECEDING:
+def _rstrip_parts(parts):
+    """Take the trailing whitespace off the end of the fragments so far, across fragments."""
+    while parts and not parts[-1].strip():
+        parts.pop()
+    if parts:
         parts[-1] = parts[-1].rstrip()
-        tail = tail.lstrip()
+
+
+def _drop_gap_ref(parts, child, active=True) -> str:
+    """See sources.uk.amendments._drop_gap: the tail of a child of an element with a pending pair, with no
+    space before punctuation that attaches to what precedes it."""
+    tail = child.tail or ""
+    bare = tail.lstrip()
+    if active and parts and bare[:1] in _ATTACHES_TO_PRECEDING and not re.match(r"^\.\s+\.", bare) \
+            and not _ELLIPSIS_RE.match(bare):
+        _rstrip_parts(parts)
+        tail = bare
     return tail
+
+
+def _emit_child_ref(parts, rendered, active):
+    """See sources.uk.amendments._emit_child."""
+    bare = rendered.lstrip()
+    if active and parts and bare[:1] in _ATTACHES_TO_PRECEDING and not re.match(r"^\.\s+\.", bare) \
+            and not _ELLIPSIS_RE.match(bare):
+        _rstrip_parts(parts)
+        rendered = bare
+    _emit_ref(parts, rendered)
 
 
 def _reference_render(element) -> str:
@@ -283,10 +320,11 @@ def _reference_render(element) -> str:
     if element.text:
         _emit_ref(parts, element.text)
     dropped = _pending_dropped(element)
+    active = any(_pending_sets(element))
     for child in element:
         local = child.tag.split("}")[-1]
         if id(child) in dropped:
-            _emit_ref(parts, _drop_gap_ref(parts, child))
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
             continue
         if local in _SKIP_LOCALNAMES:
             pass
@@ -306,9 +344,9 @@ def _reference_render(element) -> str:
             if not _LIST_ITEM_ALREADY_TERMINATED_RE.search(rendered_child):
                 _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _reference_render(child))
+            _emit_child_ref(parts, _reference_render(child), active)
         if child.tail:
-            _emit_ref(parts, child.tail)
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
     return "".join(parts)
 
 
@@ -390,10 +428,11 @@ def _own_reference_render(element, owned=True) -> str:
     here = element.tag.split("}")[-1]
     in_own_para = owned and bool(_PARA_LOCALNAME_RE.match(here))
     dropped = _pending_dropped(element)
+    active = any(_pending_sets(element))
     for child in element:
         local = child.tag.split("}")[-1]
         if id(child) in dropped:
-            _emit_ref(parts, _drop_gap_ref(parts, child))
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
             continue
         child_owned = owned and here in _PROVISION_LOCALNAMES and bool(_PARA_LOCALNAME_RE.match(local))
         if local in _SKIP_LOCALNAMES:
@@ -409,9 +448,9 @@ def _own_reference_render(element, owned=True) -> str:
             _emit_ref(parts, _own_reference_render(child, False))
             _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _own_reference_render(child, child_owned))
+            _emit_child_ref(parts, _own_reference_render(child, child_owned), active)
         if child.tail:
-            _emit_ref(parts, child.tail)
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
     return "".join(parts)
 
 
@@ -742,6 +781,7 @@ def _invariant_uk_pending(root, data) -> list[str]:
         return _pending_words(" ".join(element.itertext()))
 
     hosts = set()
+    paired = set()  # the retained repeals that have their replacement beside them
     delta = {}  # word -> (words the pending wording has) - (words the wording in force has)
 
     def add(found, sign):
@@ -762,12 +802,13 @@ def _invariant_uk_pending(root, data) -> list[str]:
         spans, replacements = {}, {}
         for at, kid in enumerate(kids):
             for repeal in kid.iter(f"{NS}Repeal"):
-                ref = repeal.get("SubstitutionRef")
-                if repeal.get("RetainText") != "true" or not ref or in_skipped(repeal):
+                if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or in_skipped(repeal):
                     continue
-                for later in kids[at + 1:]:
-                    if _holds_new_wording(later, ref):
-                        spans[id(kid)], replacements[id(later)] = kid, later
+                for ref in _repeal_refs(repeal):
+                    found = next((later for later in kids[at + 1:] if _holds_new_wording(later, ref)), None)
+                    if found is not None:
+                        spans[id(kid)], replacements[id(found)] = kid, found
+                        paired.add(id(repeal))
                         break
         if spans:
             hosts.add(unit_key(element))
@@ -776,7 +817,31 @@ def _invariant_uk_pending(root, data) -> list[str]:
         for kid in replacements.values():
             add(words(kid), +1)
 
+    # Every other retained repeal with a SubstitutionRef must be a whole-provision pair (the unit it sits in is
+    # repeal_pending or insertion_pending), not words silently served glued or unserved.
+    pending_ids = {n["id"] for n in _iter_pending_nodes(data) if n.get("status") in ("repeal_pending", "insertion_pending")}
+    pending_ids |= {n["id"] for n in _iter_text_nodes(data) if n.get("status") in ("repeal_pending", "insertion_pending")}
+    loose = []
+    for repeal in root.iter(f"{NS}Repeal"):
+        if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or id(repeal) in paired:
+            continue
+        if any(getattr(a, "tag", None) in (f"{NS}ExplanatoryNotes", f"{NS}Commentary", f"{NS}BlockAmendment")
+               for a in _ancestors(repeal, parents)) or in_skipped(repeal):
+            continue
+        owner = next((a for a in _ancestors(repeal, parents) if a.get("id") and a.tag.split("}")[-1] in _PROVISION_LOCALNAMES), None)
+        item = next((a for a in _ancestors(repeal, parents) if a.tag == f"{NS}ListItem"), None)
+        if item is not None and owner is not None and _whole_item_retained(item) and any(
+            u.startswith(owner.get("id") + "-") for u in pending_ids
+        ):
+            continue  # a whole list entry repealed but kept: its Point is repeal_pending
+        if owner is None or owner.get("id") not in pending_ids:
+            loose.append(owner.get("id") if owner is not None else "(no provision)")
     problems, units, seen = [], 0, set()
+    if loose:
+        problems.append(
+            f"{len(loose)} retained repeal(s) with a SubstitutionRef are neither a served pending wording nor a "
+            f"whole-provision pair (repeal_pending / insertion_pending), e.g. in {sorted(set(loose))[:8]}"
+        )
     for node in _iter_pending_nodes(data):
         if id(node) in seen:
             continue
@@ -808,6 +873,20 @@ def _invariant_uk_pending(root, data) -> list[str]:
             f"source's pairs say (word counts off by {dict(list(off.items())[:8])})"
         )
     return problems
+
+
+def _whole_item_retained(item) -> bool:
+    """Every own word of a list item sits in <Repeal RetainText="true"> (see sources.uk.clml)."""
+    total, covered = [], []
+    for para in item.findall(f"{NS}Para"):
+        for child in para:
+            if child.tag in (f"{NS}UnorderedList", f"{NS}OrderedList"):
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(
+                "".join("".join(r.itertext()).split()) for r in child.iter(f"{NS}Repeal") if r.get("RetainText") == "true"
+            )
+    return bool("".join(total)) and "".join(total) == "".join(covered)
 
 
 def _ancestors(element, parents):

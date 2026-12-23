@@ -13,7 +13,7 @@ import re
 import pytest
 
 from common.invariants import check_uk_document
-from common.paths import SOURCE_DIR
+from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.uk.clml import load, parse_annexes
 from sources.uk.export import to_json
 
@@ -354,18 +354,20 @@ def test_gate_fails_when_a_pending_substitution_reads_as_in_force(tmp_path):
     assert any("pending" in p for p in check_uk_document(root, data))
 
 
-def test_pending_status_keys_and_the_get_warning():
-    from types import SimpleNamespace
+def test_get_serves_pending_text_and_pending_title_and_warns():
+    from gateway import verbs
 
-    from gateway.verbs import _STATUS_KEYS, _get_envelope, _known_status
-
-    assert {"pending_text", "pending_title"} <= set(_STATUS_KEYS)
-    assert _known_status({"id": "x", "pending_text": "new", "pending_title": ""}) == {"pending_text": "new"}
-    adapter = SimpleNamespace(NAME="uk")
-    for status, warned in (("amended_pending", True), ("repeal_pending", True), ("", False)):
-        units = [{"id": "x", "status": status}]
-        result = _get_envelope(adapter, "uksi/2005/1529", units, "x", 1, list, "provision", None, 0, found=None)["result"]
-        assert bool(result.get("warnings")) is warned
+    for slug in ("ukpga-2000-8", "ukpga-2006-46"):
+        cached(slug)
+        if not (OUTPUT_DIR / "uk" / f"{slug}.json").exists():
+            pytest.skip(f"output/uk/{slug}.json not cached")
+    fsma = verbs.get("ukpga/2000/8", source="uk", provision="section 131AB(2)(b)")
+    unit = fsma["provisions"][0]
+    assert unit["status"] == "amended_pending" and unit["pending_text"] and unit["pending_text"] != unit["text"]
+    assert any("not yet in force" in w for w in fsma["result"]["warnings"])
+    ca = verbs.get("ukpga/2006/46", source="uk", provision="section 444")
+    assert ca["provisions"][0]["pending_title"] == "Filing obligations of small companies other than micro-entities"
+    assert "pending_text" not in verbs.get("ukpga/2000/8", source="uk", provision="section 1")["provisions"][0]
 
 
 @pytest.mark.documents
@@ -457,3 +459,42 @@ def test_preliminary_text_attaches_punctuation_to_the_word_before_a_footnote_mar
     from sources.uk.clml import parse_preliminary
 
     assert parse_preliminary(load(path)) == "The Order of 27 April 2016 Act 2000, hereby make"
+
+
+@pytest.mark.documents
+def test_fpo_art_61_supplier_serves_its_pending_wording_unglued():
+    data = to_json(cached("uksi-2005-1529"))
+    supplier = next(d for d in data["definitions"] if d["term"] == "supplier")
+    assert "paragraphs 3 to 7, 10BA and 10BB of Schedule 1" in supplier["text"]
+    assert "paragraphs 3 to 7, 10BA, 10BB and 11A of Schedule 1" in supplier["pending_text"]
+    assert supplier["status"] == "amended_pending"
+
+
+@pytest.mark.documents
+@pytest.mark.parametrize("slug", ["ukpga-2000-8", "ukpga-2006-46", "uksi-2001-544", "uksi-2005-1529"])
+def test_pending_wording_has_no_space_before_punctuation_the_text_lacks(slug):
+    data = to_json(cached(slug))
+    found = []
+
+    def check(unit_id, now, after):
+        strip = lambda t: re.sub(r"\s*(?:\.\s?){3}", "", t)  # source dot fill, ". . ." and "..."
+        for m in re.finditer(r" [,;:.]", strip(after)):
+            seq = strip(after)[max(0, m.start() - 12) : m.end() + 3]
+            if seq not in strip(now):
+                found.append((unit_id, seq))
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("pending_text"):
+                check(node["id"], node.get("text", ""), node["pending_text"])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk([data["articles"], data["annexes"]])
+    for entry in data["definitions"]:
+        if entry.get("pending_text"):
+            check(entry["citation_id"], entry["text"], entry["pending_text"])
+    assert not found
