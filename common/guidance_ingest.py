@@ -39,13 +39,15 @@ def remove_output(target: Path) -> str:
         return f" (and the previous output could NOT be removed: {type(error).__name__}: {error})"
 
 
-def write_output(doc, pdf_path, out_dir: Path, retrieved_at, *, build, check, layout) -> dict:
+def write_output(doc, pdf_path, out_dir: Path, retrieved_at, *, build, check, layout, built=None) -> dict:
     """Parse a cached PDF, run the gate, write the JSON. No network. Never raises.
 
     On ANY failure, including an unexpected exception at any stage, the
     existing output for this document is removed: a failed re-ingest must not
     leave the previous file behind to be served as if it were the current parse.
     `check` is check_guidance_document; `layout` is the layout the gate is given (None for JMLSG).
+    `built`, if given, is the `(data, body)` pair `build` already returned for this document: the parse is
+    not repeated, but the gate still runs on it immediately before the write.
     """
     target = out_dir / f"{doc.slug}.json"
 
@@ -53,7 +55,7 @@ def write_output(doc, pdf_path, out_dir: Path, retrieved_at, *, build, check, la
         return result(status, doc.slug, error=f"{error}{remove_output(target)}")
 
     try:
-        data, body = build(pdf_path, doc, retrieved_at)
+        data, body = built if built is not None else build(pdf_path, doc, retrieved_at)
         problems = check(body, data, doc.scheme, layout, doc.numbered_paragraphs)
         if problems:
             return fail("incomplete", "; ".join(problems))
