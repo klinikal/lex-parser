@@ -85,14 +85,17 @@ def detect(ref, sources=None, jurisdictions=None):
     named = resolve_named(ref, sources, jurisdictions)
     if named is not None:
         return named
-    for adapter in ADAPTERS.values():
+    for name, adapter in ADAPTERS.items():
+        if sources is not None and name not in sources:
+            continue
         resolved = adapter.resolve(ref)
         if resolved is not None:
             document_id, provision_label = resolved
             return adapter, document_id, provision_label
     # Nothing claimed it as typed: a short name in another case. Taken only if exactly one adapter
     # finds exactly one cached id, so it never overrides a reference that resolves today.
-    found = [(a, r) for a in ADAPTERS.values() if hasattr(a, "resolve_loose") and (r := a.resolve_loose(ref)) is not None]
+    found = [(a, r) for n, a in ADAPTERS.items() if (sources is None or n in sources)
+             and hasattr(a, "resolve_loose") and (r := a.resolve_loose(ref)) is not None]
     if len(found) == 1:
         return found[0][0], *found[0][1]
     return None

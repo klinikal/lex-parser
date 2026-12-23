@@ -34,6 +34,53 @@ from gateway.schema import response
 DEFAULT_PROVISION_LIMIT = 200
 
 
+class _ReadFault(Exception):
+    """A cached document could not be read. Never an absence: the verb answers `error` with the cause."""
+
+    def __init__(self, adapter, document_id, error):
+        super().__init__(f"could not read {document_id!r}: {type(error).__name__}: {error}")
+        self.source = adapter.NAME
+
+
+def _never_raises(verb):
+    """Outermost guard on every public verb: whatever escapes becomes an `error` envelope naming the exception,
+    and is recorded as an index fault. A read fault (`_ReadFault`) names the document that could not be read."""
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        try:
+            if verb.__name__ == "ingest":
+                return verb(*args, **kwargs)  # it changes the cache: its name table must not be frozen
+            with names_module.frozen():
+                return verb(*args, **kwargs)
+        except _ReadFault as error:
+            index.fault(error)
+            return response("error", source=error.source, error=str(error))
+        except Exception as error:
+            index.fault(error)
+            return response("error", error=f"{type(error).__name__}: {error}")
+    return wrapped
+
+
+def _bad_text(name, value):
+    """An error envelope when `value` is not a string, else None."""
+    if isinstance(value, str):
+        return None
+    return response("error", error=f"{name} must be a string, not {type(value).__name__}")
+
+
+def _bad_paging(limit, offset):
+    """An error envelope for a negative or non-integer `limit`/`offset`, else None. A negative one would slice
+    from the end and return a partial answer that looks complete."""
+    for name, value in (("limit", limit), ("offset", offset)):
+        if value is None and name == "limit":
+            continue
+        if isinstance(value, bool) or not isinstance(value, int):
+            return response("error", error=f"{name} must be an integer, not {type(value).__name__}")
+        if value < 0:
+            return response("error", error=f"{name} must be 0 or more, not {value}")
+    return None
+
+
 def _ambiguous(error):
     """The `ambiguous` envelope for a name that several cached documents carry: the candidates and how to choose one.
 
@@ -221,6 +268,7 @@ def _warn_fca_suffix(verb):
     return wrapped
 
 
+@_never_raises
 @_warn_fca_suffix
 @_carry_licence
 def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None, jurisdiction=None):
@@ -237,6 +285,9 @@ def get(ref, source=None, granularity="provision", limit=None, offset=0, provisi
     with the candidates, unless `source` or `jurisdiction` (a name or short code, or a list) leaves exactly one.
     A reference by id is never ambiguous.
     """
+    refusal = _bad_text("ref", ref) or _bad_paging(limit, offset)
+    if refusal is not None:
+        return refusal
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
     if refusal is not None:
         return refusal
@@ -420,6 +471,7 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
     )
 
 
+@_never_raises
 def list_sources():
     """Which sources exist, which verbs each answers, how much is cached."""
     sources = {}
@@ -877,6 +929,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
     return response(_status(found, skipped), source=source, provisions=hits, result=result, error=error)
 
 
+@_never_raises
 @_append_hit_status
 @_warn_fca_suffix
 @_carry_licence
@@ -910,6 +963,11 @@ def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdicti
         queries = [queries]  # one query, never its characters
     if not queries:
         return response("error", error="search needs at least one query string")
+    if not isinstance(queries, (list, tuple)) or not all(isinstance(q, str) for q in queries):
+        return response("error", error="queries must be a string or a list of strings")
+    refusal = _bad_paging(limit, 0)
+    if refusal is not None:
+        return refusal
     mode = None if mode is None else str(mode).strip().casefold()
     if mode not in (None, *MODES):
         return response("error", error=f"unknown mode {mode!r} (known: {', '.join(MODES)})")
@@ -1123,7 +1181,8 @@ def _in_scope(adapter, document_id, names, scoped):
 
 def _cited_units(adapter, document_id, wanted):
     """The units a citation selects (the provision and what sits beneath it, in document order), as `get` selects them:
-    from the index where it holds the document, else from the JSON. [] when the document or provision is not held."""
+    from the index where it holds the document, else from the JSON. [] when the document or provision is not held.
+    Raises `_ReadFault` when the JSON cannot be read: that is a fault, not an absence."""
     with index.LOCK:
         view, _why = _view(adapter, document_id)
         if view is not None:
@@ -1133,8 +1192,8 @@ def _cited_units(adapter, document_id, wanted):
                 index.fault(error)
     try:
         units = adapter.provisions(document_id)
-    except Exception:
-        return []
+    except Exception as error:
+        raise _ReadFault(adapter, document_id, error) from error
     return _select(units, wanted, None, adapter.NAME)[0] if units else []
 
 
@@ -1654,6 +1713,7 @@ def _matched_counts_json(memory, queries, match_expr, extra, extra_params, scope
     return [(*key, *memory["where"][key], count) for key, count in per_document.items()]
 
 
+@_never_raises
 def catalogue(instrument=None, firm_type=None, topic=None):
     """What guidance is held: every cached guidance document with reference, title, issuer, about and tags, and the
     tag vocabulary. `instrument`, `firm_type` and `topic` narrow it as they narrow `search` (any id of a facet, all
@@ -1684,12 +1744,16 @@ def catalogue(instrument=None, firm_type=None, topic=None):
                     hint="filter search with the same instrument, firm_type or topic")
 
 
+@_never_raises
 def define(term, source=None, jurisdiction=None, document=None):
     """Glossary lookup: the exact term or any alias, and also its variants, short or long forms and small typos
     (gateway/terms.py), each reported in result.matched; an exact entry comes first.
 
     A source that has no glossary reports `unsupported`, not `error`: a capability it lacks, not a failure.
     """
+    refusal = _bad_text("term", term)
+    if refusal is not None:
+        return refusal
     if source is not None:
         adapter = registry.adapter_for(source)
         if adapter is None:
@@ -1843,6 +1907,7 @@ def _definitions_from_json(usable, wanted, scoped=None):
     return found, skipped
 
 
+@_never_raises
 @_warn_fca_suffix
 @_carry_licence
 def validate(citation, quote=None, source=None, provision=None, jurisdiction=None):
@@ -1860,6 +1925,9 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
     A citation by a name several cached documents carry ("Data Protection Act 2018") is `ambiguous`: a quote is
     never reported found or not found in a document the caller did not choose. `source` or `jurisdiction` choose.
     """
+    refusal = _bad_text("citation", citation) or (None if quote is None else _bad_text("quote", quote))
+    if refusal is not None:
+        return refusal
     if quote is not None and not quote.strip():
         return response("error", source=source, error="quote must contain non-whitespace text")
     jurisdictions, refusal = _jurisdictions(jurisdiction, source)
@@ -1981,6 +2049,7 @@ _INGEST_STATUS = {
 }
 
 
+@_never_raises
 def ingest(ref, source=None, force=False):
     """Fetch, parse and cache. The ONLY verb with side effects.
 
