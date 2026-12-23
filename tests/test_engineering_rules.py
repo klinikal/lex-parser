@@ -29,14 +29,7 @@ _SHUTIL_WRITES = {"copy", "copy2", "copyfile", "copyfileobj", "copytree", "move"
 
 # (file, enclosing function, call) -> (exact number of hits allowed, reason). A hit not listed fails, more hits
 # than listed fail (a new write beside an old one), and an entry that matches fewer or none fails too.
-RULE9_ALLOW = {
-    ("sources/fca_guidance/fetch.py", "fetch", "write_bytes"): (1, "tracked in the guidance work"),
-    ("sources/fca_guidance/fetch.py", "fetch", "write_text"): (1, "tracked in the guidance work"),
-    ("sources/jmlsg/fetch.py", "fetch", "write_bytes"): (1, "tracked in the guidance work"),
-    ("sources/jmlsg/fetch.py", "fetch", "write_text"): (1, "tracked in the guidance work"),
-    ("sources/jmlsg/fetch.py", "place", "write_bytes"): (1, "tracked in the guidance work"),
-    ("sources/jmlsg/fetch.py", "place", "write_text"): (1, "tracked in the guidance work"),
-}
+RULE9_ALLOW = {}
 
 
 def _is_test_file(path: Path) -> bool:

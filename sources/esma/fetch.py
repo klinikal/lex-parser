@@ -1,26 +1,34 @@
 """Download an ESMA guideline PDF and cache it under source_documents/esma/.
 
-The download, PDF check and sidecar are exactly the EBA ones (sources/eba/fetch.py
-takes the target directory as a parameter); only the directory differs.
 www.esma.europa.eu serves the PDF with a plain 200 (checked 2026-11-21).
+
+The download, PDF check and sidecar are shared (common/guidance_fetch.py); this module supplies the cache
+directory and the `_download` the tests patch.
 """
 
 from pathlib import Path
 
+from common import guidance_fetch
+from common.guidance_fetch import FetchFailed, FetchNotFound, check_is_pdf  # noqa: F401  (re-exported)
 from common.paths import SOURCE_DIR
-from sources.eba import fetch as _eba_fetch
-from sources.eba.fetch import FetchFailed, FetchNotFound, check_is_pdf  # noqa: F401  (re-exported)
+from sources.esma.documents import GuidanceDocument
 
 ESMA_SOURCE_DIR = SOURCE_DIR / "esma"
 
 
-def pdf_path(doc, directory: Path | None = None) -> Path:
-    return _eba_fetch.pdf_path(doc, directory or ESMA_SOURCE_DIR)
+def _download(url: str) -> bytes:
+    return guidance_fetch.download(url)
 
 
-def read_meta(doc, directory: Path | None = None) -> dict:
-    return _eba_fetch.read_meta(doc, directory or ESMA_SOURCE_DIR)
+def pdf_path(doc: GuidanceDocument, directory: Path | None = None) -> Path:
+    return guidance_fetch.pdf_path(doc, directory or ESMA_SOURCE_DIR)
 
 
-def fetch(doc, force: bool = False, directory: Path | None = None) -> Path:
-    return _eba_fetch.fetch(doc, force=force, directory=directory or ESMA_SOURCE_DIR)
+def read_meta(doc: GuidanceDocument, directory: Path | None = None) -> dict:
+    """The fetch record, or {} if there is none worth trusting (see common.guidance_fetch.read_meta)."""
+    return guidance_fetch.read_meta(doc, directory or ESMA_SOURCE_DIR)
+
+
+def fetch(doc: GuidanceDocument, force: bool = False, directory: Path | None = None) -> Path:
+    """Return the cached PDF's path, downloading it first if absent."""
+    return guidance_fetch.fetch(doc, force, directory or ESMA_SOURCE_DIR, _download)
