@@ -21,6 +21,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from common.atomic import write_json_atomic
 from common.paths import OUTPUT_DIR
 from sources.fca import glossary as glossary_module
 from sources.fca.citation import UnparsableCitation, sourcebook_of
@@ -50,10 +51,7 @@ def _read(path: Path):
 
 
 def _write(path: Path, data) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    write_json_atomic(path, data)
 
 
 def _walk(nodes):

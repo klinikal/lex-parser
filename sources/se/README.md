@@ -116,6 +116,9 @@ must be flagged as such. Nothing in this module machine-translates.
 
 ## Fetch and versions
 
+### Write order
+`ingest` and `scripts/convert.py` run the gate (`check_se_document` over the provisions the adapter builds from the JSON about to be written) before writing. A parse that fails goes to `output/se/_failed/` (never served) and `ingest` returns `gate_failed` with `kept_existing`: a first ingest that fails serves nothing (so it is not answered `ok` on the next call); a re-ingest that fails keeps the previously served file. `gateway.adapters.se.documents()` ignores a file whose name is not `<series>-<year>-<number>.json`.
+
 ### Mirroring the corpus
 ```bash
 mkdir -p source_documents/se && cd source_documents/se

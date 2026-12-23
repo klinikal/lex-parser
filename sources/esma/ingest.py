@@ -8,6 +8,7 @@ JSON-safe dict.
 
 from pathlib import Path
 
+from common.atomic import write_text_atomic
 from common.invariants import check_guidance_document
 from common.paths import OUTPUT_DIR
 from sources.eba.ingest import _remove, _result, dumps
@@ -31,7 +32,7 @@ def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None) -> dict:
         if problems:
             return fail("incomplete", "; ".join(problems))
         out_dir.mkdir(parents=True, exist_ok=True)
-        target.write_text(dumps(data), encoding="utf-8")
+        write_text_atomic(target, dumps(data))
     except Exception as error:
         return fail("error", f"{type(error).__name__}: {error}")
     return _result("ok", doc.slug, target)

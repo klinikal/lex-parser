@@ -75,8 +75,8 @@ looked like.
 
 `common/invariants.py`'s `check_uk_document(root, data)` runs after every
 parse (via `sources.uk.ingest.ingest()`, which turns a non-empty problem
-list into `status: "incomplete"`; the JSON is still written so it can be
-inspected). Eight checks, roughly in strength order:
+list into `status: "gate_failed"`; the JSON goes to `output/uk/_failed/`, which
+the gateway does not read, so it can be inspected without being served). Eight checks, roughly in strength order:
 
 1. **Provision count** reconciles against the source's declared
    `NumberOfProvisions`, adjusted for BlockAmendment-quoted provisions. CLML

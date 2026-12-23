@@ -29,6 +29,12 @@ def _path_for(document_id):
     return AU_OUTPUT_DIR / f"{document_id}.json"
 
 
+def uncached_hint(document_id):
+    from common.atomic import failed_parse_note
+
+    return failed_parse_note(_path_for(document_id))
+
+
 def cache_files():
     """Every file documents() and provisions() read, for the search index's staleness check."""
     return sorted(AU_OUTPUT_DIR.glob("*.json")) if AU_OUTPUT_DIR.exists() else []

@@ -31,8 +31,17 @@ CAPABILITIES = frozenset({"get", "search", "validate", "ingest"})
 SE_OUTPUT_DIR = OUTPUT_DIR / "se"
 
 
+_STEM = re.compile(r"([a-z]+)-(\d{4})-(\d+)")  # what slug() writes: sfs-2017-630, fffs-2017-2
+
+
 def _path_for(document_id):
     return SE_OUTPUT_DIR / f"{slug(document_id)}.json"
+
+
+def uncached_hint(document_id):
+    from common.atomic import failed_parse_note
+
+    return failed_parse_note(_path_for(document_id))
 
 
 def cache_files():
@@ -60,7 +69,10 @@ def documents():
         return []
     ids = []
     for path in sorted(SE_OUTPUT_DIR.glob("*.json")):
-        series, year, number = path.stem.split("-", 2)
+        found = _STEM.fullmatch(path.stem)
+        if found is None:  # a stray file is not a document; it must not take the whole source down
+            continue
+        series, year, number = found.groups()
         ids.append(f"{year}:{number}" if series == "sfs" else f"{series}/{year}:{number}")
     return ids
 
@@ -123,6 +135,12 @@ def provisions(document_id):
     data = document(document_id)
     if data is None:
         return None
+    return build_provisions(data, document_id)
+
+
+def build_provisions(data, document_id):
+    """The flat provisions of one document's JSON `data` (what `provisions` serves from the cached file); lets
+    ingest gate a parse before anything is written."""
     meta = data.get("document") or {}
     url = meta.get("source_url") or meta.get("uri")
     out = []

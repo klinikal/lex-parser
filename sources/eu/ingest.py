@@ -2,13 +2,16 @@
 parse it, write JSON."""
 
 import json
+import logging
 
+from common.atomic import write_json_atomic
 from sources.eu.export import to_json
 from sources.eu.fetch import FetchBlocked, FetchNotFound, fetch
 from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
 from sources.eu.resolve import UnresolvableReference, resolve
 
 ONDEMAND_DIR = OUTPUT_DIR / "ondemand"
+log = logging.getLogger(__name__)
 
 
 def _qa_status_for(celex):
@@ -56,6 +59,7 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     except FetchNotFound as e:
         return {"status": "not_found", "celex": celex, "qa_status": None, "path": None, "error": str(e)}
     except Exception as e:
+        log.exception("eu ingest: fetching %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
@@ -67,6 +71,7 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     try:
         data = to_json(html_path)
     except Exception as e:
+        log.exception("eu ingest: parsing %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
@@ -75,7 +80,7 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
             "error": f"{type(e).__name__}: {e}",
         }
 
-    out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(out_path, data)
     return {
         "status": "ok",
         "celex": celex,

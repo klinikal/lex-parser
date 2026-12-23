@@ -80,7 +80,7 @@ def test_fetch_falls_back_to_the_enacted_text_when_no_revision_exists(tmp_path, 
     def download(url):
         if "revisedacts" in url:
             _not_found(url)
-        return b"%PDF-stub" if url.endswith("/pdf") else xml
+        return b"%PDF-stub %%EOF" if url.endswith("/pdf") else xml
 
     monkeypatch.setattr(fetch_module, "_download", download)
     path = fetch_module.fetch("act/2021/3")

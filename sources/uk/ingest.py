@@ -5,8 +5,9 @@ dict rather than raising — the caller is usually an agent that needs to
 report a failure, not crash on one.
 """
 
-import json
+import logging
 
+from common.atomic import kept_existing, write_gated_json
 from common.invariants import check_uk_document
 from common.paths import OUTPUT_DIR
 from sources.uk.clml import load
@@ -15,6 +16,7 @@ from sources.uk.fetch import FetchFailed, FetchNotFound, fetch
 from sources.uk.resolve import UnresolvableReference, resolve
 
 UK_OUTPUT_DIR = OUTPUT_DIR / "uk"
+log = logging.getLogger(__name__)
 
 
 def _error(message, doc_id=None):
@@ -39,6 +41,7 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
     try:
         data = to_json(xml_path)
     except Exception as error:
+        log.exception("uk ingest: parsing %s failed", xml_path)
         return _error(f"{type(error).__name__}: {error}", doc_id)
 
     if "@" in slug:
@@ -53,20 +56,26 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
             )
         data["document"]["requested_date"] = requested
 
-    # The JSON is written regardless of what the invariants find — an agent
-    # investigating an "incomplete" result needs to see what was actually
-    # produced, not just a status string.
-    UK_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = UK_OUTPUT_DIR / f"{slug}.json"
-    out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    problems = check_uk_document(load(xml_path), data)
+    # The gate runs first. A parse that passes is written to output/uk/ (what the gateway serves); one that
+    # fails goes to output/uk/_failed/ for inspection and an existing good file is left as it was, so an
+    # incomplete re-parse can never replace a complete one.
+    try:
+        problems = check_uk_document(load(xml_path), data)
+    except Exception as error:
+        log.exception("uk ingest: gate on %s raised", xml_path)
+        return _error(f"{type(error).__name__}: {error}", doc_id)
+    try:
+        out_path = write_gated_json(UK_OUTPUT_DIR, slug, data, problems)
+    except OSError as error:
+        log.exception("uk ingest: writing %s failed", slug)
+        return _error(f"could not write the output: {type(error).__name__}: {error}", doc_id)
     if problems:
         return {
-            "status": "incomplete",
+            "status": "gate_failed",
             "id": doc_id,
             "path": str(out_path),
             "error": "; ".join(problems),
+            **kept_existing(UK_OUTPUT_DIR, slug),
         }
 
     return {"status": "ok", "id": doc_id, "path": str(out_path), "error": None}

@@ -155,7 +155,7 @@ n/a as a separate section: add the title to `scripts/regen_ca_outputs.py` and th
 - `resolve.py` — reference to repo path. `B-1.01`, `SOR/2002-184`, `SI/2000-100`, `C.R.C., c. 870`, a laws-lois URL, or `... s 5(1)` (the pinpoint becomes the label `section 5(1)`).
 - `fetch.py` — stdlib only. Resolves the repository head to a commit (`git ls-remote`, API fallback), reads the file from `raw.githubusercontent.com` at **that commit**, and writes `source_documents/ca/<stem>.xml` plus `<stem>.meta.json` (commit, path, URL, sha256). Output records `document.source_commit`.
 - `laws.py` — the walker. `schema.py` — `CaArticle`/`CaParagraph`/`CaPoint`, subclasses of the shared nodes adding `status` (and `title` on paragraphs/points), so EU/UK/SE output is unchanged.
-- `export.py`, `ingest.py` — assemble and write `output/ca/<stem>.json`; `ingest` writes the JSON even when the invariant finds problems (status `incomplete`), like UK.
+- `export.py`, `ingest.py` — assemble and write `output/ca/<stem>.json`; `ingest` runs the invariant first: a failing parse goes to `output/ca/_failed/` (never served) and the status is `gate_failed` with `kept_existing`: a first ingest that fails serves nothing; a re-ingest that fails keeps the previously served file. The fetched XML is checked well-formed before it is cached, and again when a cached file is read.
 - Entry points: `scripts/ingest_ca_cli.py <ref> [--force]`, `scripts/regen_ca_outputs.py` (re-parses the cached XML, unconditionally).
 - Gateway: `gateway/adapters/ca.py` (`get`, `search`, `define`, `validate`, `ingest`).
 

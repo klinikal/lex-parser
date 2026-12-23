@@ -407,6 +407,12 @@ def _note_fallback(envelope, why):
     return envelope
 
 
+def _uncached_note(adapter, document_id):
+    """"; <why>" when the adapter can say why a document is not cached (e.g. its parse failed the gate), else ""."""
+    extra = getattr(adapter, "uncached_hint", lambda _: None)(document_id)
+    return f"; {extra}" if extra else ""
+
+
 def _get_from_json(adapter, document_id, ref, provision_label, provision, granularity, limit, offset):
     try:
         units = adapter.provisions(document_id)
@@ -838,7 +844,7 @@ def _scope(names, source, document, jurisdiction, issuer, layer, tags=None, read
                 return None, response(
                     "not_cached", source=adapter.NAME,
                     error=f"{ref!r} ({document_id}) is not among the cached documents {reader} reads",
-                    hint=f"call ingest with ref={ref!r}")
+                    hint=f"call ingest with ref={ref!r}" + _uncached_note(adapter, document_id))
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
     if any(v is not None for v in (tags or {}).values()):
@@ -2025,7 +2031,7 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
             "not_cached",
             source=adapter.NAME,
             error=f"{document_id!r} is not in the local cache",
-            hint=f"call ingest with ref={citation!r}",
+            hint=f"call ingest with ref={citation!r}" + _uncached_note(adapter, document_id),
         )
 
     units, wanted = _select(units, provision_label, provision, adapter.NAME)
@@ -2085,13 +2091,14 @@ def _validate_envelope(adapter, document_id, wanted, count, quote, find, load, f
     )
 
 
-# Underlying entry points return three different status vocabularies.
-# "incomplete" maps to ok on purpose: sources.uk writes the JSON regardless
-# so an agent can inspect what was produced, and the invariant problems
-# travel in `error` rather than being hidden.
+# Underlying entry points return different status vocabularies. "gate_failed" (uk, ie, ca, nl, se, au: the
+# parse failed its check, was not served, and the problems travel in `error`) is an error. "incomplete" is
+# what the guidance sources (eba, esma, fca_guidance, jmlsg) return for the same thing; it is also an error,
+# and `ingest` below turns it into "error" for the guidance adapter.
 _INGEST_STATUS = {
     "ok": "ok",
-    "incomplete": "ok",
+    "gate_failed": "error",
+    "incomplete": "error",
     "blocked": "blocked",
     "not_found": "not_found",
 }
@@ -2126,12 +2133,7 @@ def ingest(ref, source=None, force=False):
     if not refreshed:
         result = {**result, "index": refreshed.message(), "warnings": [*result.get("warnings", []), f"the index was not updated ({refreshed.message()}): the document is written; the next read retries"]}
 
-    # EBA refuses to write a failed invariant check; unlike UK, there is no
-    # incomplete document available to inspect, so it cannot be reported ok.
-    if adapter.NAME == "guidance" and result.get("status") == "incomplete":
-        status = "error"
-    else:
-        status = _INGEST_STATUS.get(result.get("status"), "error")
+    status = _INGEST_STATUS.get(result.get("status"), "error")
     return response(
         status,
         source=adapter.NAME,

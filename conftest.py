@@ -142,3 +142,15 @@ def pytest_configure(config):
         if not hasattr(config, "workerinput"):
             _seed_index()
         _copy(_INDEX_SEED, os.environ["LEX_INDEX_PATH"])
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def retry_naps(monkeypatch):
+    """Fetch retries never really wait in tests. The delays each retry asked for are collected in the list
+    this fixture returns, so a test can assert the backoff."""
+    naps = []
+    monkeypatch.setattr("common.fetching._sleep", naps.append)
+    return naps
