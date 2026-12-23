@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.5.0] - thirteen more FCA papers
+
+### Added
+
+- Thirteen more FCA papers: FG20/1, FG21/1, FG23/3, FG26/10, PS19/3, PS19/22, PS23/6, the consultations GC26/7 and GC26/9, two Dear CEO letters (5 March and 7 October 2024), the February 2025 payments portfolio letter and the March 2026 payments priorities report. All are tagged, with one new topic, `financial-promotions`.
+- Diagrams in FCA papers are said, not scrambled (`FcaLayout.figures`, `extract.Figure`): a flow chart, decision tree or timeline whose meaning is in its arrows is left out of the served text (counted as `extraction.excluded.figure_lines`, its words recorded as removed text) and described instead. The paragraph that holds the caption gains a `figures` entry (`caption`, `pdf_page`, `reproduced: false`, a short `description` written by lex-parser, 200 characters at most, a note that it is ours and not the FCA's, and a `source_url` to the PDF page); the description is never part of `text`, so the quote checker does not pass it as the FCA's. The gateway carries the key. The gate rejects a declared figure whose caption is not found. First applied to PS19/22 (Figure 1), PS23/6 (Figures 1-3), FG21/1 (Figures 1-2, replacing its loose-letter declaration) and FG26/10 (the two charts). Every other unit, id and label of these papers is unchanged. Then to the papers already held: CP26/37 (Figures 1-3), FG26/3 and FG26/4 (flow charts held as images, which were missing from the text without a word), FG26/7 (the branch-model chart), PS21/3 (the timeline), PS26/11 (the icon matrix on p65), PS26/12 (Figure 1), PS26/13 (the p72 timeline) and FG17/6 (the close-links diagram and Figures 1-4; Figures 2-4 keep their box text, which reads in order). Their other units, ids and labels are unchanged too.
+- Topic groups for guidance (`common/guidance_topic_groups.json`): each guidance document lists the other papers on the same subject under `document.related`, newest first. It says nothing about which paper replaces another.
+
+### Changed
+
+- Table reader for FCA and JMLSG PDFs (`common/table_cells.py`, one cutter for both readers; `FcaLayout.read_tagged_tables` and `cell_order_pages`, `JmlsgLayout.read_tagged_tables`): a table is read cell by cell from the PDF's own table tags, each word going to the cell the marked content under it belongs to, so a wrapped cell no longer interleaves with its neighbour, whatever the gap between columns or where a centred label sits. It repairs the tables of FG17/6, FG21/1, FG22/5, FG26/3, FG26/4, FG26/6, FG26/7, CP26/37, PS19/22, PS23/6, PS25/12, PS26/2, PS26/9, PS26/10, PS26/11, PS26/12, PS26/13 and JMLSG Parts II and III (Part II 8.5 and the later risk tables, FG26/4 6.9, 4.12 and 4.13). FCG's good and poor practice boxes are read as one box across a page break. A documents-tier check (`common/tests/test_table_cells_documents.py`) proves each tagged cell of every FCA and JMLSG II/III table is served whole, in order and under its own column, figures and blank cells included; a cell's column is the one its tags give it. Ids and labels are unchanged except in JMLSG Part II: a table in 20.29 whose label cell was read as a heading and its tail as a unit of its own (`s-305.u54`, "Investment") is now one table in 20.29. The two retired numbers are not reused (`NumberingScheme.retired_positions`, `retired_unnumbered`), so every other id names the text it did.
+
 ## [1.4.0] - text checked against its source
 
 ### Added
