@@ -7,18 +7,22 @@ failing, which is correct behaviour — but a skip count that silently grows
 is how a real regression (a test that should now run against a committed
 fixture but doesn't) goes unnoticed. This script pins the number.
 
-The budget below was measured on this branch (feat/ws6-ci, based on
-feat/v3-integration, after WS1's EU fixtures and WS2's UK fixtures landed)
-with network tests deselected via pytest.ini's `addopts`. Re-measure with:
+SKIP_BUDGET is the most skips a fresh clone may report; MIN_PASSED is the fewest passes
+it may report, so a run that quietly collects far fewer tests (a deselected directory,
+a wrong marker) fails instead of going green. Both are measured on a fresh clone with
+network tests deselected (pytest.ini addopts). Change either only after re-measuring,
+and never to make a red run green; lower MIN_PASSED when tests are removed on purpose.
+History of the budget is in `git log -p scripts/check_skip_budget.py`.
 
-    .venv/bin/python -m pytest tests/ sources/ common/ -q
+Local use (the same check CI runs), either of:
 
-In CI the suite runs once and its output is passed in with
-`--from FILE`, so the suite is not run a second time.
+    .venv/bin/python scripts/check_skip_budget.py                 # runs the suite itself
+    .venv/bin/python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE | tee out.txt
+    .venv/bin/python scripts/check_skip_budget.py --from out.txt  # reads a saved run
 
-Exit codes: 0 = skip count is at or under budget, 1 = over budget or the
-suite itself reported failures/errors, 2 = could not parse a pytest
-summary line at all (usage/collection error).
+Exit codes: 0 = within budget, 1 = over budget, under the floor, or the suite reported
+failures/errors, 2 = no pytest summary line found (usage/collection error, or a
+truncated or empty file).
 """
 
 from __future__ import annotations
@@ -30,49 +34,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Measured 2026-09-18: 393 passed, 167 skipped, 3 deselected, 0 failed,
-# 0 errors, running with --ignore=tests/test_skip_budget.py (this script's
-# own test shells out to this script, so including it would re-fork the
-# suite recursively). A full run including that file reports 8 more passes.
-#
-# The 167 skips are almost all whole-document tests parametrised over the
-# gitignored source_documents/ tree: absent in a fresh clone, present
-# locally. They are deliberate dual coverage, not dead weight - the fixture
-# oracles keep the same properties green offline.
-#
-# Update this only after re-measuring on a fresh clone with network tests
-# deselected - never raise it to make a red run green.
-#
-# Re-measured 2026-09-18 on a fresh clone after merging Sweden (sources/se):
-# 480 passed, 185 skipped. The 18 new skips are exactly the Swedish tests
-# gated on the gitignored lagen.nu mirror or the built output/se/ tree:
-# sources/se/tests/test_artifact.py (2), test_scope.py (5),
-# test_verify_pdf.py (5), tests/test_lex_adapter_se.py (6).
-#
-# 2026-10-15: 186 (+1) — the real-data MLR reg 40 id test in
-# sources/uk/tests/test_clml.py, gated on the gitignored uksi-2017-692.xml.
-#
-# 2026-10-15: 189 (+3) — sources/eu/tests/test_rts_2018_389.py (2) and
-# sources/fca/tests/test_cass15.py (1), gated on the gitignored RTS capture
-# and CASS cache. Measured on a fresh clone.
-#
-# Raised to 860: the FCA guidance and JMLSG fixture PDFs are no longer committed (publisher licences bar
-# redistribution), so every test that needs one skips via common/licensed_fixtures.py. The extra skips are exactly
-# those tests. They run for anyone who places the PDFs listed in the two fixtures/README.md files.
-# Raised to 891 (+31): the shared guidance tests are parametrized over every registered
-# document, so each one adds a skip per licensed FCA/JMLSG document whose PDF is absent (and the fault-file test skips).
-# Lowered to 596 (-295): the whole-document checks of every non-representative document, and the per-document test
-# modules, moved to the `documents` tier and an exhaustive repeat or two to `slow` (pytest.ini; both deselected by default).
-# Deselected tests are not skips, so every licensed FCA/JMLSG document they parametrised over no longer adds one here.
-# 593 (-3): the poppler-dependent guidance tests moved to the documents tier (CI no longer installs poppler); the 3 that skipped for an absent licensed PDF are now deselected instead.
-# 594 (+1): tests/test_lex_registry.py::test_every_cached_ie_and_au_instrument_is_classified_explicitly, gated on the
-# gitignored output/ tree (it checks every cached ie/au instrument has a declared layer, #78).
-# (#92: the bare-GDPR alias case runs from a tiny temp cache, so it adds no skip.)
-# 598 (+4): tests/test_lex_get.py bare-paragraph cases for FG17/6 (2) and JMLSG Part I (2). Both are licensed PDFs, so
-# output/guidance/ cannot be committed; the EBA ambiguity case runs from a committed excerpt under tests/fixtures/guidance/ (#102).
+# A fresh clone skips the tests gated on gitignored data (source_documents/, output/)
+# and on licensed PDFs that cannot be committed; they run for anyone who has that data.
 SKIP_BUDGET = 598
+# A fresh clone (CI) reports 1610 passed, 598 skipped; the floor leaves headroom.
+MIN_PASSED = 1500
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
+_SUMMARY_RE = re.compile(r"^=*\s*(?:\d+ \w+(?:, )?)+.* in [\d.]+s")
 
 
 def parse_summary(pytest_output: str) -> dict[str, int] | None:
@@ -84,7 +53,7 @@ def parse_summary(pytest_output: str) -> dict[str, int] | None:
     """
     last_line = None
     for line in pytest_output.splitlines():
-        if _COUNT_RE.search(line) and ("=" in line or "in " in line):
+        if _COUNT_RE.search(line) and _SUMMARY_RE.match(line.strip()):
             last_line = line
     if last_line is None:
         return None
@@ -95,8 +64,8 @@ def parse_summary(pytest_output: str) -> dict[str, int] | None:
     return counts
 
 
-def check_budget(counts: dict[str, int], budget: int) -> tuple[bool, str]:
-    """Return (ok, message) for a parsed counts dict against `budget`."""
+def check_budget(counts: dict[str, int], budget: int, min_passed: int = 0) -> tuple[bool, str]:
+    """Return (ok, message) for a parsed counts dict against `budget` and the `min_passed` floor."""
     if counts["failed"] or counts["error"]:
         return False, (
             f"suite reported failures/errors (failed={counts['failed']}, "
@@ -105,7 +74,9 @@ def check_budget(counts: dict[str, int], budget: int) -> tuple[bool, str]:
     skipped = counts["skipped"]
     if skipped > budget:
         return False, f"skipped={skipped} exceeds budget={budget}"
-    return True, f"skipped={skipped} within budget={budget}"
+    if counts["passed"] < min_passed:
+        return False, f"passed={counts['passed']} is under the floor of {min_passed}: tests are being lost, not skipped"
+    return True, f"skipped={skipped} within budget={budget}, passed={counts['passed']} at or above floor={min_passed}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -113,7 +84,11 @@ def main(argv: list[str] | None = None) -> int:
     # `--from FILE` reads the summary from a pytest run already saved to FILE
     # (CI runs the suite once and pipes it here) instead of re-running it.
     if len(argv) == 2 and argv[0] == "--from":
-        output = Path(argv[1]).read_text(encoding="utf-8")
+        try:
+            output = Path(argv[1]).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"check_skip_budget: cannot read {argv[1]}: {exc}", file=sys.stderr)
+            return 2
     else:
         output = _run_suite()
 
@@ -122,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         print("check_skip_budget: could not parse a pytest summary line", file=sys.stderr)
         return 2
 
-    ok, message = check_budget(counts, SKIP_BUDGET)
+    ok, message = check_budget(counts, SKIP_BUDGET, MIN_PASSED)
     print(f"check_skip_budget: {message}")
     return 0 if ok else 1
 

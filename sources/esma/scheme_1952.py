@@ -51,7 +51,7 @@ LAYOUT = PdfLayout(
     empty_first_column_continues=True,  # the "firms" definition runs over the page
     table_row_counts=(6, 4, 1, 1),
     furniture_lines=21,
-    word_repairs=frozenset({'perfo rmed', 'complianc e', 'complianc e-function', 't he', 'req uires', 'f irm', 'Art icle', 'standard s.', 'r elation', 'b ut', 'Article s', 'compli ance', 's ignificantly', 're views', 'co mpliance', 'cu ts', 'Fir ms', 's taff', 'an y', 'contro l', 'se rvices', 'previ ously', 'the m+eaning', 'staf f', 'the m', 'complia nce', 'with in', 'sh ould', 'activ ities', 'i nvestment', 'offic er', 't hrough', 'demonstra te', 'Co uncil', 'fo llowing', 'dut ies.', 'strengt hen', 'co ntext,', 'inv estment', 'Se nior', 'no t', 'Tr aining', 'ar e', 'coordi nation', 'complian ce', 'o f', '(incl uding', 'proportionat e', 'na tional', 'complai nts.', 'th e', 'fu nctions'}),
+    word_repairs=frozenset({'perfo rmed', 'complianc e', 'complianc e-function', 't he', 'req uires', 'f irm', 'Art icle', 'standard s.', 'r elation', 'b ut', 'Article s', 'compli ance', 's ignificantly', 're views', 'co mpliance', 'cu ts', 'Fir ms', 's taff', 'an y', 'contro l', 'se rvices', 'previ ously', 'the m+eaning', 'staf f', 'complia nce', 'with in', 'sh ould', 'activ ities', 'i nvestment', 'offic er', 't hrough', 'demonstra te', 'Co uncil', 'fo llowing', 'dut ies.', 'strengt hen', 'co ntext,', 'inv estment', 'Se nior', 'no t', 'Tr aining', 'ar e', 'coordi nation', 'complian ce', 'o f', '(incl uding', 'proportionat e', 'na tional', 'complai nts.', 'th e', 'fu nctions'}),
     not_splits=frozenset({'function sh', 'specific fu', 'example t', 'significant cu'}),
 )
 

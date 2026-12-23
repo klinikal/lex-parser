@@ -38,7 +38,12 @@ def test_the_repeated_headings_are_counted_and_declared_not_lost():
 import subprocess
 import xml.etree.ElementTree as ET
 
+import pytest
+
 from sources.fca_guidance.tests.conftest import fixture_pdf
+
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
 
 
 def _bbox_pages(first, last):

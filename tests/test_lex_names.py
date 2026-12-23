@@ -9,6 +9,8 @@ import pytest
 from gateway import registry, verbs
 from gateway.adapters import eu, ie, uk
 
+from conftest import only_adapters
+
 
 def _act(title, text):
     paragraph = {"id": "section-1-1", "number": "1", "text": text, "label": "section 1(1)", "points": [], "trailing_text": "",
@@ -25,6 +27,7 @@ def caches(monkeypatch, tmp_path):
     monkeypatch.setattr(uk, "UK_OUTPUT_DIR", uk_dir)
     monkeypatch.setattr(ie, "IE_OUTPUT_DIR", ie_dir)
     monkeypatch.setenv("LEX_INDEX", "off")
+    only_adapters(monkeypatch, "uk", "ie", "eu")
     (uk_dir / "ukpga-2018-12.json").write_text(json.dumps(_act("Data Protection Act 2018", "UK text.")))
     (ie_dir / "act-2018-7.json").write_text(json.dumps(_act("Data Protection Act 2018", "Irish text.")))
     (uk_dir / "uksi-2017-692.json").write_text(json.dumps(_act("The Money Laundering Regulations 2017", "MLR text.")))

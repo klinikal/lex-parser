@@ -26,7 +26,7 @@ LAYOUT = PdfLayout(
         "k ey", "member s", "mon itor", "n ot", "o f", "o r", "o utsourcing", "organisationa l",
         "outsourci ng", "oversig ht", "p ayment", "p rovider", "part ies.", "pay ment", "payme nt",
         "perfo rmed", "provid er’s", "provider s", "rapi dly", "rela ted", "result s", "risk s",
-        "risk s,", "s hould", "s mall", "s uch", "se rvice", "suffic iently", "super visory",
+        "risk s,", "s hould", "s mall", "s uch", "suffic iently", "super visory",
         "t he", "t o", "tak ing", "th e", "tha n", "the ir", "the se", "thei r", "there of,",
         "w hether", "st and-alone", "the se+rvice", "institut ions",
     }),

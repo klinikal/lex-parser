@@ -31,13 +31,24 @@ class CutTable:
     tail: bool = True  # nothing but the table's last row is on the page
 
     def is_data(self, number=None) -> bool:
-        """False for a tagged table that is only layout: one column (a box), or no more than the last row's words in one column
-        (on a page after the table's, these are the paragraphs that follow it, which Word tags as more of that row), or, where the document says what a paragraph
-        number looks like (`number`, a compiled pattern), one with a paragraph number in a cell of its own, which is the
-        text itself set in cells."""
+        """False for a tagged table that is only layout: one column (a box), or no more than the last row's words in one
+        column (on a page after the table's, these are the paragraphs that follow it, which Word tags as more of that row),
+        or, where the document says what a paragraph number looks like (`number`, a compiled pattern), one with a paragraph
+        number in a cell of its own, which is the text itself set in cells."""
         used = {c for _, cols in self.rows for c, cell in enumerate(cols) if cell}
         return len(self.starts) > 1 and (len(used) > 1 or not self.tail) and not (number and any(
             number.fullmatch(" ".join(w.text for w in cell)) for _, cols in self.rows for cell in cols if cell))
+
+
+def _misplaced_rows(columns: dict[int, list[int]], left: dict[tuple[int, int], float]) -> set[int]:
+    """Rows whose tags the page contradicts: a cell tagged into a later column starts as far left as an earlier column does
+    (JMLSG Part II 20.29: the last row's label is tagged second, after an empty cell, and printed first). `left` is where
+    each (row, cell) on the page starts. Such a row is placed by position."""
+    first: dict[int, float] = {}
+    for (r, c), x in left.items():
+        if r in columns:
+            first[columns[r][c]] = min(first.get(columns[r][c], x), x)
+    return {r for (r, c), x in left.items() if r in columns and any(col < columns[r][c] and x <= at + 2 for col, at in first.items())}
 
 
 def column_starts(xs: list[float]) -> list[float]:
@@ -161,24 +172,32 @@ class TaggedTables:
                 placed.setdefault((t, r, c), []).append((w, base, best.size))
         out: list[CutTable] = []
         for t in sorted({key[0] for key in placed}):
-            # a cell's column is the one its tags give it; only where the tags make no full grid is it read from where the
-            # cell's text starts (which a right-aligned or centred cell does well inside its column)
+            # A cell's column is the one its tags give it. Where the tags make no full grid (a heading row of one cell over two
+            # columns, with no span declared), the rows that have every cell still say which column each is; the other rows, and
+            # one the page contradicts, are placed by where their text starts. (A right-aligned or centred cell starts well
+            # inside its column, so position is the last resort.)
+            tagged_rows, here = self.tables[t].rows, {(r, c): x for (tt, r, c), x in left.items() if tt == t}
             grid = self.tables[t].columns()
-            if grid:
-                width = max(p + c.colspan for places, row in zip(grid, self.tables[t].rows) for p, c in zip(places, row.cells))
-                edge: dict[int, float] = {}
-                for (tt, r, c), x in left.items():
-                    if tt == t:
-                        edge[grid[r][c]] = min(edge.get(grid[r][c], x), x)
+            most = max(len(row.cells) for row in tagged_rows)
+            columns: dict[int, list[int]] = (dict(enumerate(grid)) if grid else
+                                             {r: list(range(most)) for r, row in enumerate(tagged_rows) if len(row.cells) == most})
+            for r in _misplaced_rows(columns, here):
+                del columns[r]
+            edge: dict[int, float] = {}
+            for (r, c), x in here.items():
+                if r in columns:
+                    edge[columns[r][c]] = min(edge.get(columns[r][c], x), x)
+            if edge:
+                width = max(p + c.colspan for places, row in zip(grid, tagged_rows) for p, c in zip(places, row.cells)) if grid else most
                 starts = []
-                for c in range(width):
+                for c in range(width):  # (a column with no text on this page takes the start of the one before it)
                     starts.append(edge.get(c, starts[-1] if starts else min(edge.values())))
             else:
-                starts = column_starts([x for (tt, _, _), x in left.items() if tt == t])
+                columns, starts = {}, column_starts(list(here.values()))
             rows: dict[int, list[list]] = {}
             for (tt, r, c), ws in sorted(placed.items()):
                 if tt == t:
-                    col = grid[r][c] if grid else max(bisect.bisect_right(starts, left[(t, r, c)] + 0.01) - 1, 0)
+                    col = columns[r][c] if r in columns else bisect.bisect_left(starts, starts[max(bisect.bisect_right(starts, left[(t, r, c)] + 2) - 1, 0)])
                     cols = rows.setdefault(r, [[] for _ in starts])
                     cols[col].extend(reading_order(ws))
             table = CutTable(starts)
@@ -186,7 +205,7 @@ class TaggedTables:
             table.tail = set(rows) <= {len(self.tables[t].rows) - 1}
             for r in sorted(rows):
                 cols = rows[r]
-                while not grid and not cols[-1]:  # (no cells there, or a cell that spans to the right edge)
+                while not grid and r not in columns and not cols[-1]:  # (no cells there, or a cell that spans to the right edge)
                     cols.pop()
                 table.rows.append((min(w.y0 for col in cols for w in col), cols))
             out.append(table)

@@ -54,6 +54,7 @@ def test_the_handbook_reference_table_is_read_row_by_row(ps13):
     assert "SYSC 18 | Requirements to set up appropriate internal procedures to handle whistleblowing mechanism" in text
 
 
+@pytest.mark.documents
 def test_the_roadmap_is_left_out_of_the_text_and_described(ps13):
     """The p72 roadmap (a timeline of boxes) was once read cell by cell; its text is now left out, counted and described, and the
     page needs no declared reading order."""

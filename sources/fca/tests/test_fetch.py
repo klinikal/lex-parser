@@ -3,9 +3,12 @@ can't be reliably reproduced live, so these are the deliberate synthetic
 exception (see tests/test_guards.py's precedent for the same reasoning).
 A real 200 case is covered by the fca_network-marked tests instead."""
 
+import http.client
 import io
 import json
 import urllib.error
+from email.utils import format_datetime
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -16,6 +19,8 @@ from sources.fca.fetch import (
     FcaNotFound,
     FcaRateLimited,
     FcaServerError,
+    FcaTransientError,
+    parse_retry_after,
     post_json,
 )
 
@@ -67,6 +72,7 @@ def test_404_becomes_not_found(monkeypatch):
 
 def test_500_becomes_server_error(monkeypatch):
     monkeypatch.setenv("FCA_HANDBOOK_API_TOKEN", "token")
+    monkeypatch.setattr("time.sleep", lambda s: None)
 
     def raise_500(request, timeout):
         raise _http_error(500, "Internal Server Error")
@@ -134,3 +140,85 @@ def test_non_json_200_response_raises_typed_error_not_json_decode_error(monkeypa
     monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: FakeResponse())
     with pytest.raises(FcaApiError):
         post_json("/get_all_handbook_tree", {})
+
+
+class _Body:
+    def __init__(self, read):
+        self._read = read
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._read()
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("timed out"), ConnectionResetError("reset"),
+                                     http.client.IncompleteRead(b"par", 10)], ids=["timeout", "reset", "incomplete"])
+def test_a_failure_while_reading_the_body_is_retried_then_typed(monkeypatch, failure):
+    # urlopen only wraps connect-phase errors: a stalled or cut body used to escape as a bare OSError and end a bulk pull
+    monkeypatch.setenv("FCA_HANDBOOK_API_TOKEN", "token")
+    sleeps = []
+    monkeypatch.setattr("time.sleep", sleeps.append)
+
+    def broken(_):
+        raise failure
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: _Body(lambda: broken(0)))
+    with pytest.raises(FcaTransientError):
+        post_json("/get_latest_handbook_provisions", {"chapter_id": "cobs4"}, retries=2)
+    assert sleeps == [1.0, 2.0]  # backed off between the three attempts
+
+
+def test_a_dropped_connection_then_success_returns_the_result(monkeypatch):
+    monkeypatch.setenv("FCA_HANDBOOK_API_TOKEN", "token")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    calls = []
+
+    def flaky(request, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise urllib.error.URLError("connection refused")
+        return _Body(lambda: b'{"ok": true}')
+
+    monkeypatch.setattr("urllib.request.urlopen", flaky)
+    assert post_json("/x", {}) == {"ok": True}
+    assert len(calls) == 2
+
+
+def test_503_is_retried_before_it_surfaces(monkeypatch):
+    monkeypatch.setenv("FCA_HANDBOOK_API_TOKEN", "token")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    calls = []
+
+    def always_503(request, timeout):
+        calls.append(1)
+        raise _http_error(503, "Unavailable")
+
+    monkeypatch.setattr("urllib.request.urlopen", always_503)
+    with pytest.raises(FcaServerError):
+        post_json("/x", {}, retries=2)
+    assert len(calls) == 3
+
+
+def test_retry_after_reads_seconds_and_http_dates_and_is_capped():
+    soon = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    assert 25 <= parse_retry_after(soon) <= 30
+    assert parse_retry_after("7") == 7.0
+    assert parse_retry_after(format_datetime(datetime.now(timezone.utc) - timedelta(hours=1), usegmt=True)) == 0.0
+    assert parse_retry_after("3600") == 120.0  # never an hour of silent sleep
+    assert parse_retry_after("soon") == 1.0
+    assert parse_retry_after(None) == 1.0
+
+
+def test_429_with_an_http_date_retry_after_does_not_crash(monkeypatch):
+    monkeypatch.setenv("FCA_HANDBOOK_API_TOKEN", "token")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    date = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=5), usegmt=True)
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: (_ for _ in ()).throw(
+        _http_error(429, "Too Many Requests", headers={"Retry-After": date})))
+    with pytest.raises(FcaRateLimited):
+        post_json("/x", {}, retries=1)

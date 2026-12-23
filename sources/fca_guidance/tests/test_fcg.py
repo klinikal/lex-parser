@@ -6,6 +6,7 @@ text ("Section : FCG 2.1", "FCG 2.1.1"), lists are read down their columns."""
 import re
 import subprocess
 
+import pytest
 
 from common.invariants import check_guidance_document
 from sources.fca_guidance.tests.conftest import FCG_FIXTURE
@@ -143,8 +144,6 @@ def test_the_reference_resolves_and_ingest_round_trips(tmp_path, monkeypatch):
     from sources.fca_guidance import ingest as ingest_module
     from sources.fca_guidance.documents import DOCUMENTS, UnresolvableReference, resolve
 
-    import pytest
-
     for ref in ("FCG", "fcg", "fca-fcg", " FCG "):
         assert resolve(ref) is DOCUMENTS["fca-fcg"]
     with pytest.raises(UnresolvableReference):
@@ -186,7 +185,6 @@ def test_decoration_is_removed_only_on_declared_pages():
     # drop chapter 2's title page from the declaration: its decoration is no longer removed there, so the
     # sideways title's small "2" is a stray number in a no-footnote document and the run FAILS, rather
     # than the decoration quietly becoming body text
-    import pytest
 
     fewer = replace(doc.layout, decoration_pages=tuple(p for p in doc.layout.decoration_pages if p != 12))
     with pytest.raises(ValueError, match="page 12: footnote-sized number"):
@@ -199,7 +197,6 @@ def test_decoration_is_removed_only_on_declared_pages():
 def test_every_page_matches_every_declared_footer_line_once():
     from dataclasses import replace
 
-    import pytest
 
     from sources.fca_guidance.documents import DOCUMENTS
     from sources.fca_guidance.extract import extract_body
@@ -218,7 +215,6 @@ def test_every_page_matches_every_declared_footer_line_once():
 def test_a_document_declared_to_have_no_footnotes_refuses_a_stray_superscript():
     from dataclasses import replace
 
-    import pytest
 
     from sources.fca_guidance.documents import DOCUMENTS
     from sources.fca_guidance.extract import extract_body
@@ -232,6 +228,7 @@ def test_a_document_declared_to_have_no_footnotes_refuses_a_stray_superscript():
         extract_body(FIXTURE, as_none)
 
 
+@pytest.mark.documents
 def test_a_table_item_that_runs_over_a_page_is_rejoined_and_the_repeated_headers_dropped(fcg):
     """A good/poor-practice table that spans a page repeats its two column headers at the top of the next page. The
     poor-practice item that began at the foot of p29 ends at the top of p30: it is read whole, and the repeated headers are

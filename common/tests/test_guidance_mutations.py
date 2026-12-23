@@ -16,7 +16,7 @@ import pytest
 from common.invariants import check_guidance_document
 from common.landing_faults import merge_into_previous, split_inside
 from common.ordered import served_tokens, unexplained
-from common.tests.guidance_support import built, esma_served_tokens, fixtures_dir
+from common.tests.guidance_support import built, esma_served_tokens, fixtures_dir, tiered
 from common.tests.test_guidance_sections_landing import _landing
 
 GATE_CASES = [("eba", "eba-gl-2019-02"), ("esma", "esma35-43-3448"), ("fca", "fca-ps26-12"), ("jmlsg", "jmlsg-part-1"),
@@ -33,7 +33,7 @@ def _a_paragraph(data, min_words=12):
                 and len(p["text"].split()) >= min_words)
 
 
-@pytest.mark.parametrize("case", GATE_CASES, ids=lambda c: c[1])
+@pytest.mark.parametrize("case", tiered(GATE_CASES))
 def test_a_changed_word_a_glue_a_dropped_section_and_a_dropped_paragraph_fail_the_gate(case):
     _, data, _, _ = built(*case)
     assert _gate(case, data) == []
@@ -56,7 +56,7 @@ def test_a_changed_word_a_glue_a_dropped_section_and_a_dropped_paragraph_fail_th
     assert _gate(case, numbered)
 
 
-@pytest.mark.parametrize("case", GATE_CASES, ids=lambda c: c[1])
+@pytest.mark.parametrize("case", tiered(GATE_CASES))
 def test_a_dropped_last_unit_fails_the_gate(case):
     """The last unit (an annex or appendix where the document has them) is as gated as the first: dropped, the run fails."""
     _, data, _, _ = built(*case)
@@ -181,6 +181,7 @@ def test_a_declared_artefact_that_explains_nothing_fails():
     assert any("explained no difference" in p for p in problems), problems
 
 
+@pytest.mark.documents  # EBA-GL-2021-02 is not the representative EBA document
 def test_a_hyphen_difference_in_an_undeclared_word_is_not_explained():
     """poppler's spaced/joined hyphens are tolerated for DECLARED compounds only."""
     from sources.eba.poppler_cases import CASES
@@ -237,3 +238,10 @@ def test_fg24_6_questions_served_on_the_end_of_a_paragraph_are_caught():
     for unit, q in (("p2.12", "Q2:"), ("p2.19", "Q4:"), ("p2.28", "Q6:"), ("p2.38", "Q10:")):
         assert any(p.startswith(f"{unit}: marker '{q}'") for p in problems), (unit, problems)
     assert any("not served as units (not units: ['Q2:', 'Q4:', 'Q6:', 'Q7:', 'Q8:', 'Q10:']" in p for p in problems), problems
+
+
+def test_a_hyphen_difference_is_tolerated_only_for_a_declared_compound():
+    """Synthetic tokens: poppler's spaced hyphen is explained for a DECLARED compound, never for an undeclared word."""
+    ref, srv = ["the", "risk", "sensitive", "firm"], ["the", "risk-sensitive", "firm"]
+    assert unexplained(ref, srv, set(), compounds=()) != []
+    assert unexplained(ref, srv, set(), compounds=("risk-sensitive",)) == []

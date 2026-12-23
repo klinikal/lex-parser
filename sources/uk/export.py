@@ -13,6 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from common.tagging import tag_usages
+from sources.uk.amendments import pending_view
 from sources.uk.clml import (
     dup_id,
     source_ids,
@@ -25,6 +26,8 @@ from sources.uk.clml import (
     quoted_text_ids,
 )
 from sources.uk.definitions import extract_definitions
+
+NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
 
 
 def _key_repeated_ids(data, reserved):
@@ -79,13 +82,60 @@ def _key_repeated_ids(data, reserved):
     visit(data["annexes"])
 
 
+def _merge_pending(now, after):
+    """Fill `pending_text` / `pending_title` / `status` on the units of `now` (parsed with the
+    wording in force) from `after` (the same parse with every pending word substitution applied).
+    Both parses walk the same source, so units pair by position; a difference in structure raises."""
+    if isinstance(now, list):
+        if not isinstance(after, list) or len(now) != len(after):
+            raise ValueError(f"the pending view changed the number of units ({len(now)} vs {len(after)}: {[x.get('id') for x in now if isinstance(x, dict)][:3]})")
+        for a, b in zip(now, after):
+            _merge_pending(a, b)
+        return
+    if not isinstance(now, dict):
+        return
+    if now.get("id") != after.get("id"):
+        raise ValueError(f"the pending view changed unit {now.get('id')!r} to {after.get('id')!r}")
+    if "pending_text" in now:
+        if after.get("trailing_text") != now.get("trailing_text"):
+            raise ValueError(f"{now['id']}: a pending substitution in trailing_text is not modelled")
+        if after.get("text") != now.get("text"):
+            now["pending_text"] = after["text"]
+        if "pending_title" in now and after.get("title") != now.get("title"):
+            now["pending_title"] = after["title"]
+        if now["pending_text"] or now.get("pending_title"):
+            if now.get("status") not in ("", "amended_pending"):
+                raise ValueError(f"{now['id']}: status {now['status']!r} together with a pending substitution")
+            now["status"] = "amended_pending"
+    for key, value in now.items():
+        if key not in ("amendments", "terms_used") and isinstance(value, (list, dict)) and key in after:
+            _merge_pending(value, after[key])
+
+
+def _merge_pending_definitions(now, after):
+    """A term defined only by a pending replacement is not in force, so it has no entry of its own:
+    it shows in the `pending_text` of the entry it is defined beside."""
+    later = {(d.citation_id, d.term): d.text for d in after}
+    for entry in now:
+        text = later.get((entry["citation_id"], entry["term"]))
+        if text is not None and text != entry["text"]:
+            entry["pending_text"], entry["status"] = text, "amended_pending"
+
+
 def to_json(xml_path) -> dict:
     root = load(xml_path)
 
     articles = parse_articles(root)
     annexes = parse_annexes(root)
     scopes = {}
-    definitions = extract_definitions(root, scopes=scopes)
+    unextracted = []
+    definitions = extract_definitions(root, scopes=scopes, unextracted=unextracted)
+    pending_articles = pending_annexes = pending_definitions = None
+    if any(r.get("RetainText") == "true" and r.get("SubstitutionRef") for r in root.iter(f"{NS}Repeal")):
+        with pending_view("after"):  # every pending word substitution applied
+            pending_articles = [asdict(a) for a in parse_articles(root)]
+            pending_annexes = [asdict(a) for a in parse_annexes(root)]
+            pending_definitions = extract_definitions(root)
 
     # UK has no recitals; the empty list keeps the shared shape intact.
     recitals, articles, annexes = tag_usages(
@@ -99,8 +149,13 @@ def to_json(xml_path) -> dict:
         "articles": [asdict(a) for a in articles],
         "annexes": [asdict(a) for a in annexes],
         "definitions": [asdict(d) for d in definitions],
+        "unextracted_definitions": unextracted,
         "explanatory_notes": parse_explanatory_notes(root),
     }
+    if pending_articles is not None:
+        _merge_pending(data["articles"], pending_articles)
+        _merge_pending(data["annexes"], pending_annexes)
+        _merge_pending_definitions(data["definitions"], pending_definitions)
     _key_repeated_ids(data, source_ids(root))
     return data
 

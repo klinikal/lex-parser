@@ -107,51 +107,80 @@ def _shows(tagged: TaggedTables, pg: int):
     return read_page(tagged.reader.pages[pg])
 
 
-def _alnum(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKC", text) if c.isalnum())
+def _chars(text: str) -> str:
+    """Everything but white space and hyphens (a wrapped word's hyphen is dropped or kept by a reviewed repair): figures keep
+    their point, sign and currency."""
+    return "".join(c for c in unicodedata.normalize("NFKC", text) if not c.isspace() and c.isprintable() and c not in "-\u2010\u2011\u00ad")
+
+
+# (document, page, start of a cell): a row the PDF tags in the wrong columns, each read by eye and pinned by a test of its own
+TAGGED_WRONG = {("jmlsg-part-2", 74, "assignmentofamember’sinte"), ("jmlsg-part-2", 248, "Anyotherinvestmentmanager")}  # sources/jmlsg/tests/test_cell_read.py
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c[1])
 def test_every_cell_is_served_under_its_own_column_with_its_figures(case):
-    """Each row of a table whose tags make a full grid is one served line with a place for every column, each cell in the
-    column its tags give it and a blank cell left blank. Letters AND digits: a value under the wrong heading, or a wrong
-    figure, fails. The cells are read here from the tags directly, not through the reader's `claims`."""
-    doc, _, body, pdf = built(*case)
+    """Each tagged row is one served line with a place for every column, each cell in the column its tags give it and a blank
+    cell left blank; no served line answers for two rows, and no served row on a page of tables is without a tagged one.
+    Characters, not letters: a value under the wrong heading, a wrong figure or a lost decimal point fails. The cells are
+    read here from the tags directly, not through the reader's `claims`. A table whose tags make no full grid is checked on
+    the rows that have every cell; its other rows have no column in the tags to compare."""
+    doc, data, body, pdf = built(*case)
     tagged = TaggedTables(pdf)
-    declared = set(getattr(doc.layout, "decoration_pages", ()))
-    figures = {f.page for f in getattr(doc.layout, "figures", ()) if f.area is not None}
+    skipped = set(getattr(doc.layout, "decoration_pages", ())) | {f.page for f in getattr(doc.layout, "figures", ()) if f.area is not None}
     notes = {str(n) for n in getattr(body, "footnotes", {})}
+    numbers = {p["number"] for a in data["articles"] for p in a["paragraphs"] if p.get("number")}
     lines: dict[int, list[list[str]]] = {}
     for line, page in zip(body.lines, body.pages):
         if "|" in line:
-            lines.setdefault(page, []).append([_alnum(c) for c in line.split("|")])
+            lines.setdefault(page, []).append([_chars(c) for c in line.split("|")])
     wrong, checked = [], 0
+    unsure: set[int] = set()  # pages with a row that is not compared: a served row left over there may be that one
     for table in tagged.tables:
         grid = table.columns()
-        if not grid or max(map(max, filter(None, grid)), default=0) < 1:
+        most = max((len(r.cells) for r in table.rows), default=0)
+        if most < 2:
             continue
-        if any(re.fullmatch(r"\d+[A-Z]?\.\d+", _raw(tagged, cell)) for row in table.rows for cell in row.cells):
-            continue  # numbered paragraphs set in cells: the text itself, served as paragraphs, not a data table
+        if any(_raw(tagged, cell) in numbers for row in table.rows for cell in row.cells):
+            unsure |= {pg + 1 for pg in table.pages}
+            continue  # the document's own numbered paragraphs set in cells: served as paragraphs, not a data table
+        width = max(p + c.colspan for ps, r in zip(grid, table.rows) for p, c in zip(ps, r.cells)) if grid else most
         for pg in table.pages:
-            if not doc.layout.first_page <= pg + 1 <= doc.layout.last_page or pg + 1 in declared | figures:
+            if not doc.layout.first_page <= pg + 1 <= doc.layout.last_page or pg + 1 in skipped:
                 continue
             page = tagged.reader.pages[pg]
-            shows = read_page(page)
-            loose = "".join(_alnum(ln) for ln, n in zip(body.lines, body.pages) if n == pg + 1 and "|" not in ln)
-            for places, row in zip(grid, table.rows):
-                width = max(p + c.colspan for ps, r in zip(grid, table.rows) for p, c in zip(ps, r.cells))
-                want = [""] * width
-                for at, cell in zip(places, row.cells):
-                    ids = {m for p, m in cell.refs if p == pg}
-                    want[at] = _alnum(render(page, {s.ordinal for s in shows if s.mcid in ids})) if ids else ""
-                if not any(want):
+            loose = "".join(_chars(ln) for ln, n in zip(body.lines, body.pages) if n == pg + 1 and "|" not in ln)
+            for n, row in enumerate(table.rows):
+                raw = [_read(tagged, page, pg, cell) for cell in row.cells]
+                if not any(_chars(x) for x in raw):
                     continue
-                if row is table.rows[-1] and not any(want[:-1]) and want[-1][:40] in loose:
+                if not grid and len(row.cells) < most:
+                    unsure.add(pg + 1)
+                    continue
+                want = [""] * width
+                for at, text in zip(grid[n] if grid else range(most), raw):
+                    want[at] = text
+                last = row is table.rows[-1]
+                tail = _chars(want[-1])
+                if last and not any(_chars(w) for w in want[:-1]) and len(tail) >= 25 and tail[:40] in loose:
                     continue  # paragraphs after the table, tagged as more of its last cell, on a later page
+                if any((case[1], pg + 1, _chars(x)[:25]) in TAGGED_WRONG for x in raw):
+                    unsure.add(pg + 1)
+                    continue
                 checked += 1
-                if not any(_same_row(want, got, notes, loose if row is table.rows[-1] else None) for got in lines.get(pg + 1, [])):
-                    wrong.append((pg + 1, [w[:24] for w in want]))
+                got = next((g for g in lines.get(pg + 1, []) if _same_row(want, g, notes, loose if last else None)), None)
+                if got is None:
+                    wrong.append((pg + 1, [_chars(w)[:24] for w in want]))
+                else:
+                    lines[pg + 1].remove(got)
     assert not wrong, f"{len(wrong)} of {checked} rows, e.g. {wrong[:12]}"
+    pages = {pg + 1 for t in tagged.tables for pg in t.pages} - unsure - skipped
+    extra = [(p, [c[:24] for c in g]) for p, left in lines.items() if p in pages for g in left]
+    assert not extra, f"{len(extra)} served rows that no tagged row accounts for, e.g. {extra[:12]}"
+
+
+def _read(tagged: TaggedTables, page, pg: int, cell) -> str:
+    ids = {m for p, m in cell.refs if p == pg}
+    return render(page, {s.ordinal for s in _shows(tagged, pg) if s.mcid in ids}) if ids else ""
 
 
 def _same_row(want: list[str], got: list[str], notes: set[str], after: str | None = None) -> bool:
@@ -159,15 +188,23 @@ def _same_row(want: list[str], got: list[str], notes: set[str], after: str | Non
     last cell, so what that cell has beyond the served one must be served there."""
     if len(want) != len(got):
         return False
-    if after and got[-1] and want[-1] != got[-1] and want[-1].startswith(got[-1]) and want[-1][len(got[-1]):][:40] in after:
-        want = [*want[:-1], got[-1]]
-    for w, g in zip(want, got):
-        if w != g and not _less_a_note(w, g, notes):
-            return False
+    for i, (w, g) in enumerate(zip(want, got)):
+        full = _chars(w)
+        if full == g or g in _less_a_note(w, notes):
+            continue
+        rest = full[len(g):]
+        if after and i == len(want) - 1 and g and full.startswith(g) and len(rest) >= 25 and rest[:40] in after:
+            continue
+        return False
     return True
 
 
-def _less_a_note(want: str, got: str, notes: set[str]) -> bool:
-    """The PDF's cell carries a footnote's marker that is served as the note's number: `want` is `got` with one declared
-    note's number in it."""
-    return any(want[:i] + want[i + len(n):] == got for n in notes for i in range(len(want)) if want.startswith(n, i))
+def _less_a_note(want: str, notes: set[str]) -> set[str]:
+    """The cell without its footnote markers, which are served as the notes' numbers: a declared note's number set directly on a
+    word or its punctuation, or alone at the end of the cell. Never digits inside or at the start of a figure, or a number
+    in running text ("up to 4 days")."""
+    if not notes:
+        return set()
+    n = "(?:" + "|".join(sorted(notes, key=len, reverse=True)) + ")"
+    marker = re.compile(rf"(?:(?<=[^\W\d_])|(?<=[^\W\d][.,;:)\u2019\u201d])){n}(?![\d.,%]*\d|[%\w])|(?<=\w)\s{n}\s*$")
+    return {_chars(marker.sub("", want))}

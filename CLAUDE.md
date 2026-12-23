@@ -26,11 +26,11 @@ Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-s
 - **Deselected by default** (`pytest.ini`): `network`, `fca_network`, `documents`, `slow`, `batch_end`. Run deliberately with `-m`. `tests/test_skip_budget.py -m batch_end` re-runs the whole suite; run it once at the end of a batch. A test needing a document you have not fetched skips cleanly, so measure any baseline on a clean checkout with the default filters.
 - **Poppler output is cached for tests** under `.pytest_cache/poppler/` by the root `conftest.py` (keyed by PDF bytes, arguments and poppler build; read-only calls only). `LEXPARSER_NO_POPPLER_CACHE=1` turns it off. A gateway test that is not about the whole corpus passes `source=`: an unscoped `search` indexes every cached document.
 - EU tests use real-text fixtures verified against the PDF; `sources/eu/tests/test_guards.py` is the one deliberate synthetic exception.
-- `scripts/check_conflict_markers.py`; enable the tracked pre-push hook once per clone: `git config core.hooksPath .githooks`.
+- `scripts/check_conflict_markers.py`; the tracked pre-push hook is opt-in per clone (`git config core.hooksPath .githooks`), CI detects after the push (the hook prevents). `scripts/check_skip_budget.py` reproduces CI's skip/pass-count check locally.
 
 ## Public repo and secrets
 
-`scripts/check_publishable.py` blocks any commit that adds downloaded law or output (`source_documents/`, `output/`), a PDF outside the EBA/ESMA fixtures, anything but the README in the FCA guidance or JMLSG fixture folders, a `.env` file or a likely secret. It checks every commit in a push or PR (deleting a file later does not remove it from public history), in the pre-push hook and CI. **Never bypass it (`--no-verify`)**; if it fires, rewrite the branch to remove the file. `.env` is gitignored; `FCA_HANDBOOK_API_TOKEN` is the one key, needed only for `sources/fca/`.
+`scripts/check_publishable.py` blocks any commit that adds downloaded law or output (`source_documents/`, `output/`), a PDF outside the EBA/ESMA fixtures (PDFs and archives are recognised by content as well as name), a file over 5 MB, anything but the README in the FCA guidance or JMLSG fixture folders, a `.env` file or a likely secret. It checks every commit in a push or PR (deleting a file later does not remove it from public history), in the pre-push hook and CI. **Never bypass it (`--no-verify`)**; if it fires, rewrite the branch to remove the file. `.env` is gitignored; `FCA_HANDBOOK_API_TOKEN` is the one key, needed only for `sources/fca/`.
 
 **`output/` is regenerable working data, never a source of truth.** Every file is a cached parse, never hand-edited, and stale the moment the producing code changes. After any change to `common/` or a source, run its `scripts/regen_*_outputs.py` (EU, UK, SE, NL, IE, CA, AU, guidance). Treat any claim about output content as unverified until regenerated and re-checked.
 
@@ -47,7 +47,7 @@ Only what a caller would get wrong without it; detail is in the source README's 
 ### uk
 - `label` says "regulation" or "section"; quoted amending text (`BlockAmendment`) belongs to another instrument and is excluded from provisions and glossary.
 - One term can have several definition sites (per Part): `define` returns them all. Provision ids can collide (`uksi/2011/99`); `common/invariants.py` documents the case.
-- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served) before quoting as current. A definition limited by its own words tags only inside its scope.
+- Check `status` (`repealed`, `prospective`, `repeal_pending`/`insertion_pending`: both texts of a pending substitution are served; `amended_pending`: words inside the unit, `text` is in force now and `pending_text`/`pending_title` the wording after it commences) before quoting as current. A definition limited by its own words tags only inside its scope.
 - Tables are flattened to `" | "` text. Point in time: `--date` (stored `<slug>@<date>`). Gate blind spots (separators, word-for-word substitution) are in the README.
 
 ### fca

@@ -8,11 +8,12 @@ import re
 from datetime import datetime
 
 _REF = r"Regulations?\s+\d+[A-Za-z]?(?:\(\d+[A-Za-z]?\))?"
+_BARE = r"\d+[A-Za-z]?(?:\(\d+[A-Za-z]?\))?"  # "Regulations 5 and 6": only the first member repeats the word
 _CLAUSE = re.compile(
-    rf"^\s*(?P<refs>{_REF}(?:\s*(?:,|and)\s*{_REF})*)\s+shall come into operation on\s+"
+    rf"^\s*(?P<refs>{_REF}(?:\s*(?:,|and)\s*(?:{_REF}|{_BARE}))*)\s+shall come into operation on\s+"
     r"(?P<date>\d{1,2}\s+[A-Za-z]+\s+\d{4})\s*\.\s*$", re.I,
 )
-_REFERENCE = re.compile(r"Regulations?\s+(\d+[A-Za-z]?)(?:\((\d+[A-Za-z]?)\))?", re.I)
+_REFERENCE = re.compile(r"(?:Regulations?\s+|(?:,|and)\s*)(\d+[A-Za-z]?)(?:\((\d+[A-Za-z]?)\))?", re.I)
 
 
 def apply_explicit_commencements(articles: list[dict]) -> None:

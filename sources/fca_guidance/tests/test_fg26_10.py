@@ -7,6 +7,9 @@ import pytest
 
 from sources.fca_guidance.tests.conftest import built, fixture_pdf
 
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
+
 FIXTURE = fixture_pdf("fca-fg26-10")
 
 

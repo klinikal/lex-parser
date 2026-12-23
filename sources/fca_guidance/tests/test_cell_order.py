@@ -16,6 +16,9 @@ from common.pdf_tags import tagged_tables
 from sources.fca_guidance.documents import DOCUMENTS
 from sources.fca_guidance.tests.conftest import built, fixture_pdf
 
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
+
 SLUGS = sorted(s for s, d in DOCUMENTS.items() if d.layout.cell_order_pages)
 # a figure the PDF does not tag as a table (a diagram of three boxes in columns): rows are read from the page, not the tags
 UNTAGGED = {("fca-ps23-6", 12)}

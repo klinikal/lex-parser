@@ -3,7 +3,7 @@
 from collections import Counter
 import pytest
 
-from conftest import require_output_json
+from conftest import require_documents, require_output_json
 from gateway.adapters import eu
 
 
@@ -41,7 +41,7 @@ def test_provisions_flattens_recitals_articles_points_and_annexes():
     assert "006.001.point_a" in ids       # point
     assert "anx_I.001.point_1" in ids     # annex item
     _assert_corpus_gains_only_annex_part_text()
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         assert eu.unserved_text(eu.document(document_id), eu.provisions(document_id)) == [], document_id
 
 
@@ -56,7 +56,7 @@ def _assert_corpus_gains_only_annex_part_text():
     """Over every cached document, the served words are the pre-existing
     served fields plus annex-part trailing_text, article, annex and
     part titles and annex data tables, exactly."""
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         data = eu.document(document_id)
         expected = Counter()
         for recital in data.get("recitals", []):
@@ -271,7 +271,7 @@ def test_unserved_text_catches_a_field_split_across_units():
 
 
 def test_deleting_real_title_units_is_caught_in_every_cached_document():
-    for document_id in eu.documents():
+    for document_id in require_documents(eu):
         data, units = eu.document(document_id), eu.provisions(document_id)
         kept = [u for u in units if not u["id"].endswith("-title")]
         missing = {where for where, _ in eu.unserved_text(data, kept)}

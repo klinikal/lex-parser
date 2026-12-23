@@ -75,7 +75,9 @@ def resolve(ref):
 
 def normalise_provision(provision):
     """An explicit provision= gets the case-fold pinpoint() applies to a reference ("3 kap. 8 A §" == "3 kap. 8 a §")."""
-    return normalise_label(provision) if "§" in provision else provision  # a unit id is matched as given
+    if "§" not in provision:
+        return provision  # a unit id is matched as given
+    return re.sub(r"\bkap\b\.?", "kap.", normalise_label(provision))  # "3 kap 1 §" == "3 kap. 1 §"
 
 
 def document(document_id):
@@ -150,6 +152,8 @@ def provisions(document_id):
             for key in ("in_force_from", "ceases", "type", "title")
             if article.get(key)
         }
+        if article.get("type") == "upphavd":
+            status["number"] = article.get("number")  # lets the gate prove a stub's number is its printed one
         paragraphs = article.get("paragraphs", [])
         # Swedish citation works at two levels: "1 kap. 2 §" is the whole
         # provision, "1 kap. 2 § andra stycket" one sub-paragraph of it. Both

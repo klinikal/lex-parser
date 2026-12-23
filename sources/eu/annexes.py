@@ -24,7 +24,7 @@ doesn't re-derive it.
 
 import re
 
-from sources.eu.points import is_data_table, is_point_table_shape, parse_point_table
+from sources.eu.points import is_data_table, is_point_table_shape, iter_blocks, parse_point_table
 from common.schema import Annex, AnnexPart, clean_text
 
 _ROMAN_VALUES = [
@@ -94,6 +94,10 @@ def parse_annexes(soup):
         current_items = []
         current_trailing = []
         data_table_rows = []
+        # A table caption (oj-ti-tbl) belongs to the table that follows it:
+        # kept with that table's content when the table is emitted as item(s),
+        # dropped with it when the table is a data table (not served).
+        pending_caption = []
 
         def flush():
             if current_title is not None or current_items or current_trailing:
@@ -105,19 +109,29 @@ def parse_annexes(soup):
                     )
                 )
 
-        for tag in div.find_all(["p", "table"], recursive=False):
+        for tag in iter_blocks(div, f"annex {div['id']}", inline=("span",)):
             if tag in skip_tags:
                 continue
-            if tag.name == "p":
+            if tag.name in ("p", "span"):
                 if not (tag.get("class") and "oj-ti-grseq-1" in tag["class"]):
                     # A stray oj-normal paragraph directly in the annex body
                     # (not a part header, not inside an item table) — a
                     # lead-in before the part's table(s) or a closing
                     # sentence after them. Real content; keep it rather than
                     # silently dropping it (32025R0299 QA finding).
-                    if tag.get("class") and "oj-normal" in tag["class"]:
-                        text = clean_text(tag)
-                        if text:
+                    # Unclassed <p>/<span> come from wrapper divs (32025R1126
+                    # Annex I form text) and are kept the same way. Any other
+                    # class carrying text raises rather than being dropped.
+                    classes = tag.get("class") or []
+                    text = clean_text(tag)
+                    if text and not (set(classes) & {"oj-note"}):
+                        if classes and not set(classes) & {"oj-normal", "oj-ti-tbl"}:
+                            raise ValueError(
+                                f"annex {div['id']}: unhandled <{tag.name} class={classes}>: {text[:60]!r}"
+                            )
+                        if "oj-ti-tbl" in classes:
+                            pending_caption.append(text)
+                        else:
                             current_trailing.append(text)
                     continue
                 text = clean_text(tag)
@@ -143,6 +157,10 @@ def parse_annexes(soup):
 
                 is_point_table = not is_data_table(tag) and is_point_table_shape(tag)
 
+                if is_point_table and pending_caption:
+                    current_trailing.append(" ".join(pending_caption))
+                pending_caption = []
+
                 if is_point_table:
                     item_id = f"{div['id']}.{len(parts) + 1:03d}"
                     # dash_index: position within the part, so unlettered
@@ -163,6 +181,8 @@ def parse_annexes(soup):
                         else []
                     )
                     data_table_rows.extend(rows_data)
+        if pending_caption:
+            raise ValueError(f"annex {div['id']}: caption {pending_caption[0][:40]!r} has no table")
         flush()
 
         annex_label = f"Annex {roman}" if roman else "Annex"

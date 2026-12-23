@@ -35,7 +35,7 @@ Three things this does NOT get for free, all verified against real documents:
 import re
 import warnings
 
-from common.schema import Definition
+from sources.uk.schema import UkDefinition as Definition
 from sources.uk.amendments import build_commentary_index, text_of
 from sources.uk.scope import ScopeResolver
 
@@ -154,7 +154,7 @@ def is_real_definition(text, term) -> bool:
 def definition_body(term_element, parents, commentaries) -> str | None:
     """The full text of the definition this Term introduces.
 
-    Four-level fallback, checked against real MLR documents where many
+    Fallback chain, checked against real MLR documents where many
     definitions are inline prose with no enclosing <ListItem> at all:
 
     1. The enclosing <ListItem> (the PSR reg 2(1) "Definition" list shape) —
@@ -171,7 +171,8 @@ def definition_body(term_element, parents, commentaries) -> str | None:
        names what the whole section defines, and sits in a <Title> beside
        the provision rather than inside it, so neither of the above applies:
        the definition is the rest of the heading's group.
-    4. If none exists there is nothing to quote and this returns None. It
+    4. A bare <P> or <Para> ancestor, when none of the above applies.
+    5. If none exists there is nothing to quote and this returns None. It
        never falls back to the term's own text: a definition that is just its
        own term is not a definition. The caller decides whether the text it
        got is real (is_real_definition).
@@ -191,6 +192,14 @@ def definition_body(term_element, parents, commentaries) -> str | None:
             )
             if text:
                 return text
+    # 4. A bare <P> or <Para>, the last resort: a schedule paragraph with no P1..P5
+    #    or list around it (RAO Schedule 2 Part 4, "investment advice"), or the
+    #    enacting words of a statutory instrument ("the Act"). Only reached when
+    #    nothing above applies, so no definition changes meaning.
+    for node in _ancestor(term_element, parents):
+        if node.tag in (f"{NS}P", f"{NS}Para"):
+            text, _ = text_of(node, commentaries)
+            return text
     return None
 
 
@@ -233,7 +242,9 @@ def _trailing_text_body(term_element, parents, commentaries):
     return None
 
 
-def extract_definitions(root, skipped: list | None = None, scopes: dict | None = None) -> list[Definition]:
+def extract_definitions(
+    root, skipped: list | None = None, scopes: dict | None = None, unextracted: list | None = None
+) -> list[Definition]:
     """Every defined term of THIS instrument, in document order.
 
     Excludes Terms quoted inside a BlockAmendment or InlineAmendment (another
@@ -249,6 +260,11 @@ def extract_definitions(root, skipped: list | None = None, scopes: dict | None =
     If `scopes` is a dict it is filled with `citation_id -> ids of the
     provisions the definition is restricted to` for every definition whose own
     wording restricts it (see sources.uk.scope); an absent id is instrument-wide.
+
+    If `unextracted` is a list, every own <Term> for which no definition body
+    could be found is appended to it as {"term", "id"}: the term is then absent
+    from the glossary, and the caller reports that on the document (to_json
+    serves it as `unextracted_definitions`) instead of leaving a Python warning.
     Definitions marked up without a <Term> are found too (_UNMARKED_RE).
     """
     commentaries = build_commentary_index(root)
@@ -299,11 +315,14 @@ def extract_definitions(root, skipped: list | None = None, scopes: dict | None =
 
         body = definition_body(term_element, parents, commentaries)
         if body is None:
-            warnings.warn(
-                f"No enclosing ListItem, provision or heading group found for "
-                f"<Term id={term_element.get('id')!r}>; not emitted as a definition.",
-                stacklevel=2,
-            )
+            if unextracted is not None:
+                unextracted.append({"term": term, "id": term_element.get("id") or ""})
+            else:
+                warnings.warn(
+                    f"No enclosing ListItem, provision or heading group found for "
+                    f"<Term id={term_element.get('id')!r}>; not emitted as a definition.",
+                    stacklevel=2,
+                )
             continue
         if not is_real_definition(body, term):
             continue  # a mention (a name in an amending list, a repealed section), not a definition

@@ -5,6 +5,9 @@ import pytest
 from sources.fca_guidance.tests.conftest import built, fixture_pdf
 from sources.fca_guidance.tests.letter_support import leftovers
 
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
+
 SLUG = "fca-letter-2024-03-05-aml-controls"
 
 

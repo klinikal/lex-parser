@@ -2,6 +2,8 @@
 PDF ground truth (source_documents/mica.pdf / mica.txt).
 """
 
+from pathlib import Path
+
 import pytest
 
 from sources.eu.tests.conftest import require_source_document
@@ -215,3 +217,17 @@ def test_point_with_two_sub_lists_gets_distinct_sub_point_ids():
         "004.001.point_1.grp1.point_a",
         "004.001.point_1.grp1.point_b",
     ]
+
+
+def test_article_6_3_mandatory_statement_is_kept_in_order():
+    """Real MiCA Art 6(3) markup: the mandatory statement sits in a wrapper
+    <div> inside the paragraph; the walker used to drop it, leaving only the
+    sentence that refers to it."""
+    soup = load(Path(__file__).parent / "fixtures" / "wrapper_div_statement.html")
+    para = parse_articles(soup)[0].paragraphs[0]
+    statement = (
+        "\u2018This crypto-asset white paper has not been approved by any competent "
+        "authority in any Member State of the European Union."
+    )
+    assert statement in para.text
+    assert para.text.index(statement) < para.text.index("Where the crypto-asset white paper")

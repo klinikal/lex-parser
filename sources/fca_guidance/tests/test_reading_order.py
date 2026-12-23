@@ -5,6 +5,7 @@ count, word set and gate check unchanged (PS25/12 p36, FG17/6 p101 and p240 were
 """
 
 from common.licensed_fixtures import require
+from common.tests.guidance_support import tiered
 import pytest
 
 from sources.fca_guidance.documents import DOCUMENTS
@@ -19,7 +20,7 @@ def _paras(data):
     return {p["number"]: p for a in data["articles"] for p in a["paragraphs"] if p["number"]}
 
 
-@pytest.mark.parametrize("slug", sorted(PDFS))
+@pytest.mark.parametrize("slug", tiered(sorted(PDFS), key=str))
 def test_every_non_table_page_reads_in_poppler_order_except_the_declared_figure_pages(slug):
     doc = DOCUMENTS[slug]
     data, body = build(require(PDFS[slug]), doc)

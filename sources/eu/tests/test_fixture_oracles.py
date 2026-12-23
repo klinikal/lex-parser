@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # here means a missing pair fails. Adding a fixture means adding its name.
 ORACLE_NAMES = (
     "annex_parts_items",
+    "annex_wrapper_form",
     "bare_letter_keys",
     "consolidated_4mld",
     "duplicate_point_ids",
@@ -27,6 +28,7 @@ ORACLE_NAMES = (
     "multi_p_recital",
     "trailing_text",
     "unnumbered_annex",
+    "wrapper_div_statement",
 )
 
 

@@ -7,6 +7,8 @@ import subprocess
 import unicodedata
 from dataclasses import replace
 
+import pytest
+
 import pypdf
 
 from common.invariants import check_guidance_document
@@ -81,6 +83,7 @@ def test_the_closing_paragraph_after_a_bullet_list_is_its_own_unit(ps12):
     assert any("runs across the start of a closing block" in x for x in problems), problems
 
 
+@pytest.mark.documents
 def test_the_decision_tree_figure_is_left_out_of_the_text_and_described(ps12):
     """Figure 1 (p12, a decision tree): its boxes were once read box by box (block order); now its text is left out, counted and
     described, so the page needs no declared reading order."""
