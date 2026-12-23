@@ -127,7 +127,8 @@ walkers (`points.iter_blocks`) descend into wrapper `<div>`s and raise on any ot
 carries text, and `test_no_source_paragraph_text_is_silently_dropped` checks every source `<p>` of a
 paragraph or annex against the output. That test compares letters and digits only (no order, no
 duplicates), skips keys and `ANNEX` labels, and skips consolidated texts (their walker raises).
-Table captions (`oj-ti-tbl`) are kept as part `trailing_text`, not in table order.
+Data tables and their captions (`oj-ti-tbl`) in annex bodies are not served; a caption is kept (as part `trailing_text`) only when its table is emitted as items, and a caption with no table raises.
+The source-to-output text test is in the `documents` tier.
 
 ### Known limitation
 **Fetching EUR-Lex pages needs a real browser.** Plain `curl`/`urllib`

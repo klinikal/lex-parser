@@ -169,12 +169,15 @@ def _out_text(unit):
     return _norm(" ".join(parts))
 
 
+@pytest.mark.documents
 @pytest.mark.parametrize("html_path", HTML_FILES, ids=_ids)
 def test_no_source_paragraph_text_is_silently_dropped(html_path):
     """Every non-footnote <p> inside an article's numbered-paragraph div or an
-    annex must appear (letters and digits only) in that unit's output. This
-    is the source-to-output direction the original-act walkers lacked: a
-    <div> child of a paragraph (MiCA Art 6(3)) was dropped with no error."""
+    annex must appear in that unit's output. Compares letters and digits only,
+    so it is order-blind; checks <p> only (not other tags); skips strings of
+    10 characters or fewer (point keys, "ANNEX I") and consolidated texts (their
+    walker raises on unknown blocks). Data tables and their captions
+    (oj-ti-tbl) are not served and are not compared. Guards the MiCA Art 6(3) wrapper-<div> drop."""
     soup = load(html_path)
     if consolidated.is_consolidated(soup):
         pytest.skip("consolidated walker raises on any unknown block")
@@ -194,7 +197,7 @@ def test_no_source_paragraph_text_is_silently_dropped(html_path):
                 continue
         out = _out_text(unit)
         for p in div.find_all("p"):
-            if "oj-note" in (p.get("class") or []) or p.find_parent("div", id=True) is not div:
+            if {"oj-note", "oj-ti-tbl"} & set(p.get("class") or []) or p.find_parent("div", id=True) is not div:
                 continue
             text = _norm(re.sub(r"^\s*\d+\.\s", "", p.get_text()))
             # Point keys "(ii)" and the "ANNEX I" label are structure, not text.

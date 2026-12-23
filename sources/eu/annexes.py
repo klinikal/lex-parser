@@ -94,11 +94,10 @@ def parse_annexes(soup):
         current_items = []
         current_trailing = []
         data_table_rows = []
-        # Table captions (oj-ti-tbl) printed before the first part header or
-        # item: held back and attached to the next part so a caption-only
-        # part is not inserted ahead of existing parts (item ids are built
-        # from the part count).
-        pending_captions = []
+        # A table caption (oj-ti-tbl) belongs to the table that follows it:
+        # kept with that table's content when the table is emitted as item(s),
+        # dropped with it when the table is a data table (not served).
+        pending_caption = []
 
         def flush():
             if current_title is not None or current_items or current_trailing:
@@ -130,8 +129,8 @@ def parse_annexes(soup):
                             raise ValueError(
                                 f"annex {div['id']}: unhandled <{tag.name} class={classes}>: {text[:60]!r}"
                             )
-                        if "oj-ti-tbl" in classes and current_title is None and not current_items:
-                            pending_captions.append(text)
+                        if "oj-ti-tbl" in classes:
+                            pending_caption.append(text)
                         else:
                             current_trailing.append(text)
                     continue
@@ -142,8 +141,7 @@ def parse_annexes(soup):
                 flush()
                 current_title = text
                 current_items = []
-                current_trailing = pending_captions
-                pending_captions = []
+                current_trailing = []
             elif tag.name == "table":
                 # Route by table *shape*, not by which annex this is.
                 # A classed table (oj-table, borderOj, etc.) is always a
@@ -158,6 +156,10 @@ def parse_annexes(soup):
                 rows = tbody.find_all("tr", recursive=False) if tbody else []
 
                 is_point_table = not is_data_table(tag) and is_point_table_shape(tag)
+
+                if is_point_table and pending_caption:
+                    current_trailing.append(" ".join(pending_caption))
+                pending_caption = []
 
                 if is_point_table:
                     item_id = f"{div['id']}.{len(parts) + 1:03d}"
@@ -179,7 +181,8 @@ def parse_annexes(soup):
                         else []
                     )
                     data_table_rows.extend(rows_data)
-        current_trailing = pending_captions + current_trailing
+        if pending_caption:
+            raise ValueError(f"annex {div['id']}: caption {pending_caption[0][:40]!r} has no table")
         flush()
 
         annex_label = f"Annex {roman}" if roman else "Annex"
