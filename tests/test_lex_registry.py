@@ -284,11 +284,11 @@ def test_served_reference_counts_from_pdf(tmp_path, monkeypatch):
     labels = {'Article 13(1)', 'Article 13(1)(a)', 'Article 13(1)(b)',
               'Article 13(1)(c)', 'Article 29', 'Article 3(1)', 'Article 3(2)',
               'Article 40(1)(a)', 'Article 8', 'Article 8(1)', 'Article 8(3)', 'Article 8(4)(a)'}
-    monkeypatch.setattr('common.xref.eu.resolve', lambda celex: (celex, None))
-    monkeypatch.setattr('common.xref.eu.provisions', lambda doc: [
+    monkeypatch.setattr('gateway.xref.eu.resolve', lambda celex: (celex, None))
+    monkeypatch.setattr('gateway.xref.eu.provisions', lambda doc: [
         {'label': label} for label in labels
     ] if doc == '02015L0849-20240709' else None)
-    monkeypatch.setattr('common.xref.eu.document', lambda doc: {'articles': []})
+    monkeypatch.setattr('gateway.xref.eu.document', lambda doc: {'articles': []})
     doc, _ = build(Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'),
                    DOCUMENTS['eba-gl-2022-15'])
     path = tmp_path / 'eba' / 'eba-gl-2022-15.json'
@@ -555,7 +555,7 @@ def test_pending_amendments_say_unknown_when_the_amending_document_is_not_cached
 
 
 def test_a_reference_the_resolver_cannot_read_never_fails_a_document():
-    from common.xref import references
+    from gateway.xref import references
     from sources.eu.resolve import resolve
     assert resolve('Regulation (EU) 910/2014') == '32014R0910'  # no "No": number/year, not year/number
     assert resolve('Regulation (EU) 1093/2010') == '32010R1093' == resolve('Regulation (EU) No 1093/2010')

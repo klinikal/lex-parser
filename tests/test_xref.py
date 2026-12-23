@@ -2,7 +2,7 @@
 
 import pytest
 
-from common.xref import references
+from gateway.xref import references
 
 
 @pytest.fixture
@@ -11,11 +11,11 @@ def cached_directive(monkeypatch):
     labels = {'Article 13(1)(a)', 'Article 13(1)(b)', 'Article 13(1)(c)',
               'Article 40(1)(a)', 'Article 3(1)', 'Article 3(2)',
               'Article 8(3)', 'Article 8(4)(a)', 'Article 8'}
-    monkeypatch.setattr('common.xref.eu.resolve', lambda celex: (celex, None))
-    monkeypatch.setattr('common.xref.eu.provisions', lambda doc: [
+    monkeypatch.setattr('gateway.xref.eu.resolve', lambda celex: (celex, None))
+    monkeypatch.setattr('gateway.xref.eu.provisions', lambda doc: [
         {'label': label} for label in labels
     ] if doc == '02015L0849-20240709' else None)
-    monkeypatch.setattr('common.xref.eu.document', lambda doc: {'articles': []})
+    monkeypatch.setattr('gateway.xref.eu.document', lambda doc: {'articles': []})
 
 
 @pytest.mark.parametrize(('text', 'labels'), [
@@ -51,7 +51,7 @@ def test_regulation_not_cached(cached_directive):
 
 
 def test_missing_label_is_not_a_resolution(cached_directive, monkeypatch):
-    monkeypatch.setattr('common.xref.eu.provisions', lambda doc: [])
+    monkeypatch.setattr('gateway.xref.eu.provisions', lambda doc: [])
     result = references('Article 40(1) point (a) of Directive (EU) 2015/849')
     assert result[0]['status'] == 'unresolved'
 
@@ -82,11 +82,11 @@ def test_full_guideline_references(monkeypatch):
     labels = {'Article 13(1)', 'Article 13(1)(a)', 'Article 13(1)(b)',
               'Article 13(1)(c)', 'Article 29', 'Article 3(1)', 'Article 3(2)',
               'Article 40(1)(a)', 'Article 8', 'Article 8(1)', 'Article 8(3)', 'Article 8(4)(a)'}
-    monkeypatch.setattr('common.xref.eu.resolve', lambda celex: (celex, None))
-    monkeypatch.setattr('common.xref.eu.provisions', lambda doc: [
+    monkeypatch.setattr('gateway.xref.eu.resolve', lambda celex: (celex, None))
+    monkeypatch.setattr('gateway.xref.eu.provisions', lambda doc: [
         {'label': label} for label in labels
     ] if doc == '02015L0849-20240709' else None)
-    monkeypatch.setattr('common.xref.eu.document', lambda doc: {'articles': []})
+    monkeypatch.setattr('gateway.xref.eu.document', lambda doc: {'articles': []})
     result = references(guideline_pdf_text())
     assert Counter(r['status'] for r in result) == {
         'resolved': 28, 'known_not_cached': 25, 'resolved_document': 3}

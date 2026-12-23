@@ -560,15 +560,19 @@ explicit output path as its second argument.
 ## Test suite notes
 
 The test suite checks the parser against real, specific regulation
-text, not synthetic fixtures — so it needs MiCA/DORA/GDPR fetched first
-(see the README's Quick start section) and saved to
-`source_documents/mica.html`, `dora.html`, `gdpr.html` (exact names
-matter, PDFs not required for the tests themselves). Any test needing a
-document you haven't fetched skips cleanly rather than failing.
-`tests/test_secondary.py` and part of `tests/test_definitions.py`
-additionally check specific MiCA Level 2 (delegated/implementing)
-instruments — skip if you haven't fetched those too, no separate setup
-needed beyond fetching the same way.
+text, not synthetic fixtures. Tests that need a cached document skip
+cleanly when it is absent, and those skips are recorded in
+`tests/skip_baseline.txt`, which only shrinks (`scripts/check_new_skips.py`
+in CI). A test that is not about a particular document builds its input
+inline or under `tmp_path` and never skips. The EU tests are in
+`sources/eu/tests/`: `test_definitions.py` and `test_secondary.py` read
+fetched MiCA, DORA and GDPR HTML (and the MiCA Level 2 instruments under
+`source_documents/secondary/`), and `test_generic_invariants.py` runs the
+structural checks over whatever HTML is in `source_documents/`, so
+fetching a document the parser cannot yet handle makes those tests fail
+until you remove the cached files. That is the suite picking up what is
+on disk, not a bug. The whole-document variants carry the `documents`
+mark and are deselected by default (see `pytest.ini`).
 
 The Swedish tests follow the same skip-cleanly rule but need different
 fixtures: `sources/se/tests/` wants the mirror (`source_documents/se/*.ndjson.gz`,
@@ -578,10 +582,3 @@ wants `output/se/` built by `sources.se.scripts.convert`. Unit-level
 tests there — label construction, the pending-amendment twins, refusal
 of unmapped node types — run on small inline fixtures and need nothing
 fetched, because they encode rules rather than sample a corpus.
-
-Fetched HTML/PDF are cached into `source_documents/<celex>.{html,pdf}`
-— the same directory `tests/test_generic_invariants.py` scans. Fetching
-a document the parser can't fully handle yet will make that document's
-structural-invariant tests fail until you remove the cached files;
-that's the invariants suite deliberately picking up whatever's on disk,
-not a bug.
