@@ -13,6 +13,8 @@ from sources.fca_guidance.extract import FcaLayout
 LAYOUT = FcaLayout(
     first_page=4,
     last_page=35,
+    # Tables 1 and 2, read cell by cell with rows from the PDF's table tags (a label centred beside a taller comment is one row)
+    cell_order_pages=(9, 21,),
     header_patterns=(),
     has_running_head=False,
     block_starts=True,

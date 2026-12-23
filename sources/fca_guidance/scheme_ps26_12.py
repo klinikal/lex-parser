@@ -8,16 +8,28 @@ non-confidential respondents (p75); Annex 2, the abbreviations (pp 76-78); and A
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p12), a flow chart: its text is left out and described
+    figures=(
+        Figure(
+            page=12,
+            caption="Figure 1 – Deduction of cryptoassets from regulatory capital",
+            area=(0.0, 120.0, 595.0, 520.0), lines=31,
+            description=(
+                "A flow chart of four yes/no questions about a cryptoasset holding, leading to whether or not it is deducted "
+                "from the firm's capital."),
+        ),
+    ),
     first_page=4,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=74,
     header_patterns=(),
     has_running_head=False,
     # the p12 decision-tree figure: its boxes are several lines tall and sit beside Yes/No labels, which a row
     # read splices into each other's sentences
-    block_order_pages=(12,),
+    
     # the closing paragraph that follows a bullet list ("However, ...") starts back at the paragraph's indent: recorded
     # by the extractor, counted, and read by the scheme's closing_blocks
     block_starts=True,

@@ -8,9 +8,20 @@ Appendix 1 (the made rules, pp 58-76).
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p8) is a timeline: its text is left out and described
+    figures=(
+        Figure(
+            page=8,
+            caption="Figure 1",
+            area=(0.0, 565.0, 595.0, 790.0), lines=30,
+            description=(
+                "A timeline of three dated steps, from publication of the policy through the implementation and transitional "
+                "periods, each linked to what firms should be able to do by then."),
+        ),
+    ),
     first_page=3,
     last_page=47,
     header_patterns=(r"Building operational resilience: Feedback to CP19/32 and final rules",),

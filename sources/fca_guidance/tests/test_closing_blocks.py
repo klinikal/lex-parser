@@ -12,6 +12,7 @@ import pytest
 
 from common.invariants import check_guidance_document
 from common.licensed_fixtures import require
+from common.tests.guidance_support import tiered
 from sources.fca_guidance.documents import DOCUMENTS
 from sources.fca_guidance.export import build
 from sources.fca_guidance.tests import conftest
@@ -24,7 +25,9 @@ COUNTS = {"fca-fg17-6": 26, "fca-fcg": 0, "fca-cp26-38": 2, "fca-ps25-12": 6, "f
 # the only recorded starts that begin lowercase: the rest of a sentence whose lead-in came before the list ("... has: •
 # knowledge • training  to be able to perform ..."), a real block of its own, not a start cut mid-sentence
 LOWERCASE_STARTS = {"fca-fg17-6": [(45, "to be able to perform"), (260, "and the relevant communication")],
-                    "fca-ps26-11": [(29, "unless the firm is arranging")]}
+                    "fca-ps26-11": [(29, "unless the firm is arranging")],
+                    # the byline under the foreword's heading, not the end of a sentence
+                    "fca-fg20-1": [(2, "by ")]}
 # what the independent poppler detector finds that is NOT served as its own unit, and why
 UNSPLIT = {
     # a closing paragraph indented to its bullets' own marker (163pt), inside a nested list: not at the paragraph's indent
@@ -42,7 +45,7 @@ def _units(data):
     return [re.sub(r"\s+", " ", p["text"]) for a in data["articles"] for p in a["paragraphs"]]
 
 
-@pytest.fixture(scope="module", params=sorted(PDFS))
+@pytest.fixture(scope="module", params=tiered(sorted(PDFS), key=str))
 def built(request):
     doc = DOCUMENTS[request.param]
     data, body = build(require(PDFS[request.param]), doc)
@@ -62,7 +65,10 @@ def test_every_fca_scheme_records_and_reads_closing_blocks_and_counts_them(built
 def test_every_recorded_block_start_begins_a_served_unit(built):
     slug, doc, data, body = built
     units = _units(data)
+    headings = [re.compile(r.pattern) for r in doc.scheme.headings]
     for i in body.block_starts:
+        if body.lines[i] in doc.scheme.literal_headings or any(h.fullmatch(body.lines[i]) for h in headings):
+            continue  # a heading that follows a gap (a letter's underlined sub-heading) starts an article, not a unit
         # the served text joins a compound the PDF wraps after its hyphen ("indicators- personal" -> "indicators-personal")
         head = re.sub(r"\s+", " ", body.lines[i])[:40].replace("- ", "-")
         assert any(u.startswith(head) or (u.split(" ", 1)[1:] and u.split(" ", 1)[1].startswith(head)) for u in units), \
@@ -116,7 +122,8 @@ def test_a_closing_block_merged_back_into_its_list_fails_the_gate(built):
                 tried += 1
                 if tried == 5:
                     return
-    assert tried >= 1, slug
+    # a document whose lists all end their section has no closing paragraph to merge back, and says so in its module
+    assert tried >= 1 or conftest.doc_attr(slug, "NO_CLOSING_AFTER_LIST", False), slug
 
 
 def test_no_block_start_begins_mid_sentence_except_the_three_that_finish_a_lead_in_sentence_after_a_list(built):

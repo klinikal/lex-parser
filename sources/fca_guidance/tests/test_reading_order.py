@@ -5,6 +5,7 @@ count, word set and gate check unchanged (PS25/12 p36, FG17/6 p101 and p240 were
 """
 
 from common.licensed_fixtures import require
+from common.tests.guidance_support import tiered
 import pytest
 
 from sources.fca_guidance.documents import DOCUMENTS
@@ -19,7 +20,7 @@ def _paras(data):
     return {p["number"]: p for a in data["articles"] for p in a["paragraphs"] if p["number"]}
 
 
-@pytest.mark.parametrize("slug", sorted(PDFS))
+@pytest.mark.parametrize("slug", tiered(sorted(PDFS), key=str))
 def test_every_non_table_page_reads_in_poppler_order_except_the_declared_figure_pages(slug):
     doc = DOCUMENTS[slug]
     data, body = build(require(PDFS[slug]), doc)
@@ -53,13 +54,11 @@ def test_ps25_12_question_12_is_in_the_paragraph_that_introduces_it():
 
 
 def test_fg17_6_label_cells_sit_beside_their_text_on_the_two_column_table_pages():
+    # p101 and p240 are two-column tables whose label cells poppler reads away from their rows: read by cell from the
+    # table tags, each label is the first cell of its own row
     data, body = build(require(conftest.FIXTURE), DOCUMENTS["fca-fg17-6"])
     lines = [ln for ln, pg in zip(body.lines, body.pages) if pg == 101]
-    # the label "Charges and interest" is the row's own: directly before its text, after the co-badged cards item
-    i = lines.index("Charges and interest")
-    assert lines[i + 1].startswith("Details of all charges payable by the customer to the PSP and,")
-    assert lines[i - 1] == "the PSP)." and any(ln.startswith("In relation to co-badged card-based") for ln in lines[:i])
+    assert any(ln.startswith("Charges and interest | Details of all charges payable by the customer to the PSP and,") for ln in lines)
     lines = [ln for ln, pg in zip(body.lines, body.pages) if pg == 240]
-    j = lines.index("Relevant EBA Guideline(s)")
-    assert lines[j - 1] == "SCA-RTS critiera" or "SCA-RTS critiera" in lines[:j]
-    assert lines[j + 1] == "EBA Guideline 8: Resolution of problems" or "EBA Guideline 8: Resolution of problems" in lines[j:j + 4]
+    assert lines[0] == "SCA-RTS critiera | Relevant EBA Guideline(s)"
+    assert lines[1] == "Article 33(6)(d) Any problem related to the dedicated interface has been resolved without undue delay. | EBA Guideline 8: Resolution of problems"

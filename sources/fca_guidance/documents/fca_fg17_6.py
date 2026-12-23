@@ -26,7 +26,9 @@ DOCUMENT = GuidanceDocument(
         "cover, version control and contents (pp 1-2)",
         "Annexes 1-5 (pp 278-285): links, contacts, sample statements, merchant acquiring, payment process",
         "Glossary of Terms and Abbreviations and Acronyms (pp 286-291)",
-        "Figure 1 (p164): a vector flow chart whose labels are outlined paths; only its title is text",
+        "the diagram on p31 (close links; its labels are left out of the text) and Figures 1-4 (pp 164-167): the drawings of "
+        "the diagrams are not reproduced and each is described in a `figures` entry; Figure 1 is a vector flow chart whose "
+        "labels are outlined paths, so only its title is text",
     ),
     tags=GuidanceTags(
         about="The FCA's guide to how it applies the PSRs 2017 and EMRs 2011 to payment and e-money firms: "

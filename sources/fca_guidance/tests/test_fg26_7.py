@@ -112,6 +112,6 @@ def test_the_spaced_dashes_are_declared_and_no_closing_block_and_the_glossary_un
     assert doc.scheme.keep_spaced_dashes == ("FSMA - supplemented", "buffers - to", "authorisation - why")
     assert data["extraction"]["excluded"]["closing_blocks"] == 0
     units = {p["id"]: p["text"] for a in data["articles"] for p in a["paragraphs"]}
-    assert len(units) == 53 and units["s2.u1"].startswith("Term Definition UK legal entity UK individual")
+    assert len(units) == 53 and units["s2.u1"].startswith("Term | Definition UK legal entity | UK individual")
 
 

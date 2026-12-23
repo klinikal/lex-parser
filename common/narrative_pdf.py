@@ -283,7 +283,7 @@ def tidy(text: str, hyphen_rules: bool = False) -> str:
     assembled text of every unit AND compared whitespace-free by the
     invariant, so it can never hide a loss."""
     text = _WS.sub(" ", text.replace(" ", " ")).strip()
-    text = re.sub(r"\s+([.,;:)])", r"\1", text)
+    text = re.sub(r"(?<!•)\s+([.,;:)])", r"\1", text)  # (not after a bullet: "• . A correspondent" is an item that opens with a stray stop)
     text = re.sub(r"\(\s+", "(", text)
     text = re.sub(r"(?<=[A-Za-z]) (\(s\))", r"\1", text)  # "picture (s)": one word, optional plural
     text = re.sub(r"(?<=[A-Za-z]) -(?= (?:and|or)\b)", "-", text)  # "on - and off-balance-sheet": a suspended hyphen
@@ -338,6 +338,10 @@ def _near_word(joined: str, seen: set[str]) -> bool:
     )
 
 
+# between two fragments of a repair; a "+" that ends the entry is text ("40 0k+" is "400k+")
+_REPAIR_SEP = re.compile(r"([ ~]|\+(?!$))")
+
+
 def _parse_repair(entry: str) -> tuple[tuple[str, ...], tuple[bool, ...]]:
     """A reviewed repair as (fragments, join-after-each). "r emote" joins its
     two fragments. When fragments of two words meet ("the se rvice" is "the
@@ -345,7 +349,7 @@ def _parse_repair(entry: str) -> tuple[tuple[str, ...], tuple[bool, ...]]:
     marks only the real join with "+": "the se+rvice". "~" joins AND drops the
     hyphen that ended the left fragment: "cus-~tomer" is "customer" (a word
     broken at the line end), where "sub- contractors" stays "sub-contractors"."""
-    parts = re.split(r"([ +~])", entry)
+    parts = re.split(_REPAIR_SEP, entry)
     fragments = tuple(parts[0::2])
     seps = parts[1::2]
     if "+" in seps or "~" in seps:
@@ -435,7 +439,7 @@ def repair_split_words(lines, short_words, approved=frozenset(), rejected=frozen
                 # it (a split in a word the document uses only once, "acti ons")
                 fragments, joins, entry = hit
                 text = fragments[0]
-                for frag, join, sep in zip(fragments[1:], joins, re.findall(r"[ +~]", entry)):
+                for frag, join, sep in zip(fragments[1:], joins, _REPAIR_SEP.findall(entry)):
                     if join and sep == "~" and text.endswith("-"):
                         text = text[:-1]  # "cus-~tomer": a word broken at the line end, not a compound
                     text += (frag if join else " " + frag)

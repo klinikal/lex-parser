@@ -39,10 +39,11 @@ def test_the_template_field_ids_are_table_rows_not_paragraphs(fg4):
     assert doc.layout.row_ids_inert and len(doc.scheme.inert_marker_ok) == 3
     ids = {m.group(1) for ln in body.lines if (m := re.match(r"(\d\.\d\d)\s+\S+.*\|", ln))}
     padded = {i for i in ids if i.split(".")[1].startswith("0")}  # "3.10" and later read as real numbers, "3.01" cannot
-    assert len(ids) == 52 and len(padded) == 37 and not padded & set(_paras(data))
+    # all 53 field ids (1.01-1.07, 2.01-2.14, 3.01-3.15, 4.01-4.14, 5.01-5.03): the row read had lost one to a spliced cell
+    assert len(ids) == 53 and len(padded) == 37 and not padded & set(_paras(data))
     assert not {n for n in _paras(data) if n.split(".")[0] in "12345" and "|" in _paras(data)[n]["text"].split(" ")[:3]}
     text = " ".join(p["text"] for a in data["articles"] for p in a["paragraphs"])
-    assert "1.01 Reporting" in text and "4.14" in text  # inside the one unit (s-23.u1) that holds the tables
+    assert "1.01 | Reporting" in text and "4.14" in text  # inside the one unit (s-23.u1) that holds the tables
 
 
 def test_a_heading_the_pdf_sets_in_two_runs_is_read_as_a_heading(fg4):
@@ -121,11 +122,13 @@ def test_the_served_words_equal_poppler_as_a_multiset_and_only_hyphen_joins_and_
         served += [a["trailing_text"]]
     mine = collections.Counter(t for t in " ".join(served).split() if t != "•")
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_mine["|"] == 478 and only_theirs["Chapter"] == 0
+    assert only_mine["|"] == 385 and only_theirs["Chapter"] == 0
     rest_t = collections.Counter({k: v for k, v in only_theirs.items()})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k != "|"})
     # the same letters on both sides: only where a hyphen or a space was joined differs
     assert sorted(re.sub(r"[-\s]", "", "".join(rest_t.elements()))) == sorted(re.sub(r"[-\s]", "", "".join(rest_m.elements())))
-    assert sum(rest_t.values()) == 26 and sum(rest_m.values()) == 13  # 6 of the 32 spaced dashes are kept as printed (keep_spaced_dashes), so they no longer differ
+    # 6 of the 32 spaced dashes are kept as printed (keep_spaced_dashes), so they no longer differ; and two words a narrow cell
+    # wraps with no hyphen ("product/servi ce", "Substitutabili ty") are joined by declared repairs
+    assert sum(rest_t.values()) == 28 and sum(rest_m.values()) == 14
 
 

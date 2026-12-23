@@ -12,7 +12,7 @@ common/narrative.py; there is no FG17/6-specific parsing code.
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 # Notes on FG17/6 (figures as at the registered edition; tests pin the exact values). Footnotes: 36,
 # declared in the layout and equal to the PDF's own FCA_Footnote tags; each marker is found exactly once in
@@ -25,37 +25,79 @@ from sources.fca_guidance.extract import FcaLayout
 # lines interleaves with its neighbours. Every word is present; the pairing is not guaranteed. Read cell
 # values with the PDF open. Figure 1 (p164) is a vector flow chart whose labels are outlined paths that
 # neither engine can read; only its title is served (its alt text is "Chart showing the Overview of 'own
-# funds'").
+# funds'"). It is declared in `figures`, as are the close-links diagram (p31, whose 45 lines of labels are left out
+# of the text) and Figures 2-4 (pp 165-167, whose box text is served): each is flagged "not reproduced" and described.
 #
 # Spacing: 27 kerning splits were reviewed into word_repairs, all real two-word phrases. Neither check can
 # see a split that poppler itself makes in a word the document never prints joined.
 #
 # Marker scan: the gate's in-text marker scan is on for every unit. Seven marker-shaped spans in the served
 # text are excused in scan_ignore, each as an exact span with a written reason ("section 4.1 of the EBA
-# Guidelines", range cross-references, chart cells). Six inert lines that are exactly the next list marker
-# (chart cells on pp 31 and 165-167) are declared in inert_marker_ok; any other inert line that is the next
-# marker fails. 12 wrapped cross-references and figure labels are declared prose in prose_line_starts, each
+# Guidelines", range cross-references, chart cells). Five inert lines that are exactly the next list marker
+# (chart cells on pp 165-167) are declared in inert_marker_ok; any other inert line that is the next
+# marker fails. 9 wrapped cross-references and figure labels are declared prose in prose_line_starts, each
 # read against the PDF.
 #
 # Not modelled (also in the registry's not_modelled): cover, version control and contents (pp 1-2); Annexes
-# 1-5 (pp 278-285); Glossary of Terms and Abbreviations (pp 286-291); Figure 1. The source's own typos are
+# 1-5 (pp 278-285); Glossary of Terms and Abbreviations (pp 286-291); the drawings of the diagrams on pp 31 and
+# 164-167 (declared in `figures`). The source's own typos are
 # served as printed (17.174 begins "CA-RTS"): the FCA bars modifying its documents.
 #
 # Title units: FG17/6 declared no title_unit_levels until 2026-11-22, so its chapter and part titles were
 # only in extraction.headings. It now declares every level it prints; positional ids (s-<ordinal>) are
 # numbered over body units only and the title units take h-<n> ids, so no id moved.
 LAYOUT = FcaLayout(
+    # Figures 1-4 (pp 164-167) are flow charts of own funds. Figure 1 is drawn as outlines and has no text layer. Figures 2-4
+    # print lists of capital items with their CRR references in boxes that read top to bottom in the order of the arrows: that
+    # text is served, and the boxes and arrows are declared as not reproduced.
+    figures=(
+        Figure(
+            page=31,
+            anchor="The following diagram sets out the types of relationships between firms and individuals",
+            area=(0.0, 460.0, 595.0, 665.0), lines=45,
+            description=(
+                "Boxes for an applicant firm and six related firms, joined by lettered arrows that show who is a parent, "
+                "subsidiary or controller of whom. Shading marks which are close links."),
+        ),
+        Figure(
+            page=164,
+            caption="Figure 1 – Overview of ‘own funds’",
+            description=(
+                "A flow chart from three types of capital, each through a limit on how much of it counts, to the firm's total "
+                "own funds."),
+        ),
+        Figure(
+            page=165,
+            caption="Figure 2 – Common Equity Tier 1 (CET1) capital",
+            description=(
+                "A flow chart of five boxes joined by downward arrows, from the capital items through the adjustments to the "
+                "resulting core capital. The boxes' words are served in the text."),
+        ),
+        Figure(
+            page=166,
+            caption="Figure 3 – Additional Tier 1 capital",
+            description=(
+                "A flow chart of four boxes joined by downward arrows, from the additional tier 1 items through the "
+                "adjustments to the resulting capital. The boxes' words are served in the text."),
+        ),
+        Figure(
+            page=167,
+            caption="Figure 4 – Tier 2 capital",
+            description=(
+                "A flow chart of four boxes joined by downward arrows, from the tier 2 items through the adjustments to the "
+                "resulting capital. The boxes' words are served in the text."),
+        ),
+    ),
     first_page=3,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=277,
+    # the tagged tables, read cell by cell with their rows taken from the PDF's own table tags (a first-column cell of several paragraphs is one row); the untagged ones (pp 241, 248, 250) stay read by row
     # The running head is two lines, the title and a label ("Preface", "Chapter 7", "Annex 1": the
     # label names what the NEXT page range is, and p277 already says "Annex 1"). The head is removed by
     # position; only the title is declared, and every page must carry it.
     header_patterns=(
         r"The FCA’s role under the Payment Services Regulations 2017 and the Electronic Money Regulations 2011",
     ),
-    # p101 and p240 are two-column tables whose label cells ("Charges and interest", "Relevant EBA Guideline(s)") are
-    # read by poppler away from their rows: position order puts each label beside its text
-    y_order_pages=(101, 240),
     # closing paragraphs after a bullet list: recorded (and counted as closing_blocks), read by the scheme
     block_starts=True,
     footnote_first=1,
@@ -71,7 +113,7 @@ LAYOUT = FcaLayout(
     # word cut by kerning. A candidate not listed here fails the run until it is reviewed.
     not_splits=frozenset({
         "Part 4A", "Exit SI", "before IP", "Annex 6G", "Part II", "term PI", "small PI", "a PI", "Part IV",
-        "authorised/ registered", "Before IP", "full UK", "with IP", "of ten", "other UK", "Method B", "Method C",
+        "authorised/ registered", "authorisation/ registration", "Before IP", "full UK", "with IP", "of ten", "other UK", "Method B", "Method C",
         "methods B", "method D", "Method D", "web page", "REG DATA", "with UK", "provide HM", "Annex 1R", "with HM",
         "which go",
     }),
@@ -103,9 +145,8 @@ SCHEME = NumberingScheme(
     keep_spaced_dashes=("19 - Financial", "19 - Financial", "11 - Complaints", "July - 31"),  # one entry per occurrence
     # Lines that open like a marker but are running prose, each read by a
     # person against the PDF: wrapped cross-references ("see paragraphs / 3.69 – 3.72"),
-    # a table cell and two labels of the p31 control-relationship diagram.
+    # and a figure label.
     prose_line_starts=(
-        "(b) – Pre-contractual", "(d) Firm B is a", "(b) Firm D is a",
         "3.69 – 3.72)", "3.112 ‘Assessing fitness and propriety’", "(c) or (d) of the EMRs (as applied by",
         "8.143 for further details", "1.2 is modified to take account", "1.6 for other complaints",
         "6.5 – 6.5D, which sets out", "(b) (see Chapter 20", "17.60 on certificates",
@@ -115,7 +156,6 @@ SCHEME = NumberingScheme(
     # The in-text scan stays on for everything else (paragraphs, points, trailing_text).
     # Inert lines that are exactly the next list marker, declared table/figure text.
     inert_marker_ok=(
-        ("(a) Firm A is the parent", "label in the p31 control-relationship diagram"),
         ("(a) Capital instruments (e.g. ordinary shares)", "first cell of the own-funds chart, Figure 2 (p165)"),
         ("(a) Securitised assets", "prudential-filters cell of Figure 2 (p165)"),
         ("(a) Losses for the current financial year", "deductions cell of Figure 2 (p165)"),
@@ -125,10 +165,6 @@ SCHEME = NumberingScheme(
     scan_ignore=(
         (r"section 4\.1 of the EBA Guidelines",
          "cites the EBA Guidelines' own section 4.1, not a paragraph of this chapter"),
-        (r"Firm A \(Parent\) \(a\) ",
-         "label of the p31 control-relationship diagram, which is a figure"),
-        (r"\| \(a\) \|",
-         "label cell of the p31 control-relationship diagram (read by row, so cells are joined with ' | ')"),
         (r"paragraphs 1 \(a\) to \(e\) of Part 1",
          "a range in a cross-reference to Schedule 1 of the PSRs"),
         (r"\] \([a-z]\) ",

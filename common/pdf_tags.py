@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 class Cell:
     kind: str  # "TH" | "TD"
     refs: list[tuple[int, int]] = field(default_factory=list)  # (0-based page index, MCID), print order
+    colspan: int = 1
+    rowspan: int = 1
 
 
 @dataclass
@@ -29,6 +31,29 @@ class Row:
 @dataclass
 class Table:
     rows: list[Row] = field(default_factory=list)
+
+    def columns(self) -> list[list[int]] | None:
+        """The column each cell of each row starts in, from the tags alone (a cell that spans columns or rows takes their
+        places), or None if they do not make a full grid: rows of different widths, which only the page can settle."""
+        out: list[list[int]] = []
+        held: dict[int, int] = {}  # column -> rows a cell above still covers
+        widths = set()
+        for row in self.rows:
+            taken = {c for c, n in held.items() if n > 0}
+            held = {c: n - 1 for c, n in held.items() if n > 1}
+            at, places = 0, []
+            for cell in row.cells:
+                while at in taken:
+                    at += 1
+                places.append(at)
+                for c in range(at, at + cell.colspan):
+                    taken.add(c)
+                    if cell.rowspan > 1:
+                        held[c] = cell.rowspan - 1
+                at += cell.colspan
+            out.append(places)
+            widths.add(max(taken, default=-1) + 1 if len(taken) == max(taken, default=-1) + 1 else -1)
+        return out if len(widths) == 1 and -1 not in widths else None
 
     @property
     def pages(self) -> list[int]:
@@ -68,6 +93,15 @@ def tagged_tables(reader) -> list[Table]:
             elif "/S" in kid or "/K" in kid:
                 collect(kid, page, sink)
 
+    def span(node, key) -> int:
+        attrs = node.get("/A")
+        attrs = attrs.get_object() if hasattr(attrs, "get_object") else attrs
+        for a in attrs if isinstance(attrs, list) else [attrs]:
+            a = a.get_object() if hasattr(a, "get_object") else a
+            if hasattr(a, "get") and a.get(key) is not None:
+                return max(int(a[key]), 1)
+        return 1
+
     def walk(node, page, table):
         pg = node.get("/Pg")
         page = page_index[pg.idnum] if pg is not None else page
@@ -80,6 +114,7 @@ def tagged_tables(reader) -> list[Table]:
         elif role in ("/TH", "/TD") and table is not None and table.rows:
             cell = Cell(role.lstrip("/"))
             collect(node, page, cell)
+            cell.colspan, cell.rowspan = span(node, "/ColSpan"), span(node, "/RowSpan")
             table.rows[-1].cells.append(cell)
             return
         for kid in kids_of(node):

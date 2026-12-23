@@ -39,7 +39,7 @@ class GuidanceDocument:
     slug: str
     reference: str
     title: str
-    doc_type: str  # "finalised_guidance" | "policy_statement" | "consultation_paper"
+    doc_type: str  # a key of LEGAL_WEIGHT in export.py
     pdf_url: str
     landing_url: str
     published: str  # ISO date of THIS edition
@@ -64,5 +64,9 @@ class GuidanceDocument:
     applies_note: str | None = None
     # what the PDF contains outside the body region and is therefore NOT served
     not_modelled: tuple = ()
+    # The printed headings of the body, as the PDF prints them, for a PDF with no outline and no contents page (a
+    # letter): the sections check compares the parse against them. Read off the PDF by a person (and checked against
+    # poppler by a test), never from the parser's own output. Empty = none declared.
+    declared_sections: tuple[str, ...] = ()
     # Topic tags (common/guidance_tags.py); None until a person tags the document (see TAGGING.md).
     tags: GuidanceTags | None = None

@@ -1,0 +1,11 @@
+### FG20/1 (Our framework: assessing adequate financial resources, June 2020)
+
+An untagged Word print-out (35 pages, no outline). **It numbers no paragraph**: the only numbers are "Chapter 1-3" and six numbered subject areas inside Chapter 3. Served: pp 2-27 (the Foreword, the Introduction and Chapters 1-3), 156 unnumbered units, `numbered_paragraphs` 0.
+
+- **Lifecycle:** `legal_weight` `non_binding_guidance`; `status` `published`; the cover prints "June 2020" (month precision). FG26/9 and FG26/10 build on it; nothing found says it is withdrawn.
+- **Not served (declared):** the cover and contents (p1) and Annexes 1-4 (pp 28-35): the feedback statement and cost benefit analysis, the list of respondents, the legal statements and the abbreviations. None is guidance.
+- **Units come from the page's own spacing.** With no paragraph numbers, a block of text set apart from the line above by more than a line and a third of space opens a new unit (`blank_line_blocks`, a new opt-in layout flag; the scheme's `closing_blocks` reads it). A bullet list stays with its lead-in, however far apart the bullets print; a block of text back at the paragraph's indent after the list is its own unit. Short bold run-in labels ("What is capital") come out as one-line units; they are not typographic headings in this print-out.
+- **Bullets** are drawn in a symbol font (U+F0B7); `bullet_glyphs` reads them as "•".
+- **Headings** are told apart by size and colour only (the PDF is untagged): "Chapter N" and its title (two sizes, one heading), the section headings (17px purple), and the Chapter 3 subject areas "1. Financial resources" to "6. Wind-down planning" (pink 21px). The six are level 2 under Chapter 3: they share their size with the chapter titles, so the layout keys that heading size by colour as well (an opt-in `heading_sizes` key with the colour as a third item) and each is served as a title unit.
+- **Sections** are proved against the PDF's contents page (Foreword, Introduction, three chapters; the Annex entries lie outside the region).
+- The foreword's byline is its own unit; the lead sentence under "Business models, culture and financial soundness ..." is read as a heading at the same size as the section headings.

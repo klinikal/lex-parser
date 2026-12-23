@@ -65,8 +65,10 @@ def test_every_page_has_exactly_the_words_poppler_prints(ps213):
         theirs = collections.Counter(w for w in text.split() if w not in skip)
         served = collections.Counter(w for ln, pg in zip(body.lines, body.pages) if pg == page for w in ln.split()
                                      if w not in skip)
-        extra = head
-        left = (theirs - served) - extra
+        # the words of a declared figure (the p8 timeline) are left out of the body and counted: poppler has them, the body has not
+        left_out = collections.Counter(w for ln in body.figure_text.get(page, []) for w in ln.split() if w not in skip)
+        assert not (left_out - theirs), (page, dict(left_out - theirs))
+        left = (theirs - served) - head - left_out
         # the head's chapter number and the page number are the only other words poppler has and the body has not
         assert sum(left.values()) <= 3 and all(w.isdigit() for w in left), (page, dict(left))
         assert not (served - theirs), (page, dict(served - theirs))

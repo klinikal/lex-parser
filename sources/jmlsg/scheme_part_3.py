@@ -17,9 +17,9 @@ from sources.jmlsg.extract import JmlsgLayout
 # Section 3's "3.1" to "3.4" are numbered headings, served as paragraphs whose text opens with the heading.
 # The PDF numbers two paragraphs of section 5 "5.51" ("5.51. An offence may be committed ..." and "5.51 No
 # offence is committed ..."); the second stays in the text of the first with its printed number. Annex 3-II
-# reproduces directive extracts as two-column tables: pdftotext -layout orders the cells of six of its pages
-# (21, 34, 36, 40-42) differently from a row-by-row reading (cell_order_pages); every letter on them is
-# still checked against pypdf. Section 5's margin column of legal sources is on pp 72-79; every page prints
+# reproduces directive extracts as two-column tables, read by cell (read_tagged_tables): pdftotext -layout orders
+# the cells of their pages differently, which the order test knows; every letter on them is still checked
+# against pypdf. Section 5's margin column of legal sources is on pp 72-79; every page prints
 # its number at the foot.
 #
 # The PDF has no outline and its contents page carries no page numbers, so scripts/ingest_guidance.py
@@ -40,6 +40,7 @@ CHAPTER_PAGES = frozenset(set(range(2, 80)) - FLAT_PAGES)
 LAYOUT = JmlsgLayout(
     first_page=2,
     last_page=79,
+    read_tagged_tables=True,  # every tagged table, cell by cell
     chapter_pages=CHAPTER_PAGES,
     flat_pages=FLAT_PAGES,
     heading_rows={
@@ -57,7 +58,6 @@ LAYOUT = JmlsgLayout(
     join_heading_rows=5.0,
     prose_runs_on=True,
     heading_max_words=20,
-    cell_order_pages=frozenset({21, 34, 36, 40, 41, 42}),  # directive extracts set as two-column tables (annex 3-I, 3-II)
     # whole rows in italics or bold that are running prose or a contents line, read against the PDF
     not_headings=(
         "3.* Equivalent markets", "This material is issued to assist firms", "The material discusses markets",

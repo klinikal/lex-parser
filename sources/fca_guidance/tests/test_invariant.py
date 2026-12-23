@@ -167,7 +167,7 @@ def test_a_line_that_opens_like_a_marker_must_be_declared_prose(parsed):
     body, data, doc = parsed
     scheme = replace(doc.scheme, prose_line_starts=())
     problems = check_guidance_document(body, data, scheme, doc.layout, doc.numbered_paragraphs)
-    assert sum("opens like a marker but was not accepted" in x for x in problems) == 12, problems
+    assert sum("opens like a marker but was not accepted" in x for x in problems) == 9, problems
 
 
 # --- the in-text marker scan is ON for every unit -------------------------
@@ -235,7 +235,7 @@ def test_an_inert_line_that_is_the_next_point_marker_fails_unless_declared(parse
     problems = check_guidance_document(forged, data, doc.scheme, doc.layout, doc.numbered_paragraphs)
     assert any("declared inert" in x and "b. we are not satisfied" in x for x in problems), problems
     # and the declared chart cells (first-of-list "(a)") are the ones that pass
-    assert len(doc.scheme.inert_marker_ok) == 6
+    assert len(doc.scheme.inert_marker_ok) == 5  # the own-funds charts' cells; p31's diagram labels are left out of the text
 
 
 # --- spacing: the gate compares whitespace-free, so it needs its own check ---
@@ -279,6 +279,6 @@ def test_a_word_the_pdf_cut_in_two_is_proposed_by_the_vocabulary_and_must_be_rev
     assert body.unreviewed_repairs == [] and "of ten" in doc.layout.not_splits
     bare = replace(doc.layout, not_splits=frozenset())
     unreviewed = extract_body(FIXTURE, bare).unreviewed_repairs
-    assert "of ten" in unreviewed and len(unreviewed) == 27
+    assert "of ten" in unreviewed and len(unreviewed) == 28
     problems = check_guidance_document(extract_body(FIXTURE, bare), data, doc.scheme, bare, doc.numbered_paragraphs)
     assert any("split-word candidates not reviewed" in x for x in problems), problems

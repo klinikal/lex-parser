@@ -74,11 +74,15 @@ def test_the_served_text_read_in_full_against_poppler_token_by_token(fg3):
             served += [p["number"], p["text"], p["trailing_text"]]
         served += [a["trailing_text"]]
     mine = [t for t in " ".join(served).split() if t != "•"]
-    diffs = [(theirs[a:b], mine[c:d]) for op, a, b, c, d in
-             difflib.SequenceMatcher(None, theirs, mine, autojunk=False).get_opcodes() if op != "equal"]
-    words = [d for d in diffs if d[1] != ["|"]]
-    assert words == [(["pre-", "existing"], ["pre-existing"]), (["post-", "incident"], ["post-incident"])], words
-    assert all(d[0] == [] for d in diffs if d[1] == ["|"])
+    # Pages 12-27 are read cell by cell, so the order of the tokens there is the cell's, not pdftotext's row by row: as a
+    # multiset the body is the same (a row-by-row order is checked on every other page by order_check, and the cells by
+    # tests/test_cell_order.py against the PDF's own table tags).
+    import collections
+
+    only_theirs, only_mine = collections.Counter(theirs) - collections.Counter(mine), collections.Counter(mine) - collections.Counter(theirs)
+    assert only_mine.pop("|") > 0
+    assert sorted(only_theirs.elements()) == sorted(["pre-", "existing", "post-", "incident", "(Auto-", "calculated)"])
+    assert sorted(only_mine.elements()) == sorted(["pre-existing", "post-incident", "(Auto-calculated)"])
     assert len(theirs) == 8656
 
 

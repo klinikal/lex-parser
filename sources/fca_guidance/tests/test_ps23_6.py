@@ -1,0 +1,49 @@
+"""PS23/6 (Financial promotion rules for cryptoassets, June 2023): chapters 1-6."""
+
+
+import pypdf
+import pytest
+
+from sources.fca_guidance.tests.conftest import built, fixture_pdf
+
+# every test here reads a licensed PDF that is not in the repository
+pytestmark = pytest.mark.documents
+
+PDF = fixture_pdf("fca-ps23-6")
+
+
+@pytest.fixture(scope="session")
+def ps6():
+    return built("fca-ps23-6")
+
+
+def test_the_flow_chart_is_left_out_and_its_caption_and_note_stay(ps6):
+    _, data, _ = ps6
+    para = next(p for a in data["articles"] for p in a["paragraphs"] if p["number"] == "3.23")
+    assert "Consumer requests to view" not in para["text"] and para["figures"][0]["pdf_page"] == 26
+    # the note printed under the chart is a sentence of its own
+    assert "Figure 2: Stylised example of how firms could apply the DOFP rules * the self-certified" in para["text"]
+
+
+def test_chapters_equal_the_pdfs_own_outline_and_the_legal_instrument_is_left_out(ps6):
+    _, data, doc = ps6
+    reader = pypdf.PdfReader(str(PDF))
+    top = [(o.title, reader.get_destination_page_number(o) + 1) for o in reader.outline if not isinstance(o, list)]
+    chapters = [(a["title"]) for a in data["articles"] if a["type"] == "chapter"]
+    assert chapters == [" ".join(t.split()) for t, p in top if 3 <= p <= 65]
+    assert any(p == 70 for _, p in top) and any("Appendix 1" in x for x in doc.not_modelled)
+
+
+def test_a_policy_statement_is_published_not_a_proposal(ps6):
+    _, data, _ = ps6
+    d = data["document"]
+    assert (d["legal_weight"], d["lifecycle"]["status"], d["lifecycle"]["published"]) == (
+        "policy_statement", "published", "2023-06-07")
+
+
+def test_a_figure_cut_by_kerning_is_served_whole(ps6):
+    # pp 61 and 63: poppler reads "40 0k+", "137,60 0" and "151,80 0"; the page prints them whole
+    _, data, _ = ps6
+    text = {p["number"]: p["text"] for a in data["articles"] for p in a["paragraphs"] if p["number"]}
+    assert "| 400k+ |" in text["6.29"]
+    assert not any(cut in t for t in text.values() for cut in ("40 0k", "137,60 0", "151,80 0"))

@@ -24,7 +24,9 @@ from scripts import ingest_guidance as ig  # noqa: E402
 # Gate problems about WHERE a paragraph or point starts, not about words or sections. The re-scope (2026-11-22) makes
 # placement best effort, so a second tier sets exactly these aside; everything else the gate says still counts.
 PLACEMENT = ("opens like a marker but was not accepted", "contains the marker-shaped token", "contains the bullet",
-             "runs across the start of a closing block")
+             "runs across the start of a closing block",
+             # a figure hangs on its caption's paragraph or heading, and the default scheme derives fewer headings
+             "its caption is not found in any served paragraph or heading")
 
 ISSUERS = (("eba", "sources.eba"), ("esma", "sources.esma"), ("fca", "sources.fca_guidance"))
 

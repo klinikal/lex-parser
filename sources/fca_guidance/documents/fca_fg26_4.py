@@ -40,4 +40,8 @@ DOCUMENT = GuidanceDocument(
 # the field ids of the notification template tables (s-23: "1.01" ...) and the (a)-(h) limbs of 3.4, 3.5,
 # 3.13, 3.16 are text inside their unit
 LANDING = dict(declared_lists=("s-23.u1:1.01", "s-23.u1:2.01", "s-23.u1:3.01", "s-23.u1:4.01", "s-23.u1:5.01",
-                             "p3.4:(a)", "p3.5:(a)", "p3.13:(a)", "p3.16:(a)"))
+                             "p3.4:(a)", "p3.5:(a)", "p3.13:(a)", "p3.16:(a)"),
+               # three field ids of the template tables that read as the next paragraph number ("1.05" after 1.4): row ids
+               declared_interior=("1.05", "2.08", "4.09"),
+               # the template tables (pp 16-35), read cell by cell, hold the unit that starts in them (s-23.u1)
+               tables=(("ID", "reintegration."),))

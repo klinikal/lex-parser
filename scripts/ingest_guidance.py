@@ -97,9 +97,9 @@ def _poppler(issuer, doc, pdf, data, body):
         from sources.jmlsg.order_check import order_problems
 
         bad = order_problems(body, doc, pdf)
-        declared = set(doc.layout.cell_order_pages)  # table and figure pages poppler orders differently: declared
+        declared = set(doc.layout.cell_order_pages)  # table and figure pages poppler orders differently
         unexpected = {p: w for p, w in bad.items() if p not in declared}
-        stale = sorted(declared - set(bad))
+        stale = sorted(set(doc.layout.cell_order_pages) - set(bad))
         detail = [f"page {p}: {words}" for p, words in sorted(unexpected.items())]
         detail += [f"declared cell_order_page {p} now reads in order: remove the declaration" for p in stale]
         return Check("poppler", FAIL if detail else PASS,

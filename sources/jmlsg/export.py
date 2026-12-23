@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import asdict
 from pathlib import Path
 
-from common import guidance_tags
+from common import guidance_relations, guidance_tags
 from common.narrative import split
 from sources.jmlsg.documents import LICENCE, GuidanceDocument
 from sources.jmlsg.extract import extract_body
@@ -54,6 +54,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None, meta
             "legal_weight": LEGAL_WEIGHT[doc.doc_type],
             "language": "en",
             "tags": guidance_tags.as_block(doc.tags),
+            **guidance_relations.document_keys(doc.slug),
             "version": doc.version,
             "lifecycle": {
                 "status": doc.status,

@@ -166,6 +166,10 @@ class NumberingScheme:
     # (EBA/GL/2024/14: chapters 1-3 run 1-8, chapter 4 starts again at 1). Their paragraphs take the
     # restart heading's namespace, as unnumbered ones already do.
     numbered_under_restart: bool = False
+    # Unnumbered headings printed under a restart heading (an appendix's sub-headings), with positional ids ("s-<n>")
+    # rather than the slugs `qualify_unnumbered` makes, which collide when a title repeats. Their paragraphs take the
+    # restart heading's namespace. Off by default.
+    unnumbered_under_restart: bool = False
     # The source's last quotation is printed without its closing mark (EBA/GL/2024/01, paragraph 35).
     quote_may_run_to_end: bool = False
     section_noun: str = "section"
@@ -206,6 +210,11 @@ class NumberingScheme:
     # `s-<slug of its title>`. Typographic headings repeat ("Introduction",
     # "Exclusions" under every chapter), and a repeated slug is a duplicate id.
     positional_heading_ids: bool = False
+    # Positions that once held a unit which was not one (a table's label read as a heading), so its number is not used again
+    # and every later id stays as it was: (n of the retired `s-<n>`, words printed where it stood), and the same for the k of
+    # a retired `<article>.u<k>`. The gate looks for the words between the live ids on both sides of the number.
+    retired_positions: tuple[tuple[int, str], ...] = ()
+    retired_unnumbered: tuple[tuple[int, str], ...] = ()
     # Marker-shaped tokens the gate's in-text scan must let through, as
     # (regex, reason): the matched span is blanked before the scan, so only
     # that exact token in that exact context is excused, and every entry says
@@ -336,6 +345,13 @@ class _Heading:
 
 
 SPACED_DASH = re.compile(r"\w+ - (?!(?:and|or)\b)\w+")
+
+
+def live_position(n: int, retired: tuple[tuple[int, str], ...]) -> int:
+    """The n-th position when the `retired` ones are skipped."""
+    for r, _ in sorted(retired):
+        n += n >= r
+    return n
 
 
 def _unnumbered_here(article) -> int:
@@ -474,6 +490,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
         while stack and stack[-1].level >= level:
             stack.pop()
         if any(x.restart for x in stack) and not ((scheme.qualify_unnumbered and not number)
+                                                  or (scheme.unnumbered_under_restart and not number)
                                                   or (scheme.numbered_under_restart and number)):
             raise UnmappedText(f"heading {title[:50]!r} sits under a numbering-restart heading; not supported")
         h = _Heading(level, number, title, continuing, noun, index,
@@ -509,7 +526,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                 if title_unit:
                     aid = f"h-{title_units[0]}"
                 else:
-                    aid = f"s-{ordinal - title_units[0]}"
+                    aid = f"s-{live_position(ordinal - title_units[0], scheme.retired_positions)}"
             if scheme.qualify_unnumbered and not number:
                 parent = next((x for x in reversed(stack[:-1]) if x.noun), None)
                 if parent is not None:
@@ -611,6 +628,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
         if line_no in typed:
             level = typed[line_no]
             number, title, noun = "", line, None
+            hit_rule = None
             for idx, (rule, rx) in enumerate(heading_rules):
                 hm = rx.fullmatch(line) if rule.level == level else None
                 if not hm:
@@ -622,8 +640,11 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                     heading_last[key] = int(hm.group("n"))
                 rule_hits[idx] += 1
                 number, title, noun = hm.group("number"), hm.group("title"), rule.noun
+                # only a rule that restarts numbering or qualifies ids is handed on: a typographic heading with any other
+                # rule is pushed as it always was
+                hit_rule = rule if (rule.restart or rule.qualify) else None
                 break
-            push_heading(level, number, title, False, noun, len(printed_headings))
+            push_heading(level, number, title, False, noun, len(printed_headings), hit_rule)
             printed_headings.append(line)
             spans.append([line_no, line_no])
             continue
@@ -673,7 +694,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                               or line in scheme.heading_continuations))):
             art = ensure_article()
             unnumbered += 1
-            para = Paragraph(id=f"{art.id}.u{unnumbered}", number="", text="",
+            para = Paragraph(id=f"{art.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                              label=(f"{art.label} (unnumbered paragraph {_unnumbered_here(art) + 1})"
                                     if scheme.closing_blocks else f"{art.label} (unnumbered paragraph)"),
                              ordinal=len(art.paragraphs) + 1)
@@ -796,7 +817,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
             parent = closing_parent if closing_parent is not None and para is closing_last else para
             if not re.search(r"\.r\d+$", parent.id):  # not a table row; any other paragraph with a second block
                 unnumbered += 1
-                para = Paragraph(id=f"{article.id}.u{unnumbered}", number="", text="",
+                para = Paragraph(id=f"{article.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                                  label=f"{article.label} (unnumbered paragraph {_unnumbered_here(article) + 1})",
                                  ordinal=len(article.paragraphs) + 1)
                 article.paragraphs.append(para)
@@ -837,7 +858,7 @@ def split(body: NarrativeBody, scheme: NumberingScheme) -> Narrative:
                 raise UnmappedText(f"text before any heading: {line[:60]!r}")
             art = ensure_article()
             unnumbered += 1
-            para = Paragraph(id=f"{art.id}.u{unnumbered}", number="", text="",
+            para = Paragraph(id=f"{art.id}.u{live_position(unnumbered, scheme.retired_unnumbered)}", number="", text="",
                              label=(f"{art.label} (unnumbered paragraph {_unnumbered_here(art) + 1})"
                                     if scheme.closing_blocks else f"{art.label} (unnumbered paragraph)"),
                              ordinal=len(art.paragraphs) + 1)

@@ -12,20 +12,24 @@ deletion and insertion), and a reordering inside a page that is read as a table 
 import collections
 import subprocess
 
+from common.table_cells import poppler_outside_tables
+
 
 def order_problems(body, doc, pdf):
     """Pages whose served words are in a different ORDER from poppler -layout's, not just a different set."""
     import difflib
 
     by = collections.defaultdict(list)
-    for line, page in zip(body.lines, body.pages):
-        by[page].append(line)
+    in_table = {i for tables in body.cell_tables.values() for t in tables for i in t[2]}
+    for i, (line, page) in enumerate(zip(body.lines, body.pages)):
+        if i not in in_table:
+            by[page].append(line)
     bad = {}
     for page in range(doc.layout.first_page, doc.layout.last_page + 1):
-        if page in body.table_pages:
+        if page in body.table_pages and page not in body.cell_tables:
             continue  # cells are joined by row: the existing, documented reading
-        text = subprocess.run(["pdftotext", "-layout", "-f", str(page), "-l", str(page), str(pdf), "-"],
-                              capture_output=True, text=True, check=True).stdout
+        # (a table read by cell is left out of both readings; the rest of its page is compared like any other)
+        text = poppler_outside_tables(pdf, page, body.cell_tables.get(page, ()))
         # the page's own furniture (running head, footer, page number) is in poppler's text and not served: those
         # are deletions with nothing inserted, which is not a reordering and is ignored below
         theirs = [t for t in text.replace("\x07", "").split() if t not in ("•", "|")]
@@ -50,7 +54,8 @@ def closing_hits(body, doc, pdf):
     block's base indent. Returns (page, text of that line) for each. Not read on table or block-ordered pages."""
     import re
 
-    skip = set(body.table_pages) | set(doc.layout.block_order_pages)
+    # a page with a diagram left out is read as a figure page (no closing blocks), as the extractor reads it
+    skip = set(body.table_pages) | set(doc.layout.block_order_pages) | {f.page for f in doc.layout.figures if f.area}
     hits = []
     for page in range(doc.layout.first_page, doc.layout.last_page + 1):
         if page in skip:
@@ -73,6 +78,7 @@ def closing_hits(body, doc, pdf):
             while k < len(after) and ind(after[k]) > base + 1:
                 k += 1
             close = after[k:]
-            if close and not re.match(r"\s*(\d{1,2}\.\d{1,3}|[A-Z][a-z]+ \d|Q\d)", close[0]) and ind(close[0]) <= base + 1:
+            own = r"|" + doc.layout.marker_pattern if doc.layout.marker_pattern else ""  # a number printed in the layout's own shape
+            if close and not re.match(r"\s*(\d{1,2}\.\d{1,3}|[A-Z][a-z]+ \d|Q\d" + own + ")", close[0]) and ind(close[0]) <= base + 1:
                 hits.append((page, close[0].strip()))
     return hits

@@ -8,17 +8,30 @@ own numbering).
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # the timeline on p72 has no caption: its labels are left out of the text and it is described
+    figures=(
+        Figure(
+            page=72,
+            anchor="have therefore published an indicative timeline in this Policy Statement",
+            area=(0.0, 470.0, 595.0, 740.0), lines=41,
+            description=(
+                "A timeline of dated milestones, from the final questions to after the regime starts, with a row of boxes "
+                "below saying what firms and the FCA do at each stage."),
+        ),
+    ),
     first_page=4,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=90,
+    # the tables, read cell by cell with rows from the PDF's table tags; the question boxes (pp 13, 39, 73) and the cost table (p81) stay read by row
+    cell_order_stop={30: 359.0},  # the footnote under the SYSC table ("* Except for the TC Sourcebook ...", from y 361) is not a cell
     header_patterns=(),
     has_running_head=False,
-    block_order_pages=(72,),
-    # p65: the lone "Question 12:" box (label and text side by side) is read after the next paragraph's first lines;
-    # p80: Table 1 starts the page's table, whose header "Benefits | Costs" is split from its columns in block order
-    y_order_pages=(65, 80),
+    
+    # p65: the lone "Question 12:" box (label and text side by side) is read after the next paragraph's first lines
+    y_order_pages=(65,),
     # closing paragraphs after a bullet list: recorded (and counted as closing_blocks), read by the scheme
     block_starts=True,
     footnote_first=1,

@@ -7,17 +7,29 @@ the contents (p2).
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # Figure 1 (p10) is an image with no text layer: nothing is left out of the text, the diagram is described
+    figures=(
+        Figure(
+            page=10,
+            caption="Figure 1: standard and enhanced reporting",
+            description=(
+                "Two columns of steps, one for standard and one for enhanced reporting, showing what a firm reports and when. "
+                "Enhanced reporting has more steps."),
+        ),
+    ),
     first_page=3,
     last_page=27,
+    # the incident-report field tables, read cell by cell (a field's long description is one cell, not spliced with its neighbours)
+    cell_order_pages=(12, 13, 14, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,),
     header_patterns=(),
     has_running_head=False,
     footer_patterns=(r"Financial Conduct Authority", r"Page \d+ of 27"),
     block_starts=True,
     # Reviewed against the PDF (1 candidate): "Part 4A" is a part reference, not one word cut by kerning.
-    not_splits=frozenset({"Part 4A"}),
+    not_splits=frozenset({"Part 4A", "firm/FMI o"}),  # "firm/FMI" then a table cell's "o" sub-bullet, not one word
     footnote_first=1,
     footnote_count=0,
     bold_markup=True,
@@ -36,4 +48,6 @@ SCHEME = NumberingScheme(
     positional_heading_ids=True,
     closing_blocks=True,
     title_unit_levels=(1, 2, 3),
+    # list items of a table cell that open with a printed "- " ("- Regional: ..."), after the item's wrapped last line
+    keep_spaced_dashes=("centre - Regional", "jurisdictions - Global", "relationship - Third"),
 )

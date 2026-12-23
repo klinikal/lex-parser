@@ -8,10 +8,22 @@ made rules (pp 103-265, the legal instruments with their own numbering).
 """
 
 from common.narrative import HeadingRule, NumberingScheme
-from sources.fca_guidance.extract import FcaLayout
+from sources.fca_guidance.extract import FcaLayout, Figure
 
 LAYOUT = FcaLayout(
+    # the matrix on p65 holds whole sentences in its rows, which are served; the icons that fill its party columns have no
+    # text. Nothing is left out; the diagram is described.
+    figures=(
+        Figure(
+            page=65,
+            anchor="Note: This diagram assumes Firm A is carrying on Article 9N in the UK",
+            description=(
+                "A grid of nine scenarios showing with icons what each party holds or controls, and whether the custody rules "
+                "apply. The scenario and rule columns are served; the icons are not."),
+        ),
+    ),
     first_page=4,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=97,
     header_patterns=(),
     has_running_head=False,
