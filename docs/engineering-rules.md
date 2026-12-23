@@ -135,6 +135,11 @@ tier uses a committed real-text fixture or builds a small document in
 exhaustive checks go in the `documents` or `slow` tier.
 *Check:* `scripts/check_new_skips.py` in CI (a test that skips without data must be in `tests/skip_baseline.txt`, which only shrinks), and the skip budget (`scripts/check_skip_budget.py`).
 
+This is a CI check, not a unit test. The baseline is regenerated, never edited by hand to admit a skip: in a
+checkout with no `output/` or `source_documents/`, run the suite with `--junitxml=junit.xml`, then
+`python scripts/check_new_skips.py --junit junit.xml --update`. A change that removes or re-tiers tests
+regenerates the baseline in the same pull request. The script refuses to run where data is present.
+
 *The bug:* three pull requests passed locally and failed CI because
 their new tests skipped, or failed, without data.
 

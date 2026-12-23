@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.check_skip_budget import MIN_PASSED, SKIP_BUDGET, check_budget, main, parse_summary
+from scripts.check_skip_budget import MIN_PASSED, check_budget, main, parse_summary
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,9 +44,9 @@ def test_parse_summary_ignores_failure_lines_that_mention_counts():
 
 
 def test_floor_catches_a_run_that_lost_tests():
-    ok, message = check_budget({"passed": 299, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, 160, min_passed=300)
+    ok, message = check_budget({"passed": 299, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, min_passed=300)
     assert not ok and "299" in message
-    ok, _ = check_budget({"passed": 300, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, 160, min_passed=300)
+    ok, _ = check_budget({"passed": 300, "failed": 0, "skipped": 0, "deselected": 0, "error": 0}, min_passed=300)
     assert ok
 
 
@@ -56,7 +56,7 @@ def test_from_file_fails_loud_when_summary_or_file_is_missing(tmp_path, capsys):
     assert main(["--from", str(empty)]) == 2
     assert main(["--from", str(tmp_path / "absent.txt")]) == 2
     good = tmp_path / "good.txt"
-    good.write_text(f"{MIN_PASSED} passed, {SKIP_BUDGET} skipped in 1.00s\n")
+    good.write_text(f"{MIN_PASSED} passed, 5 skipped in 1.00s\n")
     assert main(["--from", str(good)]) == 0
     few = tmp_path / "few.txt"
     few.write_text("12 passed, 1 skipped in 1.00s\n")
@@ -64,27 +64,24 @@ def test_from_file_fails_loud_when_summary_or_file_is_missing(tmp_path, capsys):
 
 
 @pytest.mark.parametrize(
-    "overrides,expected_ok,expected_in_message",
+    "overrides,expected_ok",
     [
-        ({"skipped": 160}, True, None),
-        ({"skipped": 161}, False, "161"),
-        ({"failed": 1}, False, None),  # any failure fails, whatever the skip count
-        ({"error": 1}, False, None),  # likewise any error
+        ({"skipped": 10_000}, True),  # skips are checked per id by check_new_skips.py, not counted here
+        ({"failed": 1}, False),
+        ({"error": 1}, False),
     ],
-    ids=["at-limit", "one-over", "any-failure", "any-error"],
+    ids=["many-skips-ok", "any-failure", "any-error"],
 )
-def test_check_budget(overrides, expected_ok, expected_in_message):
+def test_check_budget(overrides, expected_ok):
     counts = {"passed": 1, "failed": 0, "skipped": 0, "deselected": 0, "error": 0, **overrides}
-    ok, message = check_budget(counts, budget=160)
+    ok, _ = check_budget(counts)
     assert ok is expected_ok
-    if expected_in_message:
-        assert expected_in_message in message
 
 
 @pytest.mark.batch_end
 def test_script_runs_clean_on_this_tree():
     """Integration check: the script as invoked in CI, against the real
-    tree, exits 0 today. If this goes red, the skip count has drifted or
+    tree, exits 0 today. If this goes red, the pass count has dropped or
     the suite has real failures — not a fixture to edit in this file.
     """
     result = subprocess.run(
@@ -94,4 +91,4 @@ def test_script_runs_clean_on_this_tree():
         text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert f"within budget={SKIP_BUDGET}" in result.stdout
+    assert "at or above floor" in result.stdout

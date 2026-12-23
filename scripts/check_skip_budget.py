@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""Fail if the test suite skips more tests than a declared budget.
+"""Fail if the test suite loses tests or reports failures (the pass floor).
 
-Why this exists: `source_documents/` and `output/` are gitignored, so a
-fresh clone has neither. Tests that need fetched data skip instead of
-failing, which is correct behaviour — but a skip count that silently grows
-is how a real regression (a test that should now run against a committed
-fixture but doesn't) goes unnoticed. This script pins the number.
-
-SKIP_BUDGET is the most skips a fresh clone may report; MIN_PASSED is the fewest passes
-it may report, so a run that quietly collects far fewer tests (a deselected directory,
-a wrong marker) fails instead of going green. Both are measured on a fresh clone with
-network tests deselected (pytest.ini addopts). Change either only after re-measuring,
-and never to make a red run green; lower MIN_PASSED when tests are removed on purpose.
-History of the budget is in `git log -p scripts/check_skip_budget.py`.
+`source_documents/` and `output/` are gitignored, so a fresh clone has neither. Which tests skip for that
+reason is checked per test id by `scripts/check_new_skips.py` (the baseline replaced the old skip-count
+ceiling); this script keeps the rest: MIN_PASSED is the fewest passes a fresh clone may report, so a run
+that quietly collects far fewer tests (a deselected directory, a wrong marker) fails instead of going
+green; any failure or error fails; a missing summary line fails. Measured on a fresh clone with the
+default filters (pytest.ini addopts). Lower MIN_PASSED only when tests are removed on purpose, never to
+make a red run green. History is in `git log -p scripts/check_skip_budget.py`.
 
 Local use (the same check CI runs), either of:
 
@@ -20,7 +15,7 @@ Local use (the same check CI runs), either of:
     .venv/bin/python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE | tee out.txt
     .venv/bin/python scripts/check_skip_budget.py --from out.txt  # reads a saved run
 
-Exit codes: 0 = within budget, 1 = over budget, under the floor, or the suite reported
+Exit codes: 0 = at or above the floor, 1 = under the floor, or the suite reported
 failures/errors, 2 = no pytest summary line found (usage/collection error, or a
 truncated or empty file).
 """
@@ -36,8 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # A fresh clone skips the tests gated on gitignored data (source_documents/, output/)
 # and on licensed PDFs that cannot be committed; they run for anyone who has that data.
-SKIP_BUDGET = 598
-# A fresh clone (CI) reports 1610 passed, 598 skipped; the floor leaves headroom.
+# A fresh clone (CI) reports well over this many passes; the floor leaves headroom.
 MIN_PASSED = 1500
 
 _COUNT_RE = re.compile(r"(\d+) (passed|failed|skipped|deselected|error|errors)")
@@ -64,19 +58,16 @@ def parse_summary(pytest_output: str) -> dict[str, int] | None:
     return counts
 
 
-def check_budget(counts: dict[str, int], budget: int, min_passed: int = 0) -> tuple[bool, str]:
-    """Return (ok, message) for a parsed counts dict against `budget` and the `min_passed` floor."""
+def check_budget(counts: dict[str, int], min_passed: int = 0) -> tuple[bool, str]:
+    """Return (ok, message) for a parsed counts dict against the `min_passed` floor."""
     if counts["failed"] or counts["error"]:
         return False, (
             f"suite reported failures/errors (failed={counts['failed']}, "
-            f"error={counts['error']}) — not a skip-budget concern, but a red flag"
+            f"error={counts['error']}) — a red flag"
         )
-    skipped = counts["skipped"]
-    if skipped > budget:
-        return False, f"skipped={skipped} exceeds budget={budget}"
     if counts["passed"] < min_passed:
         return False, f"passed={counts['passed']} is under the floor of {min_passed}: tests are being lost, not skipped"
-    return True, f"skipped={skipped} within budget={budget}, passed={counts['passed']} at or above floor={min_passed}"
+    return True, f"passed={counts['passed']} at or above floor={min_passed}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         print("check_skip_budget: could not parse a pytest summary line", file=sys.stderr)
         return 2
 
-    ok, message = check_budget(counts, SKIP_BUDGET, MIN_PASSED)
+    ok, message = check_budget(counts, MIN_PASSED)
     print(f"check_skip_budget: {message}")
     return 0 if ok else 1
 

@@ -14,7 +14,7 @@ Usage (CI runs the first form; the junit file comes from `pytest --junitxml`):
     python scripts/check_new_skips.py --junit junit.xml
     python scripts/check_new_skips.py --junit junit.xml --update    # rewrite the baseline, in a no-data checkout
 
-The count ceiling in `scripts/check_skip_budget.py` is implied by this check; that script still checks
+The old skip-count ceiling in `scripts/check_skip_budget.py` is gone (this check replaces it); that script still checks
 failures and the pass floor.
 """
 
@@ -43,27 +43,55 @@ def read_baseline(text: str) -> set[str]:
     return {line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")}
 
 
+def populated_data_dirs(root: Path) -> list[str]:
+    """`output/` and `source_documents/` under root that hold anything: a run there skips far fewer tests than CI."""
+    return [d for d in ("output", "source_documents") if (root / d).is_dir() and any((root / d).iterdir())]
+
+
 def compare(skipped: set[str], baseline: set[str]) -> list[str]:
     """Problems: ids that skip but are not in the baseline, and baseline ids that no longer skip."""
-    problems = [
-        f"{RULE}: new skip {i}. A default-tier test must run with no fetched data: use a committed "
-        "fixture or build a small document in tmp_path, or move it to the `documents` or `slow` tier."
-        for i in sorted(skipped - baseline)
-    ]
-    problems += [
-        f"{RULE}: tests/skip_baseline.txt lists {i}, which no longer skips (it runs, or was removed). "
-        "Delete the line."
-        for i in sorted(baseline - skipped)
-    ]
+    problems = []
+    new, stale = sorted(skipped - baseline), sorted(baseline - skipped)
+    if new:
+        problems.append(
+            f"{RULE}: {len(new)} test(s) skip in a run with no fetched data and are not in tests/skip_baseline.txt. "
+            "A default-tier test must run without fetched data: give it a committed fixture or build a small "
+            "document in tmp_path, or move it to the `documents` or `slow` tier. New ids:\n  " + "\n  ".join(new)
+        )
+    if stale:
+        problems.append(
+            f"{RULE}: {len(stale)} id(s) in tests/skip_baseline.txt no longer skip (they run, were re-tiered or "
+            "were removed). Regenerate the baseline in this change. Stale ids:\n  " + "\n  ".join(stale)
+        )
+    if new or stale:
+        problems.append(REGENERATE)
     return problems
+
+
+REGENERATE = (
+    "To regenerate: in a checkout with NO output/ or source_documents/, run "
+    "`python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q --junitxml=junit.xml` then "
+    "`python scripts/check_new_skips.py --junit junit.xml --update`, and commit tests/skip_baseline.txt. "
+    "Only do this for removed or re-tiered tests, never to admit a new skip."
+)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--junit", required=True, help="pytest --junitxml output of a no-data run")
     parser.add_argument("--baseline", default=str(BASELINE))
+    parser.add_argument("--root", default=str(ROOT), help="checkout whose output/ and source_documents/ must be empty")
     parser.add_argument("--update", action="store_true", help="rewrite the baseline from this run")
     args = parser.parse_args(argv)
+    populated = populated_data_dirs(Path(args.root))
+    if populated:
+        print(
+            f"check_new_skips: {', '.join(populated)} hold data here, so this run skips fewer tests than CI and "
+            f"would misreport the baseline. Run it in a checkout without them (git worktree add --detach <dir> HEAD). "
+            + REGENERATE,
+            file=sys.stderr,
+        )
+        return 2
     try:
         skipped = skipped_ids(Path(args.junit).read_text(encoding="utf-8"))
     except (OSError, ET.ParseError) as error:
@@ -78,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     problems = compare(skipped, read_baseline(baseline_path.read_text(encoding="utf-8")))
     for problem in problems:
         print(problem)
-    print(f"check_new_skips: {len(skipped)} skipped, {len(problems)} problem(s)")
+    print(f"check_new_skips: {len(skipped)} skipped, {'baseline differs' if problems else 'matches baseline'}")
     return 1 if problems else 0
 
 

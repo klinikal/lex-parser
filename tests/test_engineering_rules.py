@@ -27,15 +27,15 @@ RULES = "docs/engineering-rules.md"
 _WRITE_MODES = set("wax+")
 _SHUTIL_WRITES = {"copy", "copy2", "copyfile", "copyfileobj", "copytree", "move"}
 
-# (file, enclosing function or "<module>", call) -> reason. A scanned hit not listed here fails; a
-# listed entry that no longer matches a hit fails too.
+# (file, enclosing function, call) -> (exact number of hits allowed, reason). A hit not listed fails, more hits
+# than listed fail (a new write beside an old one), and an entry that matches fewer or none fails too.
 RULE9_ALLOW = {
-    ("sources/fca_guidance/fetch.py", "fetch", "write_bytes"): "tracked in the guidance work",
-    ("sources/fca_guidance/fetch.py", "fetch", "write_text"): "tracked in the guidance work",
-    ("sources/jmlsg/fetch.py", "fetch", "write_bytes"): "tracked in the guidance work",
-    ("sources/jmlsg/fetch.py", "fetch", "write_text"): "tracked in the guidance work",
-    ("sources/jmlsg/fetch.py", "place", "write_bytes"): "tracked in the guidance work",
-    ("sources/jmlsg/fetch.py", "place", "write_text"): "tracked in the guidance work",
+    ("sources/fca_guidance/fetch.py", "fetch", "write_bytes"): (1, "tracked in the guidance work"),
+    ("sources/fca_guidance/fetch.py", "fetch", "write_text"): (1, "tracked in the guidance work"),
+    ("sources/jmlsg/fetch.py", "fetch", "write_bytes"): (1, "tracked in the guidance work"),
+    ("sources/jmlsg/fetch.py", "fetch", "write_text"): (1, "tracked in the guidance work"),
+    ("sources/jmlsg/fetch.py", "place", "write_bytes"): (1, "tracked in the guidance work"),
+    ("sources/jmlsg/fetch.py", "place", "write_text"): (1, "tracked in the guidance work"),
 }
 
 
@@ -62,57 +62,102 @@ def _enclosing(tree: ast.AST) -> dict[int, str]:
     return owner
 
 
-def _mode_is_write(call: ast.Call) -> bool:
-    modes = [a for a in call.args[1:2]] + [k.value for k in call.keywords if k.arg == "mode"]
-    return any(isinstance(m, ast.Constant) and isinstance(m.value, str) and _WRITE_MODES & set(m.value) for m in modes)
+def _import_table(tree: ast.AST) -> dict[str, str]:
+    """Local name -> dotted origin, for `import json as j`, `from os import replace`, `from pathlib import Path as P`."""
+    table = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                table[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            for a in node.names:
+                table[a.asname or a.name] = f"{node.module}.{a.name}"
+    return table
+
+
+def _qualified(func: ast.expr, table: dict[str, str]) -> str | None:
+    """Dotted origin of a call target when it starts at an imported name (`j.dump` -> `json.dump`)."""
+    if isinstance(func, ast.Name):
+        return table.get(func.id)
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in table:
+        return f"{table[func.value.id]}.{func.attr}"
+    return None
+
+
+def _write_mode(mode: ast.expr | None) -> bool:
+    """A literal mode is a write when it has w, a, x or +; any non-literal mode is treated as a write."""
+    if mode is None:
+        return False
+    if isinstance(mode, ast.Constant) and isinstance(mode.value, str):
+        return bool(_WRITE_MODES & set(mode.value))
+    return True
+
+
+def _os_open_writes(call: ast.Call) -> bool:
+    flags = {n.attr if isinstance(n, ast.Attribute) else n.id for arg in call.args[1:2]
+             for n in ast.walk(arg) if isinstance(n, (ast.Attribute, ast.Name))}
+    return bool(flags & {"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"})
+
+
+def _call_kind(node: ast.Call, table: dict[str, str]) -> str | None:
+    func = node.func
+    qualified = _qualified(func, table)
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    keyword_mode = next((k.value for k in node.keywords if k.arg == "mode"), None)
+    if qualified is not None:
+        if qualified in ("json.dump", "os.replace", "os.rename"):
+            return qualified
+        if qualified.startswith("shutil.") and qualified.split(".")[1] in _SHUTIL_WRITES:
+            return qualified
+        if qualified == "os.open":
+            return "os.open(write)" if _os_open_writes(node) else None
+        if qualified in ("io.open", "codecs.open", "gzip.open", "bz2.open", "lzma.open"):
+            mode = node.args[1] if len(node.args) > 1 else keyword_mode
+            return "open(write)" if _write_mode(mode) else None
+    if name in ("write_text", "write_bytes"):
+        return name
+    if isinstance(func, ast.Name) and name == "open" and "open" not in table:  # the builtin
+        mode = node.args[1] if len(node.args) > 1 else keyword_mode
+        return "open(write)" if _write_mode(mode) else None
+    if isinstance(func, ast.Attribute) and name == "open" and qualified is None:  # Path.open(mode)
+        first = node.args[0] if node.args else None
+        literal_write = isinstance(first, ast.Constant) and isinstance(first.value, str) and _write_mode(first)
+        return "open(write)" if literal_write or _write_mode(keyword_mode) else None
+    return None
 
 
 def direct_writes(path: Path, root: Path) -> list[tuple[str, int, str, str]]:
-    """(relative file, line, function, call) for each direct write in one file."""
+    """(relative file, line, function, call) for each direct write in one file. Imported names are resolved first;
+    a bound-method alias (`w = p.write_text`) is a known limit."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    owner = _enclosing(tree)
+    owner, table = _enclosing(tree), _import_table(tree)
     rel = path.relative_to(root).as_posix()
     hits = []
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        base = func.value.id if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) else None
-        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        if name in ("write_text", "write_bytes"):
-            call = name
-        elif name == "open" and _mode_is_write(node):
-            call = "open(write)"
-        elif name == "dump" and base == "json":
-            call = "json.dump"
-        elif base == "shutil" and name in _SHUTIL_WRITES:
-            call = f"shutil.{name}"
-        elif base == "os" and name in ("replace", "rename"):
-            call = f"os.{name}"
-        else:
-            continue
-        hits.append((rel, node.lineno, owner.get(id(node), "<module>"), call))
+        if isinstance(node, ast.Call) and (call := _call_kind(node, table)):
+            hits.append((rel, node.lineno, owner.get(id(node), "<module>"), call))
     return hits
 
 
 def check_rule9(files: list[Path], root: Path, allow: dict) -> list[str]:
-    problems, used = [], set()
+    problems, found = [], {}
     for path in files:
         for rel, line, func, call in direct_writes(path, root):
             key = (rel, func, call)
-            if key in allow:
-                used.add(key)
+            found.setdefault(key, []).append(line)
+            if key in allow and len(found[key]) <= allow[key][0]:
                 continue
             problems.append(
                 f"Rule 9 ({RULES}): {rel}:{line} `{call}` in {func}() writes a file directly. "
                 "Write through common/atomic.py (write_text_atomic / write_bytes_atomic / write_json_atomic / "
                 "write_gated_json) so a reader never sees half a file, and gate before writing."
             )
-    for key in sorted(set(allow) - used):
-        problems.append(
-            f"Rule 8 ({RULES}): RULE9_ALLOW entry {key} matches no direct write any more. "
-            "Delete it from tests/test_engineering_rules.py."
-        )
+    for key, (count, _reason) in sorted(allow.items()):
+        if len(found.get(key, [])) < count:
+            problems.append(
+                f"Rule 8 ({RULES}): RULE9_ALLOW entry {key} allows {count} hit(s) but the code has "
+                f"{len(found.get(key, []))}. Lower or delete it in tests/test_engineering_rules.py."
+            )
     return problems
 
 
@@ -154,12 +199,14 @@ RULE6_ALLOW = {
         ("au", "docx", name): "the .docx package reader (paragraph/table model) is shared; the gate's counting is its own"
         for name in ("Docx", "Para", "Table", "body_formulas", "norm", "total_drawings")
     },
-    ("ie", "xmlact", "<module>"): "xmlact.load() opens the cached act XML; the gate walks the tree itself",
+    ("ie", "xmlact", "load"): "opens the cached act XML (via the module); the gate walks the tree itself",
     ("ie", "sihtml", "pdf_text_for"): "locates the S.I.'s companion PDF text; not a provision walker",
-    ("nl", "bwb", "<module>"): (
-        "the gate calls bwb.Walker.term_of / derived_number and reads bwb._ENTRY and bwb.HEADING_LABEL, "
-        "which is shared parser logic. Do not extend; replace with the gate's own versions when next touched."
-    ),
+    # NL: attribute uses through `bwb`, listed one by one so a new one fails. This is shared parser logic:
+    # do not extend; replace with the gate's own version when next touched.
+    ("nl", "bwb", "Walker.term_of"): "the parser's own term extraction, shared",
+    ("nl", "bwb", "Walker.derived_number"): "the parser's own annex-number derivation, shared",
+    ("nl", "bwb", "_ENTRY.match"): "the parser's own entry pattern, shared",
+    ("nl", "bwb", "HEADING_LABEL"): "the parser's own heading-label table, shared",
     ("nl", "bwb", "point_key"): "orders list points the way the parser does; shared on purpose, same warning as above",
     **{("uk", "clml", name): _UK_KEPT for name in (
         "UNRESOLVED_CHARACTER_ATTR", "is_definition_list", "_child_provisions", "_para_container_tag",
@@ -173,15 +220,38 @@ def gate_files(root: Path = ROOT) -> dict[str, Path]:
     return {p.parent.name: p for p in sorted((root / "sources").glob("*/invariants.py"))}
 
 
+def _attribute_chains(tree: ast.AST, bound: str) -> set[str]:
+    """Dotted attribute uses of an imported module name: `bwb.Walker.term_of(x)` gives "Walker.term_of"."""
+    inner = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    chains = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and id(node) not in inner:
+            parts, cur = [], node
+            while isinstance(cur, ast.Attribute):
+                parts.append(cur.attr)
+                cur = cur.value
+            if isinstance(cur, ast.Name) and cur.id == bound:
+                chains.add(".".join(reversed(parts)))
+    return chains
+
+
 def parser_imports(path: Path, source: str, parsers: set[str]) -> list[tuple[int, str, str]]:
-    """(line, module, symbol) for every import in a gate (lazy ones inside functions too) of a parser module."""
+    """(line, module, symbol) for every import in a gate (lazy ones inside functions too) of a parser module.
+    A whole-module import yields one hit per attribute used through it (`Walker.term_of`), so a new use fails."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     package = f"sources.{source}"
     hits = []
+
+    def module_hits(line, module, bound):
+        chains = _attribute_chains(tree, bound) or {"<module>"}
+        return [(line, module, chain) for chain in sorted(chains)]
+
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module:
             if node.module == package:
-                hits += [(node.lineno, a.name, "<module>") for a in node.names if a.name in parsers]
+                for a in node.names:
+                    if a.name in parsers:
+                        hits += module_hits(node.lineno, a.name, a.asname or a.name)
             elif node.module.startswith(package + "."):
                 module = node.module[len(package) + 1:].split(".")[0]
                 if module in parsers:
@@ -190,8 +260,8 @@ def parser_imports(path: Path, source: str, parsers: set[str]) -> list[tuple[int
             for a in node.names:
                 parts = a.name.split(".")
                 if a.name.startswith(package + ".") and parts[2] in parsers:
-                    hits.append((node.lineno, parts[2], "<module>"))
-    return hits
+                    hits += module_hits(node.lineno, parts[2], a.asname or a.name)
+    return sorted(set(hits))
 
 
 def check_rule6(gates: dict[str, Path], parser_modules: dict, allow: dict) -> list[str]:
@@ -339,15 +409,56 @@ def test_rule9_fails_on_a_stale_allowlist_entry(tmp_path):
     good = tmp_path / "sources" / "x" / "ok.py"
     good.parent.mkdir(parents=True)
     good.write_text("def f():\n    return 1\n")
-    problems = check_rule9([good], tmp_path, {("sources/x/ok.py", "f", "write_text"): "gone"})
-    assert len(problems) == 1 and "Rule 8" in problems[0] and "matches no direct write" in problems[0]
+    problems = check_rule9([good], tmp_path, {("sources/x/ok.py", "f", "write_text"): (1, "gone")})
+    assert len(problems) == 1 and "Rule 8" in problems[0] and "the code has 0" in problems[0]
+
+
+def test_rule9_catches_every_write_shape_and_no_reads(tmp_path):
+    bad = tmp_path / "sources" / "x" / "shapes.py"
+    bad.parent.mkdir(parents=True)
+    bad.write_text(
+        "import json as j, os\nimport shutil as sh\nfrom os import replace, open as osopen\n"
+        "from shutil import copyfile\nfrom pathlib import Path as P\nimport io\n\n"
+        "def f(p, m, fd):\n"
+        "    p.open('w')\n"                      # 9
+        "    p.open('a')\n"                      # 10
+        "    p.open(mode='wb')\n"                # 11
+        "    open(p, m)\n"                       # 12 unknown mode
+        "    j.dump({}, fd)\n"                   # 13
+        "    replace('a', 'b')\n"                # 14
+        "    copyfile('a', 'b')\n"               # 15
+        "    sh.move('a', 'b')\n"                # 16
+        "    P(p).write_text('x')\n"             # 17
+        "    os.open(p, os.O_WRONLY | os.O_CREAT)\n"  # 18
+        "    osopen(p, os.O_WRONLY)\n"           # 19
+        "    io.open(p, 'w')\n"                  # 20
+        "    os.rename('a', 'b')\n"              # 21
+    )
+    lines = sorted(h[1] for h in direct_writes(bad, tmp_path))
+    assert lines == [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+    ok = tmp_path / "sources" / "x" / "reads.py"
+    ok.write_text(
+        "import json, os, gzip\nimport webbrowser\n\n"
+        "def f(p, m):\n    open(p)\n    open(p, 'r')\n    open(p, 'rb')\n    p.open('r')\n    p.open()\n"
+        "    p.open(mode='rb')\n    webbrowser.open(m)\n    json.load(open(p))\n    os.open(p, os.O_RDONLY)\n"
+        "    gzip.open(p, 'rt')\n    p.read_text()\n    'a'.replace('a', 'b')\n"
+    )
+    assert direct_writes(ok, tmp_path) == []
+
+
+def test_rule9_fails_when_a_listed_function_gains_another_write(tmp_path):
+    bad = tmp_path / "sources" / "x" / "fetch.py"
+    bad.parent.mkdir(parents=True)
+    bad.write_text("def f(p):\n    p.write_bytes(b'')\n    p.write_bytes(b'again')\n")
+    problems = check_rule9([bad], tmp_path, {("sources/x/fetch.py", "f", "write_bytes"): (1, "reason")})
+    assert len(problems) == 1 and "fetch.py:3" in problems[0]
 
 
 def test_rule9_allows_a_listed_hit(tmp_path):
     bad = tmp_path / "sources" / "x" / "fetch.py"
     bad.parent.mkdir(parents=True)
     bad.write_text("def f(p):\n    p.write_bytes(b'')\n")
-    assert check_rule9([bad], tmp_path, {("sources/x/fetch.py", "f", "write_bytes"): "reason"}) == []
+    assert check_rule9([bad], tmp_path, {("sources/x/fetch.py", "f", "write_bytes"): (1, "reason")}) == []
 
 
 def test_rule6_fails_on_a_planted_parser_import(tmp_path):
@@ -383,3 +494,11 @@ def test_rule16_accepts_the_runner_shape(tmp_path):
     good.write_text('"""doc"""\nimport sys\nsys.path.insert(0, ".")\nfrom scripts._runner import regen_main\n\n'
                     "def main(argv=None):\n    return regen_main(argv)\n\nif __name__ == '__main__':\n    sys.exit(main())\n")
     assert check_rule16([good], tmp_path) == []
+
+
+def test_rule6_fails_on_a_new_attribute_use_through_an_allowed_module_import(tmp_path):
+    gate = tmp_path / "invariants.py"
+    gate.write_text("from sources.zz import walker\n\ndef f(x):\n    return walker.Walker.known(x), walker.Walker.added(x)\n")
+    allow = {("zz", "walker", "Walker.known"): "reason"}
+    problems = check_rule6({"zz": gate}, {"zz": {"walker"}}, allow)
+    assert len(problems) == 1 and "'Walker.added'" in problems[0]

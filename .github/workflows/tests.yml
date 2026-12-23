@@ -89,7 +89,7 @@ jobs:
 
       # One run, spread over the runner's cores (same ids and outcomes as a
       # serial run; --dist loadfile keeps a module on one worker so its module-scoped
-      # document build is made once, ~20% faster on 4 cores). Its output is saved so the skip budget reads the summary
+      # document build is made once, ~20% faster on 4 cores). Its output is saved so the pass floor reads the summary
       # line from it instead of running the whole suite a second time.
       - name: Run test suite
         if: steps.changes.outputs.docs_only != 'true'
@@ -99,7 +99,7 @@ jobs:
 
       # Fails on too many skips, too few passes, failures, or a missing summary
       # line. Locally: python scripts/check_skip_budget.py --from <saved output>.
-      - name: Check skip budget
+      - name: Check pass floor
         if: steps.changes.outputs.docs_only != 'true'
         run: python scripts/check_skip_budget.py --from pytest-output.txt
 
