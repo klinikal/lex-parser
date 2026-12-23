@@ -14,6 +14,7 @@ Used by every source. Nothing here knows which publisher a document came from. S
 
 - `pdf_text.py`: cached plain-text extraction from the ground-truth PDF with `pypdf`. Used by the EU verify loop and by `sources/se/verify_pdf.py`. `pdfminer.six` silently drops body text from EUR-Lex's print PDFs, so it is not used.
 - `headed_fetch.py`: fetch a page that blocks scripts with a visible Chrome (Playwright), one page at a time, never in a parse. Used only by the HTML cross-checks (`sources/ca/verify_html.py`, `sources/nl/verify_html.py`); a site's own click-to-verify box is left for a person to click.
+- `table_cells.py`: the cells of a tagged table, cut from a page's words by the PDF's own tags (each word is the cell the marked content under it belongs to; no gap or row-top guess). One cutter for the FCA reader (`FcaLayout.read_tagged_tables`) and the JMLSG reader (`JmlsgLayout.read_tagged_tables`); each adds its own separators and decides which tables are layout.
 - `pdf_ops.py` and `pdf_tags.py`: operand-level reading of a PDF page (text, position, effective size, marked-content context, with its own text-state tracker because pypdf's baseline is wrong after `T*`) and of a tagged PDF's table structure. Used only by layouts that opt in to `positional_footnotes` or `tables="tagged"`.
 
 ## Narrative guidance (PDF-only regulator guidance)

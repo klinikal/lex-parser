@@ -64,7 +64,7 @@ def test_the_served_words_equal_poppler_and_every_page_has_pypdfs_letters(cp37):
     # ("ofits", "introducedin", "andFCA", "theand", "PRAthe", "onthrough", "\x07Government": this extractor reads them
     # word by word); mine - theirs: the same words, correctly separated, and the " | " cell joiners of the row-read tables.
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_theirs["Chapter"] == 7 and only_mine["|"] == 31
+    assert only_theirs["Chapter"] == 7 and only_mine["|"] == 35
     rest_t = collections.Counter({k: v for k, v in only_theirs.items() if k != "Chapter"})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k != "|"})
     assert sorted(re.sub(r"[-\s\x07]", "", "".join(rest_t.elements()))) == sorted(re.sub(r"[-\s]", "", "".join(rest_m.elements())))

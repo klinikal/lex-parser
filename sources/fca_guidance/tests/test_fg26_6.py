@@ -103,7 +103,7 @@ def test_the_served_words_equal_poppler_token_for_token_and_every_page_has_pypdf
     only_theirs, only_mine = theirs - mine, mine - theirs
     # what is left is the words poppler leaves split at a line-end hyphen ("cross-" "cutting") joined here, and the
     # chapter numbers: the same letters either way
-    assert all("-" in k for k in only_mine) and sum(only_mine.values()) == 7
+    assert all("-" in k for k in only_mine) and sum(only_mine.values()) == 8
     assert sorted(re.sub(r"[-\s]", "", "".join(only_theirs.elements()))) == sorted(
         re.sub(r"[-\s]", "", "".join(only_mine.elements())))
 

@@ -51,4 +51,6 @@ SCHEME = NumberingScheme(
     positional_heading_ids=True,
     closing_blocks=True,
     title_unit_levels=(1, 2, 3),
+    # list items of a table cell that open with a printed "- " ("- Regional: ..."), after the item's wrapped last line
+    keep_spaced_dashes=("centre - Regional", "jurisdictions - Global", "relationship - Third"),
 )

@@ -110,7 +110,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
     # the 14 "Chapter" labels the heading rule reads into the chapter number, and the p72 page number, which the
     # roadmap prints on the same line as a margin label
     assert dict(theirs - mine) == {"Chapter": 14, "72": 1}
-    assert dict(mine - theirs) == {"|": 126}  # the cell joiners of the cell-read tables, and nothing else
+    assert dict(mine - theirs) == {"|": 163}  # the cell joiners of the cell-read tables, and nothing else
 
 
 def test_the_stray_text_in_the_pdfs_layer_is_served_as_printed(ps13):
@@ -134,7 +134,7 @@ def test_the_question_box_text_is_in_the_paragraph_that_introduces_it(ps13):
                                   "cryptoasset activities?")
     assert "Do you agree that the Financial Ombudsman" not in p["12.23"]["text"]
     assert p["12.23"]["text"].startswith("Of the 19 respondents, most (75%) were supportive of the proposal.")
-    assert doc.layout.y_order_pages == (65, 80)
+    assert doc.layout.y_order_pages == (65,)
     # undeclared, the same page reads the question under 12.23
     plain = extract_body(PS13_FIXTURE, replace(doc.layout, y_order_pages=()))
     assert "Respondents noted that this proposal: Do you agree that" in " ".join(plain.lines)
@@ -144,11 +144,11 @@ def test_table_1_reads_in_print_order_and_a_wrapped_cell_trails_its_row(ps13):
     _, data, _ = ps13
     text = _paras(data)["14.5"]["text"]
     i = text.index("Table 1:")
-    assert ("Table 1: Table summarising the costs and benefits on CP25/25 and CP26/4 Benefits Costs Consumers "
-            "Reduced losses from £130m scams Increased trust from regulatory certainty") in text[i:]
-    # the header cells stay together, not split by the first body row; and on the next page (a row read, with its
-    # cells joined by " | ") a cell that wraps puts its second line after the row's other cells
-    assert "Operational | £39.1m Resilience" in text and "Training and | £14.8m Competence" in text
+    # each row's cells in its own columns (label | description | benefit | cost), the empty ones kept as the separators between
+    assert ("Table 1: Table summarising the costs and benefits on CP25/25 and CP26/4 | | Benefits | Costs Consumers | "
+            "Reduced losses from scams | £130m | | Increased trust from regulatory certainty") in text[i:]
+    # and on the next page a cell that wraps keeps its sentence, beside its figure
+    assert "| Operational Resilience | | £39.1m" in text and "| Training and Competence | | £14.8m" in text
 
 
 def test_no_page_reads_in_a_different_order_from_poppler_except_the_declared_one(ps13):

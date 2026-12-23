@@ -36,6 +36,7 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=1,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=19,
     header_patterns=(),
     has_running_head=False,
@@ -54,10 +55,9 @@ LAYOUT = FcaLayout(
     ),
     decoration_pages=tuple(range(1, 20)),
     decoration_count=24,
-    # the chart on p11 and the carrying-amount table over pp15-16 read cell by cell in poppler's block order (a row read
-    # splits a row label of two lines from its figures)
-    # pp 6-7 are nested bullet lists ("o" sub-bullets), not tables: read in poppler's order, not by row
-    block_order_pages=(6, 7, 15, 16),
+    # pp 6-7 are nested bullet lists ("o" sub-bullets), not tables: read in poppler's order, not by row (the carrying-amount
+    # table over pp15-16 is read by cell from its table tags)
+    block_order_pages=(6, 7),
     bold_markup=True,
     # chapters 4-6 print their paragraph numbers with a full stop ("4.3."), which the default margin marker lacks
     marker_pattern=r"\d{1,2}\.\d{1,3}\.",

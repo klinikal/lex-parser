@@ -125,7 +125,7 @@ def test_every_page_has_pypdfs_letters_and_the_served_words_equal_poppler_token_
         served.append(a["trailing_text"])
     mine = collections.Counter(t for t in " ".join(served).split() if t != "•")
     assert dict(theirs - mine) == {"Chapter": 10, "1": 1}
-    assert dict(mine - theirs) == {"|": 71}  # the cell joiners of the tables, and nothing else
+    assert dict(mine - theirs) == {"|": 92}  # the cell joiners of the tables, and nothing else
 
 
 def test_the_one_split_word_is_repaired_and_the_others_are_reviewed(ps11):

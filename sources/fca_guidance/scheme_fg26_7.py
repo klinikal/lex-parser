@@ -28,6 +28,7 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=1,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=11,
     header_patterns=(),
     has_running_head=False,
@@ -48,9 +49,6 @@ LAYOUT = FcaLayout(
     decoration_pages=(1,),
     decoration_count=5,
     # Word subsets the bold face under the regular face's family name, so bold is read from its <b> markup
-    # the glossary table on p2 has only two rows, too few for the row read; poppler's block order reads it cell by cell
-    # ("UK legal entity", then its definition), which is the reading wanted, so the page is declared as read whole
-    block_order_pages=(2,),
     bold_markup=True,
     # chapter number at 42 and title at 30; section titles at 21; sub-sections at 18; the 17px "Duty Rules and
     # Guidance" / "Cryptoasset Guidance" labels that head each part of a chapter

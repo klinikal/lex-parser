@@ -102,19 +102,15 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=3,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=277,
     # the tagged tables, read cell by cell with their rows taken from the PDF's own table tags (a first-column cell of several paragraphs is one row); the untagged ones (pp 241, 248, 250) stay read by row
-    cell_rows_from_tags=True,
-    cell_order_pages=(17, 19, 20, 21, 28, 32, 47, 54, 78, 79, 80, 81, 82, 98, 100, 103, 104, 116, 117, 143, 155, 158, 239,),
     # The running head is two lines, the title and a label ("Preface", "Chapter 7", "Annex 1": the
     # label names what the NEXT page range is, and p277 already says "Annex 1"). The head is removed by
     # position; only the title is declared, and every page must carry it.
     header_patterns=(
         r"The FCA’s role under the Payment Services Regulations 2017 and the Electronic Money Regulations 2011",
     ),
-    # p101 and p240 are two-column tables whose label cells ("Charges and interest", "Relevant EBA Guideline(s)") are
-    # read by poppler away from their rows: position order puts each label beside its text
-    y_order_pages=(101, 240),
     # closing paragraphs after a bullet list: recorded (and counted as closing_blocks), read by the scheme
     block_starts=True,
     footnote_first=1,
@@ -130,7 +126,7 @@ LAYOUT = FcaLayout(
     # word cut by kerning. A candidate not listed here fails the run until it is reviewed.
     not_splits=frozenset({
         "Part 4A", "Exit SI", "before IP", "Annex 6G", "Part II", "term PI", "small PI", "a PI", "Part IV",
-        "authorised/ registered", "Before IP", "full UK", "with IP", "of ten", "other UK", "Method B", "Method C",
+        "authorised/ registered", "authorisation/ registration", "Before IP", "full UK", "with IP", "of ten", "other UK", "Method B", "Method C",
         "methods B", "method D", "Method D", "web page", "REG DATA", "with UK", "provide HM", "Annex 1R", "with HM",
         "which go",
     }),

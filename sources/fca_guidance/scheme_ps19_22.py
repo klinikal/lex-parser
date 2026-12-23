@@ -32,6 +32,7 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=3,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=54,
     header_patterns=(r"Guidance on Cryptoassets Feedback and Final Guidance to CP 19/3",),
     # Annex 1 (the respondents) and Annex 2 (the abbreviations) sit on pp 24-28, between chapter 4 and the appendices, and a
@@ -40,7 +41,6 @@ LAYOUT = FcaLayout(
     decoration_pages=(24, 25, 26, 27, 28),
     decoration_patterns=(r"(?!\d+$).+",),
     decoration_count=147,
-    cell_order_pages=(47, 48),  # Table 1 (market participants and permissions), read cell by cell
     block_starts=True,
     # Figure 1 (a flow chart, p30) and "Cryptoasset market participants" (a box in two columns, p49): each box is read
     # whole. Read by printed row, what issuers must consider is spliced into the permissions advisers need.

@@ -38,9 +38,9 @@ from sources.jmlsg.extract import JmlsgLayout
 # Running prose the PDF sets in italics (each sector's "Note: This sectoral guidance...") is declared in
 # not_headings, and the bold cells of the risk tables and Figure 1 are not headings (no_subheading_pages).
 #
-# Table and figure pages: cell order is by row. On five pages (73, 95, 96, 166, 280) pdftotext -layout
-# orders the cells of a row differently from a row-by-row reading, so the order test exempts them
-# (cell_order_pages); every letter on them is still checked against pypdf.
+# Table and figure pages: every tagged data table is read by cell (read_tagged_tables), so a page with one is
+# expected to differ from pdftotext -layout, which orders the cells of a row differently. The order test knows
+# those pages; page 280 is a figure, declared (cell_order_pages). Every letter on them is still checked against pypdf.
 #
 # Lifecycle: the cover prints "June 2023 (Updated December 2025)": published 2023-06-01, updated 2025-12-01
 # (both precision "month"). The PDF never says HM Treasury approved it and marks no revision as awaiting
@@ -79,8 +79,8 @@ LAYOUT = JmlsgLayout(
     star_zone_y=560.0,
     note_number_opens_line=True,
     typed_headings=False,
-    cell_read_pages=frozenset({94,11,73,77,78,95,104,123,125,126,212,216}),  # the tagged tables, cell by cell
-    cell_order_pages=frozenset({73, 95, 96, 166, 280, 11, 77, 78, 94, 104, 123, 125, 126, 212, 216}),  # table and figure cells poppler orders differently (and the cell-read tables above, which read by cell: tests/test_cell_read.py)
+    read_tagged_tables=True,  # every tagged table, cell by cell
+    cell_order_pages=frozenset({280}),  # a figure's cells poppler orders differently
     # sector 16 prints "16. 25" .. "16. 39" with a space inside the number
     spaced_numbers=("16. 25", "16. 33", "16. 34", "16. 35", "16. 36", "16. 37", "16. 38", "16. 39"),
     join_ordinals=True,

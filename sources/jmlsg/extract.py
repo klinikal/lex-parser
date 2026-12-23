@@ -27,6 +27,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from common.narrative_pdf import NarrativeBody
+from common.table_cells import TaggedTables
 from sources.fca_guidance.extract import Word, read_pages
 
 _SAME_ROW = 0.5  # share of the smaller word height two words must overlap to sit on one row
@@ -71,9 +72,10 @@ class JmlsgLayout:
     typed_headings: bool = True
     # pages where poppler's own -layout reading is expected to differ from the row-by-row reading (see order_check)
     cell_order_pages: frozenset = frozenset()
-    # Opt-in, pages whose tagged tables are read cell by cell (common.table_cells): the publisher's own rows and columns,
-    # each row served "whole cell | whole cell", so a cell that wraps keeps its sentence. The rest of the page is read as before.
-    cell_read_pages: frozenset = frozenset()
+    # Opt-in: every tagged table is read cell by cell (common.table_cells): the publisher's own rows and cells, each row
+    # served "whole cell | whole cell", so a cell that wraps keeps its sentence. The rest of the page is read as before.
+    # Off for Part I, whose tables are a layout grid, not data.
+    read_tagged_tables: bool = False
     # a paragraph number the PDF prints with a space inside it ("16. 25"), each exact string, joined ("16.25") at the
     # start of a chapter-page row and recorded in word_repairs
     spaced_numbers: tuple = ()
@@ -107,6 +109,7 @@ class JmlsgBody(NarrativeBody):
     footnote_pages: dict = field(default_factory=dict)
     footnote_printed: dict = field(default_factory=dict)  # running key -> the number printed beside it ("22A" is one)
     table_pages: list = field(default_factory=list)
+    cell_read_pages: list = field(default_factory=list)  # pages with a tagged data table, read by cell
     furniture: dict = field(default_factory=dict)
     pages: list = field(default_factory=list)  # page number of each line
     margin_notes: dict = field(default_factory=dict)  # paragraph number -> [margin text, ...]
@@ -229,7 +232,8 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
     page_notes: dict[int, list[str]] = {}
     body_box: dict[int, tuple] = {}
     table_pages: list[int] = []
-    tag_reader = None
+    cell_read_pages: list[int] = []
+    tagged = None
     previous_number: str | None = None  # the last paragraph number printed, for a margin note that leads a page
     number_rx = re.compile(layout.number_pattern)
     repairs: list[tuple[str, str]] = []
@@ -326,26 +330,22 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
         if not flat:
             ex["heading_overprints"] += _claim_headings(words, prs)
         table_entries: list[tuple[str, list[Word]]] = []
-        if pno in layout.cell_read_pages:
-            from common.pdf_tags import tagged_page_tables
-            from common.table_cells import cut_cells, in_table
-
-            if tag_reader is None:
-                import pypdf
-
-                tag_reader = pypdf.PdfReader(str(pdf_path))
-            for table in tagged_page_tables(tag_reader, pno - 1):
-                inside = [w for w in words if in_table(w, table)]
-                if not inside:
-                    continue
-                taken = {id(w) for w in inside}
-                words = [w for w in words if id(w) not in taken]
-                for _, cell_words in cut_cells(inside, table):
+        if layout.read_tagged_tables:
+            if tagged is None:
+                tagged = TaggedTables(pdf_path)
+            # (a tagged table of one column is a box, and one with a paragraph number in a cell is the text itself set in
+            # cells: neither is a data table)
+            cut = [t for t in tagged.cut(pno - 1, words) if t.is_data(number_rx)]
+            taken = set().union(*(t.words for t in cut))
+            words = [w for w in words if id(w) not in taken]
+            for table in cut:
+                for _, cell_words in table.rows:
                     ws = [w for c in cell_words for w in c]
-                    if ws:
-                        table_entries.append((" | ".join(" ".join(w.text for w in c) for c in cell_words), ws))
-            if table_entries and pno not in table_pages:
-                table_pages.append(pno)
+                    table_entries.append((" | ".join(" ".join(w.text for w in c) for c in cell_words), ws))
+            if table_entries:
+                cell_read_pages.append(pno)
+                if pno not in table_pages:
+                    table_pages.append(pno)
         rows = _rows(words)
         # a chapter / annex heading: the declared number of rows at the top, one line
         head_n = layout.heading_rows.get(pno, 0)
@@ -358,7 +358,7 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
             joined.append((_join(r, cells), r))
         for entry in table_entries:  # the cell-read table rows go in by height among the page's other rows
             y = min(w.y0 for w in entry[1])
-            at = next((i for i, (_, ws) in enumerate(joined) if min(w.y0 for w in ws) > y), len(joined))
+            at = next((i for i, (_, ws) in enumerate(joined) if ws and min(w.y0 for w in ws) > y), len(joined))
             joined.insert(at, entry)
         number_rows: list[tuple[float, str]] = []
         kept_rows = []
@@ -437,6 +437,7 @@ def extract_body(pdf_path, layout: JmlsgLayout) -> JmlsgBody:
     body.footnote_pages = footnote_pages
     body.footnote_printed = footnote_printed
     body.table_pages = table_pages
+    body.cell_read_pages = cell_read_pages
     body.pages = page_of
     body.margin_notes = margin_notes
     body.margin_orphans = orphans

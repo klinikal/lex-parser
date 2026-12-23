@@ -28,6 +28,7 @@ LAYOUT = FcaLayout(
         ),
     ),
     first_page=4,
+    read_tagged_tables=True,  # every tagged data table is read by cell (common.table_cells)
     last_page=97,
     header_patterns=(),
     has_running_head=False,

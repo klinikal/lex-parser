@@ -122,7 +122,7 @@ def test_the_served_words_equal_poppler_as_a_multiset_and_only_hyphen_joins_and_
         served += [a["trailing_text"]]
     mine = collections.Counter(t for t in " ".join(served).split() if t != "•")
     only_theirs, only_mine = theirs - mine, mine - theirs
-    assert only_mine["|"] == 385 and only_theirs["Chapter"] == 0
+    assert only_mine["|"] == 458 and only_theirs["Chapter"] == 0
     rest_t = collections.Counter({k: v for k, v in only_theirs.items()})
     rest_m = collections.Counter({k: v for k, v in only_mine.items() if k != "|"})
     # the same letters on both sides: only where a hyphen or a space was joined differs
