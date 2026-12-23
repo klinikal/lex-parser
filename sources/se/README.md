@@ -222,6 +222,13 @@ would answer "what does 2 § say" with a date-dependent guess, which is exactly
 the failure this repo exists to refuse. In the source the future twin has no
 id of its own, so it is keyed by the date it takes effect.
 
+Repealed stubs carry no designation field, so their real number is read from
+their text ("13 f § Har upphävts ..." is `13 f §`, `number` "13 f"; a repealed
+chapter is `13 kap.`). A bare "Allmänna råd" block with no § is cited through
+the preceding provision (`Allmänna råd till 3 §`); several such blocks in one
+document share a label and are told apart by the `#n` id suffix. The gate fails
+any "None" in an id, label or number.
+
 The twin is not the only id-less node: repealed (`upphavd`) provisions and
 `allmanna_rad` blocks can lack an id too. Every child id is built from the id
 its parent was actually given (`1 kap. 2 §@2026-11-20S1.1`, never `NoneS1`); an
