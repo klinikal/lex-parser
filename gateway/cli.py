@@ -22,15 +22,16 @@ def _build_parser():
     parser = argparse.ArgumentParser(
         prog="gateway",
         description=(
-            "Gateway to primary legal text: EU and UK legislation, the FCA Handbook, "
-            "and Swedish legislation and FFFS rules."
+            "Gateway to primary legal text: EU, UK, Swedish, Dutch, Irish, Canadian and "
+            "Australian legislation, the FCA Handbook, FFFS rules, and regulator guidance "
+            "(EBA, ESMA, FCA, JMLSG)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_get = sub.add_parser("get", help="fetch cached provisions for a reference")
     p_get.add_argument("ref")
-    p_get.add_argument("--source", help="skip auto-detection (eu, uk, fca, se)")
+    p_get.add_argument("--source", help="skip auto-detection (eu, uk, guidance, fca, se, ca, au, ie, nl)")
     p_get.add_argument(
         "--granularity",
         choices=("provision", "document"),

@@ -12,7 +12,7 @@ def test_resolve_accepts_a_cached_slug_directly():
     assert eu.resolve("mica") == ("mica", None)
     # The guideline's resolved pinpoints must exist in the real cached act.
     require_output_json("ondemand/02015L0849-20240709")
-    from common.xref import references
+    from gateway.xref import references
     from test_xref import guideline_pdf_text
     for ref in references(guideline_pdf_text()):
         if ref['status'] == 'resolved' and ref['target_label']:

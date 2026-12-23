@@ -4,7 +4,7 @@ import json
 import re
 
 from common.paths import OUTPUT_DIR
-from common.xref import references
+from gateway.xref import references
 from gateway.schema import place, provision
 
 NAME = 'guidance'
