@@ -317,13 +317,12 @@ def test_fetch_rejects_downloaded_non_pdf_and_removes_partial(tmp_path, monkeypa
     assert not (tmp_path / f"{celex}.pdf.part").exists()
 
 
-def test_a_blocked_fetch_is_retried_once_and_a_404_is_not(tmp_path, monkeypatch):
+def test_a_blocked_fetch_is_retried_once_and_a_404_is_not(tmp_path, monkeypatch, retry_naps):
     from sources.eu.fetch import FetchBlocked, FetchNotFound
 
     celex = "39999R9990"
     monkeypatch.setattr(fetch_module, "SOURCE_DIR", tmp_path)
-    naps = []
-    monkeypatch.setattr("common.fetching.time.sleep", naps.append)
+    naps = retry_naps
     attempts = []
 
     def pair(celex_, html_path, pdf_path):

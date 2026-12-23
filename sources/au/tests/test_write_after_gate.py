@@ -36,25 +36,6 @@ def au(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_failing_gate_does_not_replace_a_good_file(au, monkeypatch):
-    docx = au / "src" / "C2026C00553.r0.v1.docx"
-    docx.write_bytes(_docx())
-    monkeypatch.setattr(ingest_module.au_volumes, "load", lambda paths: ("doc", "vols", None))
-    monkeypatch.setattr(ingest_module, "to_json", lambda paths, meta, loaded: {"v": 1})
-    monkeypatch.setattr(ingest_module, "check_au_document", lambda doc, data, vols: [])
-    assert ingest_module.ingest_files(TITLE, docx, _meta(None))["status"] == "ok"
-    served = au / "out" / f"{TITLE}.json"
-    before = served.read_bytes()
-
-    monkeypatch.setattr(ingest_module, "to_json", lambda paths, meta, loaded: {"v": 2})
-    monkeypatch.setattr(ingest_module, "check_au_document", lambda doc, data, vols: ["a unit was dropped"])
-    result = ingest_module.ingest_files(TITLE, docx, _meta(None))
-    assert result["status"] == "gate_failed"
-    assert served.read_bytes() == before
-    assert json.loads((au / "out" / "_failed" / f"{TITLE}.json").read_text()) == {"v": 2}
-    assert [p.name for p in (au / "out").glob("*.json")] == [f"{TITLE}.json"]
-
-
 def test_freshness_helpers():
     today = date(2026, 12, 23)
     assert ingest_module.age_days({"fetched_at": "2026-12-20"}, today) == 3
@@ -102,3 +83,24 @@ def test_a_truncated_download_is_never_cached(au, monkeypatch):
     with pytest.raises(fetch_module.AuBadPayload):
         fetch_module.fetch_files({"registerId": "C2026C00553"}, want_pdf=False)
     assert not list((au / "src").iterdir())
+
+
+@pytest.mark.parametrize("fetched_at", ["old", None])
+def test_an_unreachable_register_serves_the_stale_cache_and_says_so(au, monkeypatch, fetched_at):
+    _write_cached(au, (date.today() - timedelta(days=30)).isoformat() if fetched_at else None)
+
+    def down(reference, date=None):
+        raise fetch_module.AuServerError("register unreachable")
+
+    monkeypatch.setattr(ingest_module.au_resolve, "resolve", down)
+    monkeypatch.setattr(ingest_module, "ingest_files", lambda slug, paths, meta: {"status": "ok", "id": slug, "path": "p", "error": None})
+    result = ingest_module.ingest(TITLE)
+    assert result["status"] == "ok" and result["stale"] is True and "could not be reached" in result["hint"]
+
+
+def test_an_unreachable_register_without_a_cache_still_fails(au, monkeypatch):
+    def down(reference, date=None):
+        raise fetch_module.AuServerError("register unreachable")
+
+    monkeypatch.setattr(ingest_module.au_resolve, "resolve", down)
+    assert ingest_module.ingest(TITLE)["status"] == "fetch_failed"

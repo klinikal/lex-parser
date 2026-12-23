@@ -14,7 +14,7 @@ import gzip
 import json
 import logging
 
-from common.atomic import write_gated_json
+from common.atomic import kept_existing, write_gated_json
 from common.invariants import check_se_document
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from gateway.adapters import se as se_adapter
@@ -97,10 +97,13 @@ def ingest(reference: str, force: bool = False) -> dict:
         return _error("error", f"{type(error).__name__}: {error}", document_id)
     out_path = write_gated_json(SE_OUTPUT_DIR, slug(document_id), data, problems)
     if problems:
-        return _error(
-            "gate_failed",
-            f"{len(problems)} source text node(s) unserved by the gateway; first: {problems[0]}",
-            document_id,
-            str(out_path),
-        )
+        return {
+            **_error(
+                "gate_failed",
+                f"{len(problems)} source text node(s) unserved by the gateway; first: {problems[0]}",
+                document_id,
+                str(out_path),
+            ),
+            **kept_existing(SE_OUTPUT_DIR, slug(document_id)),
+        }
     return {"status": "ok", "id": document_id, "path": str(out_path), "error": None}

@@ -49,6 +49,10 @@ class FetchFailed(Exception):
     """The fetch failed, or returned something that is not a toestand."""
 
 
+class FetchUnreachable(FetchFailed):
+    """The failure was the network or the server (not what was served): a cached copy may stand in."""
+
+
 def _download(url):
     if urllib.parse.urlsplit(url).hostname not in _ALLOWED:
         raise FetchFailed(f"refusing to fetch {url!r}: not a BWB host")
@@ -59,12 +63,12 @@ def _download(url):
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise FetchNotFound(f"{url} returned 404") from error
-        raise FetchFailed(f"{url} returned HTTP {error.code}: {error.reason}") from error
+        raise FetchUnreachable(f"{url} returned HTTP {error.code}: {error.reason}") from error
     except urllib.error.URLError as error:
-        raise FetchFailed(f"{url} could not be reached: {error.reason}") from error
+        raise FetchUnreachable(f"{url} could not be reached: {error.reason}") from error
     except (http.client.HTTPException, ConnectionError, TimeoutError) as error:
         # a connection dropped mid-body (IncompleteRead) or a read timeout: not a URLError
-        raise FetchFailed(f"{url} could not be read: {error!r}") from error
+        raise FetchUnreachable(f"{url} could not be read: {error!r}") from error
 
 
 def _local(tag):
@@ -163,8 +167,15 @@ def fetch(reference, force=False, date=None):
     ref_date = slug.split("@", 1)[1] if "@" in slug else None
     today = _date.today().isoformat()
     geld = ref_date or today
-    record = find_toestand(bwbr, geld, today)
-    payload = _download(record["locatie_toestand"])
+    try:
+        record = find_toestand(bwbr, geld, today)
+        payload = _download(record["locatie_toestand"])
+    except FetchUnreachable:
+        if target.exists() and meta_path(slug).exists() and not force:
+            # BWB cannot be reached and the cache is only stale: use it (ingest says how old it is)
+            validate_cached(target, check_xml, FetchFailed)
+            return target
+        raise
     head = payload[:3000]
     if b"<toestand" not in head or f'bwb-id="{bwbr}"'.encode() not in head:
         raise FetchFailed(f"{record['locatie_toestand']} is not a toestand of {bwbr}")

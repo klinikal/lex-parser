@@ -7,7 +7,7 @@ report a failure, not crash on one.
 
 import logging
 
-from common.atomic import write_gated_json
+from common.atomic import kept_existing, write_gated_json
 from common.invariants import check_uk_document
 from common.paths import OUTPUT_DIR
 from sources.uk.clml import load
@@ -75,6 +75,7 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
             "id": doc_id,
             "path": str(out_path),
             "error": "; ".join(problems),
+            **kept_existing(UK_OUTPUT_DIR, slug),
         }
 
     return {"status": "ok", "id": doc_id, "path": str(out_path), "error": None}

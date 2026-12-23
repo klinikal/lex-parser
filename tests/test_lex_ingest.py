@@ -53,21 +53,24 @@ def test_blocked_maps_to_blocked(monkeypatch):
     assert "WAF" in result["error"]
 
 
-def test_uk_incomplete_maps_to_ok_and_surfaces_the_problems(monkeypatch):
-    # sources.uk writes the JSON regardless, so the caller can inspect it.
+@pytest.mark.parametrize("status", ["gate_failed", "incomplete"])
+def test_a_failed_gate_is_an_error_with_the_problems_in_error(monkeypatch, status):
+    # uk, ie, ca, nl, se, au return gate_failed; the guidance sources return incomplete. Neither is served.
     monkeypatch.setattr(
         uk,
         "ingest",
         lambda ref, force=False: {
-            "status": "incomplete",
+            "status": status,
             "id": "uksi/2017/752",
-            "path": "output/uk/uksi-2017-752.json",
+            "path": "output/uk/_failed/uksi-2017-752.json",
             "error": "provision count mismatch",
+            "kept_existing": False,
         },
     )
     result = verbs.ingest("uksi/2017/752")
-    assert result["status"] == "ok"
+    assert result["status"] == "error"
     assert "provision count mismatch" in result["error"]
+    assert result["result"]["kept_existing"] is False
 
 
 def test_fetch_failed_maps_to_error(monkeypatch):

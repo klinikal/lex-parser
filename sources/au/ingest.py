@@ -18,7 +18,7 @@ import json
 import logging
 from datetime import date as _date
 
-from common.atomic import write_json_atomic
+from common.atomic import kept_existing, write_json_atomic
 from common.fetching import check_docx, validate_cached
 from common.paths import OUTPUT_DIR
 from sources.au import fetch, resolve as au_resolve
@@ -74,13 +74,20 @@ def _fresh(meta: dict) -> bool:
     return age is not None and age <= STALE_DAYS
 
 
-def _with_freshness(result: dict, meta: dict, dated: bool) -> dict:
+def _with_freshness(result: dict, meta: dict, dated: bool, stale_because: str | None = None) -> dict:
     """An undated ingest names "the latest compilation" as of `fetched_at`: say how old that is."""
     if dated:
         return result
     age = age_days(meta)
     result = {**result, "age_days": age}
-    if age:
+    if stale_because:
+        result["stale"] = True
+        result["hint"] = (
+            f"the Register could not be reached ({stale_because}), so the cached compilation, chosen "
+            f"{'at an unrecorded time' if age is None else f'{age} day(s) ago'}, was used; it may not be the latest. "
+            "Ingest again when the Register is reachable"
+        )
+    elif age:
         result["hint"] = (
             f"the latest compilation was chosen {age} day(s) ago and the Register may have a newer one; ingest "
             f"with force to look again now (it is looked up again by itself once older than {STALE_DAYS} days)"
@@ -112,7 +119,8 @@ def ingest_files(slug: str, docx_path, meta: dict) -> dict:
         FAILED_DIR.mkdir(parents=True, exist_ok=True)
         out = FAILED_DIR / f"{slug}.json"
         write_json(data, out)
-        return {"status": "gate_failed", "id": slug, "path": str(out), "error": "; ".join(problems[:20])}
+        return {"status": "gate_failed", "id": slug, "path": str(out), "error": "; ".join(problems[:20]),
+                **kept_existing(AU_OUTPUT_DIR, slug)}
     AU_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     (FAILED_DIR / f"{slug}.json").unlink(missing_ok=True)  # a stale failure must not outlive the fix
     out = AU_OUTPUT_DIR / f"{slug}.json"
@@ -126,6 +134,7 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
     except au_resolve.UnresolvableReference as error:
         return _error(error)
 
+    fallback = None  # (slug, paths, meta) of a cached compilation that may be used if the Register cannot be reached
     if ref.kind == "title_id" and not force:
         slug = au_resolve.slug_for(ref.value, ref.date)
         mp = meta_path(slug)
@@ -135,15 +144,24 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
             except ValueError:
                 meta = None  # a half-written or corrupt record is not trusted: look the title up again
             dated = ref.date is not None  # a dated version is a fixed compilation and never goes stale
-            if meta is not None and (dated or _fresh(meta)):
-                paths = docx_paths(meta)
-                if all(p.exists() for p in paths):
-                    try:
-                        for path in paths:
-                            validate_cached(path, check_docx, fetch.AuBadPayload)
-                    except fetch.AuBadPayload as error:
+            paths = docx_paths(meta) if meta is not None else []
+            if meta is not None and all(p.exists() for p in paths):
+                try:
+                    for path in paths:
+                        validate_cached(path, check_docx, fetch.AuBadPayload)
+                except fetch.AuBadPayload as error:
+                    if dated or _fresh(meta):
                         return _error(error, slug, "fetch_failed")
-                    return _with_freshness(ingest_files(slug, paths, meta), meta, dated)
+                else:
+                    if dated or _fresh(meta):
+                        return _with_freshness(ingest_files(slug, paths, meta), meta, dated)
+                    fallback = (slug, paths, meta)
+
+    def _use_stale(error):
+        """The Register cannot be reached: serve the cached compilation, say how old it is."""
+        slug, paths, meta = fallback
+        result = _with_freshness(ingest_files(slug, paths, meta), meta, False, stale_because=str(error))
+        return result
 
     try:
         resolved = au_resolve.resolve(reference, date)
@@ -155,6 +173,8 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
         return _error(error, status="fetch_failed")
     except fetch.AuNotFound as error:
         return _error(error, status="not_found")
+    except (fetch.AuServerError, fetch.AuRateLimited) as error:  # a network failure, not a bad answer
+        return _use_stale(error) if fallback else _error(error, status="fetch_failed")
     except fetch.AuApiError as error:
         return _error(error, status="fetch_failed")
 
@@ -163,6 +183,8 @@ def ingest(reference: str, force: bool = False, date: str | None = None) -> dict
                  for row in resolved.version.word]
     except fetch.AuNotFound as error:
         return _error(error, resolved.slug, "not_found")
+    except (fetch.AuServerError, fetch.AuRateLimited) as error:
+        return _use_stale(error) if fallback else _error(error, resolved.slug, "fetch_failed")
     except fetch.AuApiError as error:
         return _error(error, resolved.slug, "fetch_failed")
 

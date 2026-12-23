@@ -9,7 +9,7 @@ can be inspected.
 
 import logging
 
-from common.atomic import write_gated_json
+from common.atomic import kept_existing, write_gated_json
 from common.invariants import check_nl_document
 from common.paths import OUTPUT_DIR
 from sources.nl import bwb, fetch, resolve
@@ -28,6 +28,13 @@ def _freshness(slug):
     if "@" in slug:
         return {}
     age = fetch.cache_age_days(slug)
+    if fetch.is_stale(slug):  # BWB could not be reached, so the stale cache stood in
+        return {
+            "stale": True,
+            "age_days": age,
+            "hint": f"BWB could not be reached, so the cached toestand ({'of unrecorded age' if age is None else f'{age} day(s) old'}) "
+            "was used; it may be out of date. Ingest again when BWB is reachable",
+        }
     if not age:
         return {"age_days": age}
     return {
@@ -84,5 +91,6 @@ def ingest(reference, force=False, date=None):
         log.exception("nl ingest: %s failed", slug)
         return _result("error", slug, error=f"{type(error).__name__}: {error}")
     if problems:
-        return _result("gate_failed", slug, str(path), "; ".join(problems), **_freshness(slug))
+        return _result("gate_failed", slug, str(path), "; ".join(problems),
+                       **kept_existing(NL_OUTPUT_DIR, slug), **_freshness(slug))
     return _result("ok", slug, str(path), **_freshness(slug))

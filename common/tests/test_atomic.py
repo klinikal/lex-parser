@@ -59,3 +59,12 @@ def test_gated_failure_leaves_served_file_untouched(tmp_path):
     assert path == tmp_path / "_failed" / "d.json"
     assert json.loads((tmp_path / "d.json").read_text()) == {"v": "good"}
     assert sorted(p.name for p in tmp_path.glob("*.json")) == ["d.json"]  # what a gateway glob sees
+
+
+def test_kept_existing_and_failed_note(tmp_path):
+    assert atomic.kept_existing(tmp_path, "d") == {"kept_existing": False}
+    assert atomic.failed_parse_note(tmp_path / "d.json") is None
+    atomic.write_gated_json(tmp_path, "d", {}, [])
+    atomic.write_gated_json(tmp_path, "e", {}, ["bad"])
+    assert atomic.kept_existing(tmp_path, "d")["kept_existing"] is True
+    assert "failed the gate" in atomic.failed_parse_note(tmp_path / "e.json")

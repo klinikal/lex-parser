@@ -9,22 +9,6 @@ from sources.ca.tests.test_ca import FIXTURE
 DOC_ID = "SOR-2002-184"
 
 
-def test_failing_gate_does_not_replace_a_good_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(ingest_module, "CA_OUTPUT_DIR", tmp_path)
-    monkeypatch.setattr(ingest_module, "check_ca_document", lambda *args: [])
-    assert ingest_module.write_document(FIXTURE, DOC_ID)["status"] == "ok"
-    served = next(tmp_path.glob("*.json"))
-    before = served.read_bytes()
-
-    monkeypatch.setattr(ingest_module, "check_ca_document", lambda *args: ["a section was dropped"])
-    result = ingest_module.write_document(FIXTURE, DOC_ID)
-
-    assert result["status"] == "gate_failed" and "dropped" in result["error"]
-    assert result["path"] == str(tmp_path / "_failed" / served.name)
-    assert served.read_bytes() == before
-    assert [p.name for p in tmp_path.glob("*.json")] == [served.name]
-
-
 def test_a_truncated_download_is_never_cached(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch_module, "CA_SOURCE_DIR", tmp_path)
     xml = FIXTURE.read_bytes()

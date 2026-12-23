@@ -6,7 +6,7 @@ that has to report a failure, not crash on one.
 
 import logging
 
-from common.atomic import write_gated_json
+from common.atomic import kept_existing, write_gated_json
 from common.paths import OUTPUT_DIR
 from sources.ie.export import source_name, to_json
 from sources.ie.fetch import FetchFailed, FetchNotFound, fetch
@@ -52,5 +52,6 @@ def ingest(reference: str, force: bool = False) -> dict:
         log.exception("ie ingest: %s failed", doc_id)
         return _error(f"{type(error).__name__}: {error}", doc_id)
     if problems:
-        return {"status": "gate_failed", "id": doc_id, "path": path, "error": "; ".join(problems)}
+        return {"status": "gate_failed", "id": doc_id, "path": path, "error": "; ".join(problems),
+                **kept_existing(IE_OUTPUT_DIR, ref.slug)}
     return {"status": "ok", "id": doc_id, "path": path, "error": None}

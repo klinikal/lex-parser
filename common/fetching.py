@@ -28,17 +28,22 @@ def is_transient(error: BaseException) -> bool:
     return isinstance(error, (urllib.error.URLError, http.client.HTTPException, OSError))
 
 
+def _sleep(seconds):
+    """The pause between retries; the test suite replaces this one name (see the root conftest)."""
+    time.sleep(seconds)
+
+
 def with_retry(call, attempts: int = 3, base_delay: float = 1.0, sleep=None, retry_on=is_transient):
     """Call `call()`; on a failure `retry_on` calls transient wait base, 4*base... seconds and try again, up
     to `attempts` calls in all. Anything else, and the last transient error, propagates. `sleep` is
-    injectable for tests (default: time.sleep, looked up at call time so a test can patch it)."""
+    injectable for tests (default: `_sleep`, looked up at call time)."""
     for attempt in range(attempts):
         try:
             return call()
         except Exception as error:
             if attempt == attempts - 1 or not retry_on(error):
                 raise
-            (sleep or time.sleep)(base_delay * 4**attempt)
+            (sleep or _sleep)(base_delay * 4**attempt)
 
 
 def check_nonempty(payload: bytes, what: str = "response") -> None:

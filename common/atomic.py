@@ -52,3 +52,24 @@ def write_gated_json(out_dir, slug: str, data, problems) -> Path:
     served = write_json_atomic(out_dir / f"{slug}.json", data)
     failed.unlink(missing_ok=True)
     return served
+
+
+def kept_existing(out_dir, slug: str) -> dict:
+    """For a gate-failed ingest result: is a previously served file still being served, and from when."""
+    from datetime import datetime, timezone
+
+    served = Path(out_dir) / f"{slug}.json"
+    if not served.exists():
+        return {"kept_existing": False}
+    modified = datetime.fromtimestamp(served.stat().st_mtime, timezone.utc).date().isoformat()
+    return {"kept_existing": True, "kept_existing_modified": modified}
+
+
+def failed_parse_note(served_path) -> str | None:
+    """Words for a not-cached answer when the document was ingested but its parse failed the gate."""
+    served = Path(served_path)
+    failed = served.parent / FAILED_DIRNAME / served.name
+    if failed.exists():
+        return (f"this document was ingested but its parse failed the gate, so it is not served; the parse is "
+                f"kept at {FAILED_DIRNAME}/{served.name} for inspection (ingest again with force once the cause is fixed)")
+    return None

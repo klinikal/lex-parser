@@ -8,7 +8,7 @@ not read, and an existing good file is left as it was.
 
 import logging
 
-from common.atomic import write_gated_json
+from common.atomic import kept_existing, write_gated_json
 from common.invariants import check_ca_document
 from common.paths import OUTPUT_DIR
 from sources.ca.export import to_json
@@ -32,7 +32,8 @@ def write_document(xml_path, doc_id):
     commit = data["document"].get("source_commit", "")
     if problems:
         return {"status": "gate_failed", "id": doc_id, "path": str(out_path), "commit": commit,
-                "error": "; ".join(problems)}
+                "error": "; ".join(problems),
+                **kept_existing(CA_OUTPUT_DIR, stem(doc_id))}
     return {"status": "ok", "id": doc_id, "path": str(out_path), "commit": commit, "error": None}
 
 

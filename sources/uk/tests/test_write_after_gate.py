@@ -20,32 +20,6 @@ def uk(tmp_path, monkeypatch):
     return tmp_path / "out"
 
 
-def test_failing_gate_does_not_replace_a_good_file(uk, monkeypatch):
-    monkeypatch.setattr(ingest_module, "check_uk_document", lambda *args: [])
-    good = ingest_module.ingest("ukpga/2000/1")
-    assert good["status"] == "ok"
-    served = uk / "ukpga-2000-1.json"
-    before = served.read_bytes()
-
-    monkeypatch.setattr(ingest_module, "check_uk_document", lambda *args: ["a provision was dropped"])
-    bad = ingest_module.ingest("ukpga/2000/1", force=True)
-
-    assert bad["status"] == "gate_failed" and "dropped" in bad["error"]
-    assert bad["path"].endswith("_failed/ukpga-2000-1.json")
-    assert served.read_bytes() == before  # the complete parse is untouched
-    assert [p.name for p in uk.glob("*.json")] == ["ukpga-2000-1.json"]  # what the gateway lists
-    assert json.loads((uk / "_failed" / "ukpga-2000-1.json").read_text(encoding="utf-8"))["articles"]
-
-
-def test_a_later_pass_clears_the_stale_failure(uk, monkeypatch):
-    monkeypatch.setattr(ingest_module, "check_uk_document", lambda *args: ["x"])
-    assert ingest_module.ingest("ukpga/2000/1")["status"] == "gate_failed"
-    assert not list(uk.glob("*.json"))  # nothing served from a failing parse
-    monkeypatch.setattr(ingest_module, "check_uk_document", lambda *args: [])
-    assert ingest_module.ingest("ukpga/2000/1")["status"] == "ok"
-    assert not (uk / "_failed" / "ukpga-2000-1.json").exists()
-
-
 def test_an_unexpected_exception_is_logged_with_its_traceback(uk, monkeypatch, caplog):
     def boom(path):
         raise KeyError("surprise")
@@ -62,11 +36,9 @@ CLML = b'<Legislation xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier
 
 
 @pytest.fixture
-def fake_net(tmp_path, monkeypatch):
+def fake_net(tmp_path, monkeypatch, retry_naps):
     monkeypatch.setattr(fetch_module, "UK_SOURCE_DIR", tmp_path / "src")
-    naps = []
-    monkeypatch.setattr("common.fetching.time.sleep", naps.append)
-    return naps
+    return retry_naps
 
 
 def test_a_truncated_download_is_never_cached(fake_net, monkeypatch, tmp_path):
@@ -119,3 +91,13 @@ def test_retries_are_bounded(fake_net, monkeypatch):
     with pytest.raises(fetch_module.FetchFailed, match="could not be read"):
         fetch_module.fetch("ukpga/2000/1")
     assert len(fake_net) == 2
+
+
+def test_the_not_cached_hint_says_the_parse_failed_its_gate(tmp_path, monkeypatch):
+    from gateway.adapters import uk as adapter
+
+    monkeypatch.setattr(adapter, "UK_OUTPUT_DIR", tmp_path)
+    assert adapter.uncached_hint("ukpga/2000/1") is None
+    (tmp_path / "_failed").mkdir()
+    (tmp_path / "_failed" / "ukpga-2000-1.json").write_text("{}")
+    assert "failed the gate" in adapter.uncached_hint("ukpga/2000/1")
