@@ -12,8 +12,8 @@ import re
 
 import pytest
 
-from common.invariants import check_uk_document
-from common.paths import SOURCE_DIR
+from sources.uk.invariants import check_uk_document
+from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.uk.clml import load, parse_annexes
 from sources.uk.export import to_json
 

@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from common.invariants import check_uk_document
+from sources.uk.invariants import check_uk_document
 from sources.uk.definitions import extract_definitions
 from sources.uk.tests.conftest import load_uk_fixture, parse_uk_fixture
 
@@ -382,7 +382,7 @@ def test_definition_in_a_bare_p_is_extracted():
 
 
 def test_term_with_no_definition_text_is_reported_on_the_document_and_fails_the_gate(tmp_path):
-    from common.invariants import check_uk_document
+    from sources.uk.invariants import check_uk_document
     from sources.uk.export import to_json
 
     path = tmp_path / "uksi-2001-1.xml"

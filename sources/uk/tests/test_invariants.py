@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from common.invariants import check_uk_document
+from sources.uk.invariants import check_uk_document
 from common.paths import SOURCE_DIR
 from sources.uk.tests.conftest import (
     UK_FIXTURE_NAMES,
@@ -46,7 +46,7 @@ def test_document_passes_the_structural_invariants(slug):
     """A clean check_uk_document run means "no invention, no dropped run,
     no wholly silent unit - within what these checks know how to look for",
     which is a strong regression gate and not a completeness proof. Named
-    for what it checks; see common/invariants.py for the known blind spots."""
+    for what it checks; see sources/uk/invariants.py for the known blind spots."""
     root, data = load_document(slug)
     problems = check_uk_document(root, data)
     assert not problems, f"{slug}:\n" + "\n".join(problems[:30])
@@ -392,7 +392,7 @@ def test_invariant_6_no_invention_alone_misses_the_same_deletion():
     the SAME mid-provision deletion must NOT be caught by the
     no-invention/subsequence check in isolation, which is exactly why the
     coverage check had to be added rather than relied on to already work."""
-    from common.invariants import _invariant_6_no_invention
+    from sources.uk.invariants import _invariant_6_no_invention
 
     root = load_uk_fixture("p1-p2-p3-nesting")
     data = parse_uk_fixture("p1-p2-p3-nesting")
@@ -454,7 +454,7 @@ def test_duplicate_id_any_candidate_does_not_launder_a_real_defect():
     single fabricated pair of duplicate-id elements isn't a self-consistent
     whole document for the other invariants (count, id-completeness) to
     reason about."""
-    from common.invariants import _invariant_6_no_invention
+    from sources.uk.invariants import _invariant_6_no_invention
 
     root = ET.fromstring(
         f'<Legislation xmlns="{NS}" NumberOfProvisions="2"><Secondary><Body>'
