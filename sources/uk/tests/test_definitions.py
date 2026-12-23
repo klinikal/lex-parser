@@ -362,3 +362,42 @@ def test_placeholder_drafting_labels_are_not_definitions():
     definitions = extract_definitions(root, skipped)
     assert sorted(d.term for d in definitions) == ["PEP", "VCT"]
     assert sorted(skipped) == ["A", "CL", "X1", "X2"]
+
+
+def test_definition_in_a_bare_p_is_extracted():
+    """RAO Schedule 2 Part 4: "investment advice" is defined in a bare <P> under a
+    cross-heading block, with no P1..P5 or ListItem around it. It used to be dropped."""
+    root = ET.fromstring(
+        f'<Legislation xmlns="{NS}"><Secondary><Schedules><Schedule id="schedule-2"><ScheduleBody>'
+        '<Part id="schedule-2-part-4"><PsubBlock id="schedule-2-part-4-crossheading-1"><P><Text>'
+        "For the purposes of this Part, “<Term id=\"term-investment-advice\">investment advice</Term>” means "
+        "the provision of personal recommendations to a client."
+        "</Text></P></PsubBlock></Part></ScheduleBody></Schedule></Schedules></Secondary><Commentaries/></Legislation>"
+    )
+    unextracted = []
+    (definition,) = extract_definitions(root, unextracted=unextracted)
+    assert definition.term == "investment advice"
+    assert "personal recommendations" in definition.text
+    assert unextracted == []
+
+
+def test_term_with_no_definition_text_is_reported_on_the_document_and_fails_the_gate(tmp_path):
+    from common.invariants import check_uk_document
+    from sources.uk.export import to_json
+
+    path = tmp_path / "uksi-2001-1.xml"
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2001/1" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2001/1" NumberOfProvisions="0"><Secondary><Body>'
+        '<P1group><Title>“<Term id="term-orphan">orphan term</Term>”</Title></P1group>'
+        '<P1group><Title>Next</Title><P1 id="section-2"><Pnumber>2</Pnumber><P1para><Text>x</Text></P1para></P1></P1group>'
+        "</Body></Secondary><Commentaries/></Legislation>",
+        encoding="utf-8",
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # reported on the document, not as a Python warning
+        data = to_json(path)
+    assert data["unextracted_definitions"] == [{"term": "orphan term", "id": "term-orphan"}]
+    from sources.uk.clml import load
+
+    assert any("orphan term" in p for p in check_uk_document(load(path), data))

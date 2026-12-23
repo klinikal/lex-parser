@@ -26,7 +26,7 @@ skill: "uk-legislation-parser-loop"
 - **Read `label`, never the class name.** What the schema calls an `Article` is a *regulation* in a statutory instrument and a *section* in an Act.
 - **Quoted amending text is excluded** from provisions and glossary: CLML wraps text amending another instrument in `<BlockAmendment>`, and those provisions belong to that other instrument.
 - **A term can have several definition sites.** UK instruments legitimately redefine a term per Part; every site is kept, never deduplicated by term text, and `define` surfaces them all. A definition limited by its own words ("for the purposes of paragraph (4)") tags only inside that provision.
-- **Check `status` before quoting a unit as current:** `repealed`, `prospective`, `repeal_pending`/`insertion_pending` (a substitution not yet in force: both texts are served). CLML gives no commencement date, so `in_force_from` is never set.
+- **Check `status` before quoting a unit as current:** `repealed`, `prospective`, `repeal_pending`/`insertion_pending` (a substitution of whole provisions not yet in force: both texts are served), `amended_pending` (words inside the unit are substituted but not yet in force: `text` is the wording in force now, `pending_text` the same unit once the substitution commences; a heading likewise, `title` and `pending_title`). CLML gives no commencement date, so `in_force_from` is never set.
 - **Point in time:** `--date YYYY-MM-DD`, whole instrument, stored as `<slug>@<date>`.
 - **Tables are flattened** to `" | "`-separated text, not structured rows (reversible decision).
 - **Id collisions** exist (for example `uksi/2011/99`) and are documented in `common/invariants.py`.
@@ -92,9 +92,12 @@ n/a as a separate section: the mapping is the shared one in `common/schema.py` p
 
 ### Status, scope and definition lists
 
-- **Status.** `Article`, `Paragraph`, `Point` and `Annex` carry `status` (UK subclasses in `schema.py`, empty when in force): `repealed` (CLML `Status="Repealed"`, or a provision that is only dot-fill with an omission note, such as MLR reg 22), `prospective`, and for a `RetainText` repeal pair `repeal_pending` (old text) and `insertion_pending` (replacement), e.g. MLR reg 54(1A). The gateway returns it as `status`. CLML gives no commencement date, so `in_force_from` is not set.
+- **Status.** `Article`, `Paragraph`, `Point` and `Annex` carry `status` (UK subclasses in `schema.py`, empty when in force): `repealed` (CLML `Status="Repealed"`, or a provision that is only dot-fill with an omission note, such as MLR reg 22), `prospective`, and for a `RetainText` repeal pair `repeal_pending` (old text) and `insertion_pending` (replacement), e.g. MLR reg 54(1A).
+- **Word-level pending substitutions (`amended_pending`).** CLML keeps the words that still apply (`<Repeal RetainText="true" SubstitutionRef=X>`) and gives the replacement (`<Addition ChangeId=X>`) beside them. No marker is written into any served text. On the unit whose own text holds the pair, `text` is the wording in force now (the replacement left out), `pending_text` is the full text of the same unit once every pending pair in it commences (the retained words left out) and `status` is `amended_pending`; spacing and punctuation are normal in both. A glossary entry gets `status` and `pending_text` the same way (RAO "credit agreement", art 60B(3) and 60L(1)); an article heading serves `title` and `pending_title` (ukpga/2006/46 s 444). Term tagging (`terms_used`) reads `text` only. A term defined only by a pending replacement has no entry of its own; it shows in the `pending_text` of the entry beside it. `common/invariants.py` counts the pairs in the source and checks, per unit and over the document, that the words `pending_text`/`pending_title` gain and lose against `text`/`title` are exactly those of the source's pairs. Not served: headings of schedule paragraphs and crossheadings (a pending pair in one is invisible; one crossheading in ukpga/2006/46 and the FPO Schedule 1 paragraph 26F heading), and the replacement of FSMA s 347(8A) "designated senior management function": `pending_text` there is only the new lead-in, and the new items (a)/(b) sit in the sub-points `-n1`/`-n2`, which are served with no status although they are the replacement wording and not in force. The gateway passes `pending_text`/`pending_title` through with `status` and warns on a `get` that returns a pending unit.
 - **Amendment type** follows the note's verb (inserted, substituted, omitted/revoked) rather than the wrapper element. Notes on a bare number (`Reg. 22 omitted`, `applied (with modifications)`) are kept as `repeal`/`modification` provenance.
 - **Definition scope.** A definition limited by its own words ("for the purposes of paragraph (4)", "in this regulation", "in Part 3") tags only inside that provision; `scope.py` holds the rules. Unmarked definitions (`a “type A trust” is ...`, no `<Term>`) are found, and `the FCA` gets the alias `FCA`.
+- **Unextracted definitions.** A `<Term>` that sits where no definition text can be found (not in a list item, a provision, a heading group, a bare `<P>` or an enacting `<Para>`) is not in `definitions`; it is listed in the document's `unextracted_definitions` (`{term, id}`, always present, usually empty) and `check_uk_document` fails on it. A term defined by reference ("has the meaning given in section 2") is a definition and is extracted; a definition in a bare `<P>` (RAO Schedule 2 Part 4, "investment advice") is extracted.
+- **Labels of definition entries.** An entry in a definition list is labelled `<provision>, “term”` when it has a `<Term>` or, untagged in the source, opens with the quoted term (ITA 2007 s 139(4) “control”); `<provision>, definition N` when it has no term (a repealed "..." entry); and both forms are joined, `<provision>, “term”, definition N`, for each of two entries defining the same term under one provision. N is the entry's position among the provision's definitions and is the same N as in the id (`...-def<N>`). A schedule paragraph's labels carry the Part (and Chapter): `Schedule 2, Part 1, Chapter 2, paragraph 1`. Several bare `<P>` wrappers in one schedule Part (no number to cite them by) are `<Part>, item N`, N their position in the Part: no cached document has the shape; it is exercised by the hand-cut fixtures `invariants-e2e` and `p1-p2-p3-nesting`, slices of real CLML.
 - **Quoted amending text** (`BlockAmendment`/`InlineAmendment`, e.g. MLR Schedule 7) is neither defined nor tagged.
 - **Definition lists** (`Class="Definition"`) become one Point per definition, ids `<id>-def<n>`, label `regulation 3(1), “term”`; invariant 6d checks their words equal the source's.
 - Official-text defect, not ours: MLR reg 39(4) "high-risk third country" points to reg 33(3), which no longer defines it.
@@ -115,7 +118,7 @@ Acts (for example `ukpga/2000/8`, `ukpga/2018/12`) and point-in-time versions ar
 
 Statutory instruments are also cited as written: `SI 2017/752`, `S.I. 2017/752` and `SI 2017 No. 752` resolve to `uksi/2017/752` (`ssi`, `wsi` and `nisr` for `SSI`, `WSI` and `SR`). A bare number in `provision=` reads as the instrument's own kind; see the gateway README's `get` section.
 
-Retained EU law (`eur/<year>/<number>`, also `eudr/`, `eudn/`) is supported: UK GDPR is `eur/2016/679`, labelled `Article 6(1)(a)`, jurisdiction `UK`, a different document from the EU original `gdpr`. Its body is `<EUBody>`, and the printed number carries the noun ("Article 6"), so `number` is `6` and `label` keeps the printed form. Recitals (the `<EUPreamble>`) are not modelled, and `preliminary` runs the title lines together ("Councilof").
+Retained EU law (`eur/<year>/<number>`, also `eudr/`, `eudn/`) is supported: UK GDPR is `eur/2016/679`, labelled `Article 6(1)(a)`, jurisdiction `UK`, a different document from the EU original `gdpr`. Its body is `<EUBody>`, and the printed number carries the noun ("Article 6"), so `number` is `6` and `label` keeps the printed form. Recitals (the `<EUPreamble>`) are not modelled.
 
 ### Validated instruments
 Payment Services Regulations 2017 (`uksi/2017/752`), Electronic Money
@@ -138,9 +141,10 @@ supported too. See `docs/architecture.md`.
   outside schedules (articles, sub-points) is not checked either.
   Parts are compared by label only, not by title or other Part content, so two
   Parts with the same derived label (for example two unnumbered Parts) can swap
-  unseen. The expected labels are read from the source with the parser's own
-  helpers, so the check catches reordering and tampering of the output but not
-  a labelling error shared with the parser.
+  unseen. The expected Part labels are recomputed independently of the parser; the
+  other label forms (`“term”`, `definition N`, `Chapter n`) are checked only for empty
+  brackets, for uniqueness, and that `definition N` is the id's N, not recomputed
+  from the source: a wrong term in a label that is still unique passes.
 - Table row and column structure inside a schedule is flattened into
   `" | "`-separated text.
 - A source id used by two elements is emitted twice, the second keyed

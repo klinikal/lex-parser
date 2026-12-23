@@ -62,11 +62,13 @@ Returns a list of human-readable problems rather than raising, so a caller
 can report every failure at once instead of one per run.
 """
 
+import copy
 import json
 import re
 from pathlib import Path
 from bisect import bisect_right
 from collections import Counter
+from contextlib import contextmanager
 
 from common.narrative_pdf import tidy
 from common.narrative import (
@@ -113,6 +115,9 @@ _WHITESPACE_RE = re.compile(r"\s+")
 # task report for the false-positive run that using a strip-not-boundary
 # approach produced on real documents).
 _WORD_RE = re.compile(r"[^\s;|]+")
+
+def _unit_words(*texts) -> list[str]:
+    return _WORD_RE.findall(" ".join(texts))
 
 _PROVISION_LOCALNAMES = {"P1", "P2", "P3", "P4", "P5"}
 
@@ -183,6 +188,104 @@ def _emit_ref(parts, text):
     parts.append(text)
 
 
+# A word-level substitution not yet in force (<Repeal RetainText="true" SubstitutionRef="X"> and, beside it,
+# the <Addition ChangeId="X">). `text` is the wording in force (the Additions of such pairs left out);
+# `pending_text` is the wording once they commence (the retained Repeals left out). The reference render
+# below leaves out whichever the current view does not read. An independent reimplementation of
+# sources.uk.amendments.dropped_children, as everything here is of the parser's own helpers.
+_REF_VIEW = "now"
+
+
+@contextmanager
+def _ref_view(view):
+    global _REF_VIEW
+    before, _REF_VIEW = _REF_VIEW, view
+    try:
+        yield
+    finally:
+        _REF_VIEW = before
+
+
+def _repeal_refs(repeal) -> tuple:
+    """The ChangeIds the replacement of a retained repeal may carry: its SubstitutionRef or, where the source
+    points that at a wrapping Addition (FPO art 61(1)), its own ChangeId counted up by one."""
+    found = re.match(r"^(.*?)(\d+)$", repeal.get("ChangeId") or "")
+    return tuple(dict.fromkeys([repeal.get("SubstitutionRef")] + ([f"{found.group(1)}{int(found.group(2)) + 1}"] if found else [])))
+
+
+def _holds_new_wording(element, ref) -> bool:
+    """`element` holds the <Addition ChangeId=ref> that replaces the retained repeal of `ref`, and not that
+    repeal itself (one Addition may wrap both the old words and the new, carrying the same ChangeId)."""
+    if any(
+        r.get("RetainText") == "true" and ref in _repeal_refs(r) for r in element.iter(f"{NS}Repeal")
+        if r.get("SubstitutionRef")
+    ):
+        return False
+    return any(
+        e.get("ChangeId") == ref and e.tag in (f"{NS}Addition", f"{NS}Substitution") for e in element.iter()
+    )
+
+
+def _pending_dropped(element) -> set:
+    """Ids of the children of `element` the current view leaves out of its text."""
+    spans, replacements = _pending_sets(element)
+    return replacements if _REF_VIEW == "now" else spans - replacements
+
+
+def _pending_sets(element):
+    """(children holding a retained repeal, children holding its replacement) of `element`."""
+    if element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition":
+        return set(), set()
+    if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
+        return set(), set()  # a pair between a provision's own paragraphs is a twin, not a pair of words
+    kids = [
+        k for k in element
+        if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"Pnumber", "Number", "OrderedList", "UnorderedList"}
+    ]
+    spans, replacements = set(), set()
+    for at, kid in enumerate(kids):
+        for repeal in kid.iter(f"{NS}Repeal"):
+            if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
+                continue
+            for ref in _repeal_refs(repeal):
+                found = next((later for later in kids[at + 1:] if _holds_new_wording(later, ref)), None)
+                if found is not None:
+                    spans.add(id(kid))
+                    replacements.add(id(found))
+                    break
+    return spans, replacements
+
+
+def _rstrip_parts(parts):
+    """Take the trailing whitespace off the end of the fragments so far, across fragments."""
+    while parts and not parts[-1].strip():
+        parts.pop()
+    if parts:
+        parts[-1] = parts[-1].rstrip()
+
+
+def _drop_gap_ref(parts, child, active=True) -> str:
+    """See sources.uk.amendments._drop_gap: the tail of a child of an element with a pending pair, with no
+    space before punctuation that attaches to what precedes it."""
+    tail = child.tail or ""
+    bare = tail.lstrip()
+    if active and parts and bare[:1] in _ATTACHES_TO_PRECEDING and not re.match(r"^\.\s+\.", bare) \
+            and not _ELLIPSIS_RE.match(bare):
+        _rstrip_parts(parts)
+        tail = bare
+    return tail
+
+
+def _emit_child_ref(parts, rendered, active):
+    """See sources.uk.amendments._emit_child."""
+    bare = rendered.lstrip()
+    if active and parts and bare[:1] in _ATTACHES_TO_PRECEDING and not re.match(r"^\.\s+\.", bare) \
+            and not _ELLIPSIS_RE.match(bare):
+        _rstrip_parts(parts)
+        rendered = bare
+    _emit_ref(parts, rendered)
+
+
 def _reference_render(element) -> str:
     """Reconstruct the text `element`'s subtree SHOULD render to, applying
     the same fragment-boundary spacing rule the real renderer uses (see
@@ -216,8 +319,13 @@ def _reference_render(element) -> str:
     parts = []
     if element.text:
         _emit_ref(parts, element.text)
+    dropped = _pending_dropped(element)
+    active = any(_pending_sets(element))
     for child in element:
         local = child.tag.split("}")[-1]
+        if id(child) in dropped:
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
+            continue
         if local in _SKIP_LOCALNAMES:
             pass
         elif local in _PROVISION_LOCALNAMES and child.get("id"):
@@ -236,9 +344,9 @@ def _reference_render(element) -> str:
             if not _LIST_ITEM_ALREADY_TERMINATED_RE.search(rendered_child):
                 _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _reference_render(child))
+            _emit_child_ref(parts, _reference_render(child), active)
         if child.tail:
-            _emit_ref(parts, child.tail)
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
     return "".join(parts)
 
 
@@ -319,8 +427,13 @@ def _own_reference_render(element, owned=True) -> str:
         _emit_ref(parts, element.text)
     here = element.tag.split("}")[-1]
     in_own_para = owned and bool(_PARA_LOCALNAME_RE.match(here))
+    dropped = _pending_dropped(element)
+    active = any(_pending_sets(element))
     for child in element:
         local = child.tag.split("}")[-1]
+        if id(child) in dropped:
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
+            continue
         child_owned = owned and here in _PROVISION_LOCALNAMES and bool(_PARA_LOCALNAME_RE.match(local))
         if local in _SKIP_LOCALNAMES:
             pass
@@ -335,9 +448,9 @@ def _own_reference_render(element, owned=True) -> str:
             _emit_ref(parts, _own_reference_render(child, False))
             _emit_ref(parts, " ")
         else:
-            _emit_ref(parts, _own_reference_render(child, child_owned))
+            _emit_child_ref(parts, _own_reference_render(child, child_owned), active)
         if child.tail:
-            _emit_ref(parts, child.tail)
+            _emit_ref(parts, _drop_gap_ref(parts, child, active))
     return "".join(parts)
 
 
@@ -492,10 +605,13 @@ def check_uk_document(root, data) -> list[str]:
     # every other Term must be present (else a real definition was lost).
     source_terms = set()
     label_terms = set()
+    no_body = set()
     for t in root.iter(f"{NS}Term"):
         term = " ".join("".join(t.itertext()).split())
         if term and _is_own_term(t):
             body = definition_body(t, parents, commentaries)
+            if body is None:
+                no_body.add(term)
             if body is not None and is_real_definition(body, term):
                 if is_placeholder_label(t, parents):
                     label_terms.add(term)
@@ -508,6 +624,11 @@ def check_uk_document(root, data) -> list[str]:
         problems.append(
             f"{len(leaked_labels)} drafting label(s) leaked into the glossary, "
             f"e.g. {sorted(leaked_labels)[:10]}"
+        )
+    if no_body:
+        problems.append(
+            f"{len(no_body)} <Term> element(s) sit where no definition text can be found, so they are "
+            f"not in the glossary, e.g. {sorted(no_body)[:10]} (served as unextracted_definitions)"
         )
     missing_terms = source_terms - output_terms
     if missing_terms:
@@ -596,7 +717,268 @@ def check_uk_document(root, data) -> list[str]:
     #    other check.
     problems.extend(_invariant_schedule_order(root, data))
 
+    # 6e. The same three checks on the wording once every pending substitution commences
+    #     (`pending_text` read as `text`, the retained words left out of the reference).
+    pending_nodes = [n for n in _iter_pending_nodes(data) if n.get("pending_text") and "text" in n]
+    if pending_nodes:
+        after = copy.deepcopy(data)
+        for node in _iter_pending_nodes(after):
+            if node.get("pending_text") and "text" in node:
+                node["text"] = node["pending_text"]
+        with _ref_view("after"):
+            for check in (_invariant_6_no_invention, _invariant_6_coverage, _invariant_6_provision_text):
+                problems.extend(f"(pending wording) {p}" for p in check(root, after))
+
+    # 10. Labels are citations: none may be malformed, and two units may not answer to one.
+    problems.extend(_invariant_uk_labels(data))
+
+    # 11. Every word-level pending substitution in the source is served as `text` (in force now) and
+    #     `pending_text` (once it commences), and the unit that holds it says so.
+    problems.extend(_invariant_uk_pending(root, data))
+
     return problems
+
+
+def _invariant_uk_pending(root, data) -> list[str]:
+    """A <Repeal RetainText="true" SubstitutionRef="X"> followed, beside it, by the <Addition
+    ChangeId="X"> is a substitution enacted but not in force. The unit holding it serves `text`
+    (the retained words, the replacement left out) and `pending_text` (the replacement, the retained
+    words left out) and has status "amended_pending"; a heading serves `title` and `pending_title`.
+
+    Counted from the source independently of the parser: the number of elements holding such pairs
+    against the number of units carrying a pending wording, and the words each side gains and loses
+    (summed over the document, signed, so the old and new wording of every pair must both be there)."""
+    skip = {f"{NS}{tag}" for tag in ("ExplanatoryNotes", "Commentary", "Pnumber", "Number")}
+    parents = {id(child): parent for parent in root.iter() for child in parent}
+
+    unserved = {f"{NS}Pblock", f"{NS}PsubBlock", f"{NS}Schedule"}  # their headings are not served: no unit has a title for them
+
+    def in_skipped(element):
+        while element is not None:
+            if element.tag in skip:
+                return True
+            if element.tag == f"{NS}Title" and (
+                getattr(parents.get(id(element)), "tag", None) in unserved
+                or any(getattr(a, "tag", None) == f"{NS}Schedule" for a in _ancestors(element, parents))
+            ):
+                return True
+            element = parents.get(id(element))
+        return False
+
+    def unit_key(element):
+        """What the output holds for this element: a definition-list item is a Point of its own,
+        a heading belongs to its provision, any other text is its nearest provision's."""
+        if element.tag == f"{NS}ListItem" and is_definition_list(parents.get(id(element))):
+            return ("item", id(element))
+        if element.tag == f"{NS}Title":
+            return ("title", id(element))
+        node = element
+        while node is not None and not node.get("id"):
+            node = parents.get(id(node))
+        return ("id", node.get("id") if node is not None else None)
+
+    def words(element):
+        return _pending_words(" ".join(element.itertext()))
+
+    hosts = set()
+    paired = set()  # the retained repeals that have their replacement beside them
+    delta = {}  # word -> (words the pending wording has) - (words the wording in force has)
+
+    def add(found, sign):
+        for word in found:
+            delta[word] = delta.get(word, 0) + sign
+
+    for element in root.iter():
+        # a nested provision is a unit of its own: a pair spanning two provisions is a twin pair
+        kids = [
+            k for k in element
+            if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"OrderedList", "UnorderedList"}  # lists: sub-points
+        ]
+        if element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition":
+            continue  # each item is a unit of its own
+        if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
+            continue  # a pair between a provision's own paragraphs is a twin, not a pair of words
+        # the children holding a retained repeal that has its replacement in a later child, and those replacements
+        spans, replacements = {}, {}
+        for at, kid in enumerate(kids):
+            for repeal in kid.iter(f"{NS}Repeal"):
+                if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or in_skipped(repeal):
+                    continue
+                for ref in _repeal_refs(repeal):
+                    found = next((later for later in kids[at + 1:] if _holds_new_wording(later, ref)), None)
+                    if found is not None:
+                        spans[id(kid)], replacements[id(found)] = kid, found
+                        paired.add(id(repeal))
+                        break
+        if spans:
+            hosts.add(unit_key(element))
+        for kid in spans.values():
+            add(words(kid), -1)
+        for kid in replacements.values():
+            add(words(kid), +1)
+
+    # Every other retained repeal with a SubstitutionRef must be a whole-provision pair (the unit it sits in is
+    # repeal_pending or insertion_pending), not words silently served glued or unserved.
+    pending_ids = {n["id"] for n in _iter_pending_nodes(data) if n.get("status") in ("repeal_pending", "insertion_pending")}
+    pending_ids |= {n["id"] for n in _iter_text_nodes(data) if n.get("status") in ("repeal_pending", "insertion_pending")}
+    loose = []
+    for repeal in root.iter(f"{NS}Repeal"):
+        if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or id(repeal) in paired:
+            continue
+        if any(getattr(a, "tag", None) in (f"{NS}ExplanatoryNotes", f"{NS}Commentary", f"{NS}BlockAmendment")
+               for a in _ancestors(repeal, parents)) or in_skipped(repeal):
+            continue
+        owner = next((a for a in _ancestors(repeal, parents) if a.get("id") and a.tag.split("}")[-1] in _PROVISION_LOCALNAMES), None)
+        item = next((a for a in _ancestors(repeal, parents) if a.tag == f"{NS}ListItem"), None)
+        if item is not None and owner is not None and _whole_item_retained(item) and any(
+            u.startswith(owner.get("id") + "-") for u in pending_ids
+        ):
+            continue  # a whole list entry repealed but kept: its Point is repeal_pending
+        if owner is None or owner.get("id") not in pending_ids:
+            loose.append(owner.get("id") if owner is not None else "(no provision)")
+    problems, units, seen = [], 0, set()
+    if loose:
+        problems.append(
+            f"{len(loose)} retained repeal(s) with a SubstitutionRef are neither a served pending wording nor a "
+            f"whole-provision pair (repeal_pending / insertion_pending), e.g. in {sorted(set(loose))[:8]}"
+        )
+    for node in _iter_pending_nodes(data):
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        pending = node.get("pending_text") or node.get("pending_title")
+        if bool(pending) != (node.get("status") == "amended_pending") and node.get("status") in ("", "amended_pending"):
+            problems.append(f"{node['id']}: status {node.get('status')!r} does not match its pending wording")
+        if not pending:
+            continue
+        units += 1
+        for field, later in (("text", "pending_text"), ("title", "pending_title")):
+            if node.get(later):
+                now = node.get(field, "") + " " + (node.get("trailing_text", "") if field == "text" else "")
+                after = node[later] + " " + (node.get("trailing_text", "") if field == "text" else "")
+                add(_pending_words(after), -1)  # the source side counted new - old: the two must cancel
+                add(_pending_words(now), +1)
+    for entry in data.get("definitions", []):
+        if bool(entry.get("pending_text")) != (entry.get("status") == "amended_pending"):
+            problems.append(f"{entry['citation_id']}: definition status does not match its pending wording")
+    if units != len(hosts):
+        problems.append(
+            f"pending substitutions: source has {len(hosts)} element(s) holding retained-repeal/replacement pairs, "
+            f"output has {units} unit(s) with a pending wording"
+        )
+    off = {w: n for w, n in delta.items() if n}
+    if off:
+        problems.append(
+            f"pending substitutions: the pending wording does not differ from the wording in force by what the "
+            f"source's pairs say (word counts off by {dict(list(off.items())[:8])})"
+        )
+    return problems
+
+
+def _whole_item_retained(item) -> bool:
+    """Every own word of a list item sits in <Repeal RetainText="true"> (see sources.uk.clml)."""
+    total, covered = [], []
+    for para in item.findall(f"{NS}Para"):
+        for child in para:
+            if child.tag in (f"{NS}UnorderedList", f"{NS}OrderedList"):
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(
+                "".join("".join(r.itertext()).split()) for r in child.iter(f"{NS}Repeal") if r.get("RetainText") == "true"
+            )
+    return bool("".join(total)) and "".join(total) == "".join(covered)
+
+
+def _ancestors(element, parents):
+    while id(element) in parents:
+        element = parents[id(element)]
+        yield element
+
+
+def _pending_words(text) -> list[str]:
+    """Words with their punctuation taken off: where a replaced span left out, "(7) , the" and "(7), the" differ."""
+    return [w for w in (re.sub(r"\W", "", w) for w in _unit_words(text)) if w]
+
+
+def _iter_pending_nodes(data):
+    """Every Article, Paragraph and Point (`pending_text` field) under articles or annexes, and every
+    glossary entry."""
+    def walk(node):
+        if isinstance(node, dict):
+            if "pending_text" in node:
+                yield node
+            for value in node.values():
+                yield from walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from walk(value)
+
+    yield from walk(data.get("articles", []))
+    yield from walk(data.get("annexes", []))
+
+
+# Ids the parser or the source gives a unit that legitimately repeats another unit's label: a repeated
+# printed number ("<id>n", "<id>n2"), a repeated source id ("<id>-dup2"), unnumbered prose inside a
+# provision ("<id>-text-2"), a bare-<P> wrapper ("<scope>-wrapper1", cited as its Part). The part before the
+# suffix must itself be a served id (except a numbered "<id>nK" twin), so a stray id that merely ends in "n" is not excused.
+_UK_REPEAT_ID = re.compile(r"(?:n\d*|-dup\d+|-text-\d+|-wrapper\d+)$")
+
+
+def _invariant_uk_labels(data) -> list[str]:
+    problems = []
+    units = list(_iter_units(data))
+    served = {node["id"] for node in units}
+    by_label = {}
+    for node in units:
+        label = node.get("label") or ""
+        if "()" in label:
+            problems.append(f"{node['id']}: label {label!r} has empty brackets (an unnumbered item cited as if numbered)")
+        by_label.setdefault(label, set()).add(node["id"])
+        numbered = re.search(r", definition (\d+)$", label)
+        if numbered and re.search(r"-def\d+(?:-2)?$", node["id"]) and not re.search(rf"-def{numbered.group(1)}(?:-2)?$", node["id"]):
+            problems.append(f"{node['id']}: label {label!r} numbers the definition differently from its id")
+
+    # A schedule with no Parts and one unnumbered wrapper: the wrapper is the schedule's own words.
+    own_words = set()
+    for annex in data.get("annexes", []):
+        same = [
+            item["id"]
+            for part in annex.get("parts", [])
+            for item in part.get("items", [])
+            if item.get("label") == annex.get("label") and not item.get("key")
+        ]
+        if len(same) == 1:
+            own_words.update(same)
+
+    def repeat(unit_id):
+        if unit_id in own_words:
+            return True
+        found = _UK_REPEAT_ID.search(unit_id)
+        if not found:
+            return False
+        numbered_twin = re.search(r"n\d+$", unit_id)  # "<id>n1", "<id>n2": every occurrence is keyed, none is bare
+        return bool(numbered_twin) or unit_id[: found.start()] in served
+
+    clashes = {}
+    for label, ids in by_label.items():
+        if not label:
+            continue
+        organic = [i for i in sorted(ids) if not repeat(i)]
+        if len(organic) > 1:
+            clashes[label] = organic
+    if clashes:
+        label = next(iter(clashes))
+        problems.append(
+            f"{len(clashes)} label(s) are carried by more than one unit that is not a generated repeat, "
+            f"e.g. {label!r}: {clashes[label][:4]}"
+        )
+    return problems
+
+
+def _expected_part_label(number: str) -> str:
+    """The printed Part number as a label: first word capitalised, the rest as printed.
+    Written independently of the parser's helper so a shared mistake cannot hide."""
+    return re.sub(r"^\S+", lambda m: m.group().capitalize(), " ".join(number.split()))
 
 
 def _invariant_schedule_order(root, data) -> list[str]:
@@ -640,7 +1022,7 @@ def _invariant_schedule_order(root, data) -> list[str]:
         labels = []
         for part in parts_src:
             number = _text(part.find(f"{NS}Number"))
-            labels.append(f"{printed}, {number.title()}" if number else printed)
+            labels.append(f"{printed}, {_expected_part_label(number)}" if number else printed)
         labels = labels or [printed]
         if parts_src and _stray_prose(body, commentaries, skip_wrappers={"Part"})[0]:
             labels.append(printed)  # prose beside the Parts gets its own, item-less Part
@@ -749,13 +1131,13 @@ def _unmatched(nodes, candidates, fits):
 
 
 def _reconstructible(node, element) -> bool:
-    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    words = _unit_words(node.get('text', ''), node.get('trailing_text', ''))
     markers = _expected_markers(element)
     return _is_subsequence([w for w in words if w not in markers], _source_words(element))
 
 
 def _covers(node, element) -> bool:
-    words = _WORD_RE.findall(f"{node.get('text', '')} {node.get('trailing_text', '')}")
+    words = _unit_words(node.get('text', ''), node.get('trailing_text', ''))
     return _is_subsequence(_WORD_RE.findall(_own_reference_render(element)), words)
 
 
@@ -911,10 +1293,10 @@ def _invariant_ids(data) -> list[str]:
 
 def _point_words(point):
     """Words of a Point's own text, its sub_points in order, then its trailing text."""
-    words = _WORD_RE.findall(point.get("text", ""))
+    words = _unit_words(point.get("text", ""))
     for sub in point.get("sub_points", []):
         words.extend(_point_words(sub))
-    words.extend(_WORD_RE.findall(point.get("trailing_text", "")))
+    words.extend(_unit_words(point.get("trailing_text", "")))
     return words
 
 
@@ -1041,7 +1423,7 @@ def _text_units_fit(article, element, key) -> bool:
 
 
 def _unit_matches(unit, elements) -> bool:
-    output_words = _WORD_RE.findall(f"{unit.get('text', '')} {unit.get('trailing_text', '')}")
+    output_words = _unit_words(unit.get('text', ''), unit.get('trailing_text', ''))
     expected = [w for e in elements for w in _WORD_RE.findall(_own_reference_render(e))]
     markers = set().union(*(_expected_markers(e) for e in elements))
     reference = [w for e in elements for w in _source_words(e)]

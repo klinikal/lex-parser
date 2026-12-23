@@ -542,7 +542,7 @@ _GUIDANCE_KEYS = ("issuer", "doc_type", "legal_weight", "lifecycle_status", "res
 # what a search hit carries beyond the common keys, by source: the type the source itself gives, shown and never filtered
 _HIT_KEYS = {"guidance": _GUIDANCE_KEYS, "fca": ("provision_type",)}
 _OPTIONAL_HIT_KEYS = {"fca"}  # a Handbook provision may carry no type; a guidance document always has its keys
-_STATUS_KEYS = ("status", "in_force_from", "ceases")
+_STATUS_KEYS = ("status", "in_force_from", "ceases", "pending_text", "pending_title")
 
 
 def _known_status(unit):

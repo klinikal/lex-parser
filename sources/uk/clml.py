@@ -26,6 +26,7 @@ BlockAmendment's interior by accident.
 
 import re
 import unicodedata
+from collections import Counter
 import xml.etree.ElementTree as ET
 
 from common.schema import AnnexPart
@@ -36,7 +37,10 @@ from sources.uk.amendments import (
     lead_and_trailing_text,
     merge_amendments,
     number_amendments,
+    dropped_children,
+    inline_pending_pairs,
     number_of,
+    plain_text,
     text_of,
 )
 
@@ -202,6 +206,17 @@ def document_metadata(root) -> dict:
     }
 
 
+def _title_text(element):
+    """A heading's text. One with a pending substitution in it (<Repeal RetainText> beside its
+    <Addition>) is rendered by the amendments module, in the current pending view."""
+    if element is not None and any(any(inline_pending_pairs(node)) for node in element.iter()):
+        return plain_text(element)
+    return _text(element)
+
+
+_SPACE_BEFORE_PUNCTUATION_RE = re.compile(r"\s+([,;:]|\.(?!\.))")
+
+
 def parse_preliminary(root) -> str:
     """The prelims: long title, enacting text, and the powers relied on.
 
@@ -211,7 +226,9 @@ def parse_preliminary(root) -> str:
     for tag in ("SecondaryPrelims", "PrimaryPrelims", "EUPrelims"):
         prelims = root.find(f".//{NS}{tag}")
         if prelims is not None:
-            return " ".join(_text(prelims).split())
+            # sibling title lines keep their word boundaries; a footnote marker between a word and the
+            # comma that follows it ("... Act 2000 <CommentaryRef/>, hereby") leaves no space before it
+            return _SPACE_BEFORE_PUNCTUATION_RE.sub(r"\1", plain_text(prelims))
     return ""
 
 
@@ -225,7 +242,7 @@ def parse_explanatory_notes(root) -> list[str]:
     notes = root.find(f".//{NS}ExplanatoryNotes")
     if notes is None:
         return []
-    return [t for t in (_text(p) for p in notes.findall(f"{NS}P")) if t]
+    return [t for t in (plain_text(p) for p in notes.findall(f"{NS}P")) if t]
 
 
 def _child_provisions(container):
@@ -395,6 +412,24 @@ def _text_is_all_retained_repeal(element) -> bool:
     return bool(whole) and whole == "".join(covered)
 
 
+def _item_is_all_retained_repeal(item) -> bool:
+    """A list item whose every own word sits in <Repeal RetainText="true">: the whole entry is repealed
+    but kept until the repeal is in force (FSMA s 131AB(1) "financial instrument")."""
+    total, covered = [], []
+    for para in item.findall(f"{NS}Para"):
+        for child in para:
+            if _is_list(child):
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(
+                "".join("".join(r.itertext()).split())
+                for r in child.iter(f"{NS}Repeal")
+                if r.get("RetainText") == "true"
+            )
+    whole = "".join(total)
+    return bool(whole) and whole == "".join(covered)
+
+
 def is_definition_list(element) -> bool:
     """A glossary list: <UnorderedList Class="Definition"> (reg 3(1) of the MLRs,
     reg 2(1) of the PSRs). The parser emits each of its items as a Point."""
@@ -405,10 +440,16 @@ def _is_list(element) -> bool:
     return element.tag in (f"{NS}UnorderedList", f"{NS}OrderedList")
 
 
-def _list_item_points(list_element, commentaries, parent_label, id_for) -> list[Point]:
+_OPENING_TERM_RE = re.compile(r"[\u201c\"]([^\u201d\"]+)[\u201d\"]")
+
+
+def _list_item_points(list_element, commentaries, parent_label, id_for, first=1) -> list[Point]:
     """One Point per <ListItem>. A lettered item keeps its printed marker as
     `key` (NumberOverride); a definition has none, so its key is empty and its
-    label names the term. Lists nested in the item become its sub_points."""
+    label names the term (its <Term>, else the quoted term the entry opens with),
+    or, for an entry with no term (a repealed "..." entry), its position in the
+    provision's definitions: "definition 7", the same number as in its id.
+    Lists nested in the item become its sub_points."""
     points = []
     taken = set()
     for position, item in enumerate(list_element.findall(f"{NS}ListItem"), start=1):
@@ -417,12 +458,15 @@ def _list_item_points(list_element, commentaries, parent_label, id_for) -> list[
         while item_id in taken:
             item_id += "-2"
         taken.add(item_id)
+        lead, trailing, amendments = lead_and_trailing_text(item, commentaries, _is_list)
         if key:
             label = f"{parent_label}({key})"
         else:
             term = next((" ".join("".join(t.itertext()).split()) for t in item.iter(f"{NS}Term")), "")
-            label = f"{parent_label}, \u201c{term}\u201d" if term else parent_label
-        lead, trailing, amendments = lead_and_trailing_text(item, commentaries, _is_list)
+            if not term:  # an entry the source leaves untagged: "\u201ccontrol\u201d, in subsection (1)(a), is ..."
+                opening = _OPENING_TERM_RE.match(lead.lstrip())
+                term = " ".join(opening.group(1).split()) if opening else ""
+            label = f"{parent_label}, \u201c{term}\u201d" if term else f"{parent_label}, definition {first - 1 + position}"
         sub_points = []
         for nested in item:
             if _is_list(nested):
@@ -434,7 +478,8 @@ def _list_item_points(list_element, commentaries, parent_label, id_for) -> list[
                 )
         points.append(
             Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
-                  trailing_text=trailing, amendments=amendments)
+                  trailing_text=trailing, amendments=amendments,
+                  status="repeal_pending" if _item_is_all_retained_repeal(item) else "")
         )
     return points
 
@@ -452,9 +497,19 @@ def _child_points(para_children, commentaries, parent_id, parent_label, make_poi
                 _list_item_points(
                     child, commentaries, parent_label,
                     lambda k, n, base=base: f"{parent_id}-def{base + n}",
+                    first=base + 1,
                 )
             )
             definitions += len(child.findall(f"{NS}ListItem"))
+    # A term defined twice under one provision ("financial instrument" in section 131AB(1)) would give
+    # both entries one label: both are numbered, by position, as an entry with no term is.
+    entries = [p for p in points if p.id.startswith(f"{parent_id}-def")]
+    counts = Counter(p.label for p in entries)
+    for point in entries:
+        if counts[point.label] > 1:
+            old = point.label
+            point.label = f"{old}, definition {point.id.rsplit('-def', 1)[1].split('-')[0]}"
+            _relabel_sub_points(point, old)
     return points
 
 
@@ -661,9 +716,10 @@ def _with_provision_text(element, para_children, paragraphs, label, commentaries
             result.append(item)
             continue
         parts, found = [], []
+        dropped = dropped_children(item)  # the pending view leaves some out (see amendments.pending_view)
         for child in item:
             text, amendments = text_of(child, commentaries)
-            if text:
+            if text and id(child) not in dropped:
                 parts.append(text)
             found.extend(amendments)
         if not parts:
@@ -762,7 +818,7 @@ def parse_articles(root) -> list[Article]:
     articles = []
     grouped_ids = set()
     for group in body.iter(f"{NS}P1group"):
-        title = _text(group.find(f"{NS}Title"))
+        title = _title_text(group.find(f"{NS}Title"))
         for provision in group.findall(f"{NS}P1"):
             if not _is_own_provision(provision):
                 continue  # a BlockAmendment's quoted P1 — expected, not this instrument's law
@@ -843,6 +899,23 @@ def _schedule_number(schedule) -> tuple[str, str]:
     return "1", "Schedule"
 
 
+def _part_label(printed_number: str) -> str:
+    """"PART II" -> "Part II": capitalise the word, keep the numeral as printed
+    (str.title() would give "Part Ii" and "Part 3a")."""
+    word, _, rest = printed_number.partition(" ")
+    return f"{word.capitalize()} {rest}" if rest else word.capitalize()
+
+
+def _chapter_label(chapter) -> str:
+    """"Chapter 2": from the printed number, else from the source id
+    (`...-chapter-2`) when the Chapter has only a title such as "(B) EUROPE"."""
+    number = _text(chapter.find(f"{NS}Number"))
+    if number:
+        return _part_label(number)
+    found = re.search(r"chapter-(\w+)$", chapter.get("id") or "")
+    return f"Chapter {found.group(1)}" if found else ""
+
+
 def _schedule_items(container, commentaries, part_label, scope_id, reserved):
     """Schedule paragraphs (top-level P1s) as Points, however deeply the
     real document nests them.
@@ -864,8 +937,20 @@ def _schedule_items(container, commentaries, part_label, scope_id, reserved):
         for group in container.iter(f"{NS}P1group")
         for provision in group.findall(f"{NS}P1")
     }
+    # A Part split into Chapters restarts its paragraph numbers in each, so the
+    # Chapter is part of the citation ("Schedule 2, Part 1, Chapter 2, paragraph 1").
+    chapter_of = {
+        id(provision): label
+        for chapter in container.iter(f"{NS}Chapter")
+        if (label := _chapter_label(chapter))
+        for provision in chapter.iter(f"{NS}P1")
+    }
     found = [  # (source element, Point), in source order
-        (provision, _schedule_item(provision, commentaries, part_label, group_status.get(id(provision), "")))
+        (provision, _schedule_item(
+            provision, commentaries,
+            f"{part_label}, {chapter_of[id(provision)]}" if id(provision) in chapter_of else part_label,
+            group_status.get(id(provision), ""),
+        ))
         for provision in container.iter(f"{NS}P1")
         if provision.get("id")
     ]
@@ -874,13 +959,16 @@ def _schedule_items(container, commentaries, part_label, scope_id, reserved):
     # the first P1 that follows it in the source, else at the end.
     position = {id(element): index for index, element in enumerate(container.iter())}
     generated = set()
-    for index, wrapper in enumerate(provision_wrappers(container), start=1):
+    wrappers = list(provision_wrappers(container))
+    for index, wrapper in enumerate(wrappers, start=1):
         number = index
         while f"{scope_id}-wrapper{number}" in reserved | generated:
             number += 1  # never take an id the source document has
         fallback = f"{scope_id}-wrapper{number}"
         generated.add(fallback)
-        point = _schedule_wrapper(wrapper, commentaries, part_label, fallback)
+        # An unnumbered wrapper is cited as its Part; several in one Part are told apart by position.
+        wrapper_label = f"{part_label}, item {index}" if len(wrappers) > 1 else part_label
+        point = _schedule_wrapper(wrapper, commentaries, wrapper_label, fallback)
         at = next(
             (i for i, (element, _) in enumerate(found) if position[id(element)] > position[id(wrapper)]),
             len(found),
@@ -926,15 +1014,20 @@ def _schedule_item(provision, commentaries, part_label, status="") -> Point:
     # _parse_point labels sub-points as "(a)" hanging off the parent;
     # a schedule paragraph is cited "paragraph 1", not "(1)", so the
     # label is rewritten here and pushed back down to its children.
+    old = point.label
     point.label = label
-    _relabel_sub_points(point)
+    _relabel_sub_points(point, old)
     return point
 
 
-def _relabel_sub_points(point):
+def _relabel_sub_points(point, old_label):
+    """Swap the parent's old label prefix for its new one on every descendant.
+    The prefix is replaced, not rebuilt from `key`, so an unnumbered item (a
+    definition list entry, labelled by its term) keeps the label it was given."""
     for sub in point.sub_points:
-        sub.label = f"{point.label}({sub.key})"
-        _relabel_sub_points(sub)
+        old_sub = sub.label
+        sub.label = point.label + old_sub[len(old_label):]
+        _relabel_sub_points(sub, old_sub)
 
 
 def _table_rows(tabular, commentaries):
@@ -1109,7 +1202,7 @@ def parse_annexes(root) -> list[Annex]:
                 for part in part_elements:
                     part_title = _text(part.find(f"{NS}Title"))
                     part_number = _text(part.find(f"{NS}Number"))
-                    label = f"{printed}, {part_number.title()}" if part_number else printed
+                    label = f"{printed}, {_part_label(part_number)}" if part_number else printed
                     trailing_text, part_amendments = _stray_prose(part, commentaries)
                     parts.append(
                         AnnexPart(
