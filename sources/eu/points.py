@@ -12,6 +12,33 @@ import re
 
 from common.schema import QUOTE_CHARS, Point, clean_text
 
+_PARAGRAPH_DIV_ID_RE = re.compile(r"^\d{3}\.\d{3}$")
+
+
+def iter_blocks(parent, where, inline=()):
+    """Yield the <p>/<table> blocks under `parent` in document order,
+    descending into plain wrapper <div>s (e.g. MiCA Art 6(3)'s mandatory
+    statement, 32025R1126 Annex I's form text). Numbered paragraph divs
+    (NNN.NNN) are other units and are skipped. Any other element that
+    carries text raises: an original-act walker must not drop content
+    silently (same rule as consolidated.py). `inline` names extra tags
+    (e.g. "span") that are yielded as blocks too."""
+    for child in parent.children:
+        name = getattr(child, "name", None)
+        if name is None:
+            if type(child).__name__ == "NavigableString" and child.strip():
+                raise ValueError(f"{where}: unexpected bare text {child.strip()[:60]!r}")
+            continue
+        if name in ("p", "table") or name in inline:
+            yield child
+        elif name == "div":
+            if _PARAGRAPH_DIV_ID_RE.match(child.get("id") or ""):
+                continue
+            yield from iter_blocks(child, where, inline)
+        elif child.get_text(strip=True):
+            raise ValueError(f"{where}: unhandled <{name}> element carrying text")
+
+
 _KEY_RE = re.compile(r"^\(([a-zA-Z0-9]+)\)$")
 # Amendment articles (e.g. Art 146, 147) quote a replacement list from
 # ANOTHER document's Annex, sometimes formatted "N." rather than "(N)".
@@ -107,6 +134,11 @@ def parse_point_table(table, paragraph_id, dash_index=0):
             f"paragraph {paragraph_id}: expected a 2-cell point table, found {len(cells)} cells"
         )
     key_text = clean_text(cells[0]).strip(QUOTE_CHARS)
+    # Form tick-boxes ("☐ (a)", 32025R1126 Annex I) print the box before the
+    # key; the box is kept as the start of the point text.
+    tick = key_text.startswith("☐")
+    if tick:
+        key_text = key_text.removeprefix("☐").strip()
     if key_text in _DASH_KEYS or not key_text:
         key = f"bullet_{dash_index}"
     else:
@@ -161,6 +193,8 @@ def parse_point_table(table, paragraph_id, dash_index=0):
         (trailing_parts if seen_table else lead_parts).append(clean_text(child))
     text = " ".join(t for t in lead_parts if t) if content_children else clean_text(cells[1])
     trailing_text = " ".join(t for t in trailing_parts if t)
+    if tick:
+        text = f"☐ {text}"
 
     # A point can carry two separate sub-lists split by a sentence (MiFID II
     # Art 4(1)(1): an (a)/(b) list, "However, ...", then its own (a)-(d)
@@ -200,7 +234,7 @@ def parse_points(paragraph_div, paragraph_id):
     breaks and from-scratch reproducibility is lost for no reason.
     """
     runs, current_run = [], []
-    for child in paragraph_div.find_all(["p", "table"], recursive=False):
+    for child in iter_blocks(paragraph_div, f"paragraph {paragraph_id}"):
         if child.name == "table":
             if not is_data_table(child):
                 current_run.append(child)

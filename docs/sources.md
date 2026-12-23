@@ -8,7 +8,7 @@ One row per source, built from the front matter of each `sources/<name>/README.m
 |---|---|---|---|---|---|---|---|---|---|---|
 | [`au`](../sources/au/README.md) | Australia (Commonwealth) | Australia (Commonwealth Acts and legislative instruments) | en | official-consolidation | urllib | define, get, ingest, search, validate | 7 | default, documents | validated | no |
 | [`ca`](../sources/ca/README.md) | Canada (federal) | Canada (federal Acts and regulations, English) | en | official-consolidation | urllib | define, get, ingest, search, validate | 9 | default, documents | validated | yes |
-| [`eu`](../sources/eu/README.md) | European Union | EU legislation (EUR-Lex) | en | official | playwright | define, get, ingest, search, validate | 5 | default | validated | yes |
+| [`eu`](../sources/eu/README.md) | European Union | EU legislation (EUR-Lex) | en | official | playwright | define, get, ingest, search, validate | 5 | default, documents | validated | yes |
 | [`fca`](../sources/fca/README.md) | United Kingdom | FCA Handbook API | en | official | api-key | define, get, ingest, search, validate | n/a | default, fca_network, slow | validated | yes |
 | [`ie`](../sources/ie/README.md) | Ireland | Ireland (Irish Statute Book, Law Reform Commission) | en | official-as-enacted | urllib | define, get, ingest, search, validate | 14 | default, documents, network | validated | yes |
 | [`nl`](../sources/nl/README.md) | Netherlands | Netherlands (BWB, wetten.overheid.nl), in Dutch | nl | official-consolidation | urllib | get, ingest, search, validate | 5 | default, documents | validated | yes |
