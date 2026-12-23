@@ -10,11 +10,14 @@ ROOT = Path(__file__).resolve().parents[2]
 COMMON = ROOT / "common"
 UPWARD = ("sources", "gateway")
 
-# module (relative to common/) -> reason it may import upward. Known debt, not a licence: a new
-# entry needs a reason, and the fix is to move the module or invert the dependency.
+# module (relative to common/) -> (exactly what it may import, reason). Known debt, not a licence: the fix is to
+# move the module or invert the dependency. A further import fails, and so does an entry no longer needed.
 ALLOWED = {
-    "guidance_tags.py": "registries() imports each guidance publisher's DOCUMENTS (function-level) to validate tags",
-    "query.py": "the EU query CLI imports gateway.adapters.eu (module level)",
+    "guidance_tags.py": (
+        {"sources.eba.documents", "sources.esma.documents", "sources.fca_guidance.documents", "sources.jmlsg.documents"},
+        "registries() reads each guidance publisher's DOCUMENTS to validate tags",
+    ),
+    "query.py": ({"gateway.adapters"}, "the EU query command reads through gateway.adapters.eu"),
 }
 
 
@@ -38,13 +41,12 @@ def _upward_imports(path):
 
 
 def test_no_common_module_imports_sources_or_gateway():
-    offenders = []
+    found = {}
     for path in sorted(COMMON.rglob("*.py")):
         rel = path.relative_to(COMMON)
-        if "tests" in rel.parts or rel.as_posix() in ALLOWED:
-            continue
-        offenders += [f"common/{rel.as_posix()}:{line} imports {name}" for line, name in _upward_imports(path)]
-    assert not offenders, "\n".join(offenders)
+        if "tests" not in rel.parts and (names := {name for _, name in _upward_imports(path)}):
+            found[rel.as_posix()] = names
+    assert found == {module: names for module, (names, _) in ALLOWED.items()}
 
 
 def test_the_check_sees_a_function_level_upward_import(tmp_path):
