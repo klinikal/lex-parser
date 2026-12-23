@@ -65,7 +65,7 @@ def ingest_files(slug: str, docx_path, meta: dict) -> dict:
     """Parse, gate and write one document from files already on disk (`docx_path`: one path or all volumes)."""
     paths = list(docx_path) if isinstance(docx_path, (list, tuple)) else [docx_path]
     try:
-        loaded = au_volumes.load(paths)
+        loaded = au_volumes.load(paths)  # shared with the gate: conversion must not mutate the loaded Docx
         data = to_json(paths, meta, loaded)
         doc, vols, _ = loaded
         problems = check_au_document(doc, data, vols)

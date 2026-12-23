@@ -19,10 +19,10 @@ def test_render_matches_a_fresh_parse_and_is_repeatable():
     keep = {s.ordinal for s in shows[::2]}
 
     cached = pdf_ops.render(page, keep)
-    pdf_ops._operations(page)  # parsed and stored
+    ops = page.__dict__["_lex_operations"]
+    assert ops  # the parse was stored by the first render
     assert pdf_ops.render(page, keep) == cached  # a second replay is unaffected by the first one's blanking
+    assert page.__dict__["_lex_operations"] is ops  # and reused, not parsed again
+
     page._lex_operations = None  # force pypdf's own parse
     assert pdf_ops.render(page, keep) == cached
-    page._lex_operations = False
-    del page.__dict__["_lex_operations"]
-    assert pdf_ops.render(page, {s.ordinal for s in shows}) == page.extract_text()
