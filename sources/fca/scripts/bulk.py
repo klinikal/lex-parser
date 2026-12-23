@@ -29,12 +29,17 @@ def main(argv=None) -> int:
     load.add_argument("--snapshot", required=True, type=Path)
     load.add_argument("--out", type=Path, help="default: output/fca")
     load.add_argument("--dry-run", action="store_true")
-    load.add_argument("--prune", action="store_true", help="delete cached chapters absent from the snapshot")
+    load.add_argument("--prune", action="store_true", help="delete cached chapters the API tree no longer lists")
     load.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "pull":
         chapters = args.chapters.split(",") if args.chapters else None
-        print(json.dumps(bulk.pull(args.snapshot, chapters, args.pace, args.retry_failed)))
+        result = bulk.pull(args.snapshot, chapters, args.pace, args.retry_failed)
+        print(json.dumps(result))
+        if result["errors"]:
+            print(f"{len(result['errors'])} chapter(s) failed and will be retried by the next pull: "
+                  + ", ".join(sorted(result["errors"])), file=sys.stderr)
+            return 1
         return 0
     result = bulk.load(args.snapshot, args.out, args.dry_run, args.prune)
     print(json.dumps(result, indent=1) if args.json else bulk.format_report(result))

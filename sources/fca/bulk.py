@@ -78,25 +78,21 @@ def tree_chapters(tree: dict) -> dict[str, str]:
 def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, retry_failed: bool = False,
          attempts: int = 4, log=print) -> dict:
     """Fetch the tree, Glossary and every chapter into `snapshot`. Resumable: a chapter already in
-    progress.json is skipped; a dropped connection or server error is retried with backoff; a chapter the API
-    says has no provisions is recorded as failed (and tried again only with retry_failed)."""
-    from sources.fca.fetch import FcaApiError, FcaInvalidRequest, FcaNotFound, post_json
+    progress.json is skipped; a chapter the API says has no provisions is recorded as `failed` (and tried again
+    only with retry_failed). A chapter that still errors after the client's retries (timeout, reset, 429, 5xx)
+    is recorded under `errors` and the run carries on; `errors` are always tried again on the next run and are
+    listed in the result, so the caller can exit non-zero. A rejected token stops the run at once."""
+    from sources.fca.fetch import FcaApiError, FcaAuthError, FcaInvalidRequest, FcaNotFound, post_json
 
     snapshot = check_snapshot_location(snapshot)
     (snapshot / "chapters").mkdir(parents=True, exist_ok=True)
     progress_path = snapshot / "progress.json"
-    progress = _read(progress_path) if progress_path.exists() else {"done": {}, "failed": {}}
+    progress = _read(progress_path) if progress_path.exists() else {}
+    for key in ("done", "failed", "errors"):
+        progress.setdefault(key, {})
 
     def call(path, body):
-        for attempt in range(attempts):
-            try:
-                return post_json(path, body)
-            except (FcaInvalidRequest, FcaNotFound):
-                raise
-            except FcaApiError:
-                if attempt == attempts - 1:
-                    raise
-                time.sleep(2 ** attempt)
+        return post_json(path, body, retries=attempts - 1)
 
     if not (snapshot / "tree.json").exists():
         tree = call("/get_all_handbook_tree", {})
@@ -106,6 +102,7 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
     by_chapter = tree_chapters(_read(snapshot / "tree.json"))
     wanted = [c for c in by_chapter if chapters is None or c in chapters]
     fetched = 0
+    this_run_errors = {}
     for chapter_id in wanted:
         _validated(chapter_id)
         if chapter_id in progress["done"] or (chapter_id in progress["failed"] and not retry_failed):
@@ -116,14 +113,22 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
             result = call("/get_latest_handbook_provisions", {"chapter_id": chapter_id})
         except (FcaInvalidRequest, FcaNotFound) as error:
             progress["failed"][chapter_id] = str(error)
+            progress["errors"].pop(chapter_id, None)
             log(f"no provisions: {chapter_id}")
+        except FcaAuthError:
+            raise
+        except FcaApiError as error:
+            progress["errors"][chapter_id] = this_run_errors[chapter_id] = str(error)
+            log(f"error (will retry next run): {chapter_id}: {error}")
         else:
             _write(snapshot / "chapters" / f"{chapter_id}.json", {"provision": result.get("provision", [])})
             progress["done"][chapter_id] = by_chapter[chapter_id]
             progress["failed"].pop(chapter_id, None)
+            progress["errors"].pop(chapter_id, None)
             fetched += 1
         _write(progress_path, progress)
-    return {"fetched": fetched, "done": len(progress["done"]), "failed": len(progress["failed"]), "tree": len(by_chapter)}
+    return {"fetched": fetched, "done": len(progress["done"]), "failed": len(progress["failed"]),
+            "errors": this_run_errors, "tree": len(by_chapter)}
 
 
 # ---------------------------------------------------------------- convert
@@ -188,6 +193,10 @@ def _hashes(doc: dict | None, key="ProvisionName") -> dict[str, tuple[str, str]]
     return {p[key]: (p.get("content_hash") or content_hash(p), p.get("ProvisionName", "")) for p in doc["provision"]}
 
 
+def _structured(doc: dict) -> dict:
+    return {p["ProvisionName"]: {key: p.get(key) for key in STRUCTURED_KEYS} for p in doc["provision"]}
+
+
 def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: bool = False) -> dict:
     """Convert `snapshot` into `out` (default output/fca). Returns {"delta", "counts", "written", ...}."""
     snapshot = check_snapshot_location(snapshot)
@@ -199,6 +208,8 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
 
     docs, raw_counts = {}, {}
     for path in sorted((snapshot / "chapters").glob("*.json")):
+        if path.stem not in by_chapter:  # a file for a chapter the tree no longer lists is not part of this snapshot
+            continue
         raw = _read(path)["provision"]
         raw_counts[path.stem] = len(raw)
         docs[path.stem] = convert_chapter(path.stem, raw, snapshot_date)
@@ -216,14 +227,21 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
         row["added"] += [after[k][1] for k in after.keys() - before.keys()]
         row["removed"] += [before[k][1] for k in before.keys() - after.keys()]
         row["changed"] += [after[k][1] for k in after.keys() & before.keys() if after[k][0] != before[k][0]]
-        same = old is not None and before == after and old.get("_meta", {}).get("converter_version") == CONVERTER_VERSION
+        # the content hashes ignore the structured fields, which include the resolved link targets: compare those
+        # too, so a chapter whose text is unchanged is still rewritten when a provision it links to was renamed
+        same = (old is not None and before == after and _structured(old) == _structured(doc)
+                and old.get("_meta", {}).get("converter_version") == CONVERTER_VERSION)
         if old is None:
             row["chapters_added"] += 1
         if not same:
             row["chapters_rewritten"] += 1
             to_write.append((path, doc))
     absent = sorted(p.stem for p in out.glob("*/*.json") if p.stem != glossary_module.GLOSSARY_ID and p.stem not in docs)
-    for chapter_id in absent:
+    # Only a chapter the tree no longer lists is gone. One the tree lists but the snapshot lacks (the API answered
+    # 400/404 "no provisions", or the pull errored) is unconfirmed: it is reported and kept, never pruned.
+    gone = [c for c in absent if c not in by_chapter]
+    unconfirmed = [c for c in absent if c in by_chapter]
+    for chapter_id in gone:
         book = by_chapter.get(chapter_id) or _chapter_file(out, chapter_id).parent.name.upper()
         delta[book]["chapters_removed"] += 1
         delta[book]["removed"] += [name for _h, name in _hashes(_read(_chapter_file(out, chapter_id))).values()]
@@ -255,7 +273,7 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
             _write(path, doc)
             written.append(str(path))
         if prune:
-            for chapter_id in absent:
+            for chapter_id in gone:
                 _chapter_file(out, chapter_id).unlink()
     return {
         "delta": {book: dict(row) for book, row in sorted(delta.items())},
@@ -265,6 +283,8 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
         "written": written,
         "dry_run": dry_run,
         "partial_snapshot": partial,
+        "pruned": gone if prune and not dry_run else [],
+        "kept_unconfirmed": unconfirmed,
     }
 
 
@@ -317,6 +337,9 @@ def format_report(result: dict) -> str:
             lines.append(f"  {book}: +{len(row['added'])} -{len(row['removed'])} ~{len(row['changed'])}"
                          f"  chapters +{row['chapters_added']} -{row['chapters_removed']}")
     g = result["glossary_delta"]
+    if result.get("kept_unconfirmed"):
+        lines.append("  kept, not confirmed gone (the tree lists them, the snapshot has no provisions): "
+                     + ", ".join(result["kept_unconfirmed"]))
     lines.append(f"  Glossary: +{len(g['added'])} -{len(g['removed'])} ~{len(g['changed'])}")
     lines += ["", f"files that would be written: {len(result['would_write'])}", "", "counts by sourcebook "
               "(snapshot provisions / loaded / sub-paragraph units):"]

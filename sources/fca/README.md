@@ -69,8 +69,8 @@ token. A normal `User-Agent` header clears it (`fetch.py` sends
 language and get an inexplicable 403 with that body, this is why.
 
 Rate-limited per user + endpoint path; over-limit returns `429` with a
-`Retry-After` header. `fetch.py`'s `post_json` retries once
-automatically, sleeping for the given `Retry-After`.
+`Retry-After` header (seconds or an HTTP date, capped at 120 s). `fetch.py`'s `post_json` retries a 429, a 5xx
+and a timeout, reset or truncated body (3 retries, backoff 1, 2, 4 s) before it gives up with a `FcaTransientError`.
 
 ### Date handling
 Where `timeline_date` is accepted: format `YYYY-MM-DD`, omitted defaults
@@ -156,7 +156,8 @@ tag-strips and entity-decodes it for search/validation.
 `fetch.py` raises typed exceptions per HTTP status, all subclassing
 `FcaApiError`: `FcaAuthError` (401), `FcaInvalidRequest` (400),
 `FcaNotFound` (404), `FcaRateLimited` (429, carries `retry_after`),
-`FcaServerError` (500/503) — and the base `FcaApiError` for anything
+`FcaServerError` (500/502/503/504); the last two and a connection failure that outlasts the retries are
+`FcaTransientError`s (`FcaRateLimited` and `FcaServerError` subclass it), the one type an unattended run catches — and the base `FcaApiError` for anything
 else, including a non-JSON 200 response (a malformed/unexpected body
 raises this rather than a raw `json.JSONDecodeError` leaking out of the
 client). **Catch the specific subclass you actually mean**, not the
@@ -219,8 +220,9 @@ only when full-corpus search is wanted.
 .venv/bin/python sources/fca/scripts/bulk.py load --snapshot ~/fca-snapshot       # rewrites only changed chapters
 ```
 `pull` stores the API's answers (`tree.json`, `glossary.json`, `chapters/<id>.json`, `progress.json`); a dropped
-connection or server error is retried with backoff, a chapter the API answers "No provisions available" for is recorded as
-failed. A snapshot inside the repo is refused. `load` converts to the cache format above: each chapter file keeps the
+connection or server error is retried with backoff; a chapter that still errors is recorded under `errors`, the pull
+carries on, tries it again on the next run and exits non-zero at the end; a chapter the API answers "No provisions
+available" for is recorded as `failed` (and skipped until `--retry-failed`). A snapshot inside the repo is refused. `load` converts to the cache format above: each chapter file keeps the
 API's records unchanged and adds `type_code` (R, G, E, D, UK, EU; null for the ~730 untyped, which are loaded),
 `content_hash`, plain `text`, `links` (Glossary terms by `term_id`; Handbook cross-references with `target`, or `targets`
 when the API's ProvisionId is shared by several provisions; external) and `units`: the sub-paragraphs with stable ids such as
@@ -230,7 +232,10 @@ chapter, not per sourcebook, because the gateway's document id is the chapter id
 
 Refresh = pull a newer snapshot and `load`: it prints added, removed and changed provisions per sourcebook (and Glossary
 terms), rewrites only the chapter files that differ, and `--dry-run` writes nothing. A partial snapshot prints a warning
-and `--prune` refuses it. The count report lists snapshot provisions against units loaded per sourcebook with each
+and `--prune` refuses it. `--prune` deletes only a cached chapter the tree no longer lists; one the tree lists but the
+snapshot lacks (a 400/404 "no provisions", or an error) is kept and reported as `kept_unconfirmed`. A chapter is also
+rewritten when only the resolved `target` of one of its cross-references changed (the target's own chapter was
+renamed), not just when its text did. The count report lists snapshot provisions against units loaded per sourcebook with each
 difference named; the `slow` test `test_bulk_whole.py` runs it on a real snapshot (`FCA_SNAPSHOT_DIR`).
 
 ### Which codes are FCA citations
@@ -332,7 +337,8 @@ validation, and when to reach for each.
 ## Files
 
 - `fetch.py` — HTTP client (auth, Cloudflare UA fix, 429 retry/backoff, typed errors)
-- `citation.py` — citation → chapter_id derivation (pure, no I/O)
+- `citation.py` — citation → chapter_id derivation (pure, no I/O): `COBS 4.1.1`, `DISP App 5.1`, `APER Sch 2`, `DISP TP 1`, `SECN 11 Annex 1`
+- `chapters.py` — `locate`: confirms the derived chapter against the cache and finds the one that holds a citation no rule derives (`MAR 5-A.1.1` is in `mar5a2`, `EMPS Ann 1` in `emps2`)
 - `tree.py` — full-tree fetch + sourcebook chapter discovery (crawl-only, never a single lookup)
 - `crawl.py` — fetch+cache one chapter or a whole sourcebook, chapter_id path validation
 - `scope.py` — configured sourcebooks and chapters to mirror
