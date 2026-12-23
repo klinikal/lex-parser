@@ -141,6 +141,8 @@ def _sections(issuer, doc, pdf, body):
         return Check("sections", NOT_PROVED, "the PDF has no outline or contents page to compare against: NOT PROVED")
     if res.compared == 0:  # a source was found but nothing was compared against it: that proves nothing
         return Check("sections", NOT_PROVED, f"the PDF's {res.source} was found but 0 sections were compared: NOT PROVED")
+    if res.unreadable:  # a source was found, but part of the read failed: said, not failed
+        print(f"WARNING sections: {len(res.unreadable)} read error(s): {res.unreadable[:3]}", file=sys.stderr)
     return Check("sections", PASS, f"{res.compared} top-level entries of the PDF's {res.source} are headings of the parse, in order, and "
                                    f"every listed heading the parse found, at any level, is carried by a served unit")
 

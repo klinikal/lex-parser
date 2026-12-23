@@ -15,7 +15,7 @@ def test_a_declared_word_repair_that_matches_nothing_fails_the_gate():
     assert check_guidance_document(body, data, doc.scheme, doc.layout, doc.numbered_paragraphs) == []
     layout = dataclasses.replace(doc.layout, word_repairs=doc.layout.word_repairs | {"zzqq xxyy"})
     problems = check_guidance_document(body, data, doc.scheme, layout, doc.numbered_paragraphs)
-    assert any("never applied" in p and "zzqq xxyy" in p for p in problems), problems
+    assert len(problems) == 1 and "never applied" in problems[0] and "zzqq xxyy" in problems[0], problems
 
 
 class _Page:
@@ -44,3 +44,18 @@ def test_a_continuation_label_that_does_not_end_in_a_bracket_keeps_its_last_char
     arts = [art("a"), art("b")]
     _disambiguate_unnumbered(arts, NumberingScheme(closing_blocks=True, noun="paragraph", headings=(), paragraph=r"x"))
     assert arts[0].paragraphs[1].label == "Supporting, row 1, paragraph 2 (after paragraph 5)"
+
+
+def test_the_gate_derives_the_same_continuation_label_suffix_as_the_parser():
+    from types import SimpleNamespace as NS
+
+    from common.invariants import _guidance_positions
+
+    scheme = NumberingScheme(closing_blocks=True, noun="paragraph", headings=(), paragraph=r"x")
+    src = [NS(id=i, label="Supporting", paragraphs=[NS(id=i + ".p5"), NS(id=i + ".r1"), NS(id=i + ".r1.u2")]) for i in ("a", "b")]
+    served = [{"id": i, "title": "Supporting", "paragraphs": [{"id": i + ".p5", "number": "5", "points": []},
+                                       {"id": i + ".r1", "number": "", "points": []},
+                                       {"id": i + ".r1.u2", "number": "", "points": []}]} for i in ("a", "b")]
+    narrative = NS(articles=src, article_restart={})
+    labels = {pid: lab for _, pid, lab in _guidance_positions(served, scheme, narrative, {"a.r1", "b.r1"})}
+    assert labels["a.r1.u2"] == "Supporting, row 1, paragraph 2 (after paragraph 5)"
