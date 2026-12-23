@@ -34,7 +34,7 @@ Mechanical invariants are the primary gate, not LLM QA: every parse runs a per-s
 
 `scripts/check_publishable.py` blocks any commit that adds downloaded law or output (`source_documents/`, `output/`), a PDF outside the EBA/ESMA fixtures (PDFs and archives are recognised by content as well as name), a file over 5 MB, anything but the README in the FCA guidance or JMLSG fixture folders, a `.env` file or a likely secret. It checks every commit in a push or PR (deleting a file later does not remove it from public history), in the pre-push hook and CI. **Never bypass it (`--no-verify`)**; if it fires, rewrite the branch to remove the file. `.env` is gitignored; `FCA_HANDBOOK_API_TOKEN` is the one key, needed only for `sources/fca/`.
 
-**`output/` is regenerable working data, never a source of truth.** Every file is a cached parse, never hand-edited, and stale the moment the producing code changes. After any change to `common/` or a source, run its `scripts/regen_*_outputs.py` (EU, UK, SE, NL, IE, CA, AU, guidance). Treat any claim about output content as unverified until regenerated and re-checked.
+**`output/` is regenerable working data, never a source of truth.** Every file is a cached parse, never hand-edited, and stale the moment the producing code changes. After any change to `common/` or a source, run its `scripts/regen_*_outputs.py` (EU, UK, SE, NL, IE, CA, AU, guidance). Each takes `--only <id>` and `--dry-run`; a document that fails its gate keeps its old file and the exit code is non-zero. Treat any claim about output content as unverified until regenerated and re-checked.
 
 ## Caller traps
 

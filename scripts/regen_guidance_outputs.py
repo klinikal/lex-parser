@@ -4,7 +4,7 @@ Unconditional, like scripts/regen_uk_outputs.py: it always rewrites every
 file it can, so an unchanged diff is the reproducibility proof and a stale
 output cannot sit unnoticed after a parser change. No network: a document
 whose PDF is not in source_documents/ is skipped and said so (fetch it with
-scripts/ingest_guidance_cli.py).
+scripts/ingest_guidance_cli.py). Takes no arguments besides `--help`.
 """
 
 import sys
@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common import guidance_tags
+from scripts._runner import Summary, finish, parse_args, plain_parser
 from common.paths import OUTPUT_DIR, SOURCE_DIR
 from sources.eba import documents as eba_documents
 from sources.eba import fetch as eba_fetch
@@ -55,17 +56,20 @@ def regen(source_dir: Path = SOURCE_DIR, output_dir: Path = OUTPUT_DIR) -> tuple
                 print(f"wrote {result['path']}")
                 written += 1
             else:
-                print(f"FAILED {doc.slug}: {result['status']}: {result['error']}")
+                print(f"FAILED {doc.slug}: {result['status']}: {result['error']}", file=sys.stderr)
                 failed += 1
-    print(f"\n{written} files regenerated, {failed} failed")
-    if written == 0 and not failed:
-        print("NOTHING REGENERATED: no source PDF is present, so this run proved nothing.", file=sys.stderr)
     return written, failed
 
 
-if __name__ == "__main__":
-    from gateway import index
-
+def main(argv=None):
+    args = parse_args(plain_parser("regen_guidance_outputs.py", __doc__), sys.argv[1:] if argv is None else argv)
+    if isinstance(args, int):
+        return args
     written, failed = regen()
-    index.refresh()  # the gateway's index follows the files just written
-    sys.exit(1 if failed or written == 0 else 0)
+    summary = Summary()
+    summary.ok, summary.failed = written, ["see FAILED lines above"] * failed
+    return finish(summary)  # the index refresh result is reported and decides the exit code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
