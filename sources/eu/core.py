@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup, Comment
 
 from sources.eu.points import bridging_blocks, is_data_table, iter_blocks, parse_point_table, parse_points, table_row_text
 from common.schema import QUOTE_CHARS, Article, Paragraph, Recital, clean_text
+from sources.eu.schema import EuParagraph
 
 _PARAGRAPH_LEAD_RE = re.compile(r"^\s*(\d+)\.\s*(.*)$", re.DOTALL)
 _PARAGRAPH_ID_RE = re.compile(r"^\d{3}\.\d{3}$")
@@ -84,17 +85,18 @@ def _parse_paragraph(div):
     for p in lead_ps[1:]:
         text_parts.append(clean_text(p))
 
-    points = parse_points(div, paragraph_id)
+    points, interstitial = parse_points(div, paragraph_id)
     trailing_text = " ".join(
         t for t in (p if isinstance(p, str) else clean_text(p) for p in trailing_parts) if t
     )
 
-    return Paragraph(
+    return EuParagraph(
         id=paragraph_id,
         number=str(number),
         text=" ".join(t for t in text_parts if t),
         points=points,
         trailing_text=trailing_text,
+        interstitial=interstitial,
     )
 
 

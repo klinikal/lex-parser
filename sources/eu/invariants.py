@@ -39,6 +39,10 @@ _BLOCK = frozenset(
 _SKIP_TAGS = frozenset({"script", "style", "head"})
 _EXCLUDED_CLASSES = {"oj-note": "footnote bodies", "footnote": "footnote bodies", "modref": "amendment markers"}
 _ARTICLE_HEADING = {"oj-ti-art", "title-article-norm"}
+_CONSOLIDATED_CLASSES = re.compile(r"^(no-parag|modref|dlist-term)$")
+# Frame text under these classes is counted, named in the report and never compared; it may only stand before the
+# first and after the last article (front matter, the signature block), never between two units (see _begin_unit).
+_GENERIC_FRAME = frozenset({"oj-normal", "p", "table", "norm", "normal"})
 _CAPTION = "oj-ti-tbl"
 # Text outside every unit: only these classes are the page frame; chapter and section headings are the only
 # frame text that may sit between two articles or two recitals.
@@ -48,7 +52,6 @@ _FRAME = re.compile(
     r"title-fam-|norm$|normal$|p$|table$|body$)|^(oj-ti-section|oj-ti-grseq|title-division|title-gr-seq)"
 )
 _MARKER_RE = re.compile(r"^(?:[☐□]\s*)?[‘“'\"]?\(?[0-9A-Za-z]{1,10}[.)]?[’”'\"]?$|^[—–-]$")
-_GLYPHS = frozenset({"—", "–", "‒", "☐", "□", "/"})
 _QUOTES = "‘’‛“”\"'"
 _NUMBER_RE = re.compile(r"^[‘’“”'\"]?\d+\.$")
 _ANNEX_LABEL_RE = re.compile(r"^annex(?: ([ivxlcdm]+|\d+))?$", re.I)
@@ -66,8 +69,9 @@ def _text(el):
 
 
 def _clean(words):
-    """Glyph tokens dropped and quotation marks trimmed from the edges of a word, on both sides alike."""
-    return [w.strip(_QUOTES) or w for w in words if w not in _GLYPHS]
+    """Quotation marks trimmed from the edges of a word, on both sides alike. A dash, a box or a slash is a
+    word like any other: it is dropped only where it is structure (a list marker's key cell, never prose)."""
+    return [w.strip(_QUOTES) or w for w in words]
 
 
 def _first_row_cells(table):
@@ -93,6 +97,7 @@ class _Source:
         self.data = {}  # unit id -> words of its annex data tables
         self.order = []
         self.headings = {}
+        self.pretitle = {}  # annex id -> words of a heading printed before the annex's bold title
         self.excluded = Counter()
         self.frame = Counter()
         self.images = 0
@@ -104,6 +109,11 @@ class _Source:
         self._data = 0  # inside an annex data table
         self._gap = Counter()
         self._last_kind = None
+        self._open = []  # word lists of the point tables being read (a point's row, nested rows included)
+        self._para = None  # segments of the numbered paragraph being read: ("text", words) / ("point", words)
+        self.point_rows = {}  # unit id -> [words of each point row, in document order]
+        self.paragraphs = {}  # paragraph div id -> its segments
+        self._rows_seen = set()
 
     # -- sinks ---------------------------------------------------------------------------------
     def _flush(self):
@@ -120,11 +130,18 @@ class _Source:
                 self.excluded["list markers and paragraph numbers"] += 1
                 words.pop(0)
         if kind in ("unit", "data", "tabled"):
-            self.excluded["glyph tokens (bullet dashes, tick boxes, row separators)"] += sum(w in _GLYPHS for w in words)
-            self.excluded["words with quotation marks trimmed"] += sum(
-                1 for w in words if w not in _GLYPHS and w.strip(_QUOTES) != w
-            )
-            {"unit": self.prose, "data": self.data, "tabled": self.tabled}[kind][key].extend(_clean(words))
+            self.excluded["words with quotation marks trimmed"] += sum(1 for w in words if w.strip(_QUOTES) != w)
+            cleaned = _clean(words)
+            {"unit": self.prose, "data": self.data, "tabled": self.tabled}[kind][key].extend(cleaned)
+            if kind != "data":
+                for row in self._open:
+                    row.extend(cleaned)
+                if not self._open and self._para is not None:
+                    if not self._para or self._para[-1][0] != "text":
+                        self._para.append(("text", []))
+                    self._para[-1][1].extend(cleaned)
+        elif kind == "pretitle":
+            self.pretitle.setdefault(key, []).extend(_clean(words))
         elif kind == "heading":
             self.headings.setdefault(key, []).extend(words)
         elif kind == "marker":
@@ -133,6 +150,8 @@ class _Source:
             self.excluded[key] += len(words)
         else:
             self.frame[key] += len(words)
+            if key in _GENERIC_FRAME:
+                self.excluded["page frame text under generic classes"] += len(words)
             self._gap[key] += len(words)
 
     def _enter(self, sink):
@@ -141,6 +160,8 @@ class _Source:
 
     # -- walk ----------------------------------------------------------------------------------
     def read(self, soup):
+        # A consolidated text marks its lists with classes, not point tables: no rows to compare there.
+        self.consolidated = soup.find(class_=_CONSOLIDATED_CLASSES) is not None
         self._walk(soup.body or soup, None)
         self._flush()
         return self
@@ -160,6 +181,7 @@ class _Source:
         self.prose[unit_id] = []
         self.data[unit_id] = []
         self.tabled[unit_id] = []
+        self.point_rows[unit_id] = []
         self.order.append(unit_id)
 
     def _walk(self, node, unit):
@@ -178,6 +200,8 @@ class _Source:
             previous = self._sink
             inner = unit
             quoted = data = False
+            own_paragraph = False
+            opened_row = opened_para = None
             excluded = next((_EXCLUDED_CLASSES[c] for c in classes if c in _EXCLUDED_CLASSES), None)
 
             if excluded:
@@ -202,7 +226,11 @@ class _Source:
                 if own_paragraph or (unit.startswith("anx_") and direct and name == "div" and not classes and child.get("style")):
                     self._flush()
                     self._expect_number = True  # a numbered paragraph / annex item: its own "1." is the number
-                if direct and name == "p" and (
+                if (direct and name == "p" and unit.startswith("anx_") and "oj-ti-grseq-1" in classes
+                        and not self.prose[unit] and unit not in self.pretitle and self._bold_title_next(child)):
+                    # "SECTION 1" printed before the bold annex title: served as the first part's title, after the title
+                    self._enter(("pretitle", unit))
+                elif direct and name == "p" and (
                     classes & _ARTICLE_HEADING or "title-annex-1" in classes
                     or ("oj-doc-ti" in classes and not self.prose[unit] and not self.headings.get(unit)
                         and _ANNEX_LABEL_RE.match(_text(child)))
@@ -229,16 +257,49 @@ class _Source:
                 if not _FRAME.match(key):
                     self.problems.append(f"text outside every unit in an undeclared '{key}' element: {_text(child)[:60]!r}")
 
+            if (unit is not None and name == "table" and not self._data and not self._quoted and not excluded
+                    and _is_point_table(child)):
+                self._flush()
+                opened_row = []
+                self.point_rows[unit].append(opened_row)
+                if not self._open and self._para is not None:
+                    self._para.append(("point", opened_row))
+                self._open.append(opened_row)
+            if own_paragraph and self._para is None:
+                self._flush()
+                opened_para = self.paragraphs.setdefault(child["id"], [])
+                self._para = opened_para
+            table = child.find_parent("table") if name == "tr" else None
+            if table is not None and unit is not None and not unit.startswith("anx_") and _classes(table) and _text(child):
+                if id(table) in self._rows_seen:
+                    self._run.append(" / ")  # the parser's row separator for a data table inside an article
+                self._rows_seen.add(id(table))
+
             self._quoted += quoted
             self._data += data
             self._walk(child, inner)
-            if name in _BLOCK:
+            if name in _BLOCK or opened_row is not None or opened_para is not None:
                 self._flush()
+            if opened_row is not None:
+                self._open.pop()
+            if opened_para is not None:
+                self._para = None
+            if (unit is not None and node.get("id") == unit and name == "p" and "oj-ti-grseq-1" in classes
+                    and self.pretitle.get(unit) and child.find("span", class_="oj-bold")):
+                self.prose[unit].extend(self.pretitle[unit])
+                self.pretitle[unit] = []
             self._quoted -= quoted
             self._data -= data
             if self._sink is not previous:
                 self._flush()
                 self._sink = previous
+
+    @staticmethod
+    def _bold_title_next(p):
+        """True if the next block is a bold `oj-ti-grseq-1` line (the annex title), not a table or other text."""
+        sibling = p.find_next_sibling(["p", "table"])
+        return (sibling is not None and sibling.name == "p" and "oj-ti-grseq-1" in _classes(sibling)
+                and bool(sibling.find("span", class_="oj-bold")))
 
     @staticmethod
     def _is_title_caption(p):
@@ -282,15 +343,64 @@ class _Source:
         return el is key and bool(_MARKER_RE.match(_text(el)))
 
 
-def _point_words(points, out):
+def _point_words(points, out, interstitial=()):
+    """Words of `points` in print order, the owner's `interstitial` text after the point it follows."""
+    between = {}
+    for item in interstitial:
+        between.setdefault(item["after"], []).append(item["text"])
     for p in points:
-        out.append(p.get("text") or "")
-        _point_words(p.get("sub_points") or [], out)
-        out.append(p.get("trailing_text") or "")
+        out.append(_row_text(p))
+        for text in between.pop(p["id"], []):
+            out.append(text)
+    for texts in between.values():  # an `after` that names no point: still served, never lost
+        out.extend(texts)
+
+
+def _row_text(point):
+    """Everything inside one point's own source row, in print order."""
+    parts = [(point.get("text") or "").removeprefix("☐").strip()]
+    _point_words(point.get("sub_points") or [], parts, point.get("interstitial") or [])
+    parts.append(point.get("trailing_text") or "")
+    return " ".join(parts)
 
 
 def _words(parts):
     return _clean(" ".join(parts).split())
+
+
+def _rows(points):
+    """Pre-order list of (point id, words of its row)."""
+    for p in points:
+        yield p["id"], _words([_row_text(p)])
+        yield from _rows(p.get("sub_points") or [])
+
+
+def _segments(paragraph):
+    """A numbered paragraph as (kind, words) segments in print order: the lead, each point row, the text printed
+    between two lists, the closing text. Empty text segments are dropped and neighbouring ones merged."""
+    raw = [("text", _words([paragraph.get("text") or ""]))]
+    between = {}
+    for item in paragraph.get("interstitial") or []:
+        between.setdefault(item["after"], []).append(item["text"])
+    for p in paragraph.get("points") or []:
+        raw.append(("point", _words([_row_text(p)])))
+        raw.extend(("text", _words([t])) for t in between.pop(p["id"], []))
+    raw.append(("text", _words([paragraph.get("trailing_text") or ""])))
+    return _normalise(raw)
+
+
+def _normalise(segments):
+    out = []
+    for kind, words in segments:
+        if kind == "text":
+            if not words:
+                continue
+            if out and out[-1][0] == "text":
+                out[-1] = ("text", out[-1][1] + words)
+                continue
+            words = list(words)
+        out.append((kind, list(words)))
+    return out
 
 
 def _served_units(document):
@@ -301,7 +411,7 @@ def _served_units(document):
         parts = [a.get("title") or ""]
         for p in a.get("paragraphs", []):
             parts.append(p.get("text") or "")
-            _point_words(p.get("points") or [], parts)
+            _point_words(p.get("points") or [], parts, p.get("interstitial") or [])
             parts.append(p.get("trailing_text") or "")
         parts.append(a.get("trailing_text") or "")
         yield a["id"], _words(parts), [], []
@@ -346,6 +456,48 @@ def _describe(source, served):
         if len(shown) >= 3:
             break
     return "; ".join(shown) or "same words, different order"
+
+
+def _boundary_problems(source, document):
+    """Text attached to the wrong unit inside an article passes the word-sequence check, so the unit boundaries
+    the source gives structurally are checked too: each served point must hold exactly the words of its own
+    source row (the point table), and a numbered paragraph's lead, the text between two of its lists and its
+    closing text must be the source's blocks at those positions."""
+    problems = []
+    served_rows = {}
+    for key in ("articles", "annexes"):
+        for unit in document.get(key, []):
+            roots = [pt for para in unit.get("paragraphs", []) for pt in para.get("points") or []]
+            roots += [pt for part in unit.get("parts", []) for pt in part.get("items") or []]
+            served_rows[unit["id"]] = list(_rows(roots))
+    for unit_id, rows in source.point_rows.items():
+        if unit_id not in served_rows:
+            continue
+        theirs = served_rows[unit_id]
+        mine = [_clean(words) for words in rows]
+        if len(mine) != len(theirs):
+            problems.append(f"{unit_id}: {len(mine)} point row(s) in the source, {len(theirs)} served")
+            continue
+        for words, (point_id, served) in zip(mine, theirs):
+            if words != served:
+                problems.append(f"{point_id}: not the text of its own source row: {_describe(words, served)}")
+    for article in document.get("articles", []):
+        for paragraph in article.get("paragraphs", []):
+            segments = source.paragraphs.get(paragraph["id"])
+            if segments is None:
+                continue
+            mine = _normalise([(kind, _clean(words)) for kind, words in segments])
+            theirs = _segments(paragraph)
+            if [k for k, _ in mine] != [k for k, _ in theirs]:
+                problems.append(
+                    f"{paragraph['id']}: blocks in a different pattern from the source "
+                    f"({'/'.join(k for k, _ in mine)} against {'/'.join(k for k, _ in theirs)})"
+                )
+                continue
+            for n, ((kind, words), (_, served)) in enumerate(zip(mine, theirs), 1):
+                if kind == "text" and words != served:
+                    problems.append(f"{paragraph['id']}: text block {n} is not the source's block at that position: {_describe(words, served)}")
+    return problems
 
 
 def _expected_heading(unit_id, document):
@@ -401,6 +553,9 @@ def eu_source_check(source_html, document, declared=None):
                 f"{unit_id}: printed heading {' '.join(source.headings.get(unit_id, []))!r} does not match the served number"
             )
 
+    if not source.consolidated:
+        problems.extend(_boundary_problems(source, document))
+
     for dup, n in Counter(_served_ids(document)).items():
         if n > 1:
             problems.append(f"id {dup} is used {n} times")
@@ -422,6 +577,7 @@ def eu_source_check(source_html, document, declared=None):
         "words_compared": compared,
         "excluded_words": {k: v for k, v in sorted(source.excluded.items()) if v},
         "frame_words": sum(source.frame.values()),
+        "frame_words_by_class": {k: v for k, v in sorted(source.frame.items()) if v},
         "images": source.images,
     }
     return problems, report

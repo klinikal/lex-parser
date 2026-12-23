@@ -109,8 +109,9 @@ def parse_annexes(soup):
         # kept with that table's content when the table is emitted as item(s),
         # dropped with it when the table is a data table (not served).
         pending_caption = []
-        # Headings printed before a bold annex title ("SECTION 1" / "PART A", then the bold title line) are
-        # the start of that title, not a part of their own: served first, in print order.
+        # A heading printed before the bold annex title ("SECTION 1" / "PART A", then the bold title line) is
+        # the title of the first part, like "SECTION 2", "SECTION 3" after it; the bold line alone is the
+        # annex title. It is read first but served after the title (the gate knows).
         pre_title = []
 
         def flush():
@@ -150,8 +151,10 @@ def parse_annexes(soup):
                     continue
                 text = clean_text(tag)
                 if not title and tag.find("span", class_="oj-bold"):
-                    title = " ".join(pre_title + [text])
-                    pre_title = []
+                    title = text
+                    if pre_title:
+                        current_title = " ".join(pre_title)
+                        pre_title = []
                     continue
                 if not title and not parts and current_title is None and not current_items and _bold_title_follows(tag):
                     pre_title.append(text)

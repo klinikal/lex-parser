@@ -10,7 +10,8 @@ document variants).
 
 import re
 
-from common.schema import QUOTE_CHARS, Point, clean_text
+from common.schema import QUOTE_CHARS, clean_text
+from sources.eu.schema import EuPoint
 
 _PARAGRAPH_DIV_ID_RE = re.compile(r"^\d{3}\.\d{3}$")
 
@@ -213,9 +214,10 @@ def parse_point_table(table, paragraph_id, dash_index=0):
             bridges.setdefault(len(sub_runs) - 1, []).append(clean_text(child))
     if current_run:
         sub_runs.append(current_run)
-    sub_points = _parse_runs(sub_runs, point_id, continuous_bullets=True, bridges=bridges)
+    sub_points, interstitial = _parse_runs(sub_runs, point_id, continuous_bullets=True, bridges=bridges)
 
-    return Point(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text)
+    return EuPoint(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text,
+                   interstitial=interstitial)
 
 
 def _is_note(block):
@@ -224,8 +226,9 @@ def _is_note(block):
 
 def bridging_blocks(blocks):
     """Ids of the non-table blocks that sit BETWEEN two point-list runs ("provided that:", "However, ...",
-    "... shall mean any of the following:"). They continue the earlier list's last point, in print order, so
-    they are stored as that point's `trailing_text`; text after the last list stays the parent's trailing text."""
+    "... shall mean any of the following:"). They belong to neither list: the parent keeps them as its own
+    `interstitial` entries, each after the last point of the list above it (served as a continuation unit
+    between the two lists); text after the last list stays the parent's trailing text."""
     tables = [i for i, block in enumerate(blocks) if block.name == "table" and not is_data_table(block)]
     if len(tables) < 2:
         return set()
@@ -279,7 +282,7 @@ def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None):
     earlier run's gets a `.grpN` id suffix (see parse_points). Nested
     sub-points number dash bullets across the whole list, not per run
     (`continuous_bullets`), so their ids stay as they were before runs."""
-    points = []
+    points, interstitial = [], []
     used_keys = set()
     seen = 0
     for run_index, run in enumerate(runs):
@@ -304,8 +307,7 @@ def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None):
             ]
         text = " ".join(t for t in (bridges or {}).get(run_index, []) if t)
         if text and run_points:
-            last = run_points[-1]
-            last.trailing_text = f"{last.trailing_text} {text}".strip()
+            interstitial.append({"after": run_points[-1].id, "text": text})
         points.extend(run_points)
         used_keys.update(pt.key for pt in run_points)
-    return points
+    return points, interstitial

@@ -7,10 +7,10 @@
       "roman": "IV",
       "number": "4",
       "id": "anx_IV",
-      "title": "SECTION 1 Record keeping of client orders and decision to deal",
+      "title": "Record keeping of client orders and decision to deal",
       "parts": [
         {
-          "title": null,
+          "title": "SECTION 1",
           "items": [
             {
               "id": "anx_IV.001.point_1",
@@ -47,7 +47,7 @@
             }
           ],
           "trailing_text": "",
-          "label": "Annex IV",
+          "label": "Annex IV, SECTION 1",
           "amendments": []
         }
       ],

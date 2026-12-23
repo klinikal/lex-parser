@@ -33,13 +33,8 @@
                   "key": "b",
                   "text": "they are subject to equivalent prudential supervision appropriate to their legal form.",
                   "sub_points": [],
-                  "trailing_text": "However, where a natural person provides services involving the holding of third party funds or transferable securities, that person may be considered to be an investment firm for the purposes of this Directive and of Regulation (EU) No 600/2014 only if, without prejudice to the other requirements imposed in this Directive, in Regulation (EU) No 600/2014, and in Directive 2013/36/EU, that person complies with the following conditions:",
-                  "terms_used": [
-                    {
-                      "term": "investment firm",
-                      "citation_id": "004.001.point_1"
-                    }
-                  ],
+                  "trailing_text": "",
+                  "terms_used": [],
                   "source_id": "",
                   "label": "Article 4(1)(1)(b)",
                   "amendments": []
@@ -93,7 +88,13 @@
               "terms_used": [],
               "source_id": "",
               "label": "Article 4(1)(1)",
-              "amendments": []
+              "amendments": [],
+              "interstitial": [
+                {
+                  "after": "004.001.point_1.point_b",
+                  "text": "However, where a natural person provides services involving the holding of third party funds or transferable securities, that person may be considered to be an investment firm for the purposes of this Directive and of Regulation (EU) No 600/2014 only if, without prejudice to the other requirements imposed in this Directive, in Regulation (EU) No 600/2014, and in Directive 2013/36/EU, that person complies with the following conditions:"
+                }
+              ]
             }
           ],
           "trailing_text": "",

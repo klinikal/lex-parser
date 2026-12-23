@@ -219,7 +219,7 @@ def _add_node(node, children, document_id, url, out, taken, owners):
     owners[nid + ".text"] = nid
     owners[nid + ".trailing_text"] = nid
     start = len(out)
-    _add_points(children, document_id, url, out, taken, owners)
+    _add_points(children, document_id, url, out, taken, owners, node)
     if children and node.get("trailing_text"):
         closing = _closing_id(nid, taken)
         out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url))
@@ -227,9 +227,22 @@ def _add_node(node, children, document_id, url, out, taken, owners):
     mark_descendants(out, start, node)
 
 
-def _add_points(points, document_id, url, out, taken, owners):
+def _add_points(points, document_id, url, out, taken, owners, owner=None):
+    """Serve `points` in order. Text printed between two of an owner's lists (`owner["interstitial"]`) is a
+    unit of its own, `<owner id>.cont_<n>`, kind "continuation", placed after the point it follows."""
+    between = {}
+    for k, item in enumerate((owner or {}).get("interstitial") or [], 1):
+        between.setdefault(item["after"], []).append((k, item["text"]))
     for point in points:
         _add_node(point, point.get("sub_points", []), document_id, url, out, taken, owners)
+        for k, text in between.pop(point["id"], []):
+            cont = f"{owner['id']}.cont_{k}"
+            while cont in taken:
+                cont += "-2"
+            taken.add(cont)
+            owners[f"{owner['id']}.interstitial{k}"] = cont
+            out.append(provision(NAME, document_id, cont, f"{owner.get('label') or owner['id']}, continued",
+                                 text, url, kind="continuation"))
 
 
 def _build(data, document_id, url):
@@ -316,6 +329,8 @@ def _fields(data):
     def node_fields(node):
         for key in ("text", "trailing_text"):
             yield node["id"] + "." + key, node.get(key)
+        for k, item in enumerate(node.get("interstitial") or [], 1):
+            yield f"{node['id']}.interstitial{k}", item["text"]
         for child in node.get("points", []) + node.get("sub_points", []):
             yield from node_fields(child)
 

@@ -129,5 +129,7 @@ def test_paragraph_with_two_separate_point_lists_gets_unique_ids():
         "006.001.grp1.point_b",
         "006.001.grp1.point_c",
     ]
-    # the sentence between the two lists continues the first list's last point, in print order
-    assert "family relationship" in para1["points"][1]["trailing_text"] and para1["trailing_text"] == ""
+    # the sentence between the two lists is the paragraph's own, in print order: not point (b)'s text
+    assert para1["points"][1]["trailing_text"] == "" and para1["trailing_text"] == ""
+    (between,) = para1["interstitial"]
+    assert between["after"] == "006.001.point_b" and "family relationship" in between["text"]

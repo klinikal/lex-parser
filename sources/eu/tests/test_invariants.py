@@ -3,6 +3,7 @@ catches each kind of damage, and a failing ingest is not served. No fetched data
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,33 @@ def _picture_in_a_unit(html, data):
     return html.replace("</div>", '<img src="formula.png"/></div>', 1), data
 
 
+def _move_continuation_into_the_previous_point(html, data):
+    """The WRONG PLACEMENT this gate once missed: the sentence between two lists glued to the last point above."""
+    def walk(node):
+        for item in node.pop("interstitial", None) or []:
+            owner = [p for p in _points(node) if p["id"] == item["after"]][0]
+            owner["trailing_text"] = (owner["trailing_text"] + " " + item["text"]).strip()
+            return True
+        return any(walk(child) for child in _points(node))
+    assert any(walk(paragraph) for paragraph in data["articles"][0]["paragraphs"])
+
+
+def _points(node):
+    return node.get("points") or node.get("sub_points") or []
+
+
+def _dash_in_prose(html, data):
+    data["articles"][0]["paragraphs"][0]["text"] += " \u2014"
+
+
+def _slash_in_prose(html, data):
+    data["articles"][0]["paragraphs"][0]["text"] += " /"
+
+
+def _generic_frame_text_between_articles(html, data):
+    return re.sub(r'(<div[^>]*id="art_3")', r'<p class="oj-normal">Law hidden between articles.</p>\1', html, count=1), data
+
+
 @pytest.mark.parametrize(
     "fixture, mutate",
     [
@@ -72,9 +100,16 @@ def _picture_in_a_unit(html, data):
         ("wrapper_div_unnumbered_article", _duplicate_a_unit),
         ("wrapper_div_unnumbered_article", _text_outside_every_unit),
         ("wrapper_div_unnumbered_article", _picture_in_a_unit),
+        ("bridging_text_nested", _move_continuation_into_the_previous_point),
+        ("duplicate_point_ids", _move_continuation_into_the_previous_point),
+        ("wrapper_div_unnumbered_article", _dash_in_prose),
+        ("wrapper_div_unnumbered_article", _slash_in_prose),
+        ("consolidated_4mld", _generic_frame_text_between_articles),
     ],
     ids=["dropped paragraph", "dropped table cell", "invented word", "swapped paragraphs", "duplicated unit",
-         "undeclared frame text", "undeclared picture"],
+         "undeclared frame text", "undeclared picture", "continuation moved into nested point",
+         "continuation moved into the point above", "stray dash in prose", "stray slash in prose",
+         "generic frame text between articles"],
 )
 def test_the_gate_catches_each_kind_of_damage(fixture, mutate):
     html, data = _load(fixture)
