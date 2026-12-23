@@ -25,3 +25,24 @@ def require_output_json(*slugs):
     for slug in slugs:
         if not (OUTPUT_DIR / f"{slug}.json").exists():
             pytest.skip(f"{OUTPUT_DIR / f'{slug}.json'} not found — run sources.eu.export first")
+
+
+def only_adapters(monkeypatch, *names):
+    """Restrict the gateway to the named adapters for one test.
+
+    A fixture that re-points one or two adapters at a temp dir still leaves
+    every other adapter reading the real output/ tree, and an unresolved
+    reference then walks all of it. Use this when the test is not about the
+    whole corpus."""
+    from gateway import registry
+
+    monkeypatch.setattr(registry, "ADAPTERS", {n: registry.ADAPTERS[n] for n in names})
+
+
+def require_documents(adapter):
+    """The adapter's cached document ids, or skip: a loop over an empty cache
+    passes with zero iterations and proves nothing."""
+    ids = list(adapter.documents())
+    if not ids:
+        pytest.skip(f"no cached {getattr(adapter, 'SOURCE', 'adapter')} documents")
+    return ids

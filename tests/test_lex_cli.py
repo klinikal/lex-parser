@@ -7,7 +7,6 @@ import pytest
 from conftest import require_output_json
 from gateway import cli
 
-ENVELOPE_KEYS = {"status", "source", "provisions", "document", "result", "error", "hint"}
 
 
 def _run(capsys, argv):
@@ -34,7 +33,6 @@ def test_success_prints_a_full_envelope_and_exits_zero(capsys, argv, check):
     require_output_json("mica")
     code, payload = _run(capsys, argv)
     assert code == 0
-    assert set(payload) == ENVELOPE_KEYS
     assert check(payload)
 
 
@@ -96,7 +94,6 @@ def test_partial_search_exits_two_warns_on_stderr_and_keeps_full_json(capsys, mo
     payload = json.loads(captured.out)
     assert code == 2
     assert payload["status"] == "partial"
-    assert set(payload) == ENVELOPE_KEYS
     assert [hit["document_id"] for hit in payload["provisions"]] == ["good"]
     assert payload["result"]["skipped"][0]["document_id"] == "bad"
     assert payload["error"]

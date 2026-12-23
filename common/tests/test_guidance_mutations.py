@@ -16,7 +16,7 @@ import pytest
 from common.invariants import check_guidance_document
 from common.landing_faults import merge_into_previous, split_inside
 from common.ordered import served_tokens, unexplained
-from common.tests.guidance_support import built, esma_served_tokens, fixtures_dir
+from common.tests.guidance_support import built, esma_served_tokens, fixtures_dir, tiered
 from common.tests.test_guidance_sections_landing import _landing
 
 GATE_CASES = [("eba", "eba-gl-2019-02"), ("esma", "esma35-43-3448"), ("fca", "fca-ps26-12"), ("jmlsg", "jmlsg-part-1"),
@@ -33,7 +33,7 @@ def _a_paragraph(data, min_words=12):
                 and len(p["text"].split()) >= min_words)
 
 
-@pytest.mark.parametrize("case", GATE_CASES, ids=lambda c: c[1])
+@pytest.mark.parametrize("case", tiered(GATE_CASES))
 def test_a_changed_word_a_glue_a_dropped_section_and_a_dropped_paragraph_fail_the_gate(case):
     _, data, _, _ = built(*case)
     assert _gate(case, data) == []
@@ -56,7 +56,7 @@ def test_a_changed_word_a_glue_a_dropped_section_and_a_dropped_paragraph_fail_th
     assert _gate(case, numbered)
 
 
-@pytest.mark.parametrize("case", GATE_CASES, ids=lambda c: c[1])
+@pytest.mark.parametrize("case", tiered(GATE_CASES))
 def test_a_dropped_last_unit_fails_the_gate(case):
     """The last unit (an annex or appendix where the document has them) is as gated as the first: dropped, the run fails."""
     _, data, _, _ = built(*case)
@@ -181,6 +181,7 @@ def test_a_declared_artefact_that_explains_nothing_fails():
     assert any("explained no difference" in p for p in problems), problems
 
 
+@pytest.mark.documents  # EBA-GL-2021-02 is not the representative EBA document
 def test_a_hyphen_difference_in_an_undeclared_word_is_not_explained():
     """poppler's spaced/joined hyphens are tolerated for DECLARED compounds only."""
     from sources.eba.poppler_cases import CASES

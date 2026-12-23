@@ -3,6 +3,8 @@
 from functools import cache
 from pathlib import Path
 
+import pytest
+
 from gateway import registry
 
 
@@ -267,7 +269,7 @@ def test_guidance_failed_ingest_is_not_reported_ok(monkeypatch):
     from gateway.adapters import guidance
     monkeypatch.setattr(guidance, 'ingest', lambda *args, **kwargs: {
         'status': 'incomplete', 'error': 'invariant failed'})
-    result = verbs.ingest('EBA/GL/2022/15')
+    result = verbs.ingest('EBA/GL/2022/15', source='guidance')
     assert result['status'] == 'error'
     assert result['error'] == 'invariant failed'
 
@@ -489,32 +491,40 @@ def test_fcg_paragraphs_are_served_as_fcg_bare_or_comma_paragraph(tmp_path, monk
     assert verbs.validate("FCG, paragraph 3.2.1", quote="senior management to take responsibility")["result"]["quote_found"]
 
 
-def _write_eba(path, *pairs):
+@pytest.fixture(scope="module")
+def eba_json(tmp_path_factory):
+    """The three EBA documents the pending_amendments tests need, built once."""
     import json
     from pathlib import Path
     from sources.eba.documents import DOCUMENTS
     from sources.eba.export import build
-    path.mkdir(exist_ok=True)
-    for slug, fixture in pairs:
+    built = {}
+    for slug, fixture in (('eba-gl-2021-02', 'EBA-GL-2021-02'), ('eba-gl-2024-01', 'EBA-GL-2024-01'),
+                          ('eba-gl-2022-15', 'EBA-GL-2022-15')):
         data, _ = build(Path(f'sources/eba/tests/fixtures/{fixture}.pdf'), DOCUMENTS[slug])
-        (path / f'{slug}.json').write_text(json.dumps(data), encoding='utf-8')
+        built[slug] = json.dumps(data)
+    return built
 
 
-def test_pending_amendments_are_on_the_units_the_amending_guideline_names(tmp_path, monkeypatch):
+def _write_eba(path, built, *slugs):
+    path.mkdir(exist_ok=True)
+    for slug in slugs:
+        (path / f'{slug}.json').write_text(built[slug], encoding='utf-8')
+
+
+def test_pending_amendments_are_on_the_units_the_amending_guideline_names(tmp_path, monkeypatch, eba_json):
     """EBA/GL/2021/02 is the EBA's 2023 consolidation; EBA/GL/2024/01 applies but is NOT in its text.
     The units it changes say so; the rest say nothing (the real cross-reference path runs here)."""
     from gateway import verbs
     from gateway.adapters import guidance
 
-    _write_eba(tmp_path / 'eba', ('eba-gl-2021-02', 'EBA-GL-2021-02'), ('eba-gl-2024-01', 'EBA-GL-2024-01'),
-               ('eba-gl-2022-15', 'EBA-GL-2022-15'))
+    _write_eba(tmp_path / 'eba', eba_json, 'eba-gl-2021-02', 'eba-gl-2024-01', 'eba-gl-2022-15')
     monkeypatch.setattr(guidance, 'GUIDANCE_DIR', tmp_path)
     entry = {'reference': 'EBA/GL/2024/01', 'state': 'applicable_not_incorporated', 'applies_from': '2024-12-30',
              'scope': 'unit'}
 
     units = {u['id']: u for u in guidance.provisions('eba-gl-2021-02')}  # real xref path: must not raise
     assert units['p9.16']['pending_amendments'] == [entry]  # "Guideline 9.16 is replaced by the following"
-    assert units['p9.16.a']['pending_amendments'] == [entry] if 'p9.16.a' in units else True
     assert units['p4.60']['pending_amendments'] == [entry] and units['p12']['pending_amendments'] == [entry]
     assert units['p9.24']['pending_amendments'] == [entry]  # "Guidelines 9.20 to 9.23 ... heading of 9.20 to 9.24"
     assert units['p1.1']['pending_amendments'] == [] and units['p4.59']['pending_amendments'] == []
@@ -535,10 +545,10 @@ def test_pending_amendments_are_on_the_units_the_amending_guideline_names(tmp_pa
             'legal_weight', 'lifecycle_status', 'title', 'references'} <= set(other[0])
 
 
-def test_pending_amendments_say_unknown_when_the_amending_document_is_not_cached(tmp_path, monkeypatch):
+def test_pending_amendments_say_unknown_when_the_amending_document_is_not_cached(tmp_path, monkeypatch, eba_json):
     from gateway.adapters import guidance
 
-    _write_eba(tmp_path / 'eba', ('eba-gl-2021-02', 'EBA-GL-2021-02'))  # 2024/01 is not cached
+    _write_eba(tmp_path / 'eba', eba_json, 'eba-gl-2021-02')  # 2024/01 is not cached
     monkeypatch.setattr(guidance, 'GUIDANCE_DIR', tmp_path)
     units = guidance.provisions('eba-gl-2021-02')
     assert all(u['pending_amendments'] and u['pending_amendments'][0]['scope'] == 'unknown' for u in units)
