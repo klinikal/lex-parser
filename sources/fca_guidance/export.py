@@ -92,6 +92,7 @@ def build(pdf_path, doc: GuidanceDocument, retrieved_at: str | None = None):
                 "published": doc.published,
                 "published_precision": doc.published_precision,
                 **({"published_source": doc.published_source} if doc.published_source else {}),
+                **({"updated": doc.updated, "updated_precision": doc.published_precision} if doc.updated else {}),
                 **({"responses_close": doc.responses_close} if doc.responses_close else {}),
                 **({"applies_from": doc.applies_from, "applies_note": doc.applies_note} if doc.applies_from else {}),
                 "supersedes": list(doc.supersedes),

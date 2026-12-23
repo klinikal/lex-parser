@@ -190,7 +190,7 @@ Add a document module (with its notes as `documents/<slug>.md`, and any landing/
 - `scheme_fg25_3.py`: How FG25/3 (The treatment of politically exposed persons for anti-money laundering purposes, 7 July 2025, revi
 - `scheme_fg26_10.py`: How FG26/10 (Non-Handbook guidance on CRYPTOPRU 7: Overall risk assessment for CRYPTOPRU firms, September 2026) prints its structure.
 - `scheme_fg26_3.py`: How FG26/3 (Operational Incident Reporting, March 2026) prints its structure.
-- `scheme_fg26_4.py`: How FG26/4 (Material Third Party Reporting, March 2026) prints its structure.
+- `scheme_fg26_4.py`: How FG26/4 (Material Third Party Reporting, March 2026, updated 11 December 2026) prints its structure.
 - `scheme_fg26_5.py`: How FG26/5 (Application of the Consumer Duty to Cryptoasset Firms, 30 June 2026) prints its structure.
 - `scheme_fg26_6.py`: How FG26/6 (Guidance on Cryptoasset Operational Resilience, 30 June 2026) prints its structure.
 - `scheme_fg26_7.py`: How FG26/7 (Approach to International Cryptoasset Firms (AICF), 30 June 2026) prints its structure.

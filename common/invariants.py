@@ -317,6 +317,21 @@ def _guidance_figure_problems(body, articles, layout) -> list[str]:
     return problems
 
 
+def spaced_dashes(lines, scheme) -> Counter:
+    """The spaced dashes the body prints ("not - to"), each counted. A dash before "and" or "or" is normally a suspended
+    hyphen ("pre- or post-") and is not one of them, so it is counted only where the scheme declares it ("signed off - or")."""
+    declared = scheme.keep_spaced_dashes + scheme.wrapped_compounds
+    found = Counter(m.group() for ln in lines for m in SPACED_DASH.finditer(ln))
+    for first, second in zip(lines, lines[1:]):  # a dash set at a line end ("do not -" / "also take")
+        for m in SPACED_DASH.finditer(first + " " + second):
+            if m.start() < len(first) < m.end() and m.group() in declared:
+                found[m.group()] += 1  # only a declared one: an undeclared break is an ordinary wrap
+    for phrase in {p for p in declared if not SPACED_DASH.fullmatch(p)}:
+        if n := len(re.findall(rf"(?<!\w){re.escape(phrase)}(?!\w)", " ".join(lines))):
+            found[phrase] = n
+    return found
+
+
 def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs=None) -> list[str]:
     """Fidelity check for a narrative-PDF guidance document.
 
@@ -832,11 +847,7 @@ def check_guidance_document(body, data, scheme, layout=None, expected_paragraphs
                 problems.append(f"the layout declares footnote {n} as a heading marker but no marker {n} was read")
     # The author's spaced dashes ("not - to") the scheme keeps are declared; the body must hold
     # exactly those, so a new one cannot slip through as a wrap artefact or the reverse.
-    found_dashes = Counter(m.group() for ln in body.lines for m in SPACED_DASH.finditer(ln))
-    for first, second in zip(body.lines, body.lines[1:]):  # a dash set at a line end ("do not -" / "also take")
-        for m in SPACED_DASH.finditer(first + " " + second):
-            if m.start() < len(first) < m.end() and m.group() in scheme.keep_spaced_dashes + scheme.wrapped_compounds:
-                found_dashes[m.group()] += 1  # only a declared one: an undeclared break is an ordinary wrap
+    found_dashes = spaced_dashes(body.lines, scheme)
     if scheme.keep_spaced_dashes or scheme.wrapped_compounds or found_dashes:
         declared = Counter(scheme.keep_spaced_dashes + scheme.wrapped_compounds)
         if (scheme.keep_spaced_dashes or scheme.wrapped_compounds) and found_dashes != declared:
