@@ -90,6 +90,7 @@ GUIDANCE_JURISDICTIONS = {
     "esma": "European Union",
     "fca": "United Kingdom",
     "jmlsg": "United Kingdom",
+    "fca_web": "United Kingdom",
 }
 
 

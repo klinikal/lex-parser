@@ -87,6 +87,7 @@ EXPECTED_GUIDANCE_JURISDICTION = {
     "ESMA": "European Union",
     "FCA": "United Kingdom",
     "JMLSG": "United Kingdom",
+    "FCA_WEB": "United Kingdom",
 }
 
 

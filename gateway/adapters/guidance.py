@@ -23,6 +23,7 @@ PUBLISHERS = {
     'esma': ('sources.esma.documents', 'sources.esma.ingest'),
     'fca': ('sources.fca_guidance.documents', 'sources.fca_guidance.ingest'),
     'jmlsg': ('sources.jmlsg.documents', 'sources.jmlsg.ingest'),
+    'fca_web': ('sources.fca_web.documents', 'sources.fca_web.ingest'),
 }
 
 
@@ -82,7 +83,7 @@ _TAGS = {}  # (path, mtime) -> tags: a search counts them for every matched docu
 def issuer_of(document_id):
     """The publisher (`eba`, `esma`, `fca`, `jmlsg`) of a cached document: the folder its file is in."""
     path = _paths().get(document_id)
-    return path.parent.name if path is not None else None
+    return path.parent.name.removesuffix('_web') if path is not None else None  # the FCA's web pages are the FCA's
 
 
 def _publisher(ref):
