@@ -1,3 +1,5 @@
+import pytest
+
 import scripts.ingest_cli as cli_module
 
 
@@ -5,7 +7,7 @@ def test_main_prints_wrote_line_and_returns_zero_on_ok(monkeypatch, capsys):
     monkeypatch.setattr(
         cli_module,
         "ingest",
-        lambda ref: {"status": "ok", "celex": "32015L2366", "qa_status": "unreviewed",
+        lambda ref, **kw: {"status": "ok", "celex": "32015L2366", "qa_status": "unreviewed",
                      "path": "output/ondemand/32015L2366.json", "error": None},
     )
 
@@ -22,7 +24,7 @@ def test_main_prints_error_and_returns_nonzero_on_blocked(monkeypatch, capsys):
     monkeypatch.setattr(
         cli_module,
         "ingest",
-        lambda ref: {"status": "blocked", "celex": "32015L2366", "qa_status": None,
+        lambda ref, **kw: {"status": "blocked", "celex": "32015L2366", "qa_status": None,
                      "path": None, "error": "waf did not resolve"},
     )
 
@@ -39,3 +41,9 @@ def test_main_returns_nonzero_with_no_args(capsys):
 
     assert code != 0
     assert "usage" in capsys.readouterr().err
+
+
+def test_help_and_unknown_flag_do_no_work(monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "ingest", lambda *a, **k: pytest.fail("ingest must not run"))
+    assert cli_module.main(["--help"]) == 0
+    assert cli_module.main(["32015L2366", "--bogus"]) == 2

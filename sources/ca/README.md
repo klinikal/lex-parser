@@ -148,7 +148,7 @@ gateway containment, provenance). Fixture provenance: `tests/fixtures/README.md`
 
 ## Adding a document
 
-n/a as a separate section: add the title to `scripts/regen_ca_outputs.py` and the table above, then run the gate.
+n/a as a separate section: ingest it (`scripts/ingest_ca_cli.py <ref>`) and add it to the table above; `scripts/regen_ca_outputs.py` re-parses every cached XML, so it needs no list.
 
 ## Files
 

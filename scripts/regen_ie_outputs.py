@@ -1,8 +1,8 @@
 """Regenerate every Irish output JSON after a parser change.
 
-Unconditional, like scripts/regen_uk_outputs.py: it rewrites every file so a stable diff across
-runs is the reproducibility proof. It parses the cached sources under source_documents/ie/ and
-runs the gate on each; a file the gate rejects is still written (and reported), as ingest does.
+Unconditional, like scripts/regen_uk_outputs.py: it re-parses the cached sources under
+source_documents/ie/ and runs the gate on each. A document the gate rejects is reported and its
+previous output is kept and the failing parse goes to output/ie/_failed/, exactly as ingest does. `--only <slug>` regenerates one document, `--dry-run` lists them.
 """
 
 import sys
@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.paths import SOURCE_DIR  # noqa: E402
+from scripts._runner import SKIP, Outcome, gate_outcome, regen_main  # noqa: E402
 from sources.ie.ingest import write_document  # noqa: E402
 
 # slug -> cached source file
@@ -34,26 +35,22 @@ SOURCES = {
 }
 
 
-def main():
-    written, failed = 0, 0
-    for slug, name in SOURCES.items():
-        src = SOURCE_DIR / "ie" / name
-        if not src.exists():
-            print(f"skip {slug}: {src} not fetched")
-            continue
-        _data, problems, path = write_document(src, slug)
-        print(f"wrote {path}" + (f"  GATE: {len(problems)} problem(s)" if problems else ""))
-        for problem in problems[:5]:
-            print(f"    {problem[:200]}")
-        written += 1
-        failed += bool(problems)
-    print(f"\n{written} files regenerated, {failed} failing the gate")
-    return 1 if failed else 0
+
+def regenerate(slug, name):
+    src = SOURCE_DIR / "ie" / name
+    if not src.exists():
+        return Outcome(SKIP, None, f"{src} not fetched")
+    _data, problems, path = write_document(src, slug)  # the ingest path: gate, then write
+    return gate_outcome(path, problems)
+
+
+def main(argv=None):
+    unlisted = sorted(p.name for p in (SOURCE_DIR / "ie").glob("*.*") if p.suffix in (".xml", ".html")
+                      and p.name not in SOURCES.values())
+    if unlisted:
+        print(f"warning: cached but not in SOURCES (left stale): {', '.join(unlisted)}", file=sys.stderr)
+    return regen_main("regen_ie_outputs.py", __doc__, SOURCES, regenerate, argv)
 
 
 if __name__ == "__main__":
-    from gateway import index
-
-    status = main()
-    index.refresh()  # the gateway's index follows the files just written
-    sys.exit(status)
+    sys.exit(main())
