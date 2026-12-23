@@ -6,6 +6,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from common.atomic import write_text_atomic
 from common.tagging import tag_usages
 from sources.ie import xmlact
 from sources.ie.definitions import extract_definitions
@@ -141,6 +142,6 @@ if __name__ == "__main__":
     out = sys.argv[2] if len(sys.argv) > 2 else None
     text = json.dumps(to_json(sys.argv[1]), indent=2, ensure_ascii=False)
     if out:
-        Path(out).write_text(text, encoding="utf-8")
+        write_text_atomic(out, text)
     else:
         print(text)

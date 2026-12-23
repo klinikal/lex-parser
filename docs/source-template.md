@@ -30,8 +30,8 @@ skill: legislation-parser-loop  # a directory under .claude/skills/, or none
 ## Read this first          (3 to 8 bullets: what a caller gets wrong without it; same facts as the CLAUDE.md stub)
 ## What the source is       (publisher, format, authority, what is official)
 ## Fetch and versions       (route, auth, point in time, how a version is keyed)
-## Mapping to the shared schema   (class to local term, label forms, extra fields)
-## Verification gate        (what it checks, what a clean run does not prove, blind spots)
+## Mapping to the shared schema   (class to local term, the label form of each unit kind with one real example each, extra fields)
+## Verification gate        (what it checks, what a clean run does not prove; list the gate's blind spots under a "Blind spots" line, or say none)
 ## Documents tested against       (a table, one row per document: the index counts its rows)
 ## Known limits and not modelled
 ## Licence                  (terms, what may be committed)

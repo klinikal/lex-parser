@@ -69,6 +69,8 @@ source using its own reader. It must not call the parser's walker, and
 it must not share the helper that formats the thing it checks, or it
 will agree with the parser's bugs.
 
+*Check:* `tests/test_engineering_rules.py` (no gate imports its parser modules; the few existing shares are listed and justified there).
+
 *The bug:* the UK gate computed the expected Part label with the same
 `.title()` call as the parser, so it passed every wrong label (#127).
 The EU source had no gate at all (#148).
@@ -96,6 +98,8 @@ A document is written to the directory the gateway reads only after its
 gate passes, through `common/atomic.py` (temp file, then rename). A
 failing parse goes to `_failed/` and never replaces a good file. No
 module writes an output or cache file directly.
+
+*Check:* `tests/test_engineering_rules.py` (an AST scan of `sources/` and `gateway/adapters/` for direct writes).
 
 *The bug:* five sources wrote the file first and gated afterwards, and a
 failing parse was reported to the caller as `ok` (#133).
@@ -129,7 +133,7 @@ CI has no `output/` and no `source_documents/`. A test in the default
 tier uses a committed real-text fixture or builds a small document in
 `tmp_path`; it never skips because data is missing. Whole-document and
 exhaustive checks go in the `documents` or `slow` tier.
-*Check:* the skip budget (`scripts/check_skip_budget.py`) in CI.
+*Check:* `scripts/check_new_skips.py` in CI (a test that skips without data must be in `tests/skip_baseline.txt`, which only shrinks), and the skip budget (`scripts/check_skip_budget.py`).
 
 *The bug:* three pull requests passed locally and failed CI because
 their new tests skipped, or failed, without data.
@@ -161,6 +165,8 @@ A script that regenerates or ingests uses `scripts/_runner.py`: `--help`
 prints usage and exits, an unknown argument is an error, a failing
 document is reported and the run continues, and the exit code is
 non-zero if anything failed.
+
+*Check:* `tests/test_engineering_rules.py` (each script uses the runner, does no work at import, and `--help` exits 0 writing nothing).
 
 *The bug:* `--help` on any regen script started a full regeneration.
 

@@ -18,6 +18,7 @@ import json
 import sys
 from pathlib import Path
 
+from common.atomic import write_text_atomic
 from sources.nl import bwb, scope
 
 
@@ -98,6 +99,6 @@ def to_json(xml_path, meta_path=None):
 if __name__ == "__main__":
     out = json.dumps(to_json(sys.argv[1]), indent=2, ensure_ascii=False)
     if len(sys.argv) > 2:
-        Path(sys.argv[2]).write_text(out, encoding="utf-8")
+        write_text_atomic(sys.argv[2], out)
     else:
         print(out)

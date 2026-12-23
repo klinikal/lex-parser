@@ -95,13 +95,19 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: |
           set -o pipefail
-          python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE 2>&1 | tee pytest-output.txt
+          python -m pytest tests/ sources/ common/ -n auto --dist loadfile -q -rfE --junitxml=pytest-junit.xml 2>&1 | tee pytest-output.txt
 
       # Fails on too many skips, too few passes, failures, or a missing summary
       # line. Locally: python scripts/check_skip_budget.py --from <saved output>.
       - name: Check skip budget
         if: steps.changes.outputs.docs_only != 'true'
         run: python scripts/check_skip_budget.py --from pytest-output.txt
+
+      # Rule 12: CI has no fetched data, so every test that skips is listed in tests/skip_baseline.txt.
+      # A test that newly skips fails here, and so does a listed id that no longer skips.
+      - name: Check no new skipped tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: python scripts/check_new_skips.py --junit pytest-junit.xml
 
       - name: Check AGENTS.md is generated from CLAUDE.md
         run: python3 scripts/gen-agents.py --check

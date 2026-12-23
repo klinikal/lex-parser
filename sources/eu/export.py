@@ -4,8 +4,8 @@ import json
 import re
 import sys
 from dataclasses import asdict
-from pathlib import Path
 
+from common.atomic import write_text_atomic
 from common.tagging import tag_usages
 from sources.eu.annexes import parse_annexes
 from sources.eu import consolidated
@@ -97,7 +97,7 @@ if __name__ == "__main__":
     data = to_json(html_path)
     text = json.dumps(data, indent=2, ensure_ascii=False)
     if out_path:
-        Path(out_path).write_text(text, encoding="utf-8")
+        write_text_atomic(out_path, text)
         print(f"wrote {out_path}")
     else:
         print(text)
