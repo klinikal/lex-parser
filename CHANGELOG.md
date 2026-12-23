@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Internal
 
-- No change to what is served: the EBA, ESMA, FCA and JMLSG fetch and ingest flow is one implementation (`common/guidance_fetch.py`, `common/guidance_ingest.py`, #174); the end of the guidance gate is ten named checks (#173); `common/xref.py` is now `gateway/xref.py`, and a test stops `common/` importing from `sources/` or `gateway/` (#177); eight FCA tests that repeated an EBA test are gone (#176); three guidance gate checks that no CI test reached now have one (#179).
+- Guidance code tidied, with every guidance output byte-identical before and after (#138): the EBA, ESMA, FCA and JMLSG fetch and ingest flow is one implementation (`common/guidance_fetch.py`, `common/guidance_ingest.py`, #174); the end of the guidance gate is ten named checks (#173); `common/xref.py` is now `gateway/xref.py`, and a test stops `common/` importing from `sources/` or `gateway/` (#177); eight FCA tests that repeated an EBA test are gone (#176); three guidance gate checks that no CI test reached now have one (#179).
 
 ## [1.5.0] - thirteen more FCA papers
 
