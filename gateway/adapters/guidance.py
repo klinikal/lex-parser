@@ -91,7 +91,9 @@ def facts(document_id):
              "doc_type": header.get("doc_type"), "legal_weight": header.get("legal_weight"),
              "lifecycle_status": life.get("status"), "status_as_of": life.get("status_as_of"),
              "published": life.get("published"), "published_precision": life.get("published_precision"),
+             "published_basis": life.get("published_basis"),
              "updated": life.get("updated"), "updated_precision": life.get("updated_precision"),
+             "updated_basis": life.get("updated_basis"),
              "applies_from": life.get("applies_from"), "responses_close": life.get("responses_close")}
     return {k: v for k, v in found.items() if v not in (None, "")}
 

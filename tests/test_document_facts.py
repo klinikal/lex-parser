@@ -41,24 +41,55 @@ def test_eu_facts_leave_out_what_the_source_does_not_state(tmp_path, monkeypatch
     assert "date" not in eu.facts("act") and eu.facts("act")["title"] == "on made-up things"
 
 
-def test_uk_facts_state_a_repeal_only_when_every_provision_is_repealed():
-    base = {"document": {"title": "The Example Regulations 2099", "type": "secondary", "made": "1st May 2099",
-                         "valid_date": "2099-06-01", "source_url": "http://example.test/x", "extent": None, "laid": ""}}
-    live = {**base, "articles": [{"status": "repealed"}, {"status": ""}], "annexes": []}
-    gone = {**base, "articles": [{"status": "repealed"}], "annexes": [{"status": "repealed"}]}
-    for data, status in ((live, None), (gone, "repealed")):
-        uk.document = lambda _id, data=data: data  # noqa: E731 (restored below)
-        try:
-            found = uk.facts("x")
-        finally:
-            del uk.document
-            uk.document = _real_uk_document
-        assert found.get("status") == status
-        assert found["title"] == "The Example Regulations 2099" and found["made"] == "1st May 2099"
-        assert "laid" not in found and "extent" not in found  # empty or null: absent
+CLML = """<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation"
+  xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata"><ukm:Metadata><ukm:SecondaryMetadata>
+  <ukm:Made Date="2099-05-01"/><ukm:Laid Date="2099-05-02" Class="UnitedKingdomParliament"/>
+  <ukm:ComingIntoForce><ukm:DateTime Date="2099-06-01"/></ukm:ComingIntoForce>
+  </ukm:SecondaryMetadata></ukm:Metadata><Secondary><Body>{body}</Body></Secondary></Legislation>"""
+REPEALED = '<P1group Status="Repealed"><Title>x</Title><P1><Pnumber>1</Pnumber></P1></P1group>'
+LIVE = '<P1group><Title>x</Title><P1><Pnumber>2</Pnumber></P1></P1group>'
+DOT_FILL_ONLY = '<P1group><Title>x</Title><P1><Pnumber>3</Pnumber><P1para><Text>...</Text></P1para></P1></P1group>'
 
 
-_real_uk_document = uk.document
+def _uk_source(tmp_path, monkeypatch, body, recitals=()):
+    out = _write(tmp_path / "uk", "uksi-2099-9.json", {
+        "document": {"title": "The Example Regulations 2099", "type": "secondary", "made": "1st May 2099",
+                     "valid_date": "2099-06-01", "source_url": "http://example.test/x", "extent": None, "laid": ""},
+        "articles": [], "annexes": [], "recitals": list(recitals)})
+    (tmp_path / "src" / "uk").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "src" / "uk" / "uksi-2099-9.xml").write_text(CLML.format(body=body), encoding="utf-8")
+    monkeypatch.setattr(uk, "UK_OUTPUT_DIR", out.parent)
+    monkeypatch.setattr(uk, "SOURCE_DIR", tmp_path / "src")
+    uk._SOURCE_META.clear()
+    return uk.facts("uksi/2099/9")
+
+
+def test_uk_facts_add_iso_dates_from_the_metadata_beside_the_prose(tmp_path, monkeypatch):
+    found = _uk_source(tmp_path, monkeypatch, LIVE)
+    assert found["made"] == "1st May 2099" and found["made_date"] == "2099-05-01"
+    assert found["laid_date"] == "2099-05-02" and found["coming_into_force_date"] == "2099-06-01"
+    assert "laid" not in found and "coming_into_force" not in found  # the output states no prose: absent
+    assert found["title"] == "The Example Regulations 2099" and "extent" not in found
+
+
+def test_uk_dates_are_absent_without_the_source_xml(tmp_path, monkeypatch):
+    _uk_source(tmp_path, monkeypatch, LIVE)
+    (tmp_path / "src" / "uk" / "uksi-2099-9.xml").unlink()
+    found = uk.facts("uksi/2099/9")
+    assert "made_date" not in found and "all_provisions_repealed" not in found and found["made"] == "1st May 2099"
+
+
+def test_all_provisions_repealed_needs_every_provision_marked_in_the_source(tmp_path, monkeypatch):
+    assert _uk_source(tmp_path, monkeypatch, REPEALED + REPEALED)["all_provisions_repealed"] is True
+    assert "all_provisions_repealed" not in _uk_source(tmp_path, monkeypatch, REPEALED + LIVE)
+    # a provision that is only dot fill, with no CLML status, is not counted as repealed
+    assert "all_provisions_repealed" not in _uk_source(tmp_path, monkeypatch, REPEALED + DOT_FILL_ONLY)
+    assert "status" not in uk.facts("uksi/2099/9")
+
+
+def test_all_provisions_repealed_is_not_claimed_while_recitals_are_live(tmp_path, monkeypatch):
+    found = _uk_source(tmp_path, monkeypatch, REPEALED, recitals=[{"id": "r1", "text": "Whereas"}])
+    assert "all_provisions_repealed" not in found
 
 
 def test_guidance_facts_follow_the_lifecycle_block(tmp_path, monkeypatch):
@@ -66,12 +97,14 @@ def test_guidance_facts_follow_the_lifecycle_block(tmp_path, monkeypatch):
         "title": "Made-up consultation", "reference": "CP99/1", "issuer": "FCA", "doc_type": "consultation",
         "legal_weight": "non_binding", "tags": {},
         "lifecycle": {"status": "consultation_open", "status_as_of": "2099-01-02", "published": "2099-01-01",
-                      "published_precision": "day", "responses_close": "2099-03-01", "updated": None}}})
+                      "published_precision": "day", "published_basis": "the version date, not first publication",
+                      "responses_close": "2099-03-01", "updated": None}}})
     monkeypatch.setattr(guidance, "_paths", lambda: {"g": path})
     assert guidance.facts("g") == {
         "title": "Made-up consultation", "reference": "CP99/1", "issuer": "FCA", "doc_type": "consultation",
         "legal_weight": "non_binding", "lifecycle_status": "consultation_open", "status_as_of": "2099-01-02",
-        "published": "2099-01-01", "published_precision": "day", "responses_close": "2099-03-01"}
+        "published": "2099-01-01", "published_precision": "day",
+        "published_basis": "the version date, not first publication", "responses_close": "2099-03-01"}
 
 
 def test_fca_facts_name_the_chapter_and_sourcebook(monkeypatch):
@@ -108,3 +141,17 @@ def test_sources_lists_a_sources_documents_with_their_facts(corpus):  # noqa: F8
     assert listed["uksi/2099/1"]["title"] == "The Example Regulations 2099"
     assert "document_facts" not in verbs.list_sources()["result"]
     assert verbs.list_sources("nowhere")["status"] == "error"
+
+
+def test_the_eu_title_block_is_parsed_once_per_file_version(tmp_path, monkeypatch):
+    import sources.eu.core as core
+
+    _eu_corpus(tmp_path, monkeypatch, TITLE_BLOCK)
+    eu._TITLE_BLOCKS.clear()
+    calls = []
+    real = core.load
+    monkeypatch.setattr(core, "load", lambda page: calls.append(page) or real(page))
+    assert eu.facts("act") == eu.facts("act")
+    assert len(calls) == 1
+    (tmp_path / "src" / "act.html").write_text(TITLE_BLOCK.replace("made-up", "changed"), encoding="utf-8")
+    assert eu.facts("act")["title"] == "on changed things" and len(calls) == 2

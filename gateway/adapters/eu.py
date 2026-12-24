@@ -190,16 +190,26 @@ def document(document_id):
 _DATE_LINE = re.compile(r"^of\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$")
 
 
+_TITLE_BLOCKS = {}  # page path -> ((mtime_ns, size), lines): `get` asks for the facts on every call
+
+
 def _title_block(document_id):
     """The act's own title block (`oj-doc-ti` paragraphs) from its cached source page, or [] when there is none:
-    a consolidated text has no title block, and a page that is not cached cannot be read."""
+    a consolidated text has no title block, and a page that is not cached cannot be read. A page is parsed once
+    per process and file version."""
     for directory in (SOURCE_DIR, SOURCE_DIR / "secondary"):
         page = directory / f"{document_id}.html"
         if page.is_file():
-            from sources.eu.core import load
+            stat = page.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            held = _TITLE_BLOCKS.get(page)
+            if held is None or held[0] != stamp:
+                from sources.eu.core import load
 
-            lines = (" ".join(p.get_text(" ", strip=True).split()) for p in load(page).find_all("p", class_="oj-doc-ti"))
-            return [line for line in lines if line]
+                lines = (" ".join(p.get_text(" ", strip=True).split())
+                         for p in load(page).find_all("p", class_="oj-doc-ti"))
+                held = _TITLE_BLOCKS[page] = (stamp, [line for line in lines if line])
+            return held[1]
     return []
 
 

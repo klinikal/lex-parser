@@ -75,6 +75,8 @@ exactly these seven keys, always, never raises:
 }
 ```
 
+(`document` is `null` for every verb but `get`. `get` of a document of a source that keeps facts (`eu`, `uk`, `guidance`, `fca`, `au`) returns `"document": {"facts": {...}}` on every call, not only at `granularity="document"`.)
+
 - **`status`** — one of `ok`, `partial`, `not_cached`, `not_found`,
   `ambiguous`, `too_large`, `blocked`, `unsupported`, `not_run`, `error`. See below for what each means and
   what to do about it.
@@ -83,9 +85,10 @@ exactly these seven keys, always, never raises:
   `define` run across every source).
 - **`provisions`** — always a list, never `null`, so a caller can
   iterate it unconditionally. Empty on every non-`ok` status except `partial`.
-- **`document`** — the rich per-source tree, or `null`; when the document
-  has facts, `get` adds them as `document.facts` (an object with only `facts`
-  when there is no tree). See "Two tiers" and "Document facts" below.
+- **`document`** — on `get`, `{"facts": {...}}` for every document of a source
+  that keeps facts (`eu`, `uk`, `guidance`, `fca`, `au`), at any granularity;
+  at `granularity="document"` the source's rich tree is returned beside `facts`.
+  `null` for other sources and verbs. See "Two tiers" and "Document facts" below.
 - **`result`** — verb-specific metadata (counts, definitions,
   exists/quote_found, the sources table). `null` when nothing to
   report.
@@ -579,8 +582,8 @@ Reading them is a lookup: the index when it holds the document, else the adapter
 | Source | Keys (each only when stated) |
 |---|---|
 | `eu` | `celex`, `act` (first title line), `title` (the "on ..." line), `date` (ISO, from "of 31 May 2023"), `source_check` (the ingest gate's report: `words_compared`, `excluded_words`, `frame_words`, ...). A consolidated text has no title block, so no `act`, `title` or `date` |
-| `uk` | `title`, `type`, `made`, `laid`, `coming_into_force`, `valid_date` (the date the text is current to), `source_url`, `status` (`repealed`, only when every provision is marked repealed) |
-| `guidance` | `title`, `reference`, `issuer`, `doc_type`, `legal_weight`, `lifecycle_status`, `status_as_of`, `published`, `published_precision`, `updated`, `updated_precision`, `applies_from`, `responses_close` |
+| `uk` | `title`, `type`, `made`, `laid`, `coming_into_force` (the prose the output holds), `made_date`, `laid_date`, `coming_into_force_date` (ISO, from the CLML metadata in the cached source XML; absent when it states none), `valid_date` (the date the text is current to), `source_url`, `all_provisions_repealed` (`true` only; a derivation, not a source statement: the cached XML marks every top-level provision `Status="Repealed"` (or it is a container of such), the output has no recitals, and a dot-fill-only provision without that status does not count; the preliminary text is not a provision) |
+| `guidance` | `title`, `reference`, `issuer`, `doc_type`, `legal_weight`, `lifecycle_status`, `status_as_of`, `published`, `published_precision`, `published_basis`, `updated`, `updated_precision`, `updated_basis` (a `*_basis` says when the date is not first publication, e.g. a consolidated version's date), `applies_from`, `responses_close` |
 | `fca` | `title` (the chapter's name), `sourcebook`, `timeline_date` |
 | `au` | `register_id`, `title` |
 

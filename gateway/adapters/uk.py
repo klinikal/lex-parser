@@ -18,7 +18,7 @@ import json
 import re
 from functools import lru_cache
 
-from common.paths import OUTPUT_DIR
+from common.paths import OUTPUT_DIR, SOURCE_DIR
 from gateway.names import title_key as _title_key
 from gateway.names import titles as _titles
 from gateway.schema import mark_descendants, place, provision
@@ -93,20 +93,69 @@ def document(document_id):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+_CONTAINERS = {"Part", "Chapter", "Pblock", "PsubBlock", "P1group", "Schedules", "Schedule", "ScheduleBody"}
+_HEADINGS = {"Title", "Number", "Subtitle", "TitleBlock", "Reference", "Pnumber"}
+_SOURCE_META = {}  # xml path -> ((mtime_ns, size), (metadata dates, every top-level provision repealed))
+
+
+def _local(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def _repealed(element):
+    """A provision CLML marks Status="Repealed", or a container whose every provision is so marked. A provision that
+    is only dot fill with no CLML status is not repealed here."""
+    if element.get("Status") == "Repealed":
+        return True
+    kids = [k for k in element if _local(k.tag) not in _HEADINGS]
+    return _local(element.tag) in _CONTAINERS and bool(kids) and all(_repealed(k) for k in kids)
+
+
+def _source_facts(document_id):
+    """(ISO dates the CLML metadata states, whether every top-level provision is marked repealed or None when
+    there is no source file) from the cached XML, read once per process and file version."""
+    import xml.etree.ElementTree as ET
+
+    path = SOURCE_DIR / "uk" / f"{document_id.replace('/', '-')}.xml"
+    if not path.is_file():
+        return {}, None
+    stat = path.stat()
+    held = _SOURCE_META.get(path)
+    if held is None or held[0] != (stat.st_mtime_ns, stat.st_size):
+        root = ET.parse(path).getroot()
+        dates = {}
+        for tag, key in (("Made", "made_date"), ("Laid", "laid_date")):
+            found = next((e for e in root.iter() if _local(e.tag) == tag and e.get("Date")), None)
+            if found is not None:
+                dates[key] = found.get("Date")
+        into = next((e for e in root.iter() if _local(e.tag) == "ComingIntoForce"), None)
+        stated = next((e.get("Date") for e in into.iter() if e.get("Date")), None) if into is not None else None
+        if stated:
+            dates["coming_into_force_date"] = stated
+        body = next((e for e in root if _local(e.tag) in ("Primary", "Secondary", "EURetained")), None)
+        parts = [k for k in body if _local(k.tag) in ("Body", "Schedules", "EUBody")] if body is not None else []
+        top = [k for part in parts for k in part if _local(k.tag) not in _HEADINGS]
+        held = _SOURCE_META[path] = ((stat.st_mtime_ns, stat.st_size), (dates, bool(top) and all(map(_repealed, top))))
+    return held[1]
+
+
 def facts(document_id):
     """The document facts the index keeps (gateway/README.md, "Document facts"); absent when not stated.
 
-    `status` is "repealed" only when the document has provisions and every one of them is marked repealed
-    in the source (CLML Status="Repealed"); a document with any live provision carries no `status`."""
+    `made`, `laid` and `coming_into_force` are the prose the output holds; `made_date`, `laid_date` and
+    `coming_into_force_date` are the ISO dates the CLML metadata states, from the cached source XML.
+    `all_provisions_repealed` is a derivation, not a source statement: true only when the source XML is cached,
+    every top-level provision in it is marked Status="Repealed" (or is a container of such) and the output has no
+    recitals. The preliminary text (title, long title, enacting words) is not a provision and is not counted."""
     data = document(document_id)
     if data is None:
         return {}
     header = data.get("document") or {}
-    top = [*data.get("articles", []), *data.get("annexes", [])]
+    dates, repealed = _source_facts(document_id)
     found = {"title": header.get("title"), "type": header.get("type"), "made": header.get("made"),
-             "laid": header.get("laid"), "coming_into_force": header.get("coming_into_force"),
+             "laid": header.get("laid"), "coming_into_force": header.get("coming_into_force"), **dates,
              "valid_date": header.get("valid_date"), "source_url": header.get("source_url"),
-             "status": "repealed" if top and all(node.get("status") == "repealed" for node in top) else None}
+             "all_provisions_repealed": True if repealed and not data.get("recitals") else None}
     return {k: v for k, v in found.items() if v not in (None, "")}
 
 
