@@ -18,6 +18,7 @@
     {"source": "eu", "document_id": "32009L0110", "aliases": ["EMD2", "EMD 2"]},
     {"source": "eu", "document_id": "32014L0065", "aliases": ["MiFID II", "MiFID 2"]},
     {"source": "eu", "document_id": "32014R0600", "aliases": ["MiFIR"]},
-    {"source": "eu", "document_id": "32022L2555", "aliases": ["NIS2", "NIS 2"]}
+    {"source": "eu", "document_id": "32022L2555", "aliases": ["NIS2", "NIS 2"]},
+    {"source": "guidance", "document_id": "fca-payments-approach", "aliases": ["Approach Document", "FCA Approach Document", "Payment Services Approach Document", "payments approach document", "PSRs Approach Document", "Payment Services and Electronic Money Approach Document"]}
   ]
 }
