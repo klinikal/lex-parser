@@ -45,16 +45,18 @@ def write_checked(html_path, out_dir, slug):
     return write_gated_json(out_dir, slug, data, problems), data, problems
 
 
-def friendly_slug_for(celex, root):
-    """The id of a friendly-slug output (`root/psd2.json`) that records this CELEX, or None. Two such files
-    claiming one CELEX are not guessed between: the first in name order is refreshed and the index flags both."""
-    for path in sorted(Path(root).glob("*.json")):
-        try:
-            recorded = json.loads(path.read_text(encoding="utf-8")).get("celex")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if recorded == celex and path.stem != celex:
-            return path.stem
+def held_copy_of(celex, root):
+    """(directory, id) of an output under `root` (or `root/secondary`, which the adapter also reads) that records
+    this CELEX under any name, or None. Two such files are not guessed between: the first in name order wins and
+    the adapter flags both."""
+    for directory in (Path(root), Path(root) / "secondary"):
+        for path in sorted(directory.glob("*.json")):
+            try:
+                recorded = json.loads(path.read_text(encoding="utf-8")).get("celex")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if recorded == celex:
+                return directory, path.stem
     return None
 
 
@@ -74,9 +76,9 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     except UnresolvableReference as e:
         return _error_result(e)
 
-    # An act already held under a friendly slug is refreshed there: a second copy in ondemand/ would be indexed twice.
-    slug = friendly_slug_for(celex, ONDEMAND_DIR.parent)
-    out_dir, document_id = (ONDEMAND_DIR.parent, slug) if slug else (ONDEMAND_DIR, celex)
+    # An act already held outside ondemand/ (a friendly slug, or a secondary copy) is refreshed there: a second
+    # copy in ondemand/ would be indexed twice.
+    out_dir, document_id = held_copy_of(celex, ONDEMAND_DIR.parent) or (ONDEMAND_DIR, celex)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{document_id}.json"
     if out_path.exists() and not force:
@@ -92,9 +94,11 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     try:
         html_path, _pdf_path = fetch(celex)
     except FetchBlocked as e:
-        return {"status": "blocked", "celex": celex, "document_id": document_id, "qa_status": None, "path": None, "error": str(e)}
+        return {"status": "blocked", "celex": celex, "document_id": document_id,
+                "qa_status": None, "path": None, "error": str(e)}
     except FetchNotFound as e:
-        return {"status": "not_found", "celex": celex, "document_id": document_id, "qa_status": None, "path": None, "error": str(e)}
+        return {"status": "not_found", "celex": celex, "document_id": document_id,
+                "qa_status": None, "path": None, "error": str(e)}
     except Exception as e:
         log.exception("eu ingest: fetching %s failed", celex)
         return {
@@ -132,7 +136,7 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     return {
         "status": "ok",
         "celex": celex,
-            "document_id": document_id,
+        "document_id": document_id,
         "qa_status": _qa_status_for(celex),
         "path": str(out_path),
         "error": None,

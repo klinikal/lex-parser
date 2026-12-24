@@ -384,17 +384,23 @@ def unserved_text(data, units):
 
 
 def warnings(document_id):
-    """Say so when another cached output records the same CELEX: one act held twice is two documents in search
-    and in the index, and neither is marked as the copy."""
+    """Say so when another cached output records the same CELEX (one act held twice is two documents in search
+    and in the index), or when a same-named file in another output directory is shadowed by this one."""
     paths = _paths()
     if document_id not in paths:
         return []
+    out = []
     celex = _recorded_celex(paths[document_id])
     twins = sorted(i for i, path in paths.items() if i != document_id and celex and _recorded_celex(path) == celex)
-    if not twins:
-        return []
-    return [f"{celex} is cached twice, as {document_id!r} and as {', '.join(map(repr, twins))}: the same act appears "
-            "in search once per copy. Remove one output file."]
+    if twins:
+        out.append(f"{celex} is cached twice, as {document_id!r} and as {', '.join(map(repr, twins))}: the same act "
+                   "appears in search once per copy. Remove one output file.")
+    shadowed = [d for d in (_ONDEMAND, OUTPUT_DIR, OUTPUT_DIR / "secondary")
+                if (d / f"{document_id}.json").is_file() and d / f"{document_id}.json" != paths[document_id]]
+    if shadowed:
+        out.append(f"{document_id!r} also exists in {', '.join(str(d) for d in shadowed)}: that copy is not served. "
+                   "Remove one output file.")
+    return out
 
 
 def definitions(document_id=None):

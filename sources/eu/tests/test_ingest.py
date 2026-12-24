@@ -202,7 +202,8 @@ def test_ingest_refreshes_the_friendly_slug_that_records_the_celex(isolated_dirs
     monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
     written = []
     monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
-    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (written.append((out_dir, slug)) or out_dir / f"{slug}.json", {}, []))
+    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (
+        written.append((out_dir, slug)) or out_dir / f"{slug}.json", {}, []))
 
     result = ingest("Directive (EU) 2015/2366", force=True)
 
@@ -214,10 +215,42 @@ def test_ingest_refreshes_the_friendly_slug_that_records_the_celex(isolated_dirs
 def test_ingest_without_force_returns_the_existing_slug_and_writes_nothing(isolated_dirs, monkeypatch):
     root = isolated_dirs.parent
     _slug_output(root, "psd2", "32015L2366")
+    before = (root / "psd2.json").read_bytes()
     monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
     monkeypatch.setattr(ingest_module, "fetch", lambda celex: pytest.fail("must not fetch"))
+    monkeypatch.setattr(ingest_module, "write_checked", lambda *a: pytest.fail("must not write"))
     result = ingest("x")
-    assert result["status"] == "ok" and result["document_id"] == "psd2"
+    assert result["status"] == "ok" and result["document_id"] == "psd2" and result["path"] == str(root / "psd2.json")
+    assert (root / "psd2.json").read_bytes() == before
+    assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
+
+
+def test_a_refresh_failing_the_gate_leaves_the_slug_untouched(isolated_dirs, monkeypatch):
+    root = isolated_dirs.parent
+    _slug_output(root, "psd2", "32015L2366")
+    before = (root / "psd2.json").read_bytes()
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    monkeypatch.setattr(ingest_module, "parse_checked",
+                        lambda html: ({"celex": "32015L2366", "articles": [{"id": "new"}]}, ["words missing"]))
+    result = ingest("x", force=True)
+    assert result["status"] == "gate_failed" and result["document_id"] == "psd2"
+    assert result["kept_existing"] is True
+    assert (root / "psd2.json").read_bytes() == before
+    assert (root / "_failed" / "psd2.json").exists()
+    assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
+
+
+def test_a_secondary_copy_is_refreshed_in_place_not_twinned_in_ondemand(isolated_dirs, monkeypatch):
+    secondary = isolated_dirs.parent / "secondary"
+    _slug_output(secondary, "32099L0001", "32099L0001")
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32099L0001")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    written = []
+    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (
+        written.append((out_dir, slug)) or out_dir / f"{slug}.json", {}, []))
+    result = ingest("x", force=True)
+    assert written == [(secondary, "32099L0001")] and result["document_id"] == "32099L0001"
     assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
 
 

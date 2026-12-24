@@ -456,3 +456,15 @@ def test_an_act_cached_under_two_ids_is_flagged_on_both(tmp_path, monkeypatch):
         assert "cached twice" in note and repr(other) in note
     assert eu.warnings("mica") == []
     assert eu.warnings("absent") == []
+
+
+def test_a_stem_in_both_output_and_secondary_is_flagged_on_the_served_one(tmp_path, monkeypatch):
+    import json
+
+    (tmp_path / "secondary").mkdir()
+    for directory in (tmp_path, tmp_path / "secondary"):
+        (directory / "32099L0001.json").write_text(json.dumps({"celex": "32099L0001"}), encoding="utf-8")
+    monkeypatch.setattr(eu, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(eu, "_ONDEMAND", tmp_path / "ondemand")
+    (note,) = eu.warnings("32099L0001")
+    assert "also exists" in note and str(tmp_path / "secondary") in note
