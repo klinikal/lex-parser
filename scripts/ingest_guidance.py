@@ -237,7 +237,6 @@ def run(ref, *, pdf=None, out_dir=None, report=None, force=False) -> Result:
     pkg = _package(issuer)
     fetch_mod, export_mod, ingest_mod = (import_module(f"{pkg}.{m}") for m in ("fetch", "export", "ingest"))
     out_dir = Path(out_dir) if out_dir else OUTPUT_DIR / "guidance" / issuer
-    target = out_dir / f"{doc.slug}.json"
     retrieved_at, data, body, output, counts = None, None, None, None, {}
     try:
         if pdf is None:
@@ -266,10 +265,6 @@ def run(ref, *, pdf=None, out_dir=None, report=None, force=False) -> Result:
         else:
             ok = False
             checks.append(Check("write", FAIL, written["status"], [written["error"] or ""]))
-    else:
-        from sources.eba.ingest import _remove
-
-        _remove(target)  # as every ingest: a failed run leaves no previous output standing
     text = render(ref, doc, checks, output, counts, retrieved_at)
     if report:
         Path(report).write_text(text, encoding="utf-8")

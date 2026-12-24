@@ -176,7 +176,7 @@ Add a document module (with its notes as `documents/<slug>.md`, and any landing/
 - `export.py`: PDF -> the JSON written under output/guidance/fca/ (pure, no network, no clock).
 - `extract.py`: FCA guidance PDF -> the `NarrativeBody` common/narrative.py splits.
 - `fetch.py`: Download an FCA guidance PDF and cache it.
-- `ingest.py`: Public entry point: resolve an FCA reference, fetch, parse, check, write.
+- `ingest.py`: Public entry point: resolve an FCA reference, fetch, parse, check, write. A failed ingest (download, gate or any exception) keeps the previously served file and reports `kept_existing`; a parse that fails the gate goes to `_failed/` (never served).
 - `scheme.py`: How FG17/6 (the Approach Document) prints its structure — declarations only.
 - `scheme_cp26_36.py`: How CP26/36 (Cryptoasset Perimeter Guidance, October 2026) prints its structure.
 - `scheme_cp26_37.py`: How CP26/37 (Senior Managers & Certification Regime Review: Phase 2, October 2026) prints its structure.

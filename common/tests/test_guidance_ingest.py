@@ -28,11 +28,11 @@ def test_built_skips_build_but_not_the_gate(tmp_path):
     assert '"caller"' in (tmp_path / "x-1.json").read_text()
 
 
-def test_built_does_not_write_when_the_gate_reports_a_problem(tmp_path):
+def test_built_does_not_replace_the_served_file_when_the_gate_reports_a_problem(tmp_path):
     (tmp_path / "x-1.json").write_text("stale")
     result, calls = _write(tmp_path, ["dropped"], built=({"from": "caller"}, "body"))
     assert result["status"] == "incomplete" and calls == ["check"]
-    assert not (tmp_path / "x-1.json").exists()
+    assert (tmp_path / "x-1.json").read_text() == "stale" and result["kept_existing"] is True
 
 
 def test_without_built_the_document_is_still_built(tmp_path):
