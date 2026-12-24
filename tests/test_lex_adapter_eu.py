@@ -88,12 +88,6 @@ def test_recital_label_is_constructed():
     assert recital["label"] == "Recital 1"
 
 
-def test_annex_item_label_falls_back_to_its_id():
-    require_output_json("mica")
-    item = next(u for u in eu.provisions("mica") if u["id"] == "anx_I.001.point_1")
-    assert item["label"] == "anx_I.001.point_1"
-
-
 def test_paragraph_text_includes_trailing_text():
     # Article 6(1) has trailing text after its point list; dropping it
     # silently loses a legally operative sentence.

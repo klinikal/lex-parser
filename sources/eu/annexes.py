@@ -56,6 +56,47 @@ def _bold_title_follows(tag):
     return False
 
 
+# "PART I: GENERAL INSTRUCTIONS", "Part A: Information about ...": the printed "Part A" is the citation.
+_SHORT_HEADING_RE = re.compile(r"^((?:PART|Part|SECTION|Section)\s+[A-Z0-9]+)(?:\s*:|$)")
+
+
+def _heading_chain(parts, n):
+    """The headings an item of part `n` is cited under, as printed: its own title, preceded by any "Part X" /
+    "Section X" heading in the run of heading-only parts printed straight before it ("SECTION A", a
+    sub-heading, then this part). Other headings in that run belong to a different level and are left out,
+    as is a heading that is wholly a parenthesised cross-reference ("(as referred to in ...)"). A part with
+    items, or with prose of its own, ends the run. "Part A: <long title>" is cited as "Part A"."""
+    chain = []
+    k = n - 1
+    while k >= 0 and parts[k].title and not parts[k].items and not parts[k].trailing_text:
+        if _SHORT_HEADING_RE.match(parts[k].title):
+            chain.insert(0, parts[k].title)
+        k -= 1
+    if parts[n].title:
+        chain.append(parts[n].title)
+    chain = [t for t in chain if not (t.startswith("(") and t.endswith(")"))]
+    return [m.group(1) if (m := _SHORT_HEADING_RE.match(t)) else t for t in chain]
+
+
+def label_items(points, context, parent=None):
+    """Label annex items from what the document prints: the annex and heading(s) in `context`, then the point
+    as printed ("point 10", "point 10(a)", "point (a)"). A dash item prints no number: it is labelled
+    "unnumbered item (position N)", N its place in its list. The middle segment of an item id is the
+    ordinal of a heading group and is never shown. `parent` is the (reference, is a point) of the item above."""
+    for point in points:
+        above, above_is_point = parent or ("", False)
+        if point.key.startswith("bullet_"):
+            ref = ", ".join(x for x in (above, f"unnumbered item (position {point.key.removeprefix('bullet_')})") if x)
+            is_point = False
+        else:
+            printed = point.marker.rstrip(".")
+            segment = printed if printed.isdigit() and not above else (printed if printed.startswith("(") else f"({printed})")
+            ref = above + segment if above_is_point else ", ".join(x for x in (above, f"point {segment}") if x)
+            is_point = True
+        point.label = f"{context}, {ref}"
+        label_items(point.sub_points, context, (ref, is_point))
+
+
 def parse_annexes(soup):
     annexes = []
     for div in soup.find_all("div", class_="eli-container", id=re.compile(r"^anx_([IVXLCDM]+|\d+)$")):
@@ -188,7 +229,7 @@ def parse_annexes(soup):
                     # "—" items get distinct ids (bullet_1, bullet_2, ...).
                     current_items.append(
                         parse_point_table(
-                            tag, item_id, dash_index=len(current_items) + 1
+                            tag, item_id, dash_index=len(current_items) + 1, keep_marker=True
                         )
                     )
                 else:
@@ -207,8 +248,9 @@ def parse_annexes(soup):
         flush()
 
         annex_label = f"Annex {roman}" if roman else "Annex"
-        for part in parts:
+        for n, part in enumerate(parts):
             part.label = f"{annex_label}, {part.title}" if part.title else annex_label
+            label_items(part.items, ", ".join([annex_label, *_heading_chain(parts, n)]))
 
         annexes.append(
             Annex(

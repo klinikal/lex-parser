@@ -510,6 +510,115 @@ def _expected_heading(unit_id, document):
     return None
 
 
+# -- annex item labels -------------------------------------------------------------------------------------
+# Read straight from the source's own point tables and headings, with none of the parser's code: the expected
+# label of every annex item is rebuilt from what is printed and compared with the served one.
+
+_CONTAINER_RE = re.compile(r"^((?:PART|Part|SECTION|Section)\s+[A-Z0-9]+)(?:\s*:|$)")
+
+
+def _printed_key(table):
+    _rows, cells = _first_row_cells(table)
+    cell = cells[1] if len(cells) == 3 else cells[0]
+    key = _text(cell).strip(_QUOTES)
+    return key.removeprefix("☐").strip()
+
+
+def _sub_tables(table):
+    return [t for t in table.find_all("table") if t.find_parent("table") is table and _is_point_table(t)]
+
+
+def _source_items(div):
+    """[(printed key, (heading texts), expected reference)] for the point tables of an annex div, depth first."""
+    events = []
+
+    def scan(node):
+        for child in node.children:
+            name = getattr(child, "name", None)
+            if name == "table":
+                if _is_point_table(child):
+                    events.append(("item", child))
+            elif name in ("p", "span"):
+                text = _text(child)
+                if "oj-ti-grseq-1" in _classes(child) and text:
+                    events.append(("head", text))
+                elif text and "oj-note" not in _classes(child):
+                    events.append(("text", text))
+            elif name == "div":
+                scan(child)
+
+    scan(div)
+    return events
+
+
+def _expected_annex_labels(div, annex_label, annex_title):
+    out = []
+
+    def walk(table, context, above, above_is_point, position):
+        key = _printed_key(table)
+        if key in ("—", "-", "–", ""):
+            here = f"unnumbered item (position {position})"
+            ref = f"{above}, {here}" if above else here
+            is_point = False
+        else:
+            core = key[:-1] if key.endswith(".") else key
+            if core.isdigit() and not above:
+                shown = core
+            else:
+                shown = core if core.startswith("(") else "(" + core + ")"
+            ref = above + shown if above_is_point else (f"{above}, " if above else "") + "point " + shown
+            is_point = True
+        out.append((key, f"{context}, {ref}"))
+        for k, sub in enumerate(_sub_tables(table), 1):
+            walk(sub, context, ref, is_point, k)
+
+    heads, current, has_text, has_items, position = [], None, False, False, 0
+    for kind, value in _source_items(div):
+        if kind == "head":
+            if value == annex_title:
+                continue  # the annex's own title line, not a part heading
+            heading_only = current is not None and not has_text and not has_items
+            heads = heads + [current] if heading_only else []
+            current, has_text, has_items, position = value, False, False, 0
+        elif kind == "text":
+            has_text = True
+        else:
+            has_items = True
+            position += 1
+            chain = [h for h in heads if _CONTAINER_RE.match(h)] + ([current] if current else [])
+            chain = [h for h in chain if not (h.startswith("(") and h.endswith(")"))]
+            chain = [(_CONTAINER_RE.match(h).group(1) if _CONTAINER_RE.match(h) else h) for h in chain]
+            walk(value, ", ".join([annex_label, *chain]), "", False, position)
+    return out
+
+
+def _annex_label_problems(soup, document):
+    problems = []
+    for annex in document.get("annexes", []):
+        div = soup.find("div", id=annex["id"])
+        served = []
+
+        def flatten(points):
+            for point in points:
+                served.append((point.get("marker"), point.get("label"), point["id"]))
+                flatten(point.get("sub_points", []))
+
+        for part in annex.get("parts", []):
+            flatten(part.get("items", []))
+        roman = annex["id"].removeprefix("anx_")
+        annex_label = "Annex" if roman.isdigit() else f"Annex {roman}"
+        expected = _expected_annex_labels(div, annex_label, annex.get("title")) if div is not None else []
+        if len(expected) != len(served):
+            problems.append(f"{annex['id']}: {len(served)} item(s) served, {len(expected)} item table(s) in the source")
+            continue
+        for (marker, label, unit_id), (key, want) in zip(served, expected):
+            if marker != key:
+                problems.append(f"{unit_id}: marker {marker!r} but the source prints {key!r}")
+            elif label != want:
+                problems.append(f"{unit_id}: label {label!r} but the source gives {want!r}")
+    return problems
+
+
 def check_eu_document(source_html, document, declared=None):
     """Problems found comparing a parsed EUR-Lex document with its source HTML; [] means it passes."""
     return eu_source_check(source_html, document, declared)[0]
@@ -555,6 +664,7 @@ def eu_source_check(source_html, document, declared=None):
 
     if not source.consolidated:
         problems.extend(_boundary_problems(source, document))
+        problems.extend(_annex_label_problems(soup, document))
 
     for dup, n in Counter(_served_ids(document)).items():
         if n > 1:

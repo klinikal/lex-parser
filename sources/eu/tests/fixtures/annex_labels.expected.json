@@ -1,0 +1,197 @@
+{
+  "recitals": [],
+  "articles": [],
+  "annexes": [
+    {
+      "type": "annex",
+      "roman": "II",
+      "number": "2",
+      "id": "anx_II",
+      "title": "RECORDS",
+      "parts": [
+        {
+          "title": "SECTION A",
+          "items": [],
+          "trailing_text": "",
+          "label": "Annex II, SECTION A",
+          "amendments": []
+        },
+        {
+          "title": "Services and activities",
+          "items": [
+            {
+              "id": "anx_II.002.point_1",
+              "key": "1",
+              "text": "Reception of orders",
+              "sub_points": [
+                {
+                  "id": "anx_II.002.point_1.point_a",
+                  "key": "a",
+                  "text": "by telephone;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Annex II, SECTION A, Services and activities, point (1)(a)",
+                  "amendments": [],
+                  "marker": "(a)"
+                },
+                {
+                  "id": "anx_II.002.point_1.point_b",
+                  "key": "b",
+                  "text": "in writing;",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Annex II, SECTION A, Services and activities, point (1)(b)",
+                  "amendments": [],
+                  "marker": "(b)"
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex II, SECTION A, Services and activities, point (1)",
+              "amendments": [],
+              "marker": "(1)"
+            },
+            {
+              "id": "anx_II.002.point_2",
+              "key": "2",
+              "text": "Execution of orders;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex II, SECTION A, Services and activities, point (2)",
+              "amendments": [],
+              "marker": "(2)"
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex II, Services and activities",
+          "amendments": []
+        },
+        {
+          "title": "SECTION B",
+          "items": [],
+          "trailing_text": "",
+          "label": "Annex II, SECTION B",
+          "amendments": []
+        },
+        {
+          "title": "(as referred to in Article 4)",
+          "items": [
+            {
+              "id": "anx_II.004.point_1",
+              "key": "1",
+              "text": "Dash list:",
+              "sub_points": [
+                {
+                  "id": "anx_II.004.point_1.point_bullet_1",
+                  "key": "bullet_1",
+                  "text": "first",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Annex II, SECTION B, point 1, unnumbered item (position 1)",
+                  "amendments": [],
+                  "marker": "—"
+                },
+                {
+                  "id": "anx_II.004.point_1.point_bullet_2",
+                  "key": "bullet_2",
+                  "text": "second",
+                  "sub_points": [],
+                  "trailing_text": "",
+                  "terms_used": [],
+                  "source_id": "",
+                  "label": "Annex II, SECTION B, point 1, unnumbered item (position 2)",
+                  "amendments": [],
+                  "marker": "—"
+                }
+              ],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex II, SECTION B, point 1",
+              "amendments": [],
+              "marker": "1."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex II, (as referred to in Article 4)",
+          "amendments": []
+        },
+        {
+          "title": "Part C: Ancillary services",
+          "items": [
+            {
+              "id": "anx_II.005.point_bullet_1",
+              "key": "bullet_1",
+              "text": "bare dash",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex II, Part C, unnumbered item (position 1)",
+              "amendments": [],
+              "marker": "—"
+            },
+            {
+              "id": "anx_II.005.point_2",
+              "key": "2",
+              "text": "Safekeeping;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex II, Part C, point 2",
+              "amendments": [],
+              "marker": "2."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex II, Part C: Ancillary services",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex II"
+    },
+    {
+      "type": "annex",
+      "roman": "III",
+      "number": "3",
+      "id": "anx_III",
+      "title": "NO HEADINGS",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_III.001.point_a",
+              "key": "a",
+              "text": "Only a letter;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex III, point (a)",
+              "amendments": [],
+              "marker": "a."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex III",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex III"
+    }
+  ],
+  "definitions": []
+}
