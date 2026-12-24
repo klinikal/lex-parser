@@ -1311,7 +1311,7 @@ def _cited_units(adapter, document_id, wanted):
     return _select(units, wanted, None, adapter.NAME)[0] if units else []
 
 
-_SPLIT_WORDS = 8  # a query of more words than this is never split into an act and a provision
+_SPLIT_WORDS = 12  # a query of more words than this is never split into an act and a provision
 
 
 def _resolve_citation(query, names, scoped):
