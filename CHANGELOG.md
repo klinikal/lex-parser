@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Document facts in the index for EU, UK, guidance and FCA documents (#156, #171): `get` returns them as `document.facts`, and `sources --source <name>` and `catalogue` list them. Each key is present only when the source states it. EU: `celex`, `act`, `title`, `date`, `source_check`. UK: `title`, `type`, `made`, `laid`, `coming_into_force` as stated, the ISO forms `made_date`, `laid_date`, `coming_into_force_date`, `enacted_date`, plus `valid_date`, `source_url` and the derived `all_provisions_repealed`. Guidance: title, reference, issuer, type, weight, lifecycle status, `published` and `updated` with their precision and basis, `applies_from`, `responses_close`. FCA: `title`, `sourcebook`, `timeline_date`. **`get` contract change:** `document` is now `{"facts": ...}` on every call for these sources, where it was `null` below document granularity. An existing index re-indexes by itself.
+- EU annex items have labels a person can cite (#156): 597 units across eight documents carried their internal id as the label; the label is now the annex, the Part, Section and headings the document prints above the item, and the point as printed, for example "Annex III, SECTION A, Disorderly trading conditions, point 3". A dash item is "unnumbered item (position N)". Annex items also carry the printed `marker`. No unit id changed. The EU gate rebuilds each label from the source with its own reader and fails on a dropped heading. Regenerate: mica, 32017R0565, 32024R2902, 32014L0065, 32025R0299, 32025R0292, 32015L2366 (and `psd2`), 32025R1126.
+- Plain names for the payments Approach Document: "Approach Document", "FCA Approach Document", "Payment Services Approach Document", "payments approach document", "PSRs Approach Document" and "Payment Services and Electronic Money Approach Document" resolve to it, with or without a pinpoint ("Approach Document 10.7"). A second held document claiming a name would make the answer `ambiguous`.
+- A search confined because the query names a held document says so in the hint and says how to search every document.
+
+### Changed
+
+- **The payments Approach Document has its own id, `fca-payments-approach`** (#165). It was registered as `fca-fg17-6` with reference "FG17/6", a number the PDF does not print and which belongs to a different FCA paper. The old id still resolves, with a hint naming the document and the new id. A lookup of "FG17/6" answers not held (`result.reason` `not_held`) and names the Approach Document's id in the hint. Paragraph ids and labels are unchanged. Regenerate the output under the new id and remove `output/guidance/fca/fca-fg17-6.json`.
+- UK: a sub-unit carries `amended_pending` only when its own text changes; it no longer inherits it from its parent (#169). `repealed`, `prospective`, `repeal_pending` and `insertion_pending` still inherit. An item that is only the replacement wording of a pending substitution is `insertion_pending`: this flags six units that were served with no warning or the wrong one (FSMA s 131AB(1) and s 347(8A), Financial Promotion Order art 2(1)). The UK gate checks the flag against the source in both directions. Regenerate the UK outputs.
+- A name followed by a pinpoint is split for names of up to 12 words, so a long order title with an article number resolves ("Financial Services and Markets Act 2000 (Regulated Activities) Order 2001 article 60").
+
+### Fixed
+
+- A guidance re-ingest that fails (download, gate or error) keeps the file being served and reports `kept_existing`; the failing parse goes to `_failed/`. It used to delete the served file (#175).
+- EU ingest of an act already held under a short name refreshes that file and no longer writes a second copy under `ondemand/`; `get` warns when one act is cached under two ids (#156). Remove `output/ondemand/32015L2366.json`, the duplicate of `psd2`.
+
 ## [1.5.1] - FG26/4, December 2026 version
 
 ### Changed
