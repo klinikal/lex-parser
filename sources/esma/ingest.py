@@ -23,7 +23,7 @@ def write_output(doc, pdf_path, out_dir: Path, retrieved_at=None, built=None) ->
 
 
 def ingest(reference: str, force: bool = False) -> dict:
-    """Resolve, fetch, parse, gate, write; any outcome other than "ok" removes the previous output."""
+    """Resolve, fetch, parse, gate, write; any outcome other than "ok" keeps the previously served file."""
     return guidance_ingest.ingest(
         reference, force, resolve=resolve, unresolvable=UnresolvableReference, fetch_module=fetch_module,
         write_output=write_output, out_dir=ESMA_OUTPUT_DIR

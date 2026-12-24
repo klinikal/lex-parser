@@ -49,17 +49,18 @@ def test_a_page_that_is_not_a_pdf_is_never_cached(tmp_path, monkeypatch):
     assert not (src / "esma35-43-3448.pdf").exists() and not (tmp_path / "out").exists()
 
 
-def test_a_failed_reingest_removes_the_previous_output(ingested, tmp_path, monkeypatch):
+def test_a_failed_reingest_keeps_the_previous_output(ingested, tmp_path, monkeypatch):
     root, result = ingested
     assert result["status"] == "ok"
     _dirs(tmp_path, monkeypatch)
     shutil.copytree(root / "src", tmp_path / "src")
     shutil.copytree(root / "out", tmp_path / "out")
     out = tmp_path / "out" / "esma35-43-3448.json"
+    served = out.read_bytes()
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["something was dropped"])
     result = ingest_module.ingest("ESMA35-43-3448", force=True)
     assert result["status"] == "incomplete" and "something was dropped" in result["error"]
-    assert not out.exists(), "a stale file would be served as the current parse"
+    assert result["kept_existing"] is True and out.read_bytes() == served
 
 
 def test_regen_script_is_byte_identical_to_ingest_and_covers_both_publishers(ingested, tmp_path):

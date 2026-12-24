@@ -38,7 +38,7 @@ def write_json_atomic(path, data, *, sort_keys: bool = False, trailing_newline: 
 FAILED_DIRNAME = "_failed"
 
 
-def write_gated_json(out_dir, slug: str, data, problems) -> Path:
+def write_gated_json(out_dir, slug: str, data, problems, *, trailing_newline: bool = False) -> Path:
     """Write a parsed document where the gate's verdict says it belongs; return the path written.
 
     No problems: `<out_dir>/<slug>.json` (the directory the gateway reads), and any earlier failing parse of
@@ -48,8 +48,8 @@ def write_gated_json(out_dir, slug: str, data, problems) -> Path:
     out_dir = Path(out_dir)
     failed = out_dir / FAILED_DIRNAME / f"{slug}.json"
     if problems:
-        return write_json_atomic(failed, data)
-    served = write_json_atomic(out_dir / f"{slug}.json", data)
+        return write_json_atomic(failed, data, trailing_newline=trailing_newline)
+    served = write_json_atomic(out_dir / f"{slug}.json", data, trailing_newline=trailing_newline)
     failed.unlink(missing_ok=True)
     return served
 

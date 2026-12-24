@@ -290,7 +290,7 @@ def test_ingest_writes_nothing_unless_the_gate_is_clean(tmp_path):
     broken = dataclasses.replace(DOC, numbered_paragraphs=95)
     bad = ingest_module.write_output(broken, FIXTURE, tmp_path)
     assert bad["status"] == "incomplete" and "pins 95" in bad["error"]
-    assert not (tmp_path / "esma35-43-3448.json").exists()  # the previous output is removed, not left to be served
+    assert (tmp_path / "esma35-43-3448.json").exists() and bad["kept_existing"] is True  # the previous output is kept
 
 
 def test_unknown_reference_is_a_result_not_an_exception():

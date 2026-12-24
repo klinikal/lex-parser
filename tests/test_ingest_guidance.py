@@ -56,21 +56,21 @@ def test_a_registered_document_passes_and_its_output_is_byte_identical_to_a_plai
     assert Path(result.output).read_bytes() == Path(plain["path"]).read_bytes()
 
 
-def test_a_broken_declaration_fails_names_the_item_and_leaves_no_output(tmp_path, monkeypatch):
+def test_a_broken_declaration_fails_names_the_item_and_keeps_the_served_file(tmp_path, monkeypatch):
     pdf, _, registry = CASES["EBA/GL/2022/15"]
     doc = registry.resolve("EBA/GL/2022/15")
     monkeypatch.setitem(registry.DOCUMENTS, doc.slug, dataclasses.replace(doc, numbered_paragraphs=doc.numbered_paragraphs + 1))
     out = tmp_path / "out"
     out.mkdir()
     stale = out / f"{doc.slug}.json"
-    stale.write_text("{}")  # a previous output must not stand after a failed run
+    stale.write_text("{}")  # a previously served file is left alone by a failed run
     result = run("EBA/GL/2022/15", pdf=pdf, out_dir=out, report=tmp_path / "report.md")
     assert not result.ok
     gate = next(c for c in result.checks if c.name == "gate")
     assert gate.status == "FAIL" and any("numbered" in d.lower() or "paragraph" in d.lower() for d in gate.detail), gate
     assert "**Result: FAIL**" in result.report and "no output written" in result.report
     assert gate.detail[0][:40] in result.report  # the item is named in the report
-    assert not stale.exists()
+    assert stale.read_text() == "{}"
 
 
 @pytest.mark.documents

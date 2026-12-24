@@ -99,14 +99,15 @@ def test_regen_is_byte_identical_to_ingest_run_twice(tmp_path, monkeypatch):
     assert snapshots[0] == snapshots[1] == ingested
 
 
-def test_a_document_failing_the_gate_is_not_written_and_a_stale_file_is_removed(tmp_path, monkeypatch):
+def test_a_document_failing_the_gate_is_not_written_and_the_served_file_is_kept(tmp_path, monkeypatch):
     _dirs(tmp_path, monkeypatch)
     assert ingest_module.ingest("FG17/6")["status"] == "ok"
     out = tmp_path / "out" / "fca-fg17-6.json"
+    served = out.read_bytes()
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["something was dropped"])
     result = ingest_module.ingest("FG17/6", force=True)
     assert result["status"] == "incomplete" and "something was dropped" in result["error"]
-    assert not out.exists(), "a stale file would be served as the current parse"
+    assert result["kept_existing"] is True and out.read_bytes() == served
 
 
 def test_a_truncated_body_region_is_caught_by_the_pinned_paragraph_count(tmp_path):
