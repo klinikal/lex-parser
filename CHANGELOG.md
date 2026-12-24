@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.0] - document facts, pending statuses, annex labels, December clean-up
+
 ### Added
 
 - Document facts in the index for EU, UK, guidance and FCA documents (#156, #171): `get` returns them as `document.facts`, and `sources --source <name>` and `catalogue` list them. Each key is present only when the source states it. EU: `celex`, `act`, `title`, `date`, `source_check`. UK: `title`, `type`, `made`, `laid`, `coming_into_force` as stated, the ISO forms `made_date`, `laid_date`, `coming_into_force_date`, `enacted_date`, plus `valid_date`, `source_url` and the derived `all_provisions_repealed`. Guidance: title, reference, issuer, type, weight, lifecycle status, `published` and `updated` with their precision and basis, `applies_from`, `responses_close`. FCA: `title`, `sourcebook`, `timeline_date`. **`get` contract change:** `document` is now `{"facts": ...}` on every call for these sources, where it was `null` below document granularity. An existing index re-indexes by itself.
