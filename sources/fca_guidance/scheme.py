@@ -1,4 +1,4 @@
-"""How FG17/6 (the Approach Document) prints its structure — declarations only.
+"""How the Approach Document prints its structure — declarations only.
 
 Body region: the Preface and chapters 1-20, PDF pages 3-277 (printed page
 numbers equal PDF page numbers). Not in the region, by declaration:
@@ -8,13 +8,13 @@ numbers equal PDF page numbers). Not in the region, by declaration:
                  the Abbreviations: forms, diagrams and two-column tables whose
                  structure this adapter does not model
 Everything here is read by sources/fca_guidance/extract.py and
-common/narrative.py; there is no FG17/6-specific parsing code.
+common/narrative.py; there is no Approach-Document-specific parsing code.
 """
 
 from common.narrative import HeadingRule, NumberingScheme, PointRule
 from sources.fca_guidance.extract import FcaLayout, Figure
 
-# Notes on FG17/6 (figures as at the registered edition; tests pin the exact values). Footnotes: 36,
+# Notes on the Approach Document (figures as at the registered edition; tests pin the exact values). Footnotes: 36,
 # declared in the layout and equal to the PDF's own FCA_Footnote tags; each marker is found exactly once in
 # the body and the notes are served in a top-level footnotes map. Headings are counted against the PDF's tag
 # tree (FCA_Heading_1 161, _PART 18, _2 238). A lone chapter number is joined to its title; bold "Q1:"
@@ -43,7 +43,7 @@ from sources.fca_guidance.extract import FcaLayout, Figure
 # 164-167 (declared in `figures`). The source's own typos are
 # served as printed (17.174 begins "CA-RTS"): the FCA bars modifying its documents.
 #
-# Title units: FG17/6 declared no title_unit_levels until 2026-11-22, so its chapter and part titles were
+# Title units: the Approach Document declared no title_unit_levels until 2026-11-22, so its chapter and part titles were
 # only in extraction.headings. It now declares every level it prints; positional ids (s-<ordinal>) are
 # numbered over body units only and the title units take h-<n> ids, so no id moved.
 LAYOUT = FcaLayout(

@@ -1,4 +1,4 @@
-"""FG17/6 (May 2026, version 8) through the adapter, against the committed PDF.
+"""The payments Approach Document (May 2026, version 8) through the adapter, against the committed PDF.
 
 Real text only. Needs poppler's pdftotext and pdftohtml (CI installs them)."""
 
@@ -118,8 +118,8 @@ def test_the_document_block(parsed):
     _, data, _ = parsed
     d = data["document"]
     assert (d["issuer"], d["reference"], d["doc_type"], d["legal_weight"]) == (
-        "FCA", "FG17/6", "finalised_guidance", "non_binding_guidance")
-    assert d["version"] == "May 2026 (version 8)" and d["lifecycle"]["supersedes"] == ["FG17/6 version 7 (March 2026)"]
+        "FCA", "Payment Services and Electronic Money – Our Approach", "finalised_guidance", "non_binding_guidance")
+    assert d["version"] == "May 2026 (version 8)" and d["lifecycle"]["supersedes"] == ["Approach Document version 7 (March 2026)"]
     assert d["licence"]["redistribution"] == "forbidden" and "responsible" in d["licence"]["storage_basis"]
     assert data["extraction"]["region"]["first_page"] == 3 and data["extraction"]["region"]["last_page"] == 277
     assert any("Figure 1" in x or "Annexes 1-5" in x for x in data["extraction"]["region"]["not_modelled"])
@@ -159,7 +159,7 @@ def test_a_page_whose_head_lacks_the_declared_title_fails_the_run():
     from sources.fca_guidance.tests.conftest import FIXTURE
 
     require(FIXTURE)
-    doc = DOCUMENTS["fca-fg17-6"]
+    doc = DOCUMENTS["fca-payments-approach"]
     wrong = replace(doc.layout, last_page=4, header_patterns=("Some Other Title",))
     with pytest.raises(ValueError, match="running head has no line matching"):
         extract_body(FIXTURE, wrong)

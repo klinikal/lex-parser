@@ -52,6 +52,8 @@ class GuidanceDocument:
     layout: FcaLayout
     scheme: NumberingScheme
     supersedes: tuple = ()
+    # ids this document was registered under before; each still resolves to it (see documents/__init__.resolve)
+    former_slugs: tuple = ()
     # "month": the PDF prints a month and year only, and `published` carries the 1st as a placeholder
     # (the document block then says so). "day": a printed date.
     published_precision: str = "month"

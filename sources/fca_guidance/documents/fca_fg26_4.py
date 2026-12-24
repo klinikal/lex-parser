@@ -11,7 +11,7 @@ DOCUMENT = GuidanceDocument(
     doc_type="finalised_guidance",
     pdf_url="https://www.fca.org.uk/publication/finalised-guidance/fg26-4.pdf",
     # FG26/4 has no publication page of its own; the PS26/2 page hosts and links the PDF (read 2026-11-22),
-    # so it is the landing page, as for FG17/6
+    # so it is the landing page, as for the Approach Document
     landing_url="https://www.fca.org.uk/publications/policy-statements/ps26-2-operational-incident-third-party-reporting",
     # the version control table (p2): "18 March 2026 First published", "11 December 2026 Updated to reflect changes to
     # select taxonomies"

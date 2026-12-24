@@ -1,12 +1,14 @@
-"""fca-fg17-6: one document of the registry (see documents/__init__.py)."""
+"""fca-payments-approach: one document of the registry (see documents/__init__.py)."""
 
-from sources.fca_guidance import scheme as scheme_fg17_6
+from sources.fca_guidance import scheme as scheme_payments_approach
 from common.guidance_tags import GuidanceTags
 from sources.fca_guidance.documents._model import GuidanceDocument
 
 DOCUMENT = GuidanceDocument(
-    slug="fca-fg17-6",
-    reference="FG17/6",
+    slug="fca-payments-approach",
+    reference="Payment Services and Electronic Money – Our Approach",
+    # registered as `fca-fg17-6` until 2026-12-24; the PDF prints no FCA paper number (FG17/6 is a different paper, not held)
+    former_slugs=("fca-fg17-6",),
     title="Payment Services and Electronic Money – Our Approach: The FCA’s role under the Payment "
           "Services Regulations 2017 and the Electronic Money Regulations 2011",
     doc_type="finalised_guidance",
@@ -19,9 +21,9 @@ DOCUMENT = GuidanceDocument(
     status_as_of="2026-11-21",
     version="May 2026 (version 8)",
     numbered_paragraphs=1452,  # read off the PDF: poppler -layout lists the same 1,452 numbers
-    layout=scheme_fg17_6.LAYOUT,
-    scheme=scheme_fg17_6.SCHEME,
-    supersedes=("FG17/6 version 7 (March 2026)",),
+    layout=scheme_payments_approach.LAYOUT,
+    scheme=scheme_payments_approach.SCHEME,
+    supersedes=("Approach Document version 7 (March 2026)",),
     not_modelled=(
         "cover, version control and contents (pp 1-2)",
         "Annexes 1-5 (pp 278-285): links, contacts, sample statements, merchant acquiring, payment process",
@@ -44,5 +46,5 @@ DOCUMENT = GuidanceDocument(
 
 # What describes this PDF's printing to the landing check (never what hides a finding); read by the tests and
 # by scripts/ingest_guidance.py alike.
-FG17_LISTS = ("p6.18:1.", "p6.18:7.", "s-271.u18:(a)", "s-271.u18:(e)", "s-272.u19:(a)", "s-273.u20:(a)", "p8.144:(1)", "p17.111:Q1:")
-LANDING = dict(declared_lists=FG17_LISTS)
+APPROACH_LISTS = ("p6.18:1.", "p6.18:7.", "s-271.u18:(a)", "s-271.u18:(e)", "s-272.u19:(a)", "s-273.u20:(a)", "p8.144:(1)", "p17.111:Q1:")
+LANDING = dict(declared_lists=APPROACH_LISTS)

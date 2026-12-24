@@ -1,8 +1,8 @@
-"""check_guidance_document against the real FG17/6 parse, and against real
+"""check_guidance_document against the real Approach Document parse, and against real
 corruptions of it. A checker that reports nothing is indistinguishable from
 one that does nothing, so each corruption must be CAUGHT.
 
-FG17/6's scheme turns off the in-text marker scan (FCA prose cites "section
+The Approach Document's scheme turns off the in-text marker scan (FCA prose cites "section
 4.1" and tables read "(a) Securitised assets"), so a merge is caught here by
 the id trace and by containment, which these tests pin."""
 

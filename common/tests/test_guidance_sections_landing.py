@@ -39,7 +39,7 @@ KNOWN_BLIND = {
     ("esma35-24871704-2922", "rename last"): "as above",
     ("jmlsg-part-1", "drop middle"): "the hand-written outline joins annexes and omits some (UNLISTED), so the chosen middle section has no entry to miss",
     ("jmlsg-part-2", "drop last"): "as above",
-    ("fca-fg17-6", "drop first"): "the first top-level section is the Preface, front matter by title (_BOUNDARY)",
+    ("fca-payments-approach", "drop first"): "the first top-level section is the Preface, front matter by title (_BOUNDARY)",
     ("fca-cp26-36", "drop first"): "Chapter 1 is titled \"Background\", which is in sections._BOUNDARY (front matter by title)",
     ("fca-fg26-4", "drop first"): "the first top-level section (Chapter 1, \"Introduction\") is not seen when dropped; the cause was not isolated",
 }

@@ -1,6 +1,6 @@
 """How FG22/5 (Final non-Handbook Guidance for firms on the Consumer Duty, July 2022) prints its structure.
 
-A tagged InDesign finalised guidance in the FG17/6 template: a two-line running head, a page number, chapter-scoped
+A tagged InDesign finalised guidance in the Approach Document template: a two-line running head, a page number, chapter-scoped
 paragraphs "1.1", no footnotes. Body region: Chapters 1-11, PDF pages 3-120 (printed page numbers equal PDF page
 numbers). Not in the region, by declaration: the cover and contents (pp 1-2) and the back cover (p121).
 """

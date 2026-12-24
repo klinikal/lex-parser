@@ -45,7 +45,7 @@ def create_server():
             "the status is then ambiguous, with result.candidates and a hint; repeat the call with jurisdiction or source, or the id. Never assume a pick. "
             "(4) CHECK quotes with validate before you cite. "
             "Example, UK e-money institution safeguarding: catalogue(topic=\"safeguarding\", firm_type=\"e-money-institution\") finds "
-            "FG17/6 and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
+            "the payments Approach Document and PS25/12; search([\"safeguarding\"], jurisdiction=\"uk\", layer=[\"legislation\", \"guidance\"], topic=\"safeguarding\") "
             "returns the hits; get(\"Electronic Money Regulations 2011 regulation 20\") reads the rule; validate checks the quote. "
             "FCA Handbook hits carry provision_type (rules, guidance, evidential): none is filtered. A query of only common words "
             "(the, of, and) is not run; quote an exact phrase of two or more words. "

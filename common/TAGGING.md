@@ -1,6 +1,6 @@
 # Tagging guidance documents
 
-Every guidance document in `sources/{fca_guidance,eba,esma,jmlsg}/documents/` may declare `tags=GuidanceTags(...)` (class in `common/guidance_tags.py`, vocabulary in `common/guidance_vocabulary.json`). Examples to copy: `sources/fca_guidance/documents/fca_fg17_6.py` and `fca_ps25_12.py`.
+Every guidance document in `sources/{fca_guidance,eba,esma,jmlsg}/documents/` may declare `tags=GuidanceTags(...)` (class in `common/guidance_tags.py`, vocabulary in `common/guidance_vocabulary.json`). Examples to copy: `sources/fca_guidance/documents/fca_payments_approach.py` and `fca_ps25_12.py`.
 
 ```python
 tags=GuidanceTags(

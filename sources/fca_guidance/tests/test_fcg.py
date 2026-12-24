@@ -221,8 +221,8 @@ def test_a_document_declared_to_have_no_footnotes_refuses_a_stray_superscript():
     from sources.fca_guidance.tests.conftest import FIXTURE
 
     assert DOCUMENTS["fca-fcg"].layout.footnote_count == 0
-    # FG17/6 p70 carries footnote 17: read it as a no-footnote document and the run fails
-    fg = DOCUMENTS["fca-fg17-6"]
+    # the Approach Document p70 carries footnote 17: read it as a no-footnote document and the run fails
+    fg = DOCUMENTS["fca-payments-approach"]
     as_none = replace(fg.layout, first_page=70, last_page=70, footnote_first=1, footnote_count=0)
     with pytest.raises(ValueError, match="footnote"):
         extract_body(FIXTURE, as_none)
