@@ -155,3 +155,19 @@ def test_the_eu_title_block_is_parsed_once_per_file_version(tmp_path, monkeypatc
     assert len(calls) == 1
     (tmp_path / "src" / "act.html").write_text(TITLE_BLOCK.replace("made-up", "changed"), encoding="utf-8")
     assert eu.facts("act")["title"] == "on changed things" and len(calls) == 2
+
+
+def test_uk_acts_carry_enacted_date_from_the_metadata(tmp_path, monkeypatch):
+    for name, date in (("ukpga-2000-8", "2000-06-14"), ("ukpga-2006-46", "2006-11-08")):
+        xml = CLML.replace("<ukm:Made Date=\"2099-05-01\"/>", f'<ukm:EnactmentDate Date="{date}"/>')
+        (tmp_path / "uk").mkdir(exist_ok=True)
+        (tmp_path / "uk" / f"{name}.xml").write_text(xml.format(body=LIVE), encoding="utf-8")
+        _write(tmp_path / "out", f"{name}.json", {"document": {"title": "An Act"}, "articles": [], "annexes": []})
+    monkeypatch.setattr(uk, "UK_OUTPUT_DIR", tmp_path / "out")
+    monkeypatch.setattr(uk, "SOURCE_DIR", tmp_path)
+    uk._SOURCE_META.clear()
+    assert uk.facts("ukpga/2000/8")["enacted_date"] == "2000-06-14"
+    assert uk.facts("ukpga/2006/46")["enacted_date"] == "2006-11-08"
+    uk._SOURCE_META.clear()
+    (tmp_path / "uk" / "ukpga-2000-8.xml").write_text(CLML.format(body=LIVE), encoding="utf-8")
+    assert "enacted_date" not in uk.facts("ukpga/2000/8")

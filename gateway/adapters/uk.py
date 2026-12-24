@@ -128,6 +128,9 @@ def _source_facts(document_id):
             found = next((e for e in root.iter() if _local(e.tag) == tag and e.get("Date")), None)
             if found is not None:
                 dates[key] = found.get("Date")
+        enacted = next((e.get("Date") for e in root.iter() if _local(e.tag) == "EnactmentDate" and e.get("Date")), None)
+        if enacted:
+            dates["enacted_date"] = enacted
         into = next((e for e in root.iter() if _local(e.tag) == "ComingIntoForce"), None)
         stated = next((e.get("Date") for e in into.iter() if e.get("Date")), None) if into is not None else None
         if stated:
@@ -143,7 +146,7 @@ def facts(document_id):
     """The document facts the index keeps (gateway/README.md, "Document facts"); absent when not stated.
 
     `made`, `laid` and `coming_into_force` are the prose the output holds; `made_date`, `laid_date` and
-    `coming_into_force_date` are the ISO dates the CLML metadata states, from the cached source XML.
+    `coming_into_force_date` (and `enacted_date` for an Act, from `EnactmentDate`) are the ISO dates the CLML metadata states, from the cached source XML.
     `all_provisions_repealed` is a derivation, not a source statement: true only when the source XML is cached,
     every top-level provision in it is marked Status="Repealed" (or is a container of such) and the output has no
     recitals. The preliminary text (title, long title, enacting words) is not a provision and is not counted."""
