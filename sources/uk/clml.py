@@ -430,6 +430,34 @@ def _item_is_all_retained_repeal(item) -> bool:
     return bool(whole) and whole == "".join(covered)
 
 
+def _item_is_all_pending_addition(item, commentaries) -> bool:
+    """A list item whose every own word sits in an <Addition> that is the replacement half of a pending
+    substitution (its ChangeId is the SubstitutionRef of a retained <Repeal>): the entry exists only as part of
+    wording not yet in force (FSMA s 347(8A) "designated senior management function", the items that replace its
+    lead-in). Words inside an Addition that is already in force do not count."""
+    pending = getattr(commentaries, "pending_substitutions", frozenset())
+    if not pending:
+        return False
+    total, covered = [], []
+    for para in item.findall(f"{NS}Para"):
+        for child in para:
+            if _is_list(child):
+                continue
+            total.append("".join("".join(child.itertext()).split()))
+            covered.extend(_pending_addition_text(child, pending))
+    whole = "".join(total)
+    return bool(whole) and whole == "".join(covered)
+
+
+def _pending_addition_text(element, pending) -> list[str]:
+    """The text (whitespace removed) of the outermost pending-replacement <Addition>s under `element`."""
+    if (element.tag == f"{NS}Addition" and element.get("ChangeId") in pending
+            and not any(r.get("RetainText") == "true" for r in element.iter(f"{NS}Repeal"))):
+        # (one Addition can also wrap the old words and the new, with the same ChangeId: not the replacement alone)
+        return ["".join("".join(element.itertext()).split())]
+    return [text for child in element for text in _pending_addition_text(child, pending)]
+
+
 def is_definition_list(element) -> bool:
     """A glossary list: <UnorderedList Class="Definition"> (reg 3(1) of the MLRs,
     reg 2(1) of the PSRs). The parser emits each of its items as a Point."""
@@ -479,7 +507,8 @@ def _list_item_points(list_element, commentaries, parent_label, id_for, first=1)
         points.append(
             Point(id=item_id, key=key, text=lead, label=label, sub_points=sub_points,
                   trailing_text=trailing, amendments=amendments,
-                  status="repeal_pending" if _item_is_all_retained_repeal(item) else "")
+                  status="repeal_pending" if _item_is_all_retained_repeal(item)
+                  else "insertion_pending" if _item_is_all_pending_addition(item, commentaries) else "")
         )
     return points
 
