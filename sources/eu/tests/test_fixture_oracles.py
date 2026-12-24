@@ -16,6 +16,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # green, so coverage can be removed without anything going red. Naming them
 # here means a missing pair fails. Adding a fixture means adding its name.
 ORACLE_NAMES = (
+    "annex_labels",
     "annex_parts_items",
     "annex_pretitle",
     "annex_wrapper_form",

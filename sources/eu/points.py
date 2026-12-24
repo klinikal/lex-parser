@@ -109,7 +109,7 @@ def table_row_text(table):
     return " / ".join(r for r in rows if r)
 
 
-def parse_point_table(table, paragraph_id, dash_index=0):
+def parse_point_table(table, paragraph_id, dash_index=0, keep_marker=False):
     """Parse a single lettered/numbered point <table> into a Point.
 
     Recurses into any nested point <table>s found inside the content cell
@@ -214,10 +214,12 @@ def parse_point_table(table, paragraph_id, dash_index=0):
             bridges.setdefault(len(sub_runs) - 1, []).append(clean_text(child))
     if current_run:
         sub_runs.append(current_run)
-    sub_points, interstitial = _parse_runs(sub_runs, point_id, continuous_bullets=True, bridges=bridges)
+    sub_points, interstitial = _parse_runs(
+        sub_runs, point_id, continuous_bullets=True, bridges=bridges, keep_marker=keep_marker
+    )
 
     return EuPoint(id=point_id, key=key, text=text, sub_points=sub_points, trailing_text=trailing_text,
-                   interstitial=interstitial)
+                   interstitial=interstitial, marker=key_text if keep_marker else None)
 
 
 def _is_note(block):
@@ -277,7 +279,7 @@ def parse_points(paragraph_div, paragraph_id):
     return _parse_runs(runs, paragraph_id, bridges=bridges)
 
 
-def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None):
+def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None, keep_marker=False):
     """Parse each run of point tables; a later run whose keys collide with an
     earlier run's gets a `.grpN` id suffix (see parse_points). Nested
     sub-points number dash bullets across the whole list, not per run
@@ -296,13 +298,13 @@ def _parse_runs(runs, paragraph_id, continuous_bullets=False, bridges=None):
         # numbered points, which ignore dash_index entirely. Same
         # enumerate-based indexing already used for nested sub_points.
         run_points = [
-            parse_point_table(table, paragraph_id, dash_index=base + i + 1)
+            parse_point_table(table, paragraph_id, dash_index=base + i + 1, keep_marker=keep_marker)
             for i, table in enumerate(run)
         ]
         if run_index > 0 and any(pt.key in used_keys for pt in run_points):
             run_paragraph_id = f"{paragraph_id}.grp{run_index}"
             run_points = [
-                parse_point_table(table, run_paragraph_id, dash_index=base + i + 1)
+                parse_point_table(table, run_paragraph_id, dash_index=base + i + 1, keep_marker=keep_marker)
                 for i, table in enumerate(run)
             ]
         text = " ".join(t for t in (bridges or {}).get(run_index, []) if t)

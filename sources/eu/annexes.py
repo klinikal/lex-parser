@@ -56,6 +56,68 @@ def _bold_title_follows(tag):
     return False
 
 
+# "PART I: GENERAL INSTRUCTIONS", "Part A: Information about ...": the printed "Part A" is the citation.
+_SHORT_HEADING_RE = re.compile(r"^((?:PART|Part|SECTION|Section)\s+[A-Z0-9]+)(?:\s*:|$)")
+
+
+def _heading_level(text):
+    """How far up the annex a printed heading sits: 1 "Part A" / "SECTION 1", 2 "I." / "3.", 3 "II.1.", 4 any
+    other title. A heading governs the items after it until one of the same or a higher level (a lower number)
+    is printed."""
+    if _SHORT_HEADING_RE.match(text):
+        return 1
+    if re.match(r"^(?:[IVXLC]+|\d+)\.\d+\.?(?:\s|$)", text):
+        return 3
+    if re.match(r"^(?:[IVXLC]+|\d+)\.(?:\s|$)", text):
+        return 2
+    return 4
+
+
+def _shown_heading(text):
+    m = _SHORT_HEADING_RE.match(text)
+    return m.group(1) if m else text.rstrip(": ")
+
+
+def _push_heading(stack, text):
+    """Print `text` as a heading: it replaces every heading of its own or a lower level. A heading that is wholly
+    a parenthesised cross-reference ("(as referred to in ...)") is not cited and replaces nothing."""
+    if text.startswith("(") and text.endswith(")"):
+        return
+    level = _heading_level(text)
+    while stack and stack[-1][0] >= level:
+        stack.pop()
+    stack.append((level, _shown_heading(text)))
+
+
+def label_stream(stream, annex_label):
+    """Label every annex item from the annex's printed headings and items in document order."""
+    stack = []
+    for kind, value in stream:
+        if kind == "head":
+            _push_heading(stack, value)
+        else:
+            label_items([value], ", ".join([annex_label, *(t for _, t in stack)]))
+
+
+def label_items(points, context, parent=None):
+    """Label annex items from what the document prints: the annex and heading(s) in `context`, then the point
+    as printed ("point 10", "point 10(a)", "point (a)"). A dash item prints no number: it is labelled
+    "unnumbered item (position N)", N its place in its list. The middle segment of an item id is the
+    ordinal of a heading group and is never shown. `parent` is the (reference, is a point) of the item above."""
+    for point in points:
+        above, above_is_point = parent or ("", False)
+        if point.key.startswith("bullet_"):
+            ref = ", ".join(x for x in (above, f"unnumbered item (position {point.key.removeprefix('bullet_')})") if x)
+            is_point = False
+        else:
+            printed = point.marker.rstrip(".")
+            segment = printed if printed.isdigit() and not above else (printed if printed.startswith("(") else f"({printed})")
+            ref = above + segment if above_is_point else ", ".join(x for x in (above, f"point {segment}") if x)
+            is_point = True
+        point.label = f"{context}, {ref}"
+        label_items(point.sub_points, context, (ref, is_point))
+
+
 def parse_annexes(soup):
     annexes = []
     for div in soup.find_all("div", class_="eli-container", id=re.compile(r"^anx_([IVXLCDM]+|\d+)$")):
@@ -87,6 +149,9 @@ def parse_annexes(soup):
                 break
         title = clean_text(leading_doc_ti[1]) if len(leading_doc_ti) >= 2 else ""
         skip_tags = set(leading_doc_ti[:2] if title else leading_doc_ti[:1])
+        stream = []  # ("head", printed heading) and ("item", point) in document order, for the item labels
+        if title and _SHORT_HEADING_RE.match(title):
+            stream.append(("head", title))  # the annex title line is itself a "Part I: ..." heading
 
         # A third title-placement shape (PSD2 Annex II, 32015L2366): a
         # single <p class="oj-ti-tbl"> immediately after the "ANNEX N"
@@ -147,6 +212,9 @@ def parse_annexes(soup):
                         if "oj-ti-tbl" in classes:
                             pending_caption.append(text)
                         else:
+                            if current_trailing and re.fullmatch(r"\d+\.", current_trailing[-1]):
+                                # "1." and its line, printed as prose in a wrapper div: a numbered heading
+                                stream.append(("head", f"{current_trailing[-1]} {text}"))
                             current_trailing.append(text)
                     continue
                 text = clean_text(tag)
@@ -155,12 +223,16 @@ def parse_annexes(soup):
                     if pre_title:
                         current_title = " ".join(pre_title)
                         pre_title = []
+                        stream.append(("head", current_title))
+                    if _SHORT_HEADING_RE.match(title):
+                        stream.append(("head", title))
                     continue
                 if not title and not parts and current_title is None and not current_items and _bold_title_follows(tag):
                     pre_title.append(text)
                     continue
                 flush()
                 current_title = text
+                stream.append(("head", text))
                 current_items = []
                 current_trailing = []
             elif tag.name == "table":
@@ -188,9 +260,10 @@ def parse_annexes(soup):
                     # "—" items get distinct ids (bullet_1, bullet_2, ...).
                     current_items.append(
                         parse_point_table(
-                            tag, item_id, dash_index=len(current_items) + 1
+                            tag, item_id, dash_index=len(current_items) + 1, keep_marker=True
                         )
                     )
+                    stream.append(("item", current_items[-1]))
                 else:
                     # Treat as data table
                     rows_data = (
@@ -207,6 +280,7 @@ def parse_annexes(soup):
         flush()
 
         annex_label = f"Annex {roman}" if roman else "Annex"
+        label_stream(stream, annex_label)
         for part in parts:
             part.label = f"{annex_label}, {part.title}" if part.title else annex_label
 
