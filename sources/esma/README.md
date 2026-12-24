@@ -251,7 +251,7 @@ n/a as a separate section: the loop is the same as for EBA: add a `documents/` m
 
 - `export.py`: PDF -> the JSON written under output/guidance/esma/ (pure, no network, no clock).
 - `fetch.py`: Download an ESMA guideline PDF and cache it under source_documents/esma/.
-- `ingest.py`: Public entry point: resolve an ESMA reference, fetch, parse, check, write.
+- `ingest.py`: Public entry point: resolve an ESMA reference, fetch, parse, check, write. A failed ingest (download, gate or any exception) keeps the previously served file and reports `kept_existing`; a parse that fails the gate goes to `_failed/` (never served).
 - `scheme.py`: How ESMA35-43-3448 prints its structure — the declarations only.
 - `scheme_1039.py`: How ESMA75-453128700-1039 (supervisory practices against market abuse under MiCA) prints its structure.
 - `scheme_1048.py`: How ESMA75-453128700-1048 (Opinion to support the convergent application of MiCA: broker models) prints its st

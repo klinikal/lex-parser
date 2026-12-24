@@ -10,7 +10,7 @@ import urllib.error
 
 import pytest
 
-from common import guidance_fetch, guidance_ingest
+from common import atomic, guidance_fetch
 from sources.eba import fetch as fetch_module
 from sources.eba import ingest as ingest_module
 from sources.eba.documents import DOCUMENTS, UnresolvableReference, resolve
@@ -134,7 +134,9 @@ def test_a_document_failing_the_gate_is_not_written(tmp_path, monkeypatch):
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["something was dropped"])
     result = ingest_module.ingest("EBA/GL/2022/15")
     assert result["status"] == "incomplete" and "something was dropped" in result["error"]
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "eba-gl-2022-15.json").exists()  # nothing served
+    assert (tmp_path / "out" / "_failed" / "eba-gl-2022-15.json").exists()  # the failing parse is kept for inspection
+    assert result["kept_existing"] is False
 
 
 def test_unknown_reference_is_an_error_status_not_a_raise():
@@ -149,14 +151,16 @@ def test_real_fetch_is_the_pinned_fixture(tmp_path):
     assert hashlib.sha256(path.read_bytes()).hexdigest() == hashlib.sha256(PDF_BYTES).hexdigest()
 
 
-def test_a_failed_reingest_removes_the_previous_output(tmp_path, monkeypatch):
+def test_a_failed_reingest_keeps_the_previous_output(tmp_path, monkeypatch):
     _dirs(tmp_path, monkeypatch)
     assert ingest_module.ingest("EBA/GL/2022/15")["status"] == "ok"
     out = tmp_path / "out" / "eba-gl-2022-15.json"
-    assert out.exists()
+    served = out.read_bytes()
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["something was dropped"])
-    assert ingest_module.ingest("EBA/GL/2022/15", force=True)["status"] == "incomplete"
-    assert not out.exists(), "a stale file would be served as the current parse"
+    result = ingest_module.ingest("EBA/GL/2022/15", force=True)
+    assert result["status"] == "incomplete" and result["kept_existing"] is True
+    assert out.read_bytes() == served, "the served file is left exactly as it was"
+    assert (tmp_path / "out" / "_failed" / "eba-gl-2022-15.json").exists()
 
 
 def test_a_truncated_page_range_is_caught_by_the_pinned_paragraph_count(tmp_path):
@@ -182,15 +186,17 @@ def test_regen_with_nothing_fetched_exits_non_zero(tmp_path):
     assert done.returncode == 1 and "NOTHING REGENERATED" in done.stderr, (done.returncode, done.stderr)
 
 
-def test_every_failure_path_removes_the_previous_output_and_reports_json(tmp_path, monkeypatch):
+def test_every_failure_path_keeps_the_previous_output_and_reports_json(tmp_path, monkeypatch):
     import http.client
 
     _dirs(tmp_path, monkeypatch)
     out = tmp_path / "out" / "eba-gl-2022-15.json"
+    served = []
 
     def good():
         monkeypatch.setattr(fetch_module, "_download", lambda url: PDF_BYTES)
         assert ingest_module.ingest("EBA/GL/2022/15", force=True)["status"] == "ok" and out.exists()
+        served[:] = [out.read_bytes()]
 
     def raiser(exc):
         def f(url):
@@ -211,19 +217,19 @@ def test_every_failure_path_removes_the_previous_output_and_reports_json(tmp_pat
         assert result["status"] == status, result
         json.dumps(result)  # always serialisable: errors are strings
         assert isinstance(result["error"], str)
-        assert not out.exists(), status
+        assert out.read_bytes() == served[0] and result["kept_existing"] is True, status
 
     good()  # normal (cached) re-ingest that fails the gate
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["dropped"])
     assert ingest_module.ingest("EBA/GL/2022/15")["status"] == "incomplete"
-    assert not out.exists()
+    assert out.read_bytes() == served[0]
     monkeypatch.undo()
     _dirs(tmp_path, monkeypatch)
 
     good()  # unexpected error while building
     monkeypatch.setattr(ingest_module, "build", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     result = ingest_module.ingest("EBA/GL/2022/15")
-    assert result["status"] == "error" and "RuntimeError: boom" in result["error"] and not out.exists()
+    assert result["status"] == "error" and "RuntimeError: boom" in result["error"] and out.read_bytes() == served[0]
 
 
 def test_the_cli_prints_json_for_an_unknown_reference_and_a_failed_fetch(tmp_path):
@@ -252,10 +258,11 @@ def test_read_meta_ignores_a_sidecar_that_belongs_to_a_different_pdf(tmp_path, m
 
 
 @pytest.mark.parametrize("stage", ["meta", "hash", "gate", "write"])
-def test_an_unexpected_exception_at_any_stage_removes_the_output_and_reports_json(tmp_path, monkeypatch, stage):
+def test_an_unexpected_exception_at_any_stage_keeps_the_output_and_reports_json(tmp_path, monkeypatch, stage):
     _dirs(tmp_path, monkeypatch)
     out = tmp_path / "out" / "eba-gl-2022-15.json"
     assert ingest_module.ingest("EBA/GL/2022/15")["status"] == "ok" and out.exists()
+    served = out.read_bytes()
 
     def boom(*a, **k):
         raise PermissionError(f"injected at {stage}")
@@ -269,18 +276,9 @@ def test_an_unexpected_exception_at_any_stage_removes_the_output_and_reports_jso
     elif stage == "gate":
         monkeypatch.setattr(ingest_module, "check_guidance_document", boom)
     else:
-        monkeypatch.setattr(guidance_ingest, "dumps", boom)
+        monkeypatch.setattr(atomic, "write_json_atomic", boom)
 
     result = ingest_module.ingest("EBA/GL/2022/15")
     json.dumps(result)
     assert result["status"] == "error" and f"PermissionError: injected at {stage}" in result["error"], result
-    assert not out.exists(), f"stale output survived a failure at {stage}"
-
-
-def test_a_removal_that_itself_fails_is_reported(tmp_path, monkeypatch):
-    _dirs(tmp_path, monkeypatch)
-    assert ingest_module.ingest("EBA/GL/2022/15")["status"] == "ok"
-    monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["dropped"])
-    monkeypatch.setattr(ingest_module.Path, "unlink", lambda self, missing_ok=False: (_ for _ in ()).throw(PermissionError("ro")))
-    result = ingest_module.ingest("EBA/GL/2022/15")
-    assert result["status"] == "incomplete" and "could NOT be removed" in result["error"], result
+    assert out.read_bytes() == served and result["kept_existing"] is True, f"served file changed by a failure at {stage}"

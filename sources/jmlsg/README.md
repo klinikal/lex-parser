@@ -114,7 +114,7 @@ Add a document module, a scheme module (body pages, which are chapter pages and 
 - `export.py`: PDF -> the JSON written under output/guidance/jmlsg/ (pure, no network, no clock).
 - `extract.py`: PDF -> the body lines `common.narrative.split` reads, for JMLSG guidance.
 - `fetch.py`: Cache a JMLSG guidance PDF.
-- `ingest.py`: Public entry point: resolve a JMLSG reference, fetch, parse, check, write.
+- `ingest.py`: Public entry point: resolve a JMLSG reference, fetch, parse, check, write. A failed ingest (download, gate or any exception) keeps the previously served file and reports `kept_existing`; a parse that fails the gate goes to `_failed/` (never served).
 - `order_check.py`: poppler's `pdftotext -layout` as a second reader of the page order, for JMLSG guidance.
 - `scheme_part_1.py`: How JMLSG Guidance Part I (October 2026) prints its structure: declarations only.
 - `scheme_part_2.py`: How JMLSG Guidance Part II (Sectoral guidance, June 2023, updated December 2025) prints its structure.
