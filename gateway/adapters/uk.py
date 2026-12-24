@@ -159,8 +159,10 @@ def _status(node, inherited=""):
     """A unit's legislative status as `provision()` extras: its own, else its parent's.
 
     A repealed article's paragraphs are as repealed as the article, so a caller
-    reading one unit (a search hit, a `get` of "regulation 45B(1)") is told."""
-    status = node.get("status") or inherited
+    reading one unit (a search hit, a `get` of "regulation 45B(1)") is told. `amended_pending`
+    is the exception: it says words in THIS unit's text are substituted, so a sub-unit
+    whose own text is unchanged does not inherit it (sources/uk/README.md)."""
+    status = node.get("status") or ("" if inherited == "amended_pending" else inherited)
     extra = {"status": status} if status else {}
     if node.get("pending_text"):  # the unit's own wording once a pending substitution commences (never inherited)
         extra["pending_text"] = node["pending_text"]
@@ -185,7 +187,9 @@ def _add_node(node, children, document_id, url, out, taken, owners=None, inherit
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
     start = len(out)
-    _add_points(children, document_id, url, out, taken, owners, extra.get("status", ""))
+    # amended_pending is not passed down: the children take what this unit itself inherited (a repealed grandparent)
+    below = node.get("status") or inherited
+    _add_points(children, document_id, url, out, taken, owners, inherited if below == "amended_pending" else below)
     if node.get("trailing_text"):
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
