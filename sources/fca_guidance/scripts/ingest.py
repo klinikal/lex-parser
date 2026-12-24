@@ -1,6 +1,6 @@
 """Agent-facing entry point: an FCA guidance reference in, JSON on disk out.
 
-    .venv/bin/python -m sources.fca_guidance.scripts.ingest "FG17/6" [--force]
+    .venv/bin/python -m sources.fca_guidance.scripts.ingest "fca-payments-approach" [--force]
 """
 
 import json
@@ -12,7 +12,7 @@ from sources.fca_guidance.ingest import ingest
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
-        print("usage: ingest.py <reference, e.g. FG17/6> [--force]", file=sys.stderr)
+        print("usage: ingest.py <reference, e.g. FG24/6> [--force]", file=sys.stderr)
         return 2
     result = ingest(argv[0], force="--force" in argv)
     print(json.dumps(result, indent=2))

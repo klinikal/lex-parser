@@ -85,8 +85,8 @@ def test_a_digit_inside_a_line_of_text_is_not_a_footnote_marker(ps11):
     body, data, doc = ps11
     assert doc.layout.footnote_count == 0 and body.footnotes == {}
     assert "at least 3 reliable price sources" in " ".join(p["text"] for p in _paras(data).values())
-    # a real superscript still fails a no-footnote layout (FG17/6 p70 carries footnote 17)
-    fg = DOCUMENTS["fca-fg17-6"]
+    # a real superscript still fails a no-footnote layout (the Approach Document p70 carries footnote 17)
+    fg = DOCUMENTS["fca-payments-approach"]
     with pytest.raises(ValueError, match="footnote"):
         extract_body(FIXTURE, replace(fg.layout, first_page=70, last_page=70, footnote_first=1, footnote_count=0))
 

@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 # Oldest poppler the FCA guidance readings are verified against. 24.02 (Ubuntu 24.04's package) reads some FCA
-# pages differently (a split "U nplanned" in FG17/6, lost words in CP26/37 and PS26/13), so the pinned readings
+# pages differently (a split "U nplanned" in the Approach Document, lost words in CP26/37 and PS26/13), so the pinned readings
 # fail; a test that reads an FCA PDF on an older poppler fails with this reason instead.
 MIN_POPPLER = (26, 0)
 

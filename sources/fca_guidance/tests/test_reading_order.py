@@ -1,7 +1,7 @@
 """Reading order of every FCA document that has a fixture here, against poppler, and the three pages that were wrong.
 
 Found by comparing ORDER, not just the word set: a unit's words served under the wrong paragraph number leave every
-count, word set and gate check unchanged (PS25/12 p36, FG17/6 p101 and p240 were merged that way).
+count, word set and gate check unchanged (PS25/12 p36, the Approach Document p101 and p240 were merged that way).
 """
 
 from common.licensed_fixtures import require
@@ -53,10 +53,10 @@ def test_ps25_12_question_12_is_in_the_paragraph_that_introduces_it():
     assert p["7.7"]["text"].startswith("Many respondents raised concerns about the potential need to get additional regulatory")
 
 
-def test_fg17_6_label_cells_sit_beside_their_text_on_the_two_column_table_pages():
+def test_payments_approach_label_cells_sit_beside_their_text_on_the_two_column_table_pages():
     # p101 and p240 are two-column tables whose label cells poppler reads away from their rows: read by cell from the
     # table tags, each label is the first cell of its own row
-    data, body = build(require(conftest.FIXTURE), DOCUMENTS["fca-fg17-6"])
+    data, body = build(require(conftest.FIXTURE), DOCUMENTS["fca-payments-approach"])
     lines = [ln for ln, pg in zip(body.lines, body.pages) if pg == 101]
     assert any(ln.startswith("Charges and interest | Details of all charges payable by the customer to the PSP and,") for ln in lines)
     lines = [ln for ln, pg in zip(body.lines, body.pages) if pg == 240]

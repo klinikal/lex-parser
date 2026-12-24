@@ -20,11 +20,11 @@ from sources.fca_guidance.tests.order_check import closing_hits
 
 PDFS = {slug: conftest.fixture_pdf(slug) for slug in DOCUMENTS}  # every registered document, by one naming rule
 # closing_blocks per document, as recorded in the extraction block
-COUNTS = {"fca-fg17-6": 26, "fca-fcg": 0, "fca-cp26-38": 2, "fca-ps25-12": 6, "fca-fg24-6": 0, "fca-ps26-11": 23,
+COUNTS = {"fca-payments-approach": 26, "fca-fcg": 0, "fca-cp26-38": 2, "fca-ps25-12": 6, "fca-fg24-6": 0, "fca-ps26-11": 23,
           "fca-ps26-13": 9, "fca-ps26-10": 7, "fca-ps26-12": 78, "fca-cp26-36": 5, "fca-ps26-9": 0, "fca-ps26-18": 1, "fca-fg26-5": 8, "fca-fg26-6": 1, "fca-fg26-7": 0}
 # the only recorded starts that begin lowercase: the rest of a sentence whose lead-in came before the list ("... has: •
 # knowledge • training  to be able to perform ..."), a real block of its own, not a start cut mid-sentence
-LOWERCASE_STARTS = {"fca-fg17-6": [(45, "to be able to perform"), (260, "and the relevant communication")],
+LOWERCASE_STARTS = {"fca-payments-approach": [(45, "to be able to perform"), (260, "and the relevant communication")],
                     "fca-ps26-11": [(29, "unless the firm is arranging")],
                     # the byline under the foreword's heading, not the end of a sentence
                     "fca-fg20-1": [(2, "by ")]}
@@ -86,7 +86,7 @@ def test_the_independent_poppler_detector_finds_each_closing_paragraph_served_as
 
 
 def test_the_32_closing_paragraphs_the_audit_found_are_now_their_own_units():
-    """6 (FG17/6) + 1 (FCG) + 4 (PS25/12) + 5 (PS26/11) + 3 (PS26/13) + 2 (PS26/10) + 11 (PS26/12) + 1 (PS26/18) + 1 (FG26/5, a wrapped bullet line) = 34; 31 are split,
+    """6 (Approach Document) + 1 (FCG) + 4 (PS25/12) + 5 (PS26/11) + 3 (PS26/13) + 2 (PS26/10) + 11 (PS26/12) + 1 (PS26/18) + 1 (FG26/5, a wrapped bullet line) = 34; 31 are split,
     the other two are the documented exceptions above."""
     total = split = 0
     for slug, pdf in PDFS.items():

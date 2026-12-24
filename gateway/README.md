@@ -41,8 +41,8 @@ documents are ingested is listed in each publisher's README
 .venv/bin/python -m gateway.cli search "Next steps" --source guidance --limit 5
 ```
 
-A paragraph lookup includes its points. A bare paragraph number is enough: `get "FG17/6 10.7"`,
-`get "FG17/6" --provision 10.7` and `provision="p10.7"` answer the same paragraph, in `get` and `validate`.
+A paragraph lookup includes its points. A bare paragraph number is enough: `get "fca-payments-approach 10.7"`,
+`get "fca-payments-approach" --provision 10.7` and `provision="p10.7"` answer the same paragraph, in `get` and `validate`.
 A bare number is read as the main-text id `p<number>` (ids are unique in a document, so it names one
 paragraph); a number that is also a paragraph under a restarting heading is `ambiguous` (candidate ids returned); cite that one with its heading (`"Annex I, paragraph 4"`). A
 number the document lacks is `not_found` and the `hint` names the forms. Headings are also searchable units, and

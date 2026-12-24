@@ -11,7 +11,7 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 def _skip_without_licensed_pdfs(request):
     skip_if_module_pdfs_missing(request.module, FIXTURES_DIR)
 
-FIXTURE = Path(__file__).parent / "fixtures" / "FG17-6.pdf"
+FIXTURE = Path(__file__).parent / "fixtures" / "PAYMENTS-APPROACH.pdf"
 
 
 @pytest.fixture(scope="session")
@@ -20,7 +20,7 @@ def parsed():
     from sources.fca_guidance.documents import DOCUMENTS
     from sources.fca_guidance.export import build
 
-    doc = DOCUMENTS["fca-fg17-6"]
+    doc = DOCUMENTS["fca-payments-approach"]
     data, body = build(require(FIXTURE), doc)
     return body, data, doc
 
@@ -96,7 +96,7 @@ def ps12():
 
 
 def fixture_pdf(slug):
-    """The committed fixture PDF of a registered document: `fca-fg17-6` -> fixtures/FG17-6.pdf (one naming rule, so a new
+    """The committed fixture PDF of a registered document: `fca-payments-approach` -> fixtures/PAYMENTS-APPROACH.pdf (one naming rule, so a new
     document needs no entry in any per-test list)."""
     return Path(__file__).parent / "fixtures" / f"{slug[len('fca-'):].upper()}.pdf"
 

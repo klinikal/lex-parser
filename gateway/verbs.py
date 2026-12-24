@@ -252,6 +252,20 @@ def _carry_licence(verb):
     return wrapped
 
 
+def _note_former_id(verb):
+    """When the reference names a guidance document by an id it no longer has, say which document it is (`hint`)."""
+    @functools.wraps(verb)
+    def wrapped(*args, **kwargs):
+        envelope = verb(*args, **kwargs)
+        note = getattr(registry.ADAPTERS.get("guidance"), "former_id_note", None)
+        ref = kwargs.get("ref", kwargs.get("citation", args[0] if args else None))
+        text = note(ref) if note and envelope.get("source") == "guidance" and isinstance(ref, str) else None
+        if text:
+            envelope["hint"] = f"{envelope['hint']} {text}" if envelope.get("hint") else text
+        return envelope
+    return wrapped
+
+
 def _warn_fca_suffix(verb):
     """Keep the requested type for warnings while lookups use the bare FCA citation."""
     @functools.wraps(verb)
@@ -284,7 +298,7 @@ def _warn_fca_suffix(verb):
 def _target(ref, source, provision, jurisdictions):
     """What `get` and `validate` both settle before reading: (adapter, document_id, provision_label, provision),
     or the envelope that refuses (unresolved, ambiguous, a bare number that names no one provision, a collision).
-    A reference with a pinpoint inside it is split as in "FG17/6 p10.7", "MiCA Article 59"."""
+    A reference with a pinpoint inside it is split as in "FG24/6 p10.7", "MiCA Article 59"."""
     resolved = _resolve(ref, source, jurisdictions)
     if provision is None and (isinstance(resolved, dict) or resolved[2] is None):
         split = _split_reference(ref, source, jurisdictions)
@@ -304,6 +318,7 @@ def _target(ref, source, provision, jurisdictions):
 
 
 @_never_raises
+@_note_former_id
 @_warn_fca_suffix
 @_carry_licence
 def get(ref, source=None, granularity="provision", limit=None, offset=0, provision=None, jurisdiction=None):
@@ -1973,6 +1988,7 @@ def _definitions_from_json(usable, wanted, scoped=None):
 
 
 @_never_raises
+@_note_former_id
 @_warn_fca_suffix
 @_carry_licence
 def validate(citation, quote=None, source=None, provision=None, jurisdiction=None):

@@ -424,33 +424,33 @@ def test_fca_guidance_is_served_through_the_gateway(tmp_path, monkeypatch):
     from sources.fca_guidance.documents import DOCUMENTS
     from sources.fca_guidance.export import build
 
-    for reference, label in (("FG17/6", None), ("fg17-6", None), ("FG 17 6, paragraph 8.12", "paragraph 8.12"),
-                             ("FG17/6, paragraph 5.32(b)", "paragraph 5.32(b)")):
+    for reference, label in (("fca-payments-approach", None), ("Payment Services and Electronic Money – Our Approach", None), ("fca payments approach, paragraph 8.12", "paragraph 8.12"),
+                             ("fca-payments-approach, paragraph 5.32(b)", "paragraph 5.32(b)")):
         adapter, found, provision_label = registry.detect(reference)
-        assert (adapter.NAME, found, provision_label) == ("guidance", "fca-fg17-6", label), reference
-    for reference in ("FG17/7", "FG17/6, paragraph x", "CP26/99"):
+        assert (adapter.NAME, found, provision_label) == ("guidance", "fca-payments-approach", label), reference
+    for reference in ("FG17/7", "fca-payments-approach, paragraph x", "CP26/99"):
         assert registry.detect(reference) is None or registry.detect(reference)[0].NAME != "guidance", reference
 
     from common.licensed_fixtures import require
 
-    data, _ = build(require(Path("sources/fca_guidance/tests/fixtures/FG17-6.pdf")), DOCUMENTS["fca-fg17-6"])
-    path = tmp_path / "fca" / "fca-fg17-6.json"
+    data, _ = build(require(Path("sources/fca_guidance/tests/fixtures/PAYMENTS-APPROACH.pdf")), DOCUMENTS["fca-payments-approach"])
+    path = tmp_path / "fca" / "fca-payments-approach.json"
     path.parent.mkdir()
     path.write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setattr(guidance, "GUIDANCE_DIR", tmp_path)
-    assert guidance.documents() == ["fca-fg17-6"]
+    assert guidance.documents() == ["fca-payments-approach"]
 
-    got = verbs.get("FG17/6, paragraph 8.12")
+    got = verbs.get("fca-payments-approach, paragraph 8.12")
     assert got["status"] == "ok" and [p["label"] for p in got["provisions"]] == ["paragraph 8.12"]
     want = next(p for a in data["articles"] for p in a["paragraphs"] if p["number"] == "8.12")["text"]
     assert got["provisions"][0]["text"] == want
     assert (got["provisions"][0]["issuer"], got["provisions"][0]["doc_type"], got["provisions"][0]["legal_weight"]) == (
         "FCA", "finalised_guidance", "non_binding_guidance")
     # a paragraph returns its points
-    assert [p["label"] for p in verbs.get("FG17/6, paragraph 5.32")["provisions"]] == [
+    assert [p["label"] for p in verbs.get("fca-payments-approach, paragraph 5.32")["provisions"]] == [
         "paragraph 5.32", "paragraph 5.32(a)", "paragraph 5.32(b)", "paragraph 5.32(c)"]
-    assert verbs.validate("FG17/6, paragraph 17.174", quote="CA-RTS Article 33(3) requires ASPSPs")["result"]["quote_found"]
-    assert not verbs.get("FG17/6, paragraph 99.9")["status"] == "ok"
+    assert verbs.validate("fca-payments-approach, paragraph 17.174", quote="CA-RTS Article 33(3) requires ASPSPs")["result"]["quote_found"]
+    assert not verbs.get("fca-payments-approach, paragraph 99.9")["status"] == "ok"
     hits = verbs.search(["safeguarding"], source="guidance")
     assert hits["status"] == "ok" and any(p["id"].startswith("p10.") for p in hits["provisions"])
 

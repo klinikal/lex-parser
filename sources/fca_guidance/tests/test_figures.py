@@ -15,7 +15,7 @@ from sources.fca_guidance.tests.conftest import built, fixture_pdf
 FIGURE_DOCS = {
     "fca-ps19-22": [30], "fca-ps23-6": [12, 26, 39], "fca-fg21-1": [4, 12], "fca-fg26-10": [11, 11],
     "fca-cp26-37": [9, 14, 15], "fca-fg26-3": [10], "fca-fg26-4": [11, 14], "fca-ps26-12": [12], "fca-ps26-13": [72],
-    "fca-fg17-6": [31, 164, 165, 166, 167], "fca-fg26-7": [9], "fca-ps21-3": [8], "fca-ps26-11": [65],
+    "fca-payments-approach": [31, 164, 165, 166, 167], "fca-fg26-7": [9], "fca-ps21-3": [8], "fca-ps26-11": [65],
 }
 
 
@@ -105,9 +105,9 @@ def test_only_the_declared_paragraphs_differ_from_a_build_without_the_figures():
 
 @pytest.mark.documents
 def test_a_caption_set_as_a_heading_puts_the_entry_on_the_first_paragraph_under_it_or_on_the_heading():
-    """FG17/6's captions are headings: Figures 2-4 have the diagram's words under them (the entry goes there), Figure 1 has no
+    """the Approach Document's captions are headings: Figures 2-4 have the diagram's words under them (the entry goes there), Figure 1 has no
     text at all (the entry goes on the heading's own unit)."""
-    _, data, _ = built("fca-fg17-6")
+    _, data, _ = built("fca-payments-approach")
     where = {e["pdf_page"]: n["id"] for n in _nodes(data) for e in n.get("figures") or []}
     assert where[164].startswith("h-")
     assert [where[pg] for pg in (165, 166, 167)] == ["s-271.u18", "s-272.u19", "s-273.u20"]

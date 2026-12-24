@@ -161,20 +161,20 @@ def test_a_bare_guidance_paragraph_number_names_the_p_id(indexed, monkeypatch):
     # #102: agents asked for provision="10.7" and only "p10.7" worked. All four spellings, on the
     # index and the JSON path, answer the same paragraph in get and validate; a number the
     # document lacks stays not_found and the hint names the forms.
-    if not (OUTPUT_DIR / "guidance" / "fca" / "fca-fg17-6.json").exists():
-        pytest.skip("FG17/6 not cached")
+    if not (OUTPUT_DIR / "guidance" / "fca" / "fca-payments-approach.json").exists():
+        pytest.skip("Approach Document not cached")
     monkeypatch.setenv("LEX_INDEX", indexed)
-    for answer in (verbs.get("FG17/6 10.7", source="guidance"), verbs.get("FG17/6", provision="10.7", source="guidance"),
-                   verbs.get("FG17/6", provision="p10.7", source="guidance"), verbs.get("FG17/6, paragraph 10.7", source="guidance"),
-                   verbs.validate("FG17/6", provision="10.7", source="guidance")):
+    for answer in (verbs.get("fca-payments-approach 10.7", source="guidance"), verbs.get("fca-payments-approach", provision="10.7", source="guidance"),
+                   verbs.get("fca-payments-approach", provision="p10.7", source="guidance"), verbs.get("fca-payments-approach, paragraph 10.7", source="guidance"),
+                   verbs.validate("fca-payments-approach", provision="10.7", source="guidance")):
         assert answer["status"] == "ok"
         assert answer["provisions"][0]["id"] == "p10.7"
-    same = verbs.validate("FG17/6 p10.7", source="guidance")
+    same = verbs.validate("fca-payments-approach p10.7", source="guidance")
     assert same["status"] == "ok" and same["provisions"][0]["id"] == "p10.7"
-    missing = verbs.get("FG17/6", provision="10.9999", source="guidance")
+    missing = verbs.get("fca-payments-approach", provision="10.9999", source="guidance")
     assert missing["status"] == "not_found" and "p10.7" in missing["hint"]
     # validate never says ok with nothing behind it
-    gone = verbs.validate("FG17/6", provision="10.9999", source="guidance")
+    gone = verbs.validate("fca-payments-approach", provision="10.9999", source="guidance")
     assert gone["status"] == "not_found" and gone["result"]["exists"] is False and not gone["provisions"]
 
 

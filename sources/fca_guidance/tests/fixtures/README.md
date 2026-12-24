@@ -8,7 +8,7 @@ The FCA's copyright notice (https://www.fca.org.uk/legal) bars redistribution, s
 | `CP26-37.pdf` | CP26/37 | <https://www.fca.org.uk/publication/consultation/cp26-37.pdf> | `8726c8ce271dd05264ed06577a0163ecf69be44ae63117503f341b68a9eb3c4c` |
 | `CP26-38.pdf` | CP26/38 | <https://www.fca.org.uk/publication/consultation/cp26-38.pdf> | `e27a5e44dd773651045a2bf05ae5924a5640efbe2710e5f6aa365cf1538a08d5` |
 | `FCG.pdf` | FCG | <https://api-handbook.fca.org.uk/files/sourcebook/FCG.pdf> | `9aac57edde04c52ea0615676b505fce080a4146e7ea541c14f46dadf10923b6f` |
-| `FG17-6.pdf` | FG17/6 | <https://www.fca.org.uk/publication/finalised-guidance/payment-services-electronic-money-approach.pdf> | `7cf961b6a9f23af903322e9a7b0a79bc1ae8a01fbd8683b6b624ee6e6d75c13d` |
+| `PAYMENTS-APPROACH.pdf` | Payment Services and Electronic Money – Our Approach (`fca-payments-approach`; was FG17/6) | <https://www.fca.org.uk/publication/finalised-guidance/payment-services-electronic-money-approach.pdf> | `7cf961b6a9f23af903322e9a7b0a79bc1ae8a01fbd8683b6b624ee6e6d75c13d` |
 | `FG20-1.pdf` | FG20/1 | <https://www.fca.org.uk/publication/finalised-guidance/fg20-1.pdf> | `1c596458a6fb225d80174fad449a66d9fd9655e0c4c223b0e17485caeb053f73` |
 | `FG21-1.pdf` | FG21/1 | <https://www.fca.org.uk/publication/finalised-guidance/fg21-1.pdf> | `09c0ff049257eea47ced8ee8e447e917fa736f9e2c88b536b8b7e3ee1927deb8` |
 | `FG22-5.pdf` | FG22/5 | <https://www.fca.org.uk/publication/finalised-guidance/fg22-5.pdf> | `f7f242e8568b4580ca78494541bc6c3d092fd5a7bcdf423714aeb2cf69518afd` |

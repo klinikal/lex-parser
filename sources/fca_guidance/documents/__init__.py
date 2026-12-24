@@ -7,7 +7,7 @@ guessed at: the body region and heading typography are specific to each PDF.
 Recognising the publisher from a reference: FCA references are `FGyy/nn`
 (finalised guidance), `PSyy/nn` (policy statement) and `CPyy/nn` (consultation
 paper) and `GCyy/nn` (guidance consultation); the lookup below accepts them in
-any spacing/case ("FG17/6", "fg17-6", "FG 17 6"). A letter or report the FCA gives
+any spacing/case ("FG24/6", "fg24-6", "FG 24 6"). A letter or report the FCA gives
 no number is found by its slug or its whole `reference`, in any case or punctuation.
 
 HOW TO ADD A DOCUMENT: create one module in this package, `<slug_with_underscores>.py`,
@@ -36,6 +36,8 @@ def _discover() -> dict[str, GuidanceDocument]:
 
 
 DOCUMENTS = _discover()
+# an id a document was registered under before, mapped to the document: typed exactly (any case), it still resolves
+FORMER_SLUGS = {former.casefold(): doc for doc in DOCUMENTS.values() for former in doc.former_slugs}
 
 
 class UnresolvableReference(ValueError):
@@ -51,8 +53,10 @@ def _plain(text: str) -> str:
 
 
 def resolve(reference: str) -> GuidanceDocument:
-    """"FG17/6", "fg17-6", "FG 17 6" and the slug are the same document."""
+    """"FG24/6", "fg24-6", "FG 24 6" and the slug are the same document; a former slug (exact) too."""
     ref = (reference or "").strip()
+    if ref.casefold() in FORMER_SLUGS:  # only the old id itself: "FG17/6" is a different paper and is not held
+        return FORMER_SLUGS[ref.casefold()]
     m = _REFERENCE.fullmatch(ref)
     key = f"fca-{m.group(1).lower()}{m.group(2)}-{int(m.group(3))}" if m else ("fca-fcg" if _FCG.fullmatch(ref) else None)
     if key is None:
@@ -63,6 +67,17 @@ def resolve(reference: str) -> GuidanceDocument:
             + ", ".join(d.reference for d in DOCUMENTS.values())
         )
     return DOCUMENTS[key]
+
+
+def former_id_note(reference: str) -> str | None:
+    """What to tell a caller who cited a document by an id it no longer has, or None. `reference` may carry a
+    pinpoint after a comma or space ("fca-fg17-6, paragraph 8.12")."""
+    head = re.split(r"[,\s]", (reference or "").strip(), maxsplit=1)[0].casefold()
+    doc = FORMER_SLUGS.get(head)
+    if doc is None:
+        return None
+    return (f"{head!r} is the former id of {doc.title.split(':')[0]!r}, now {doc.slug!r}; cite it by the new id. "
+            f"Its paragraph ids and labels are unchanged.")
 
 
 def landing_options(slug: str) -> dict:

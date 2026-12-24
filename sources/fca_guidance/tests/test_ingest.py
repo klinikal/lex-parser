@@ -1,4 +1,4 @@
-"""fetch / ingest / regen for FG17/6, against the committed fixture PDF.
+"""fetch / ingest / regen for the Approach Document, against the committed fixture PDF.
 
 No test here touches the network except the one marked `network`."""
 
@@ -15,16 +15,16 @@ from sources.fca_guidance import ingest as ingest_module
 from sources.fca_guidance.documents import DOCUMENTS, UnresolvableReference, resolve
 from sources.fca_guidance.tests.conftest import FIXTURE
 
-DOC = DOCUMENTS["fca-fg17-6"]
+DOC = DOCUMENTS["fca-payments-approach"]
 PDF_BYTES = FIXTURE.read_bytes() if FIXTURE.exists() else b""  # absent: every test here is skipped by the conftest
 ROOT = FIXTURE.parents[4]
 
 
 def test_the_publisher_is_recognised_from_the_reference_in_any_spelling():
-    for ref in ("FG17/6", "fg17-6", "FG 17 6", " fca-fg17-6 ", "FG17-6"):
+    for ref in ("fca-payments-approach", " FCA-Payments-Approach ", "Payment Services and Electronic Money – Our Approach", "fca-fg17-6"):
         assert resolve(ref) is DOC
     assert resolve("CP26/38") is DOCUMENTS["fca-cp26-38"] and resolve("cp 26 38") is DOCUMENTS["fca-cp26-38"]
-    for ref in ("EBA/GL/2022/15", "", "COBS 4.12A.1", "CP26/99", "FG17/7"):
+    for ref in ("EBA/GL/2022/15", "", "COBS 4.12A.1", "CP26/99", "FG17/7", "FG17/6", "fg17-6", "FG 17 6", "FG17-6", "fca fg17 6"):
         with pytest.raises(UnresolvableReference):
             resolve(ref)
 
@@ -71,15 +71,15 @@ def _dirs(tmp_path, monkeypatch):
 
 def test_ingest_writes_after_the_gate_and_rebuild_is_byte_identical(tmp_path, monkeypatch):
     _dirs(tmp_path, monkeypatch)
-    result = ingest_module.ingest("FG17/6")
+    result = ingest_module.ingest("fca-payments-approach")
     assert result["status"] == "ok", result
-    out = tmp_path / "out" / "fca-fg17-6.json"
+    out = tmp_path / "out" / "fca-payments-approach.json"
     first = out.read_bytes()
     data = json.loads(first)
     assert data["document"]["retrieved_at"].endswith("Z") and data["document"]["issuer"] == "FCA"
     out.unlink()
     monkeypatch.setattr(fetch_module, "_download", lambda url: pytest.fail("network hit"))
-    assert ingest_module.ingest("FG17/6")["status"] == "ok"
+    assert ingest_module.ingest("fca-payments-approach")["status"] == "ok"
     assert out.read_bytes() == first
 
 
@@ -87,25 +87,25 @@ def test_regen_is_byte_identical_to_ingest_run_twice(tmp_path, monkeypatch):
     import importlib
 
     _dirs(tmp_path, monkeypatch)
-    assert ingest_module.ingest("FG17/6")["status"] == "ok"
-    ingested = (tmp_path / "out" / "fca-fg17-6.json").read_bytes()
+    assert ingest_module.ingest("fca-payments-approach")["status"] == "ok"
+    ingested = (tmp_path / "out" / "fca-payments-approach.json").read_bytes()
     regen_mod = importlib.import_module("sources.fca_guidance.scripts.regen")
     (tmp_path / "srcroot").mkdir()
     (tmp_path / "src").rename(tmp_path / "srcroot" / "fca_guidance")
     snapshots = []
     for _ in range(2):
         assert regen_mod.regen(tmp_path / "srcroot", tmp_path / "regen") == (1, 0)
-        snapshots.append((tmp_path / "regen" / "guidance" / "fca" / "fca-fg17-6.json").read_bytes())
+        snapshots.append((tmp_path / "regen" / "guidance" / "fca" / "fca-payments-approach.json").read_bytes())
     assert snapshots[0] == snapshots[1] == ingested
 
 
 def test_a_document_failing_the_gate_is_not_written_and_the_served_file_is_kept(tmp_path, monkeypatch):
     _dirs(tmp_path, monkeypatch)
-    assert ingest_module.ingest("FG17/6")["status"] == "ok"
-    out = tmp_path / "out" / "fca-fg17-6.json"
+    assert ingest_module.ingest("fca-payments-approach")["status"] == "ok"
+    out = tmp_path / "out" / "fca-payments-approach.json"
     served = out.read_bytes()
     monkeypatch.setattr(ingest_module, "check_guidance_document", lambda *a, **k: ["something was dropped"])
-    result = ingest_module.ingest("FG17/6", force=True)
+    result = ingest_module.ingest("fca-payments-approach", force=True)
     assert result["status"] == "incomplete" and "something was dropped" in result["error"]
     assert result["kept_existing"] is True and out.read_bytes() == served
 
@@ -117,7 +117,7 @@ def test_a_truncated_body_region_is_caught_by_the_pinned_paragraph_count(tmp_pat
     result = ingest_module.write_output(short, FIXTURE, tmp_path)
     assert result["status"] == "incomplete"
     assert "numbered paragraphs parsed, the registry pins 1452" in result["error"], result
-    assert not (tmp_path / "fca-fg17-6.json").exists()
+    assert not (tmp_path / "fca-payments-approach.json").exists()
 
 
 def test_a_wrong_footnote_count_fails_the_run(tmp_path):
