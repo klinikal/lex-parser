@@ -45,6 +45,21 @@ def write_checked(html_path, out_dir, slug):
     return write_gated_json(out_dir, slug, data, problems), data, problems
 
 
+def held_copy_of(celex, root):
+    """(directory, id) of an output under `root` (or `root/secondary`, which the adapter also reads) that records
+    this CELEX under any name, or None. Two such files are not guessed between: the first in name order wins and
+    the adapter flags both."""
+    for directory in (Path(root), Path(root) / "secondary"):
+        for path in sorted(directory.glob("*.json")):
+            try:
+                recorded = json.loads(path.read_text(encoding="utf-8")).get("celex")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if recorded == celex:
+                return directory, path.stem
+    return None
+
+
 def _error_result(error):
     return {"status": "error", "celex": None, "qa_status": None, "path": None, "error": str(error)}
 
@@ -61,12 +76,16 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     except UnresolvableReference as e:
         return _error_result(e)
 
-    ONDEMAND_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = ONDEMAND_DIR / f"{celex}.json"
+    # An act already held outside ondemand/ (a friendly slug, or a secondary copy) is refreshed there: a second
+    # copy in ondemand/ would be indexed twice.
+    out_dir, document_id = held_copy_of(celex, ONDEMAND_DIR.parent) or (ONDEMAND_DIR, celex)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"{document_id}.json"
     if out_path.exists() and not force:
         return {
             "status": "ok",
             "celex": celex,
+            "document_id": document_id,
             "qa_status": _qa_status_for(celex),
             "path": str(out_path),
             "error": None,
@@ -75,26 +94,30 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
     try:
         html_path, _pdf_path = fetch(celex)
     except FetchBlocked as e:
-        return {"status": "blocked", "celex": celex, "qa_status": None, "path": None, "error": str(e)}
+        return {"status": "blocked", "celex": celex, "document_id": document_id,
+                "qa_status": None, "path": None, "error": str(e)}
     except FetchNotFound as e:
-        return {"status": "not_found", "celex": celex, "qa_status": None, "path": None, "error": str(e)}
+        return {"status": "not_found", "celex": celex, "document_id": document_id,
+                "qa_status": None, "path": None, "error": str(e)}
     except Exception as e:
         log.exception("eu ingest: fetching %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
+            "document_id": document_id,
             "qa_status": None,
             "path": None,
             "error": f"{type(e).__name__}: {e}",
         }
 
     try:
-        path, _data, problems = write_checked(html_path, ONDEMAND_DIR, celex)
+        path, _data, problems = write_checked(html_path, out_dir, document_id)
     except Exception as e:
         log.exception("eu ingest: parsing %s failed", celex)
         return {
             "status": "error",
             "celex": celex,
+            "document_id": document_id,
             "qa_status": None,
             "path": None,
             "error": f"{type(e).__name__}: {e}",
@@ -104,14 +127,16 @@ def ingest(reference_or_url: str, force: bool = False) -> dict:
         return {
             "status": "gate_failed",
             "celex": celex,
+            "document_id": document_id,
             "qa_status": None,
             "path": str(path),
             "error": "; ".join(problems[:10]) + (f" (+{len(problems) - 10} more)" if len(problems) > 10 else ""),
-            **kept_existing(ONDEMAND_DIR, celex),
+            **kept_existing(out_dir, document_id),
         }
     return {
         "status": "ok",
         "celex": celex,
+        "document_id": document_id,
         "qa_status": _qa_status_for(celex),
         "path": str(out_path),
         "error": None,
