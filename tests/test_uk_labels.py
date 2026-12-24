@@ -581,3 +581,48 @@ def test_fpo_article_12_1_is_pending_and_its_limbs_are_not():
     by_id = {u["id"]: u for u in uk_adapter._build(data, "uksi/2005/1529")[0]}
     assert by_id["article-12-1"]["status"] == "amended_pending"
     assert not by_id["article-12-1-a"].get("status") and not by_id["article-12-1-b"].get("status")
+
+
+def test_list_items_that_are_only_the_pending_replacement_are_insertion_pending_and_unchanged_ones_are_not(tmp_path):
+    """FSMA s 347(8A): the replacement items exist only in a pending Addition (ChangeId = the retained repeal's
+    SubstitutionRef); a sibling item whose own text is unchanged has no status, and neither has a limb of FPO 12(1)."""
+    from gateway.adapters import uk as uk_adapter
+
+    path = tmp_path / "uksi-2005-1529.xml"
+    lead = REPEAL.format(ref="r-1", old="has the meaning given by section 59ZB.") + " " + ADDITION.format(ref="r-1", new="means—")
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="1"><Secondary><Body>'
+        '<P1group><Title>T</Title><P1 id="article-12"><Pnumber>12</Pnumber><P1para>'
+        f'<P2 id="article-12-1"><Pnumber>1</Pnumber><P2para><Text>“X” {lead}</Text>'
+        '<UnorderedList Class="Definition">'
+        f'<ListItem><Para><Text>{ADDITION.format(ref="r-1", new="“first” means one;")}</Text></Para></ListItem>'
+        f'<ListItem><Para><Text>{ADDITION.format(ref="r-1", new="“second” means two.")}</Text></Para></ListItem>'
+        '</UnorderedList></P2para></P2>'
+        '<P2 id="article-12-2"><Pnumber>2</Pnumber><P2para><Text>Unchanged.</Text>'
+        '<UnorderedList Class="Definition"><ListItem><Para><Text>“one” means 1;</Text></Para></ListItem></UnorderedList>'
+        "</P2para></P2></P1para></P1></P1group></Body></Secondary>"
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words in art. 12(1) substituted (not yet in force)'
+        "</Text></Para></Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    data = to_json(path)
+    by_id = {u["id"]: u.get("status") or "" for u in uk_adapter._build(data, "uksi/2005/1529")[0]}
+    replacement = [i for i in by_id if i.startswith("article-12-1-")]
+    assert replacement and all(by_id[i] == "insertion_pending" for i in replacement), by_id
+    assert by_id["article-12-1"] == "amended_pending"
+    assert all(v == "" for i, v in by_id.items() if i.startswith("article-12-2")), by_id
+
+
+def test_a_grandchild_inherits_the_grandparents_status_through_an_amended_pending_parent():
+    from gateway.adapters import uk as uk_adapter
+
+    tree = {"id": "a", "text": "x", "sub_points": [
+        {"id": "a-1", "text": "y", "status": "amended_pending", "pending_text": "z", "sub_points": [
+            {"id": "a-1-a", "text": "w", "sub_points": []}]}]}
+    out = []
+    uk_adapter._add_node(tree, tree["sub_points"], "d", None, out, set(), None, "repealed")
+    assert {u["id"]: u["status"] for u in out} == {"a": "repealed", "a-1": "amended_pending", "a-1-a": "repealed"}
+    out = []  # an amended_pending ARTICLE: its paragraphs and their points carry nothing
+    uk_adapter._add_node(tree["sub_points"][0], tree["sub_points"][0]["sub_points"], "d", None, out, set(), None, "amended_pending")
+    assert [u["id"] for u in out if u.get("status")] == ["a-1"] and out[1].get("status") in (None, "")

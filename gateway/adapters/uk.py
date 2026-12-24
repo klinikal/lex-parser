@@ -187,7 +187,9 @@ def _add_node(node, children, document_id, url, out, taken, owners=None, inherit
         return
     out.append(provision(NAME, document_id, node["id"], label, node.get("text", ""), url, **extra))
     start = len(out)
-    _add_points(children, document_id, url, out, taken, owners, extra.get("status", ""))
+    # amended_pending is not passed down: the children take what this unit itself inherited (a repealed grandparent)
+    below = node.get("status") or inherited
+    _add_points(children, document_id, url, out, taken, owners, inherited if below == "amended_pending" else below)
     if node.get("trailing_text"):
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
