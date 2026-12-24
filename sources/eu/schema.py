@@ -14,6 +14,10 @@ from common.schema import Paragraph, Point
 @dataclass
 class EuPoint(Point):
     interstitial: list = field(default_factory=list)
+    # The key cell exactly as printed ("10.", "(a)", "a.", a dash "—", or "" when blank), kept for annex items
+    # only so a consumer can confirm a label's point number against the data. `None` (and left out of the
+    # JSON, sources.eu.export) everywhere else.
+    marker: str | None = None
 
 
 @dataclass

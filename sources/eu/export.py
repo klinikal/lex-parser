@@ -42,10 +42,12 @@ def act_celex(soup):
 
 
 def _drop_empty_interstitial(tree):
-    """`interstitial` exists only where text splits a list; elsewhere the key is left out."""
+    """`interstitial` exists only where text splits a list, and `marker` only on annex items; elsewhere the key is left out."""
     if isinstance(tree, dict):
         if tree.get("interstitial") == []:
             del tree["interstitial"]
+        if "marker" in tree and tree["marker"] is None:
+            del tree["marker"]
         for value in tree.values():
             _drop_empty_interstitial(value)
     elif isinstance(tree, list):
