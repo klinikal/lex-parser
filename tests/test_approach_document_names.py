@@ -86,6 +86,7 @@ def test_a_nine_to_twelve_word_question_is_not_a_short_citation():
     assert verbs._citation_shaped("FSMA section 19") is True
 
 
+@pytest.mark.documents
 def test_those_questions_still_return_hits_on_the_real_cache():
     from common.paths import OUTPUT_DIR
 
@@ -96,6 +97,7 @@ def test_those_questions_still_return_hits_on_the_real_cache():
         assert answer["status"] == "ok" and answer["result"]["total"] > 0, question
 
 
+@pytest.mark.documents
 def test_a_long_act_title_with_a_pinpoint_still_resolves():
     from common.paths import OUTPUT_DIR
 
