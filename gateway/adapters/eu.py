@@ -8,10 +8,11 @@ falls back to the CELEX each parsed document records for itself (and, as an
 optional extra, to conversion-index.json) for the slug mapping.
 """
 
+import datetime
 import json
 import re
 
-from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR
+from common.paths import CONVERSION_INDEX_PATH, OUTPUT_DIR, SOURCE_DIR
 from gateway.schema import mark_descendants, place, provision
 from sources.eu.resolve import UnresolvableReference
 from sources.eu.resolve import resolve as eu_resolve
@@ -184,6 +185,56 @@ def document(document_id):
     if path is None:
         return None
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+_DATE_LINE = re.compile(r"^of\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$")
+
+
+_TITLE_BLOCKS = {}  # page path -> ((mtime_ns, size), lines): `get` asks for the facts on every call
+
+
+def _title_block(document_id):
+    """The act's own title block (`oj-doc-ti` paragraphs) from its cached source page, or [] when there is none:
+    a consolidated text has no title block, and a page that is not cached cannot be read. A page is parsed once
+    per process and file version."""
+    for directory in (SOURCE_DIR, SOURCE_DIR / "secondary"):
+        page = directory / f"{document_id}.html"
+        if page.is_file():
+            stat = page.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            held = _TITLE_BLOCKS.get(page)
+            if held is None or held[0] != stamp:
+                from sources.eu.core import load
+
+                lines = (" ".join(p.get_text(" ", strip=True).split())
+                         for p in load(page).find_all("p", class_="oj-doc-ti"))
+                held = _TITLE_BLOCKS[page] = (stamp, [line for line in lines if line])
+            return held[1]
+    return []
+
+
+def facts(document_id):
+    """The document facts the index keeps (gateway/README.md, "Document facts"); a key not stated is absent.
+
+    `act` is the first line of the title block ("REGULATION (EU) 2023/1114 OF THE EUROPEAN PARLIAMENT ..."),
+    `date` the ISO date of its "of 31 May 2023" line, `title` the descriptive line after it ("on markets in
+    crypto-assets, ..."). `source_check` is the report the parse gate wrote into the output (words compared and
+    the exclusions it declared), as the output holds it."""
+    path = _paths().get(document_id)
+    data = json.loads(path.read_text(encoding="utf-8")) if path is not None else {}
+    found = {"celex": data.get("celex")}
+    block = _title_block(document_id)
+    if len(block) >= 3:
+        found["act"], found["title"] = block[0], block[2]
+        match = _DATE_LINE.match(block[1])
+        if match:
+            try:
+                found["date"] = datetime.datetime.strptime(" ".join(match.groups()), "%d %B %Y").date().isoformat()
+            except ValueError:
+                pass  # a month the page spells in another language: no date, not a guess
+    if data.get("source_check"):
+        found["source_check"] = data["source_check"]
+    return {k: v for k, v in found.items() if v not in (None, "")}
 
 
 def _full_text(node):

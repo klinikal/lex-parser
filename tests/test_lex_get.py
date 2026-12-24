@@ -90,12 +90,12 @@ def test_document_granularity_populates_the_rich_tree():
     assert "articles" in result["document"]
 
 
-def test_fca_document_granularity_is_ok_with_a_null_tree():
+def test_fca_document_granularity_has_facts_but_no_tree():
     # Tier 2 is optional. A source without a tree is not an error.
     _require_cobs4()
     result = verbs.get("COBS 4.1.1", granularity="document")
     assert result["status"] == "ok"
-    assert result["document"] is None
+    assert set(result["document"]) == {"facts"}  # no tree, only the document facts (#156)
     assert result["provisions"]
 
 
