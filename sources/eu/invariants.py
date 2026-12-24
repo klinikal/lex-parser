@@ -572,24 +572,44 @@ def _expected_annex_labels(div, annex_label, annex_title):
         for k, sub in enumerate(_sub_tables(table), 1):
             walk(sub, context, ref, is_point, k)
 
-    heads, current, has_text, has_items, position = [], None, False, False, 0
+    printed, position, previous = [], 0, None
+    if annex_title and _CONTAINER_RE.match(annex_title):
+        printed.append(annex_title)  # the title line is itself a "Part I: ..." heading
     for kind, value in _source_items(div):
         if kind == "head":
             if value == annex_title:
-                continue  # the annex's own title line, not a part heading
-            heading_only = current is not None and not has_text and not has_items
-            heads = heads + [current] if heading_only else []
-            current, has_text, has_items, position = value, False, False, 0
+                continue  # the annex's own title line (a container title was added above)
+            printed.append(value)
+            position = 0
         elif kind == "text":
-            has_text = True
+            if previous is not None and previous[0] == "text" and re.fullmatch(r"\d+\.", previous[1]):
+                printed.append(f"{previous[1]} {value}")  # "1." and its line, prose in a wrapper div
         else:
-            has_items = True
             position += 1
-            chain = [h for h in heads if _CONTAINER_RE.match(h)] + ([current] if current else [])
-            chain = [h for h in chain if not (h.startswith("(") and h.endswith(")"))]
-            chain = [(_CONTAINER_RE.match(h).group(1) if _CONTAINER_RE.match(h) else h) for h in chain]
-            walk(value, ", ".join([annex_label, *chain]), "", False, position)
+            walk(value, ", ".join([annex_label, *_governing(printed)]), "", False, position)
+        previous = (kind, value)
     return out
+
+
+def _level(heading):
+    for pattern, level in ((_CONTAINER_RE, 1), (re.compile(r"^(?:[IVXLC]+|\d+)\.\d+\.?(?:\s|$)"), 3),
+                           (re.compile(r"^(?:[IVXLC]+|\d+)\.(?:\s|$)"), 2)):
+        if pattern.match(heading):
+            return level
+    return 4
+
+
+def _governing(printed):
+    """The printed headings above an item that still govern it, outermost first: scanning back from the item,
+    a heading counts only if it sits strictly higher than every nearer one (a nearer heading of the same or a
+    higher level replaced it). Wholly parenthesised cross-references are not headings."""
+    kept, lowest = [], 99
+    for heading in reversed([h for h in printed if not (h.startswith("(") and h.endswith(")"))]):
+        level = _level(heading)
+        if level < lowest:
+            kept.append((_CONTAINER_RE.match(heading).group(1) if level == 1 else heading.rstrip(": ")))
+            lowest = level
+    return kept[::-1]
 
 
 def _annex_label_problems(soup, document):

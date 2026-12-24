@@ -191,6 +191,205 @@
       ],
       "data_table": null,
       "label": "Annex III"
+    },
+    {
+      "type": "annex",
+      "roman": "IV",
+      "number": "4",
+      "id": "anx_IV",
+      "title": "SIGNALS",
+      "parts": [
+        {
+          "title": "PART I: GENERAL",
+          "items": [],
+          "trailing_text": "",
+          "label": "Annex IV, PART I: GENERAL",
+          "amendments": []
+        },
+        {
+          "title": "I. Structure",
+          "items": [
+            {
+              "id": "anx_IV.002.point_1",
+              "key": "1",
+              "text": "structure item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex IV, PART I, I. Structure, point 1",
+              "amendments": [],
+              "marker": "1."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex IV, I. Structure",
+          "amendments": []
+        },
+        {
+          "title": "II. Scope",
+          "items": [
+            {
+              "id": "anx_IV.003.point_2",
+              "key": "2",
+              "text": "scope item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex IV, PART I, II. Scope, point 2",
+              "amendments": [],
+              "marker": "2."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex IV, II. Scope",
+          "amendments": []
+        },
+        {
+          "title": "II.1. Detail",
+          "items": [
+            {
+              "id": "anx_IV.004.point_3",
+              "key": "3",
+              "text": "detail item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex IV, PART I, II. Scope, II.1. Detail, point 3",
+              "amendments": [],
+              "marker": "3."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex IV, II.1. Detail",
+          "amendments": []
+        },
+        {
+          "title": "PART II: SPECIFIC",
+          "items": [],
+          "trailing_text": "",
+          "label": "Annex IV, PART II: SPECIFIC",
+          "amendments": []
+        },
+        {
+          "title": "III. Remarks",
+          "items": [
+            {
+              "id": "anx_IV.006.point_4",
+              "key": "4",
+              "text": "remark item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex IV, PART II, III. Remarks, point 4",
+              "amendments": [],
+              "marker": "4."
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex IV, III. Remarks",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex IV"
+    },
+    {
+      "type": "annex",
+      "roman": "V",
+      "number": "5",
+      "id": "anx_V",
+      "title": "Part I: Single Model",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_V.001.point_a",
+              "key": "a",
+              "text": "first part item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex V, Part I, point (a)",
+              "amendments": [],
+              "marker": "(a)"
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex V",
+          "amendments": []
+        },
+        {
+          "title": "Part II: Rules",
+          "items": [
+            {
+              "id": "anx_V.002.point_a",
+              "key": "a",
+              "text": "second part item;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex V, Part II, point (a)",
+              "amendments": [],
+              "marker": "(a)"
+            }
+          ],
+          "trailing_text": "",
+          "label": "Annex V, Part II: Rules",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex V"
+    },
+    {
+      "type": "annex",
+      "roman": "VI",
+      "number": "6",
+      "id": "anx_VI",
+      "title": "FORM",
+      "parts": [
+        {
+          "title": null,
+          "items": [
+            {
+              "id": "anx_VI.001.point_a",
+              "key": "a",
+              "text": "first box;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex VI, 1. Type of form (tick the relevant box), point (a)",
+              "amendments": [],
+              "marker": "(a)"
+            },
+            {
+              "id": "anx_VI.001.point_b",
+              "key": "b",
+              "text": "second box;",
+              "sub_points": [],
+              "trailing_text": "",
+              "terms_used": [],
+              "source_id": "",
+              "label": "Annex VI, 1. Type of form (tick the relevant box), point (b)",
+              "amendments": [],
+              "marker": "(b)"
+            }
+          ],
+          "trailing_text": "Intro line. 1. Type of form (tick the relevant box):",
+          "label": "Annex VI",
+          "amendments": []
+        }
+      ],
+      "data_table": null,
+      "label": "Annex VI"
     }
   ],
   "definitions": []
