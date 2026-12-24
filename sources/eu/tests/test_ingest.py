@@ -116,6 +116,7 @@ def test_ingest_maps_generic_fetch_exception_to_error_status(isolated_dirs, monk
     assert result == {
         "status": "error",
         "celex": "39999R0004",
+        "document_id": "39999R0004",
         "qa_status": None,
         "path": None,
         "error": "RuntimeError: chromium not found",
@@ -188,3 +189,75 @@ def test_a_failed_reparse_leaves_the_existing_output_untouched(isolated_dirs, mo
     assert json.loads(existing.read_text()) == {"good": True}
     assert [p.name for p in isolated_dirs.iterdir()] == ["32099R0001.json"]  # no temp file left
     assert any(r.exc_info and r.exc_info[0] is ValueError for r in caplog.records)  # the traceback is logged
+
+
+def _slug_output(directory, slug, celex):
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{slug}.json").write_text(json.dumps({"celex": celex, "articles": []}), encoding="utf-8")
+
+
+def test_ingest_refreshes_the_friendly_slug_that_records_the_celex(isolated_dirs, monkeypatch):
+    root = isolated_dirs.parent
+    _slug_output(root, "psd2", "32015L2366")
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
+    written = []
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (
+        written.append((out_dir, slug)) or out_dir / f"{slug}.json", {}, []))
+
+    result = ingest("Directive (EU) 2015/2366", force=True)
+
+    assert written == [(root, "psd2")]
+    assert result["document_id"] == "psd2" and result["path"] == str(root / "psd2.json")
+    assert not (isolated_dirs / "32015L2366.json").exists()
+
+
+def test_ingest_without_force_returns_the_existing_slug_and_writes_nothing(isolated_dirs, monkeypatch):
+    root = isolated_dirs.parent
+    _slug_output(root, "psd2", "32015L2366")
+    before = (root / "psd2.json").read_bytes()
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: pytest.fail("must not fetch"))
+    monkeypatch.setattr(ingest_module, "write_checked", lambda *a: pytest.fail("must not write"))
+    result = ingest("x")
+    assert result["status"] == "ok" and result["document_id"] == "psd2" and result["path"] == str(root / "psd2.json")
+    assert (root / "psd2.json").read_bytes() == before
+    assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
+
+
+def test_a_refresh_failing_the_gate_leaves_the_slug_untouched(isolated_dirs, monkeypatch):
+    root = isolated_dirs.parent
+    _slug_output(root, "psd2", "32015L2366")
+    before = (root / "psd2.json").read_bytes()
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    monkeypatch.setattr(ingest_module, "parse_checked",
+                        lambda html: ({"celex": "32015L2366", "articles": [{"id": "new"}]}, ["words missing"]))
+    result = ingest("x", force=True)
+    assert result["status"] == "gate_failed" and result["document_id"] == "psd2"
+    assert result["kept_existing"] is True
+    assert (root / "psd2.json").read_bytes() == before
+    assert (root / "_failed" / "psd2.json").exists()
+    assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
+
+
+def test_a_secondary_copy_is_refreshed_in_place_not_twinned_in_ondemand(isolated_dirs, monkeypatch):
+    secondary = isolated_dirs.parent / "secondary"
+    _slug_output(secondary, "32099L0001", "32099L0001")
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32099L0001")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    written = []
+    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (
+        written.append((out_dir, slug)) or out_dir / f"{slug}.json", {}, []))
+    result = ingest("x", force=True)
+    assert written == [(secondary, "32099L0001")] and result["document_id"] == "32099L0001"
+    assert not isolated_dirs.exists() or not list(isolated_dirs.glob("*.json"))
+
+
+def test_ingest_of_an_act_held_under_no_slug_still_goes_to_ondemand(isolated_dirs, monkeypatch):
+    _slug_output(isolated_dirs.parent, "other", "32099L0001")
+    monkeypatch.setattr(ingest_module, "resolve", lambda ref: "32015L2366")
+    monkeypatch.setattr(ingest_module, "fetch", lambda celex: ("page.html", "page.pdf"))
+    monkeypatch.setattr(ingest_module, "write_checked", lambda html, out_dir, slug: (out_dir / f"{slug}.json", {}, []))
+    result = ingest("x")
+    assert result["document_id"] == "32015L2366"
