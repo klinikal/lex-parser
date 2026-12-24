@@ -79,6 +79,23 @@ def tags_of(document_id):
 _TAGS = {}  # (path, mtime) -> tags: a search counts them for every matched document, so the JSON is read once
 
 
+def facts(document_id):
+    """The document facts the index keeps (gateway/README.md, "Document facts"): only what the parsed header
+    states; a key the document does not carry is absent, never guessed."""
+    path = _paths().get(document_id)
+    if path is None:
+        return {}
+    header = json.loads(path.read_text(encoding="utf-8"))["document"]
+    life = header.get("lifecycle") or {}
+    found = {"title": header.get("title"), "reference": header.get("reference"), "issuer": header.get("issuer"),
+             "doc_type": header.get("doc_type"), "legal_weight": header.get("legal_weight"),
+             "lifecycle_status": life.get("status"), "status_as_of": life.get("status_as_of"),
+             "published": life.get("published"), "published_precision": life.get("published_precision"),
+             "updated": life.get("updated"), "updated_precision": life.get("updated_precision"),
+             "applies_from": life.get("applies_from"), "responses_close": life.get("responses_close")}
+    return {k: v for k, v in found.items() if v not in (None, "")}
+
+
 def issuer_of(document_id):
     """The publisher (`eba`, `esma`, `fca`, `jmlsg`) of a cached document: the folder its file is in."""
     path = _paths().get(document_id)

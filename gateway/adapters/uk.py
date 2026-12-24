@@ -93,6 +93,23 @@ def document(document_id):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def facts(document_id):
+    """The document facts the index keeps (gateway/README.md, "Document facts"); absent when not stated.
+
+    `status` is "repealed" only when the document has provisions and every one of them is marked repealed
+    in the source (CLML Status="Repealed"); a document with any live provision carries no `status`."""
+    data = document(document_id)
+    if data is None:
+        return {}
+    header = data.get("document") or {}
+    top = [*data.get("articles", []), *data.get("annexes", [])]
+    found = {"title": header.get("title"), "type": header.get("type"), "made": header.get("made"),
+             "laid": header.get("laid"), "coming_into_force": header.get("coming_into_force"),
+             "valid_date": header.get("valid_date"), "source_url": header.get("source_url"),
+             "status": "repealed" if top and all(node.get("status") == "repealed" for node in top) else None}
+    return {k: v for k, v in found.items() if v not in (None, "")}
+
+
 def _full_text(node):
     return " ".join(t for t in (node.get("text", ""), node.get("trailing_text", "")) if t)
 

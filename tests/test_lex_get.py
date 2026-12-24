@@ -95,7 +95,7 @@ def test_fca_document_granularity_is_ok_with_a_null_tree():
     _require_cobs4()
     result = verbs.get("COBS 4.1.1", granularity="document")
     assert result["status"] == "ok"
-    assert result["document"] is None
+    assert set(result["document"]) == {"facts"}  # no tree, only the document facts (#156)
     assert result["provisions"]
 
 

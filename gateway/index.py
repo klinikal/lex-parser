@@ -856,6 +856,22 @@ def view(adapter, document_id, connection):
     return View(connection, row[0], row[1], json.loads(row[2]))
 
 
+def document_facts(adapter, document_id, connection=None):
+    """The facts the index holds for one document, or None when it holds none (index off, document not indexed
+    or without facts). Pass `connection` when the caller already holds LOCK and has one."""
+    if connection is None:
+        with LOCK:
+            connection = ready({adapter.NAME})
+            return None if connection is None else document_facts(adapter, document_id, connection)
+    try:
+        row = connection.execute("SELECT facts FROM documents WHERE source=? AND document_id=? AND facts IS NOT NULL",
+                                 (adapter.NAME, document_id)).fetchone()
+    except sqlite3.Error as failure:
+        fault(failure)
+        return None
+    return json.loads(row[0]) if row else None
+
+
 def fault(error):
     """Remember why the index could not answer, and return the text for result.index."""
     global last_error

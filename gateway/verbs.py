@@ -529,6 +529,7 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
     units = load(selected)
 
     tree = adapter.document(document_id) if granularity == "document" else None
+    document = _document_block(adapter, document_id, tree)
     result = {"total": total, "returned": len(units)}
     # An adapter may say what a reader must know before treating the text as current.
     notices = getattr(adapter, "warnings", None)
@@ -546,14 +547,40 @@ def _get_envelope(adapter, document_id, selected, wanted, total, load, granulari
         "ok",
         source=adapter.NAME,
         provisions=units,
-        document=tree,
+        document=document,
         result=result,
     )
 
 
+def _document_facts(adapter, document_id):
+    """The document's facts from the index, else read by the adapter; {} when the source keeps none."""
+    held = index.document_facts(adapter, document_id) if index.indexed(adapter) else None
+    if held is not None:
+        return held
+    reader = getattr(adapter, "facts", None)
+    try:
+        return reader(document_id) if reader is not None else {}
+    except Exception:
+        return {}  # facts are an addition to the answer: a document that cannot yield them is still served
+
+
+def _document_block(adapter, document_id, tree):
+    """`get`'s `document`: with granularity "document" the source's own tree (a source with none gives None), else None;
+    in both, the document's facts under `facts` when it has any (gateway/README.md, "Document facts")."""
+    found = _document_facts(adapter, document_id)
+    if not found:
+        return tree
+    return {**(tree if isinstance(tree, dict) else {}), "facts": found}
+
+
 @_never_raises
-def list_sources():
-    """Which sources exist, which verbs each answers, how much is cached."""
+def list_sources(source=None):
+    """Which sources exist, which verbs each answers, how much is cached.
+
+    With `source`, `result.document_facts` also lists that source's documents: {document_id: facts} (the facts
+    `get` returns on `document.facts`, gateway/README.md "Document facts"); an unknown source is an error."""
+    if source is not None and registry.adapter_for(source) is None:
+        return response("error", error=f"unknown source {source!r} (known: {', '.join(sorted(registry.ADAPTERS))})")
     sources = {}
     for name, adapter in registry.ADAPTERS.items():
         try:
@@ -574,7 +601,11 @@ def list_sources():
             "aliases": {d["document_id"]: d["aliases"] for d in instrument_aliases.documents()
                         if d["source"] == name and d["document_id"] in held},
         }
-    return response("ok", result={"sources": sources, "index": index.describe()})
+    result = {"sources": sources, "index": index.describe()}
+    if source is not None:
+        adapter = registry.adapter_for(source)
+        result["document_facts"] = {d: _document_facts(adapter, d) for d in adapter.documents()}
+    return response("ok", result=result)
 
 
 def _status(found, skipped):
@@ -1847,7 +1878,9 @@ def catalogue(instrument=None, firm_type=None, topic=None):
         tags = meta.get("tags") or {}
         listed.append({"document_id": document_id, "reference": meta["reference"], "title": meta["title"],
                        "issuer": meta["issuer"], "doc_type": meta["doc_type"], "about": tags.get("about"),
-                       "tags": {f: tags.get(f, []) for f in guidance_tags.FACETS}})
+                       "tags": {f: tags.get(f, []) for f in guidance_tags.FACETS},
+                       **{k: v for k, v in _document_facts(adapter, document_id).items()
+                          if k in ("published", "updated", "lifecycle_status", "legal_weight", "responses_close")}})
     result = {"total": len(listed), "documents": listed,
               "vocabulary": {f: ({k: v["name"] for k, v in vals.items()} if f == "instruments" else dict(vals))
                              for f, vals in guidance_tags.vocabulary().items()}}

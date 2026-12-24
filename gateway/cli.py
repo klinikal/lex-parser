@@ -103,7 +103,8 @@ def _build_parser():
     )
     p_reindex.add_argument("--full", action="store_true", help="drop the index and rebuild it from nothing")
 
-    sub.add_parser("sources", help="which sources exist and which verbs each answers")
+    p_sources = sub.add_parser("sources", help="which sources exist and which verbs each answers")
+    p_sources.add_argument("--source", help="also list this source's documents with their facts")
     return parser
 
 
@@ -142,7 +143,7 @@ def main(argv=None):
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0 if result["indexed"] else 1
     else:
-        result = verbs.list_sources()
+        result = verbs.list_sources(args.source)
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if result["status"] == "ok":
