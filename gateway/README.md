@@ -75,6 +75,8 @@ exactly these seven keys, always, never raises:
 }
 ```
 
+(`document` is `null` for every verb but `get`. `get` of a document of a source that keeps facts (`eu`, `uk`, `guidance`, `fca`, `au`) returns `"document": {"facts": {...}}` on every call, not only at `granularity="document"`.)
+
 - **`status`** — one of `ok`, `partial`, `not_cached`, `not_found`,
   `ambiguous`, `too_large`, `blocked`, `unsupported`, `not_run`, `error`. See below for what each means and
   what to do about it.
@@ -83,8 +85,10 @@ exactly these seven keys, always, never raises:
   `define` run across every source).
 - **`provisions`** — always a list, never `null`, so a caller can
   iterate it unconditionally. Empty on every non-`ok` status except `partial`.
-- **`document`** — the rich per-source tree, or `null`. See "Two
-  tiers" below.
+- **`document`** — on `get`, `{"facts": {...}}` for every document of a source
+  that keeps facts (`eu`, `uk`, `guidance`, `fca`, `au`), at any granularity;
+  at `granularity="document"` the source's rich tree is returned beside `facts`.
+  `null` for other sources and verbs. See "Two tiers" and "Document facts" below.
 - **`result`** — verb-specific metadata (counts, definitions,
   exists/quote_found, the sources table). `null` when nothing to
   report.
@@ -567,6 +571,24 @@ its own id through `get` and `validate`.
 
 Search hits append `status`, `in_force_from` and `ceases` after their existing keys when the served source unit provides a non-empty value. These fields pass through unchanged on both read paths and every search mode; absent dates or statuses are omitted, never inferred.
 
+### Document facts
+
+Each document's `documents.facts` (JSON) holds what its adapter's `facts(document_id)` reads from the parsed output
+(or, for EU, the cached source page): a key the document does not state is absent, never guessed or empty. `get`
+returns them on `document.facts` (beside the tree at `granularity="document"`), `sources --source <name>` lists
+them for every document of a source (`result.document_facts`), and `catalogue` repeats the guidance dates and status.
+Reading them is a lookup: the index when it holds the document, else the adapter. Keys:
+
+| Source | Keys (each only when stated) |
+|---|---|
+| `eu` | `celex`, `act` (first title line), `title` (the "on ..." line), `date` (ISO, from "of 31 May 2023"), `source_check` (the ingest gate's report: `words_compared`, `excluded_words`, `frame_words`, ...). A consolidated text has no title block, so no `act`, `title` or `date` |
+| `uk` | `title`, `type`, `made`, `laid`, `coming_into_force` (the prose the output holds), `made_date`, `laid_date`, `coming_into_force_date`, `enacted_date` (an Act's enactment date) (ISO, from the CLML metadata in the cached source XML; absent when it states none), `valid_date` (the date the text is current to), `source_url`, `all_provisions_repealed` (`true` only; a derivation, not a source statement: the cached XML marks every top-level provision `Status="Repealed"` (or it is a container of such), the output has no recitals, and a dot-fill-only provision without that status does not count; the preliminary text is not a provision) |
+| `guidance` | `title`, `reference`, `issuer`, `doc_type`, `legal_weight`, `lifecycle_status`, `status_as_of`, `published`, `published_precision`, `published_basis`, `updated`, `updated_precision`, `updated_basis` (a `*_basis` says when the date is not first publication, e.g. a consolidated version's date), `applies_from`, `responses_close` |
+| `fca` | `title` (the chapter's name), `sourcebook`, `timeline_date` |
+| `au` | `register_id`, `title` |
+
+Changing what an adapter reads re-indexes its source through the code fingerprint; no `SCHEMA` bump.
+
 ### `define` — glossary lookup, exact first
 
 An exact term or alias always wins. Otherwise (#93) the term is read as the same words with other hyphens, spaces or case (`emoney`, `E-Money`); as the short or long form of a term (`EMI` = `electronic money institution` = `e-money institution`; `e-money` = `electronic money`; the pairs are `common/term_abbreviations.json`, which lex-hub reads); then with a small typo (`emonye`; the rules of `search`'s corrected leg). `result.matched` lists `{asked, term, reason, detail}` with reason `variant`, `short_long_form` or `typo`, and `hint` repeats it. More than one distinct plausible term is `ambiguous` with `result.candidates`, no pick. Nothing close is `not_found` with `result.reason` `no_term_match`, `result.nearest` and a hint. In `search(mode="auto")` a single short query is also read as a term: `result.definitions` (and `matched`) are added beside the hits, and answer a search that found nothing (`answered_by` `term`) when no filter narrowed it.
@@ -675,7 +697,8 @@ either way) rather than a silently-ignored one.
 Returns, per source, which verbs it answers and how many documents are
 currently cached (`result.sources.<name>.verbs` / `.documents`). This
 is how a caller finds out FCA has no `define` without having to try it
-and get `unsupported` back first.
+and get `unsupported` back first. `sources --source <name>` also lists that
+source's documents with their facts (`result.document_facts`, see "Document facts").
 If a source cannot list its documents, its `documents` is `null` and its
 `error` contains the reason.
 

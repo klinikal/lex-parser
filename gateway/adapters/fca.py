@@ -113,6 +113,18 @@ def documents():
     return sorted(path.stem for path in FCA_CACHE_DIR.glob("*/*.json"))
 
 
+def facts(document_id):
+    """The document facts the index keeps (gateway/README.md, "Document facts"): the chapter's own name and
+    sourcebook as the Handbook API prints them on its provisions, and the date of the cached timeline."""
+    data = cached_chapter(document_id)
+    if not data:
+        return {}
+    first = next((p for p in data.get("provision", []) if isinstance(p, dict)), {})
+    found = {"title": first.get("ChapterName"), "sourcebook": first.get("SourcebookName"),
+             "timeline_date": (data.get("_meta") or {}).get("timeline_date")}
+    return {k: v for k, v in found.items() if v not in (None, "")}
+
+
 def _code(provision_name):
     """The sourcebook code a provision name starts with ("IPRU-INV 1.1.2" is IPRUINV, "DISP App 5.1" is DISP)."""
     return provision_name.split()[0].replace("-", "")
