@@ -440,3 +440,19 @@ def test_a_second_continuation_on_one_owner_gets_a_numbered_label():
     para["interstitial"].append({"after": "006.001.grp1.point_c", "text": "A second sentence."})
     labels = [u["label"] for u in eu._build(data, "x", None)[0] if u.get("kind") == "continuation"]
     assert labels == ["Article 6(1), continued", "Article 6(1), continued 2"]
+
+
+def test_an_act_cached_under_two_ids_is_flagged_on_both(tmp_path, monkeypatch):
+    import json
+
+    for directory, name in ((tmp_path, "psd2"), (tmp_path / "ondemand", "32015L2366"), (tmp_path, "mica")):
+        directory.mkdir(exist_ok=True)
+        celex = "32023R1114" if name == "mica" else "32015L2366"
+        (directory / f"{name}.json").write_text(json.dumps({"celex": celex}), encoding="utf-8")
+    monkeypatch.setattr(eu, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(eu, "_ONDEMAND", tmp_path / "ondemand")
+    for held, other in (("psd2", "32015L2366"), ("32015L2366", "psd2")):
+        (note,) = eu.warnings(held)
+        assert "cached twice" in note and repr(other) in note
+    assert eu.warnings("mica") == []
+    assert eu.warnings("absent") == []
