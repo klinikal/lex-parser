@@ -583,11 +583,9 @@ def test_fpo_article_12_1_is_pending_and_its_limbs_are_not():
     assert not by_id["article-12-1-a"].get("status") and not by_id["article-12-1-b"].get("status")
 
 
-def test_list_items_that_are_only_the_pending_replacement_are_insertion_pending_and_unchanged_ones_are_not(tmp_path):
-    """FSMA s 347(8A): the replacement items exist only in a pending Addition (ChangeId = the retained repeal's
-    SubstitutionRef); a sibling item whose own text is unchanged has no status, and neither has a limb of FPO 12(1)."""
-    from gateway.adapters import uk as uk_adapter
-
+def _replacement_items_doc(tmp_path):
+    """FSMA s 347(8A) in miniature: the replacement items exist only in a pending Addition (ChangeId = the retained
+    repeal's SubstitutionRef); art 12(2) has an item whose own text is unchanged."""
     path = tmp_path / "uksi-2005-1529.xml"
     lead = REPEAL.format(ref="r-1", old="has the meaning given by section 59ZB.") + " " + ADDITION.format(ref="r-1", new="means—")
     path.write_text(
@@ -606,12 +604,40 @@ def test_list_items_that_are_only_the_pending_replacement_are_insertion_pending_
         "</Text></Para></Commentary></Commentaries></Legislation>",
         encoding="utf-8",
     )
-    data = to_json(path)
+    return path
+
+
+def test_list_items_that_are_only_the_pending_replacement_are_insertion_pending_and_unchanged_ones_are_not(tmp_path):
+    from gateway.adapters import uk as uk_adapter
+
+    data = to_json(_replacement_items_doc(tmp_path))
     by_id = {u["id"]: u.get("status") or "" for u in uk_adapter._build(data, "uksi/2005/1529")[0]}
     replacement = [i for i in by_id if i.startswith("article-12-1-")]
     assert replacement and all(by_id[i] == "insertion_pending" for i in replacement), by_id
     assert by_id["article-12-1"] == "amended_pending"
     assert all(v == "" for i, v in by_id.items() if i.startswith("article-12-2")), by_id
+
+
+def _units(data):
+    from sources.uk.invariants import _iter_text_nodes
+
+    return {n["id"]: n for n in _iter_text_nodes(data)}
+
+
+def test_gate_passes_the_replacement_items_and_fails_when_the_flag_is_removed_or_added(tmp_path):
+    path = _replacement_items_doc(tmp_path)
+    root, data = load(path), to_json(path)
+    assert check_uk_document(root, data) == []
+    flagged = [u for i, u in _units(data).items() if u.get("status") == "insertion_pending" and "-def" in i]
+    assert len(flagged) == 2
+    for unit_ in flagged:  # the flag removed from an item that sits wholly inside the pending replacement
+        unit_["status"] = ""
+    assert any("insertion_pending" in p for p in check_uk_document(root, data))
+    for unit_ in flagged:
+        unit_["status"] = "insertion_pending"
+    assert check_uk_document(root, data) == []
+    _units(data)["article-12-2-def1"]["status"] = "insertion_pending"  # the flag added to an in-force item
+    assert any("insertion_pending" in p for p in check_uk_document(root, data))
 
 
 def test_a_grandchild_inherits_the_grandparents_status_through_an_amended_pending_parent():
@@ -626,3 +652,16 @@ def test_a_grandchild_inherits_the_grandparents_status_through_an_amended_pendin
     out = []  # an amended_pending ARTICLE: its paragraphs and their points carry nothing
     uk_adapter._add_node(tree["sub_points"][0], tree["sub_points"][0]["sub_points"], "d", None, out, set(), None, "amended_pending")
     assert [u["id"] for u in out if u.get("status")] == ["a-1"] and out[1].get("status") in (None, "")
+
+
+@pytest.mark.documents
+@pytest.mark.parametrize("slug", ["ukpga-2000-8", "ukpga-2006-46", "uksi-2001-544", "uksi-2005-1529"])
+def test_the_gate_checks_insertion_pending_items_on_the_cached_documents(slug):
+    path = cached(slug)
+    root, data = load(path), to_json(path)
+    assert check_uk_document(root, data) == []
+    if slug == "ukpga-2000-8":
+        units = _units(data)
+        assert units["section-347-8A-def4-n1"]["status"] == units["section-347-8A-def4-n2"]["status"] == "insertion_pending"
+        units["section-347-8A-def4-n1"]["status"] = ""
+        assert any("insertion_pending" in p for p in check_uk_document(root, data))

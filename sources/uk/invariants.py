@@ -726,6 +726,7 @@ def check_uk_document(root, data) -> list[str]:
     # 11. Every word-level pending substitution in the source is served as `text` (in force now) and
     #     `pending_text` (once it commences), and the unit that holds it says so.
     problems.extend(_invariant_uk_pending(root, data))
+    problems.extend(_invariant_uk_pending_items(root, data))
 
     return problems
 
@@ -864,6 +865,81 @@ def _invariant_uk_pending(root, data) -> list[str]:
             f"source's pairs say (word counts off by {dict(list(off.items())[:8])})"
         )
     return problems
+
+
+def _invariant_uk_pending_items(root, data) -> list[str]:
+    """A list item (a definition, or an item of a list inside one) whose every own word sits in an
+    <Addition> that is the replacement half of a pending substitution (its ChangeId is the SubstitutionRef
+    of a <Repeal RetainText="true">), and which wraps no retained <Repeal> itself, exists only as part of
+    wording not yet in force: its unit is "insertion_pending". Both ways: every such source item has a
+    flagged unit, and a unit flagged so whose words are those of a source list item is one of them.
+
+    Derived from the source alone. Items are matched to units by their own letters and digits, as a
+    multiset (an item with no unit of its own must be inside a parent's `pending_text`), since a list item has no id of its own; a flagged unit that matches no list item (a whole
+    provision pair, flagged by its number) is outside this check."""
+    refs = {r.get("SubstitutionRef") for r in root.iter(f"{NS}Repeal") if r.get("RetainText") == "true" and r.get("SubstitutionRef")}
+    parents = {id(child): parent for parent in root.iter() for child in parent}
+    quoted = {f"{NS}Commentary", f"{NS}ExplanatoryNotes", f"{NS}BlockAmendment"}
+    lists = (f"{NS}UnorderedList", f"{NS}OrderedList")
+
+    def replacement_text(element):
+        if element.tag == f"{NS}Addition" and element.get("ChangeId") in refs and not any(
+            r.get("RetainText") == "true" for r in element.iter(f"{NS}Repeal")
+        ):
+            return ["".join("".join(element.itertext()).split())]
+        return [t for child in element for t in replacement_text(child)]
+
+    in_source, pending_in_source = Counter(), Counter()
+    for item in root.iter(f"{NS}ListItem"):
+        if any(a.tag in quoted for a in _ancestors(item, parents)):
+            continue
+        own = [child for para in item.findall(f"{NS}Para") for child in para if child.tag not in lists]
+        words = "".join(_pending_words(" ".join("".join(c.itertext()) for c in own)))
+        if not words:
+            continue
+        in_source[words] += 1
+        whole = "".join("".join("".join(c.itertext()).split()) for c in own)
+        if refs and whole and whole == "".join(t for c in own for t in replacement_text(c)):
+            pending_in_source[words] += 1
+    flagged = Counter()
+
+    def walk(node, under_pending):
+        # a unit below an insertion_pending unit is covered by it (a provision pair flagged by its number)
+        if isinstance(node, dict):
+            if "id" in node and "text" in node and node.get("status") == "insertion_pending" and not under_pending:
+                words = "".join(_pending_words(f"{node.get('text', '')} {node.get('trailing_text', '')}"))
+                if words in in_source:
+                    flagged[words] += 1
+            below = under_pending or node.get("status") == "insertion_pending"
+            for value in node.values():
+                walk(value, below)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, under_pending)
+
+    walk(data.get("articles", []), False)
+    walk(data.get("annexes", []), False)
+    # a pending item with no flagged unit of exactly its words is acceptable only where its words are served
+    # inside a pending unit: its parent's `pending_text` (a replacement list under an amended_pending definition:
+    # RAO art 60B(3) "credit agreement"), or the text of an insertion_pending unit that carries it with the
+    # words beside it (a nested list read into its definition, FSMA s 131AB(1); a trailing ", or", Companies Act s 445(7))
+    blob = " ".join("".join(_pending_words(n["pending_text"])) for n in _iter_pending_nodes(data))
+    blob += " " + " ".join(
+        "".join(_pending_words(f"{n.get('text', '')} {n.get('trailing_text', '')}"))
+        for n in _iter_text_nodes(data) if n.get("status") == "insertion_pending"
+    )
+    wrong = sorted(
+        w for w in in_source
+        if flagged[w] > pending_in_source[w]
+        or (flagged[w] < pending_in_source[w] and w not in blob)
+    )
+    if wrong:
+        return [
+            f"{len(wrong)} list item wording(s) whose insertion_pending status does not match the source "
+            f"(an item wholly inside a pending replacement is insertion_pending, no other list item is), "
+            f"e.g. {[w[:40] for w in wrong[:5]]}"
+        ]
+    return []
 
 
 def _whole_item_retained(item) -> bool:
