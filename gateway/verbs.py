@@ -253,17 +253,46 @@ def _carry_licence(verb):
 
 
 def _note_former_id(verb):
-    """When the reference names a guidance document by an id it no longer has, say which document it is (`hint`)."""
+    """Guidance references need two notes the resolver cannot carry. A document cited by an id it no longer has gets a
+    `hint` naming it (also on an ok answer); a paper number known to be not held (FG17/6) gets result.reason
+    "not_held" and a hint naming the paper it is not and the id of the one it may be mistaken for. Looked for in the
+    reference of get/validate and in `document` of search/define."""
     @functools.wraps(verb)
     def wrapped(*args, **kwargs):
         envelope = verb(*args, **kwargs)
-        note = getattr(registry.ADAPTERS.get("guidance"), "former_id_note", None)
-        ref = kwargs.get("ref", kwargs.get("citation", args[0] if args else None))
-        text = note(ref) if note and envelope.get("source") == "guidance" and isinstance(ref, str) else None
-        if text:
-            envelope["hint"] = f"{envelope['hint']} {text}" if envelope.get("hint") else text
+        adapter = registry.ADAPTERS.get("guidance")
+        former, unheld = getattr(adapter, "former_id_note", None), getattr(adapter, "unheld_note", None)
+        if former is None or not isinstance(envelope, dict):
+            return envelope
+        bound = dict(inspect.signature(verb).bind_partial(*args, **kwargs).arguments)
+        bound.update(bound.pop("kwargs", {}))
+        refs = [bound.get("ref") or bound.get("citation")] if verb.__name__ in ("get", "validate") else \
+            list(scoping.as_list(bound.get("document")) or ())
+        if verb.__name__ == "search":
+            refs += [q for q in scoping.as_list(bound.get("queries")) or () if isinstance(q, str) and unheld and unheld(q)]
+        notes = []
+        for ref in refs:
+            if not isinstance(ref, str):
+                continue
+            if (text := former(ref)) and text not in notes:
+                notes.append(text)
+            if envelope.get("status") != "ok" and unheld and (text := unheld(ref)):
+                notes = [text]  # the answer is only this: the paper is not held; any other hint would mislead
+                envelope["hint"] = None
+                if isinstance(envelope.get("result"), dict):
+                    envelope["result"]["reason"] = "not_held"
+                elif envelope.get("result") is None:
+                    envelope["result"] = {"reason": "not_held"}
+        if notes:
+            envelope["hint"] = " ".join([h for h in [envelope.get("hint")] if h] + notes)
         return envelope
     return wrapped
+
+
+def _ingest_ref(adapter, ref):
+    """The reference to name in a "call ingest" hint: the current id, never a former one."""
+    current = getattr(adapter, "current_ref", None)
+    return current(ref) if current else ref
 
 
 def _warn_fca_suffix(verb):
@@ -449,7 +478,7 @@ def _get_from_json(adapter, document_id, ref, provision_label, provision, granul
             error=f"could not read {document_id!r}: {type(error).__name__}: {error}",
         )
     if units is None:
-        hint = f"call ingest with ref={ref!r}"
+        hint = f"call ingest with ref={_ingest_ref(adapter, ref)!r}"
         extra = getattr(adapter, "uncached_hint", lambda _: None)(document_id)
         if extra:
             hint += "; " + extra
@@ -870,7 +899,7 @@ def _scope(names, source, document, jurisdiction, issuer, layer, tags=None, read
                 return None, response(
                     "not_cached", source=adapter.NAME,
                     error=f"{ref!r} ({document_id}) is not among the cached documents {reader} reads",
-                    hint=f"call ingest with ref={ref!r}" + _uncached_note(adapter, document_id))
+                    hint=f"call ingest with ref={_ingest_ref(adapter, ref)!r}" + _uncached_note(adapter, document_id))
             if (adapter.NAME, document_id) not in documents:
                 documents.append((adapter.NAME, document_id))
     if any(v is not None for v in (tags or {}).values()):
@@ -982,6 +1011,7 @@ def _answer(source, hits, documents, provisions, skipped, scope, counted):
 
 @_never_raises
 @_append_hit_status
+@_note_former_id
 @_warn_fca_suffix
 @_carry_licence
 def search(queries, source=None, limit=defaults.LIMIT, document=None, jurisdiction=None, issuer=None, layer=None, mode=None,
@@ -1120,7 +1150,9 @@ def _explain(answer, queries, mode, filters):
         if not _citation_shaped(query):
             continue
         looked = get(query)
-        if looked.get("status") == "not_cached":
+        if (looked.get("result") or {}).get("reason") == "not_held" and looked.get("hint"):
+            reason, hint = "not_held", looked["hint"]
+        elif looked.get("status") == "not_cached":
             reason, hint = "not_held", f"{looked.get('error')}; it is not searched. {looked.get('hint') or 'Ingest it to search it'}"
         elif looked.get("status") == "not_found" and re.search(r"matches no provision|^no provision .* in '", looked.get("error") or ""):
             held = re.match(r"'[^']*' names '([^']+)'|no provision .* in '([^']+)'", looked["error"])
@@ -1825,6 +1857,7 @@ def catalogue(instrument=None, firm_type=None, topic=None):
 
 
 @_never_raises
+@_note_former_id
 def define(term, source=None, jurisdiction=None, document=None):
     """Glossary lookup: the exact term or any alias, and also its variants, short or long forms and small typos
     (gateway/terms.py), each reported in result.matched; an exact entry comes first.
@@ -2047,7 +2080,7 @@ def validate(citation, quote=None, source=None, provision=None, jurisdiction=Non
             "not_cached",
             source=adapter.NAME,
             error=f"{document_id!r} is not in the local cache",
-            hint=f"call ingest with ref={citation!r}" + _uncached_note(adapter, document_id),
+            hint=f"call ingest with ref={_ingest_ref(adapter, citation)!r}" + _uncached_note(adapter, document_id),
         )
 
     units, wanted = _select(units, provision_label, provision, adapter.NAME)
