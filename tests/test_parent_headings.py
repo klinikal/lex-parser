@@ -108,7 +108,7 @@ STABLE["eba-2021-02"] = (EBA, eba_export, "eba-gl-2021-02", ROOT / "eba/tests/fi
 def test_serving_parent_headings_does_not_move_any_existing_id(case):
     """The same document read as it was before (only the levels it already served: `title_unit_levels` without `title_unit_h_levels`) and as it is: every id of the old reading is in the
     new one and names the same unit (same label, same text). Positional documents (`s-<ordinal>`: FCG, PS25/12, ESMA 3172,
-    FG17/6, JMLSG) keep their numbers because the new title units have their own id space (`h-<n>`)."""
+    the Approach Document, JMLSG) keep their numbers because the new title units have their own id space (`h-<n>`)."""
     registry, export, slug, pdf, _, _ = STABLE[case]
     doc = registry[slug]
     _, new, _, _ = _build(case)

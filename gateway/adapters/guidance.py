@@ -96,6 +96,37 @@ def _publisher(ref):
     return None
 
 
+def former_id_note(ref):
+    """A sentence naming the document when `ref` cites it by an id it no longer has, else None."""
+    for documents_module, _ in PUBLISHERS.values():
+        note = getattr(_module(documents_module), 'former_id_note', None)
+        if note and (text := note(ref)):
+            return text
+    return None
+
+
+def _first(name, ref):
+    for documents_module, _ in PUBLISHERS.values():
+        fn = getattr(_module(documents_module), name, None)
+        if fn and (found := fn(ref)):
+            return found
+    return None
+
+
+def unheld_note(ref):
+    """The hint for a citation of a known paper number that is not held (FG17/6), else None."""
+    return _first('unheld_note', ref)
+
+
+def current_ref(ref):
+    """`ref` with a former document id swapped for the current one, so an ingest hint never repeats the old id."""
+    for documents_module, _ in PUBLISHERS.values():
+        fn = getattr(_module(documents_module), 'current_ref', None)
+        if fn and (new := fn(ref)) != ref:
+            return new
+    return ref
+
+
 def _restart_nouns():
     """The headings under which numbering restarts ("Annex"), as the registered
     schemes declare them, so the citation form follows the scheme."""
@@ -121,7 +152,7 @@ def resolve(ref):
     if found is None:
         # "FCG 3.2.1": a document that cites its paragraphs in its own noun (not "paragraph")
         # is also addressed by that label, which is how the Financial Crime Guide is cited.
-        # and "FG17/6 10.7" (any document and a bare number) is that document's paragraph 10.7.
+        # and "FG24/6 10.7" (any document and a bare number) is that document's paragraph 10.7.
         bare = re.fullmatch(r'(\S+)\s+(\d[\w.()-]*)', ref.strip())
         found = _publisher(bare[1]) if bare else None
         if found is None or found[1].scheme.noun is None:

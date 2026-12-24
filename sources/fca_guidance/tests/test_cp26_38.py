@@ -83,8 +83,8 @@ def test_no_footnotes_is_declared_and_a_stray_superscript_fails_the_run(cp):
 
     body, data, doc = cp
     assert doc.layout.footnote_count == 0 and body.footnotes == {}
-    # FG17/6 p70 has footnote 17: read as a no-footnote document the run fails
-    fg = DOCUMENTS["fca-fg17-6"]
+    # the Approach Document p70 has footnote 17: read as a no-footnote document the run fails
+    fg = DOCUMENTS["fca-payments-approach"]
     with pytest.raises(ValueError, match="footnote"):
         extract_body(FIXTURE, replace(fg.layout, first_page=70, last_page=70, footnote_first=1, footnote_count=0))
     # and the gate fails a document whose layout says none but whose extraction found some
@@ -139,19 +139,19 @@ def test_a_consultation_paper_is_a_proposal_and_never_guidance_in_force(cp, tmp_
     assert d["lifecycle"]["published"] == "2026-10-23" and d["lifecycle"]["published_precision"] == "day"
     assert d["lifecycle"]["published_source"] == d["landing_url"]
     # legal weight follows the document type: guidance stays guidance, and carries no closing date
-    fg, _ = build(FIXTURE, DOCUMENTS["fca-fg17-6"])
+    fg, _ = build(FIXTURE, DOCUMENTS["fca-payments-approach"])
     assert fg["document"]["legal_weight"] == "non_binding_guidance" and "responses_close" not in fg["document"]["lifecycle"]
     assert fg["document"]["lifecycle"]["published_precision"] == "month" and "published_source" not in fg["document"]["lifecycle"]
     # the gateway passes all of it through, on get and on search
     out = tmp_path / "fca"
     out.mkdir()
     (out / "fca-cp26-38.json").write_text(json.dumps(data), encoding="utf-8")
-    (out / "fca-fg17-6.json").write_text(json.dumps(fg), encoding="utf-8")
+    (out / "fca-payments-approach.json").write_text(json.dumps(fg), encoding="utf-8")
     monkeypatch.setattr(guidance, "GUIDANCE_DIR", tmp_path)
     cp_unit = verbs.get("CP26/38, paragraph 2.6")["provisions"][0]
     assert (cp_unit["legal_weight"], cp_unit["lifecycle_status"], cp_unit["responses_close"]) == (
         "proposal", "consultation_open", "2026-12-24")
-    fg_unit = verbs.get("FG17/6, paragraph 8.12")["provisions"][0]
+    fg_unit = verbs.get("fca-payments-approach, paragraph 8.12")["provisions"][0]
     assert (fg_unit["legal_weight"], fg_unit["lifecycle_status"], fg_unit["responses_close"]) == (
         "non_binding_guidance", "in_force", None)
     hits = verbs.search(["Firm Checker"], source="guidance")["provisions"]

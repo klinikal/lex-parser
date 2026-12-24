@@ -40,10 +40,10 @@ def test_default_alone_passes_the_whole_blocking_bar(issuer, package, slug):
 
 
 def test_default_alone_passes_words_and_sections_but_not_placement():
-    # FG17/6: every word in poppler's order and every top-level section, but a "6." inside a paragraph is marker-shaped
+    # the Approach Document: every word in poppler's order and every top-level section, but a "6." inside a paragraph is marker-shaped
     # and a person has not declared it prose: the strict gate fails, the best-effort tier passes
-    require(_FCA_FIXTURES / "FG17-6.pdf")
-    row = _row("fca", "sources.fca_guidance", "fca-fg17-6")
+    require(_FCA_FIXTURES / "PAYMENTS-APPROACH.pdf")
+    row = _row("fca", "sources.fca_guidance", "fca-payments-approach")
     assert row["status"]["gate"] == "FAIL" and row["status"]["poppler"] == row["status"]["sections"] == "PASS"
     assert row["placement_only"] and row["pass_best_effort"] and not row["pass"]
 

@@ -1,6 +1,6 @@
 ### FG22/5 (Final non-Handbook Guidance for firms on the Consumer Duty, July 2022)
 
-The FG17/6 template (tagged InDesign, a two-line running head, a page number, chapter-scoped paragraphs "1.1", no footnotes). Chapters 1-11 (pp 3-120): 518 numbered paragraphs (31 / 44 / 32 / 22 / 48 / 88 / 56 / 73 / 57 / 24 / 43), 130 articles, 528 units (ten closing paragraphs after bullet lists). Bullets stay in the paragraph text. Not served, by declaration: the cover and contents (pp 1-2) and the back cover (p121).
+The Approach Document template (tagged InDesign, a two-line running head, a page number, chapter-scoped paragraphs "1.1", no footnotes). Chapters 1-11 (pp 3-120): 518 numbered paragraphs (31 / 44 / 32 / 22 / 48 / 88 / 56 / 73 / 57 / 24 / 43), 130 articles, 528 units (ten closing paragraphs after bullet lists). Bullets stay in the paragraph text. Not served, by declaration: the cover and contents (pp 1-2) and the back cover (p121).
 
 - **Lifecycle:** `legal_weight` `non_binding_guidance`; `status` `in_force`, `published` 2022-07-27 (the PS22/9 page that hosts the PDF: "First published: 27/07/2022"; the PDF prints "July 2022"). Read 2026-11-22. The page, last updated 03/12/2025, says references to Board champions in FG22/5 will be amended "in due course": this is the July 2022 text.
 - **Top-level sections are the contents page and the PDF's outline** (11 of 11, titles equal). `title_unit_levels=(1,)` serves every chapter title, since chapters 2-11 open with a sub-heading.

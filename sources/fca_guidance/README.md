@@ -35,15 +35,15 @@ skill: "none"
 FCA non-Handbook guidance that exists only as a PDF: finalised guidance (`FGyy/nn`), policy statements (`PSyy/nn`), consultation papers (`CPyy/nn`). Separate from `sources/fca/` (the Handbook API client). Built on the shared narrative layer (`common/narrative.py`, `common/invariants.py::check_guidance_document`) but NOT on `common/narrative_pdf.py`: see "Why poppler".
 
 
-Notes on each document (lifecycle, what is declared, the poppler check) are in `documents/<slug>.md` beside its registry module. Reasons for a declaration in the FG17/6 scheme are comments in `scheme.py`.
+Notes on each document (lifecycle, what is declared, the poppler check) are in `documents/<slug>.md` beside its registry module. Reasons for a declaration in the Approach Document scheme are comments in `scheme.py`.
 
 
 ```
-.venv/bin/python -m sources.fca_guidance.scripts.ingest "FG17/6"    # fetch, parse, gate, write
+.venv/bin/python -m sources.fca_guidance.scripts.ingest "fca-payments-approach"    # fetch, parse, gate, write
 .venv/bin/python -m sources.fca_guidance.scripts.regen              # rebuild from cached PDFs, no network
 ```
 
-Output `output/guidance/fca/fca-fg17-6.json` (gitignored, regenerable); source PDF + `.meta.json` in `source_documents/fca_guidance/`. Needs **`pdftotext` and `pdftohtml` (poppler-utils)** on PATH, in CI too; a missing tool fails the run with "install poppler-utils", never a partial parse.
+Output `output/guidance/fca/fca-payments-approach.json` (gitignored, regenerable); source PDF + `.meta.json` in `source_documents/fca_guidance/`. Needs **`pdftotext` and `pdftohtml` (poppler-utils)** on PATH, in CI too; a missing tool fails the run with "install poppler-utils", never a partial parse.
 
 ## Fetch and versions
 
@@ -108,7 +108,7 @@ Documents tested against (one module each under `documents/`, auto-discovered; t
 | Dear CEO letter 5 March 2024: anti-money laundering control failings | Dear CEO Letter: Action needed in response to common control failings identified in anti-money laundering frameworks | Dear CEO letter |
 | Dear CEO letter 7 October 2024: APP fraud reimbursement | Dear CEO letter: (Payment and e-money institutions) Expectations on APP fraud reimbursement | Dear CEO letter |
 | FCG | FCG Financial Crime Guide: A firm’s guide to countering financial crime risks | Financial Crime Guide |
-| FG17/6 | Payment Services and Electronic Money – Our Approach: The FCA’s role under the Payment Services Regulations 2017 and the Electronic Money Regulations 2011 | Finalised guidance |
+| (none printed; id `fca-payments-approach`) | Payment Services and Electronic Money – Our Approach: The FCA’s role under the Payment Services Regulations 2017 and the Electronic Money Regulations 2011 | Finalised guidance |
 | FG20/1 | FG20/1: Our framework: assessing adequate financial resources | Finalised guidance |
 | FG21/1 | FG21/1: Guidance for firms on the fair treatment of vulnerable customers | Finalised guidance |
 | FG22/5 | FG22/5: Final non-Handbook Guidance for firms on the Consumer Duty | Finalised guidance |
@@ -151,7 +151,7 @@ A flow chart, decision tree, cycle, funnel or timeline whose meaning is in its a
 - Those words leave the served text and are counted like other declared removals (`extraction.excluded.figure_lines`, and the words themselves as removed text, so the letters and poppler checks still add up). The caption stays in the text.
 - The paragraph that holds the caption (or the article whose heading is the caption) gains a `figures` key; no other unit has one. Each entry is `{"caption", "pdf_page", "reproduced": false, "description", "note", "source_url"}`. The `note` says the diagram is not reproduced and that the description was written by lex-parser, not the FCA; `source_url` is the PDF with `#page=N`. The gateway carries the key on the same unit.
 - **The description is our reading, not the publisher's words, and it is never in `text`**: the quote checker (`validate`) must not pass it as the FCA's. It says what kind of diagram it is and what it relates, not its labels, dates or box text: those are the FCA's words, and this repo is public. It is not a substitute for the page. For anything that turns on the diagram, open the PDF at `source_url`.
-- Where a diagram's boxes hold whole sentences that read properly in order (FG21/1 Figure 1, the own-funds charts of FG17/6), the text is served and the entry only says the diagram itself is not reproduced. A real table that sits beside an arrow stays a table (PS23/6 Figure 1).
+- Where a diagram's boxes hold whole sentences that read properly in order (FG21/1 Figure 1, the own-funds charts of the Approach Document), the text is served and the entry only says the diagram itself is not reproduced. A real table that sits beside an arrow stays a table (PS23/6 Figure 1).
 - A diagram that is an image has no text layer to leave out (FG26/3 and FG26/4 flow charts): before this it was missing from the text without a word, now its entry says it exists and what kind it is.
 - The gate (`check_guidance_document`) rejects a declared figure whose caption is not found, found in two paragraphs, or not matched by exactly one entry; a `figures` entry the layout does not declare; a description that appears in any text; and a count of lines left out that is not the one declared.
 - Limits: the search for diagrams was made over each held paper's page images and drawing operators (captions, bitmaps and pages with curved outlines); a diagram drawn only in straight lines with no caption, and no image, could be missed. The line count of a figure is read from the extractor and each figure's removed words were checked against the page image, so an area drawn too wide is caught only by that reading.
@@ -177,7 +177,7 @@ Add a document module (with its notes as `documents/<slug>.md`, and any landing/
 - `extract.py`: FCA guidance PDF -> the `NarrativeBody` common/narrative.py splits.
 - `fetch.py`: Download an FCA guidance PDF and cache it.
 - `ingest.py`: Public entry point: resolve an FCA reference, fetch, parse, check, write. A failed ingest (download, gate or any exception) keeps the previously served file and reports `kept_existing`; a parse that fails the gate goes to `_failed/` (never served).
-- `scheme.py`: How FG17/6 (the Approach Document) prints its structure — declarations only.
+- `scheme.py`: How the Approach Document prints its structure — declarations only.
 - `scheme_cp26_36.py`: How CP26/36 (Cryptoasset Perimeter Guidance, October 2026) prints its structure.
 - `scheme_cp26_37.py`: How CP26/37 (Senior Managers & Certification Regime Review: Phase 2, October 2026) prints its structure.
 - `scheme_cp26_38.py`: How CP26/38 (Financial Crime Guide updates, October 2026) prints its structure.

@@ -1,6 +1,6 @@
 """How CP26/38 (Financial Crime Guide updates, October 2026) prints its structure.
 
-A tagged InDesign consultation paper, the same template as FG17/6 but with no
+A tagged InDesign consultation paper, the same template as the Approach Document but with no
 running head (only a page number) and a margin marker "1.1" per chapter-scoped
 paragraph. Body region: Chapters 1-3, PDF pages 3-14. Not in the region, by
 declaration: the contents (p2); Annex 1 (p15, the five questions again: they

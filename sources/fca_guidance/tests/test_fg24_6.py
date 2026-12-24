@@ -176,7 +176,7 @@ def test_the_question_rule_is_a_rule_not_a_list_and_its_count_is_declared_record
     from sources.fca_guidance.export import build
     from sources.fca_guidance.tests.conftest import FIXTURE
 
-    other, _ = build(FIXTURE, DOCUMENTS["fca-fg17-6"])
+    other, _ = build(FIXTURE, DOCUMENTS["fca-payments-approach"])
     assert "declared_headings" not in other["extraction"]
     # and asserted: a label that stops matching, or a declaration that is wrong, fails the run
     n = doc.numbered_paragraphs
