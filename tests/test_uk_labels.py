@@ -519,3 +519,65 @@ def test_pending_wording_has_no_space_before_punctuation_the_text_lacks(slug):
         if entry.get("pending_text"):
             check(entry["citation_id"], entry["text"], entry["pending_text"])
     assert not found
+
+
+def _article_12_1_with_points(tmp_path):
+    """Article 12(1) with a pending pair in its lead-in and two sub-paragraphs whose own words do not change."""
+    path = tmp_path / "uksi-2005-1529.xml"
+    lead = ("Subject to " + REPEAL.format(ref="r-1", old="paragraphs (2) and (7)") + " "
+            + ADDITION.format(ref="r-1", new="paragraphs (2), (7) and (8)") + ", the restriction does not apply—")
+    path.write_text(
+        f'<Legislation xmlns="{NS}" DocumentURI="http://www.legislation.gov.uk/uksi/2005/1529" '
+        'IdURI="http://www.legislation.gov.uk/id/uksi/2005/1529" NumberOfProvisions="1"><Secondary><Body>'
+        '<P1group><Title>Persons outside the UK</Title><P1 id="article-12"><Pnumber>12</Pnumber><P1para>'
+        f'<P2 id="article-12-1"><Pnumber>1</Pnumber><P2para><Text>{lead}</Text>'
+        '<P3 id="article-12-1-a"><Pnumber>a</Pnumber><P3para><Text>first limb;</Text></P3para></P3>'
+        '<P3 id="article-12-1-b"><Pnumber>b</Pnumber><P3para><Text>second limb.</Text></P3para></P3>'
+        "</P2para></P2></P1para></P1></P1group></Body></Secondary>"
+        '<Commentaries><Commentary id="c1" Type="F"><Para><Text>Words in art. 12(1) substituted (not yet in force)'
+        "</Text></Para></Commentary></Commentaries></Legislation>",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_a_sub_unit_does_not_inherit_amended_pending_but_does_inherit_repealed(tmp_path):
+    """uksi/2005/1529 art 12(1) is amended_pending; its limbs (a) and (b), whose own text is unchanged, are not."""
+    from gateway.adapters import uk as uk_adapter
+
+    data = to_json(_article_12_1_with_points(tmp_path))
+    by_id = {u["id"]: u for u in uk_adapter._build(data, "uksi/2005/1529")[0]}
+    assert by_id["article-12-1"]["status"] == "amended_pending" and by_id["article-12-1"]["pending_text"]
+    for limb in ("article-12-1-a", "article-12-1-b"):
+        assert not by_id[limb].get("status") and not by_id[limb].get("pending_text"), by_id[limb]
+    repealed = {"id": "p", "text": "x", "points": [{"id": "p-a", "text": "y", "sub_points": []}]}
+    out = []
+    uk_adapter._add_node(repealed, repealed["points"], "d", None, out, set(), None, "repealed")
+    assert [u["status"] for u in out] == ["repealed", "repealed"]
+
+
+def test_get_warns_for_the_pending_unit_and_not_for_a_limb_whose_words_do_not_change(tmp_path, monkeypatch):
+    from gateway import verbs
+    from gateway.adapters import uk as uk_adapter
+
+    uk = tmp_path / "uk"
+    uk.mkdir()
+    (uk / "uksi-2005-1529.json").write_text(json.dumps(to_json(_article_12_1_with_points(tmp_path))))
+    monkeypatch.setattr(uk_adapter, "UK_OUTPUT_DIR", uk)
+    monkeypatch.setenv("LEXPARSER_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setenv("LEX_INDEX", "off")
+    whole = verbs.get("uksi/2005/1529", source="uk", provision="regulation 12(1)")
+    assert any("not yet in force" in w for w in whole["result"]["warnings"])
+    limb = verbs.get("uksi/2005/1529", source="uk", provision="regulation 12(1)(a)")
+    assert limb["provisions"] and not (limb["result"] or {}).get("warnings")
+    assert not limb["provisions"][0].get("status")
+
+
+@pytest.mark.documents
+def test_fpo_article_12_1_is_pending_and_its_limbs_are_not():
+    from gateway.adapters import uk as uk_adapter
+
+    data = to_json(cached("uksi-2005-1529"))
+    by_id = {u["id"]: u for u in uk_adapter._build(data, "uksi/2005/1529")[0]}
+    assert by_id["article-12-1"]["status"] == "amended_pending"
+    assert not by_id["article-12-1-a"].get("status") and not by_id["article-12-1-b"].get("status")

@@ -159,8 +159,10 @@ def _status(node, inherited=""):
     """A unit's legislative status as `provision()` extras: its own, else its parent's.
 
     A repealed article's paragraphs are as repealed as the article, so a caller
-    reading one unit (a search hit, a `get` of "regulation 45B(1)") is told."""
-    status = node.get("status") or inherited
+    reading one unit (a search hit, a `get` of "regulation 45B(1)") is told. `amended_pending`
+    is the exception: it says words in THIS unit's text are substituted, so a sub-unit
+    whose own text is unchanged does not inherit it (sources/uk/README.md)."""
+    status = node.get("status") or ("" if inherited == "amended_pending" else inherited)
     extra = {"status": status} if status else {}
     if node.get("pending_text"):  # the unit's own wording once a pending substitution commences (never inherited)
         extra["pending_text"] = node["pending_text"]
