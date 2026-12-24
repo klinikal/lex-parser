@@ -1311,7 +1311,8 @@ def _cited_units(adapter, document_id, wanted):
     return _select(units, wanted, None, adapter.NAME)[0] if units else []
 
 
-_SPLIT_WORDS = 12  # a query of more words than this is never split into an act and a provision
+_SPLIT_WORDS = 8  # a query of more words than this is never a short citation (a question is searched as words)
+_NAME_PINPOINT_WORDS = 12  # `get` / `validate` of a long name with a pinpoint ("<long act title> article 60") may be this long
 
 
 def _resolve_citation(query, names, scoped):
@@ -1385,7 +1386,7 @@ def _act_and_provision(query, detect=registry.detect):
     order tried: longest head first, act first then provision first. The head resolves (via `detect`) to a whole
     document; the tail is numbered."""
     words = query.split()
-    if len(words) < 2 or len(words) > _SPLIT_WORDS:
+    if len(words) < 2 or len(words) > _NAME_PINPOINT_WORDS:
         return
     for size in range(len(words) - 1, 0, -1):
         for head, tail in ((words[:size], words[size:]), (words[len(words) - size:], words[:len(words) - size])):
@@ -1514,6 +1515,11 @@ def _search_auto(queries, source, scope, names, limit, scoped):
     _note_faults(answer, faults)
     if forgiven:
         _note_forgiven(answer, forgiven, answered_by)
+    confined = answer["result"].get("named_documents")
+    if confined:  # the question names a cached document, so only it was read: say so, and how to read everything
+        ids = ", ".join(repr(d["document_id"]) for d in confined)
+        answer["hint"] = (f"the question names the cached document {ids}, so only that document was searched; take the name "
+                          "out of the query to search every document. " + (answer.get("hint") or "")).strip()
     if answered_by == "embedded":
         answer["result"]["cited_within"] = [{"query": q, "read_as": w} for q, w in within.items()]
         answer["hint"] = answer.get("hint") or (
