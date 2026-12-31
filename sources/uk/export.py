@@ -26,6 +26,7 @@ from sources.uk.clml import (
     quoted_text_ids,
 )
 from sources.uk.definitions import extract_definitions
+from sources.uk.effects import attach_effects
 
 NS = "{http://www.legislation.gov.uk/namespaces/legislation}"
 
@@ -122,7 +123,7 @@ def _merge_pending_definitions(now, after):
             entry["pending_text"], entry["status"] = text, "amended_pending"
 
 
-def to_json(xml_path) -> dict:
+def to_json(xml_path, as_at=None) -> dict:
     root = load(xml_path)
 
     articles = parse_articles(root)
@@ -157,6 +158,7 @@ def to_json(xml_path) -> dict:
         _merge_pending(data["annexes"], pending_annexes)
         _merge_pending_definitions(data["definitions"], pending_definitions)
     _key_repeated_ids(data, source_ids(root))
+    attach_effects(data, root, as_at)  # after id keying: effects name the source's ids, matched on first occurrence
     return data
 
 
