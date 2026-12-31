@@ -150,3 +150,9 @@ def test_provision_carries_the_fcas_own_date_for_its_wording(tmp_path, monkeypat
     monkeypatch.setattr(fca, "cached_chapter", lambda document_id: chapter)
     out = fca.provisions("disp1")
     assert out[0]["provision_date"] == "2022-07-29"
+
+
+def test_provision_omits_the_date_key_when_the_source_has_none(monkeypatch):
+    chapter = {"chapter_id": "disp1", "provision": [{"ProvisionName": "DISP 1.1.1", "ProvisionType": "Rules", "Content": "<p>x</p>"}]}
+    monkeypatch.setattr(fca, "cached_chapter", lambda document_id: chapter)
+    assert "provision_date" not in fca.provisions("disp1")[0]

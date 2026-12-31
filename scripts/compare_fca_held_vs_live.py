@@ -28,15 +28,26 @@ def norm(content: str) -> str:
     return re.sub(r"\s+", " ", strip_html(content or "")).strip()
 
 
+def _repeats(provisions: list[dict]) -> list[str]:
+    seen, out = set(), []
+    for p in provisions:
+        if p["ProvisionName"] in seen:
+            out.append(p["ProvisionName"])
+        seen.add(p["ProvisionName"])
+    return out
+
+
 def compare_chapter(held: list[dict], live: list[dict]) -> dict:
     """{identical, different, held_only, live_only}: counts and, for the last three, the ProvisionNames."""
     h = {p["ProvisionName"]: norm(p.get("Content")) for p in held}
     live_text = {p["ProvisionName"]: norm(p.get("Content")) for p in live}
+    duplicates = sorted({n for side in (held, live) for n in _repeats(side)})
     both = h.keys() & live_text.keys()
     return {"identical": sum(1 for k in both if h[k] == live_text[k]),
             "different": sorted(k for k in both if h[k] != live_text[k]),
             "held_only": sorted(h.keys() - live_text.keys()),
-            "live_only": sorted(live_text.keys() - h.keys())}
+            "live_only": sorted(live_text.keys() - h.keys()),
+            "duplicate_names": duplicates}  # a repeated ProvisionName collapses in the dicts above: named, not hidden
 
 
 def held_chapters(held_dir: Path, books: set[str] | None) -> dict[str, list[tuple[str, Path]]]:
@@ -51,7 +62,7 @@ def held_chapters(held_dir: Path, books: set[str] | None) -> dict[str, list[tupl
 def run(held_dir: Path, books: set[str] | None, fetch_live, pace: float = PACE_SECONDS, log=print) -> dict:
     result = {}
     for book, chapters in sorted(held_chapters(held_dir, books).items()):
-        row = {"chapters": 0, "chapters_not_live": [], "identical": 0, "different": [], "held_only": [], "live_only": [],
+        row = {"chapters": 0, "chapters_not_live": [], "identical": 0, "different": [], "held_only": [], "live_only": [], "duplicate_names": [],
                "held_dates": set()}
         for i, (chapter_id, path) in enumerate(chapters):
             doc = json.loads(path.read_text(encoding="utf-8"))
@@ -66,7 +77,7 @@ def run(held_dir: Path, books: set[str] | None, fetch_live, pace: float = PACE_S
                 continue
             c = compare_chapter(doc["provision"], live)
             row["identical"] += c["identical"]
-            for key in ("different", "held_only", "live_only"):
+            for key in ("different", "held_only", "live_only", "duplicate_names"):
                 row[key] += c[key]
         log(f"{book}: {row['chapters']} chapters, {len(row['different'])} different")
         result[book] = row
@@ -95,7 +106,8 @@ def render(result: dict) -> str:
     for book, r in result.items():
         if r["chapters_not_live"]:
             lines += ["", f"## {book}: held chapters the API no longer serves", ", ".join(r["chapters_not_live"])]
-        for key, title in (("different", "differing"), ("held_only", "held only"), ("live_only", "live only")):
+        for key, title in (("different", "differing"), ("held_only", "held only"), ("live_only", "live only"),
+                           ("duplicate_names", "ProvisionName repeated within a chapter (held or live)")):
             if r[key]:
                 lines += ["", f"## {book}: {title} ({len(r[key])})", ", ".join(r[key])]
     return "\n".join(lines) + "\n"
