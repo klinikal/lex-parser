@@ -15,6 +15,7 @@ Each document goes through the same invariant gate as scripts/ingest_uk_cli.py a
 `--only <slug>` regenerates one document, `--dry-run` lists them.
 """
 
+import datetime
 import sys
 from pathlib import Path
 
@@ -37,7 +38,8 @@ def regenerate(src, out_dir):
     """Parse and gate one cached document; write it only if the gate passes. Returns an Outcome;
     mirrors sources.uk.ingest for a dated version."""
     slug = src.stem
-    data = to_json(src)
+    # as_at is the day of this regeneration (recorded in the output as `as_at_basis`), not the XML's fetch date
+    data = to_json(src, as_at=datetime.date.today().isoformat())
     if "@" in slug:
         requested = slug.split("@", 1)[1]
         if not data["document"]["source_url"].endswith("/" + requested):

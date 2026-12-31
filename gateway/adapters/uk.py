@@ -209,13 +209,26 @@ def _text_id(annex_id, n, taken):
 
 
 def describe_units(document_id, units):
-    """A warning for each answer that holds a unit with an amendment enacted but not yet in force."""
+    """Warnings for each answer that holds a unit with an amendment enacted but not yet in force, or one the
+    publisher has recorded as an unapplied effect (in the text's own words not yet)."""
+    warnings = []
     if any(u.get("status") in ("repeal_pending", "insertion_pending", "amended_pending") for u in units):
-        return {"warnings": ["Some units carry an amendment enacted but not yet in force (status repeal_pending, "
-                             "insertion_pending or amended_pending): text is the wording in force now; pending_text / "
-                             "pending_title (or the insertion_pending unit) is the wording once it commences. "
-                             "Check status before quoting."]}
-    return {}
+        warnings.append("Some units carry an amendment enacted but not yet in force (status repeal_pending, "
+                        "insertion_pending or amended_pending): text is the wording in force now; pending_text / "
+                        "pending_title (or the insertion_pending unit) is the wording once it commences. "
+                        "Check status before quoting.")
+    if any(u.get("unapplied_effects") for u in units):
+        warnings.append("Some units carry unapplied_effects: amendments the publisher has recorded but not yet folded "
+                        "into the text served. status in_force means in force and not in these words; pending is "
+                        "future-dated; undated means the publisher gave no date; exact false means it is on words "
+                        "inside this unit. The text shown is the publisher's revised text.")
+    return {"warnings": warnings} if warnings else {}
+
+
+def _wide(effects, parent_id):
+    """The effects of a whole article or schedule as copies for its child units: each says where it came from
+    (`inherited_from`), and `effect_id` is the key to count them by."""
+    return [{**e, "inherited_from": parent_id} for e in effects or []]
 
 
 def _own(owners, where, unit_id):
@@ -235,6 +248,8 @@ def _status(node, inherited=""):
     extra = {"status": status} if status else {}
     if node.get("pending_text"):  # the unit's own wording once a pending substitution commences (never inherited)
         extra["pending_text"] = node["pending_text"]
+    if node.get("unapplied_effects"):  # the unit's own, never inherited
+        extra["unapplied_effects"] = node["unapplied_effects"]
     return extra
 
 
@@ -263,7 +278,7 @@ def _add_node(node, children, document_id, url, out, taken, owners=None, inherit
         closing = _closing_id(node["id"], taken)
         _own(owners, node["id"] + ".trailing_text", closing)
         out.append(provision(NAME, document_id, closing, label, node["trailing_text"], url,
-                             **{k: v for k, v in extra.items() if k != "pending_text"}))
+                             **{k: v for k, v in extra.items() if k not in ("pending_text", "unapplied_effects")}))
     mark_descendants(out, start, node)
 
 
@@ -296,6 +311,8 @@ def _build(data, document_id):
     for article in data.get("articles", []):
         start = len(out)
         for paragraph in article.get("paragraphs", []):
+            if article.get("unapplied_effects"):  # an effect on the whole article is shown on each of its paragraphs
+                paragraph = {**paragraph, "unapplied_effects": _wide(article["unapplied_effects"], article["id"]) + paragraph.get("unapplied_effects", [])}
             _add_node(
                 paragraph, paragraph.get("points", []), document_id, url, out, taken, owners,
                 article.get("status", ""),
@@ -306,8 +323,12 @@ def _build(data, document_id):
             closing = _closing_id(article["id"], taken)
             _own(owners, article["id"] + ".trailing_text", closing)
             out.append(
-                provision(NAME, document_id, closing, label, article["trailing_text"], url, **{k: v for k, v in _status(article).items() if k != "pending_text"})
+                provision(NAME, document_id, closing, label, article["trailing_text"], url, **{k: v for k, v in _status(article).items() if k not in ("pending_text", "unapplied_effects")})
             )
+        if article.get("unapplied_effects") and not article.get("paragraphs"):
+            # no paragraph to carry it: the article is served as a unit of its own so the effect is never dropped
+            out.append(provision(NAME, document_id, article["id"], article.get("label") or article["id"],
+                                 "", url, **_status(article)))
         mark_descendants(out, start, article)
         place(out[start:], article.get("title"))
         if article.get("pending_title"):  # the heading these units sit under, once a pending substitution commences
@@ -316,14 +337,21 @@ def _build(data, document_id):
     for annex in data.get("annexes", []):
         start = len(out)
         for n, part in enumerate(annex.get("parts", []), 1):
-            _add_points(part.get("items", []), document_id, url, out, taken, owners, annex.get("status", ""))
+            items = part.get("items", [])
+            if annex.get("unapplied_effects"):  # an effect on the whole schedule is shown on each of its top-level items
+                items = [{**i, "unapplied_effects": _wide(annex["unapplied_effects"], annex["id"]) + i.get("unapplied_effects", [])} for i in items]
+            _add_points(items, document_id, url, out, taken, owners, annex.get("status", ""))
             # The parser keeps a part's lead-in and closing prose in one field, so
             # its position among the items is not recoverable; it follows them.
             if _is_text(part.get("trailing_text")):
                 unit_id = _text_id(annex["id"], n, taken)
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
-                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url, **_status(annex)))
+                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url,
+                                     **_status({**annex, "unapplied_effects": _wide(annex.get("unapplied_effects"), annex["id"])})))
+        if annex.get("unapplied_effects") and len(out) == start:
+            out.append(provision(NAME, document_id, annex["id"], annex.get("label") or annex["id"], "", url,
+                                 **_status(annex)))  # nothing served to carry the effect: the schedule is a unit of its own
         place(out[start:], annex.get("title"), [annex.get("label") or annex["id"]])
     # `preliminary` and `explanatory_notes` are deliberately not flattened —
     # they are commentary, not citable provisions, and would pollute search.
