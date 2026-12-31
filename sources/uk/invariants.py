@@ -225,6 +225,34 @@ def _pending_dropped(element) -> set:
     return replacements if _REF_VIEW == "now" else spans - replacements
 
 
+_NESTED_MARK = "gate-nested-pending"
+
+
+def _mark_nested_replacements(root):
+    """Mark the children of a text element that hold retained-repeal words whose replacement is whole new
+    sub-provisions of the same paragraph (ukpga/2002/29 s 362B(7)(a): "the United Kingdom or another EEA State,"
+    gives way to items (i) and (ii), which are units of their own). Only the retained words are lost to the
+    paragraph's own text. Written independently of the parser's marking."""
+    for owner in root.iter():
+        subs = [c for c in owner if c.tag.split("}")[-1] in _PROVISION_LOCALNAMES and c.get("id")]
+        if not subs:
+            continue
+        for text in owner:
+            if text in subs or text.tag.split("}")[-1] in ("Pnumber", "Number", "OrderedList", "UnorderedList"):
+                continue
+            kids = list(text)
+            for at, kid in enumerate(kids):
+                for repeal in kid.iter(f"{NS}Repeal"):
+                    if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
+                        continue
+                    for ref in _repeal_refs(repeal):
+                        if any(_holds_new_wording(later, ref) for later in kids[at + 1:]):
+                            break  # paired with a sibling: the ordinary case
+                        if any(_holds_new_wording(sub, ref) for sub in subs):
+                            kid.set(_NESTED_MARK, "1")
+                            break
+
+
 def _pending_sets(element):
     """(children holding a retained repeal, children holding its replacement) of `element`."""
     if element.tag == f"{NS}UnorderedList" and element.get("Class") == "Definition":
@@ -235,7 +263,7 @@ def _pending_sets(element):
         k for k in element
         if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"Pnumber", "Number", "OrderedList", "UnorderedList"}
     ]
-    spans, replacements = set(), set()
+    spans, replacements = {id(k) for k in kids if k.get(_NESTED_MARK)}, set()
     for at, kid in enumerate(kids):
         for repeal in kid.iter(f"{NS}Repeal"):
             if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
@@ -513,6 +541,7 @@ def _is_subsequence(needles, haystack):
 def check_uk_document(root, data) -> list[str]:
     """Return every way this parse is provably incomplete. Empty == proved."""
     problems = []
+    _mark_nested_replacements(root)
 
     # 1. Provision count. NumberOfProvisions on the root counts EVERY P1
     #    element in the document, including ones quoted verbatim inside a
@@ -597,12 +626,16 @@ def check_uk_document(root, data) -> list[str]:
     source_terms = set()
     label_terms = set()
     no_body = set()
+    table_terms = set()
     for t in root.iter(f"{NS}Term"):
         term = " ".join("".join(t.itertext()).split())
         if term and _is_own_term(t):
             body = definition_body(t, parents, commentaries)
             if body is None:
-                no_body.add(term)
+                if _in_table_cell(t, parents):
+                    table_terms.add(term)  # a quoted control-list word in a table cell: recorded, not a lost definition
+                else:
+                    no_body.add(term)
             if body is not None and is_real_definition(body, term):
                 if is_placeholder_label(t, parents):
                     label_terms.add(term)
@@ -621,7 +654,19 @@ def check_uk_document(root, data) -> list[str]:
             f"{len(no_body)} <Term> element(s) sit where no definition text can be found, so they are "
             f"not in the glossary, e.g. {sorted(no_body)[:10]} (served as unextracted_definitions)"
         )
-    missing_terms = source_terms - output_terms
+    # A <Term> inside a table cell (Russia regulations Schedule 2: the goods-control lists mark the words
+    # they quote) has no definition text to take. It is tolerated only if the output records it.
+    recorded = {" ".join(str(u.get("term", "")).split()) for u in data.get("unextracted_definitions", [])}
+    unrecorded = table_terms - recorded
+    if unrecorded:
+        problems.append(
+            f"{len(unrecorded)} <Term> element(s) in table cells are not recorded in unextracted_definitions, "
+            f"e.g. {sorted(unrecorded)[:10]}"
+        )
+    # Some sources put the quotes inside <Term>; the glossary may then hold the term with or without them.
+    missing_terms = {
+        t for t in source_terms - output_terms if t.strip(_QUOTE_GLYPHS + " ") not in output_terms
+    }
     if missing_terms:
         problems.append(
             f"{len(missing_terms)} <Term> element(s) produced no glossary entry, "
@@ -791,7 +836,7 @@ def _invariant_uk_pending(root, data) -> list[str]:
         if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
             continue  # a pair between a provision's own paragraphs is a twin, not a pair of words
         # the children holding a retained repeal that has its replacement in a later child, and those replacements
-        spans, replacements = {}, {}
+        spans, replacements = {id(k): k for k in kids if k.get(_NESTED_MARK)}, {}
         for at, kid in enumerate(kids):
             for repeal in kid.iter(f"{NS}Repeal"):
                 if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or in_skipped(repeal):
@@ -802,6 +847,9 @@ def _invariant_uk_pending(root, data) -> list[str]:
                         spans[id(kid)], replacements[id(found)] = kid, found
                         paired.add(id(repeal))
                         break
+        for kid in spans.values():
+            if kid.get(_NESTED_MARK):
+                paired.update(id(r) for r in kid.iter(f"{NS}Repeal"))
         if spans:
             hosts.add(unit_key(element))
         for kid in spans.values():
@@ -1040,6 +1088,19 @@ def _invariant_uk_labels(data) -> list[str]:
             f"e.g. {label!r}: {clashes[label][:4]}"
         )
     return problems
+
+
+_QUOTE_GLYPHS = "‘’‛“”\"'"
+
+
+def _in_table_cell(element, parents) -> bool:
+    """True when `element` sits inside an XHTML table cell (matched by local name, as the parser does)."""
+    node = element
+    while id(node) in parents:
+        node = parents[id(node)]
+        if node.tag.split("}")[-1] in ("td", "th"):
+            return True
+    return False
 
 
 def _expected_part_label(number: str) -> str:

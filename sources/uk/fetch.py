@@ -35,7 +35,20 @@ class FetchFailed(Exception):
 def _download(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
-        return response.read()
+        body = response.read()
+        if response.status == 202 and _is_waf_challenge(response.headers, body):
+            raise FetchFailed(
+                f"{url} returned 202 with a bot-challenge page (x-amzn-waf-action: challenge), not the document: "
+                "the publisher is serving this address behind a bot challenge. Save the document's data.xml from a "
+                f"browser into {UK_SOURCE_DIR} under its cache name instead; the challenge is not worked around here"
+            )
+        return body
+
+
+def _is_waf_challenge(headers, body: bytes) -> bool:
+    """An AWS WAF challenge answers 202 with `x-amzn-waf-action: challenge` and an empty or script body."""
+    action = (headers.get("x-amzn-waf-action") or "").lower()
+    return action == "challenge" or b"awswaf" in body[:4000].lower()
 
 
 def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
@@ -53,6 +66,8 @@ def fetch(reference: str, force: bool = False, date: str | None = None) -> Path:
 
     try:
         payload = with_retry(lambda: _download(url))
+    except FetchFailed:
+        raise
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise FetchNotFound(f"{url} returned 404 — no such document") from error
