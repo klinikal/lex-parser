@@ -16,3 +16,27 @@ def test_units_carry_their_own_effects_and_the_answer_warns():
     [warning] = uk.describe_units("uksi/2099/2", list(units.values()))["warnings"]
     assert "unapplied_effects" in warning
     assert uk.describe_units("uksi/2099/2", [units["regulation-3-2"]]) == {}
+
+
+def _effect(eid="e1"):
+    return {"effect_id": eid, "type": "omitted", "status": "in_force", "in_force_from": "2020-12-31"}
+
+
+def test_whole_article_effect_is_marked_inherited_on_each_paragraph():
+    data = to_json(FIXTURE, as_at="2026-12-31")
+    article = data["articles"][2]
+    article["unapplied_effects"] = [_effect()]
+    units = {u["id"]: u for u in uk._build(data, "uksi/2099/2")[0]}
+    assert units["regulation-3-2"]["unapplied_effects"][0]["inherited_from"] == "regulation-3"
+
+
+def test_article_with_no_paragraphs_and_schedule_with_no_items_still_serve_their_effect():
+    data = to_json(FIXTURE, as_at="2026-12-31")
+    article = {"id": "regulation-9", "label": "regulation 9", "title": "", "paragraphs": [], "trailing_text": "",
+               "unapplied_effects": [_effect("a")]}
+    annex = {"id": "schedule-9", "label": "Schedule 9", "title": "", "parts": [], "unapplied_effects": [_effect("b")]}
+    data["articles"].append(article)
+    data["annexes"].append(annex)
+    units = {u["id"]: u for u in uk._build(data, "uksi/2099/2")[0]}
+    assert units["regulation-9"]["unapplied_effects"][0]["effect_id"] == "a"
+    assert units["schedule-9"]["unapplied_effects"][0]["effect_id"] == "b"

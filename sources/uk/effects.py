@@ -27,6 +27,9 @@ def _instrument(uri):
 
 
 def _in_force(effect, as_at):
+    """Status from the dates the publisher gives. When an effect has several in-force dates (it commenced in
+    stages, or for specified purposes) the EARLIEST decides: `in_force` as soon as any part is in force, with
+    `in_force_dates` and `qualification` saying it may be partial."""
     forces = [f for f in effect.iter(f"{UKM}InForce")]
     dates = sorted({f.get("Date") for f in forces if f.get("Date")})
     out = {"status": "undated", "in_force_from": None}
@@ -123,6 +126,7 @@ def attach_effects(data, root, as_at=None):
     everything = [r for r, _ in effects]
     data["unapplied_effects"] = {
         "as_at": as_at,
+        "as_at_basis": "parse date: the day this output was generated, not the date the XML was fetched",
         "count": len(everything),
         "in_force": sum(r["status"] == "in_force" for r in everything),
         "pending": sum(r["status"] == "pending" for r in everything),

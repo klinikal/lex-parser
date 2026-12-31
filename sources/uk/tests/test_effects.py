@@ -90,6 +90,8 @@ def test_document_counts_cover_every_effect():
 
 def test_document_with_no_unapplied_effects_only_gains_an_empty_summary():
     data = _parse("schedule-mixed-order")
+    basis = data["unapplied_effects"].pop("as_at_basis")
+    assert basis.startswith("parse date")
     assert data["unapplied_effects"] == {
         "as_at": AS_AT, "count": 0, "in_force": 0, "pending": 0, "undated": 0, "document_wide": [], "unplaced": [],
     }
