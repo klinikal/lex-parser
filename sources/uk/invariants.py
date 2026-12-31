@@ -225,32 +225,43 @@ def _pending_dropped(element) -> set:
     return replacements if _REF_VIEW == "now" else spans - replacements
 
 
-_NESTED_MARK = "gate-nested-pending"
+_NESTED_KIDS: set = set()  # ids of children whose retained words the output's own sub-points replace
+_NESTED_ANSWERED: set = set()  # ids of the retained repeals those sub-points answer
 
 
-def _mark_nested_replacements(root):
-    """Mark the children of a text element that hold retained-repeal words whose replacement is whole new
-    sub-provisions of the same paragraph (ukpga/2002/29 s 362B(7)(a): "the United Kingdom or another EEA State,"
-    gives way to items (i) and (ii), which are units of their own). Only the retained words are lost to the
-    paragraph's own text. Written independently of the parser's marking."""
-    for owner in root.iter():
-        subs = [c for c in owner if c.tag.split("}")[-1] in _PROVISION_LOCALNAMES and c.get("id")]
-        if not subs:
+def _find_nested_replacements(root, data):
+    """Children of a text element holding retained-repeal words whose replacement is whole new sub-provisions of the
+    same paragraph (ukpga/2002/29 s 362B(7)(a)). Judged from the OUTPUT, not by the parser's rule: the paragraph must be
+    served `amended_pending` with a `pending_text` and one of those sub-provisions served `insertion_pending`; and a
+    child counts only if EVERY retained repeal in it is answered by a sub-provision's <Addition>, so an unrelated
+    retained repeal beside it stays unpaired and fails the check that follows."""
+    _NESTED_KIDS.clear()
+    _NESTED_ANSWERED.clear()
+    served = {u["id"]: u for u in _iter_units(data) if u.get("id")}
+    for provision in root.iter():
+        if provision.tag.split("}")[-1] not in _PROVISION_LOCALNAMES or not provision.get("id"):
             continue
-        for text in owner:
-            if text in subs or text.tag.split("}")[-1] in ("Pnumber", "Number", "OrderedList", "UnorderedList"):
+        unit = served.get(provision.get("id"))
+        if not unit or unit.get("status") != "amended_pending" or not unit.get("pending_text"):
+            continue
+        for owner in provision:
+            subs = [c for c in owner if c.tag.split("}")[-1] in _PROVISION_LOCALNAMES and c.get("id")]
+            if not subs or not any((served.get(c.get("id")) or {}).get("status") == "insertion_pending" for c in subs):
                 continue
-            kids = list(text)
-            for at, kid in enumerate(kids):
-                for repeal in kid.iter(f"{NS}Repeal"):
-                    if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
-                        continue
-                    for ref in _repeal_refs(repeal):
-                        if any(_holds_new_wording(later, ref) for later in kids[at + 1:]):
-                            break  # paired with a sibling: the ordinary case
-                        if any(_holds_new_wording(sub, ref) for sub in subs):
-                            kid.set(_NESTED_MARK, "1")
-                            break
+            for text in owner:
+                if text in subs or text.tag.split("}")[-1] in ("Pnumber", "Number", "OrderedList", "UnorderedList"):
+                    continue
+                kids = list(text)
+                for at, kid in enumerate(kids):
+                    repeals = [r for r in kid.iter(f"{NS}Repeal") if r.get("RetainText") == "true" and r.get("SubstitutionRef")]
+                    answered = [
+                        r for r in repeals
+                        if not any(_holds_new_wording(later, ref) for ref in _repeal_refs(r) for later in kids[at + 1:])
+                        and any(_holds_new_wording(sub, ref) for ref in _repeal_refs(r) for sub in subs)
+                    ]
+                    if repeals and len(answered) == len(repeals):
+                        _NESTED_KIDS.add(id(kid))
+                        _NESTED_ANSWERED.update(id(r) for r in answered)
 
 
 def _pending_sets(element):
@@ -263,7 +274,7 @@ def _pending_sets(element):
         k for k in element
         if k.tag.split("}")[-1] not in _PROVISION_LOCALNAMES | {"Pnumber", "Number", "OrderedList", "UnorderedList"}
     ]
-    spans, replacements = {id(k) for k in kids if k.get(_NESTED_MARK)}, set()
+    spans, replacements = {id(k) for k in kids if id(k) in _NESTED_KIDS}, set()
     for at, kid in enumerate(kids):
         for repeal in kid.iter(f"{NS}Repeal"):
             if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef"):
@@ -541,7 +552,7 @@ def _is_subsequence(needles, haystack):
 def check_uk_document(root, data) -> list[str]:
     """Return every way this parse is provably incomplete. Empty == proved."""
     problems = []
-    _mark_nested_replacements(root)
+    _find_nested_replacements(root, data)
 
     # 1. Provision count. NumberOfProvisions on the root counts EVERY P1
     #    element in the document, including ones quoted verbatim inside a
@@ -624,6 +635,7 @@ def check_uk_document(root, data) -> list[str]:
     # absent from the output glossary (else the exclusion did not happen), and
     # every other Term must be present (else a real definition was lost).
     source_terms = set()
+    bodies = {}  # term -> the opening words of each definition body found for it
     label_terms = set()
     no_body = set()
     table_terms = set()
@@ -641,6 +653,7 @@ def check_uk_document(root, data) -> list[str]:
                     label_terms.add(term)
                 else:
                     source_terms.add(term)
+                    bodies.setdefault(term, []).append(" ".join(body.split())[:40])
     label_terms -= source_terms  # a term that is a label here but a real definition elsewhere stays expected
     output_terms = {d["term"] for d in data.get("definitions", [])}
     leaked_labels = label_terms & output_terms
@@ -664,9 +677,15 @@ def check_uk_document(root, data) -> list[str]:
             f"e.g. {sorted(unrecorded)[:10]}"
         )
     # Some sources put the quotes inside <Term>; the glossary may then hold the term with or without them.
-    missing_terms = {
-        t for t in source_terms - output_terms if t.strip(_QUOTE_GLYPHS + " ") not in output_terms
-    }
+    # The unquoted entry must be that definition's own: one whose text opens with a body the source gives this term.
+    def _answered(term):
+        bare = term.strip(_QUOTE_GLYPHS + " ")
+        return any(
+            d["term"] == bare and any(opening and opening in " ".join(d["text"].split()) for opening in bodies[term])
+            for d in data.get("definitions", [])
+        )
+
+    missing_terms = {t for t in source_terms - output_terms if not _answered(t)}
     if missing_terms:
         problems.append(
             f"{len(missing_terms)} <Term> element(s) produced no glossary entry, "
@@ -836,7 +855,7 @@ def _invariant_uk_pending(root, data) -> list[str]:
         if element.tag.split("}")[-1] in _PROVISION_LOCALNAMES:
             continue  # a pair between a provision's own paragraphs is a twin, not a pair of words
         # the children holding a retained repeal that has its replacement in a later child, and those replacements
-        spans, replacements = {id(k): k for k in kids if k.get(_NESTED_MARK)}, {}
+        spans, replacements = {id(k): k for k in kids if id(k) in _NESTED_KIDS}, {}
         for at, kid in enumerate(kids):
             for repeal in kid.iter(f"{NS}Repeal"):
                 if repeal.get("RetainText") != "true" or not repeal.get("SubstitutionRef") or in_skipped(repeal):
@@ -847,9 +866,7 @@ def _invariant_uk_pending(root, data) -> list[str]:
                         spans[id(kid)], replacements[id(found)] = kid, found
                         paired.add(id(repeal))
                         break
-        for kid in spans.values():
-            if kid.get(_NESTED_MARK):
-                paired.update(id(r) for r in kid.iter(f"{NS}Repeal"))
+        paired.update(i for i in _NESTED_ANSWERED if any(id(kid) in _NESTED_KIDS for kid in spans.values()))
         if spans:
             hosts.add(unit_key(element))
         for kid in spans.values():

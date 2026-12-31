@@ -113,7 +113,9 @@ def _dangling_nested_refs(root, known) -> frozenset:
 
 
 def build_commentary_index(root) -> CommentaryIndex:
-    """Map each <Commentary id> to its prose, for CommentaryRef resolution."""
+    """Map each <Commentary id> to its prose, for CommentaryRef resolution.
+
+    Side effect: also runs mark_nested_replacements(root), which sets `nested-pending` on tree elements."""
     index = CommentaryIndex()
     index.pending_substitutions = frozenset(
         repeal.get("SubstitutionRef")
@@ -414,7 +416,11 @@ def mark_nested_replacements(root) -> None:
     sub-provisions of the same paragraph (ukpga/2002/29 s 362B(7)(a): "the United Kingdom or another EEA State,"
     gives way to items (i) and (ii)). Those items are units of their own (insertion_pending); the words retained
     here are all the paragraph's own text loses, so the pending view leaves the marked child out. A retained
-    repeal paired with a later sibling is the ordinary case and is not marked."""
+    repeal paired with a later sibling is the ordinary case and is not marked.
+
+    SIDE EFFECT: the mark is an attribute set on the tree element (the pending view reads it where it has no
+    parent pointer); `build_commentary_index` calls this, so building the index marks `root`. The attribute is
+    never serialised, and the gate parses its own tree and does not read it."""
     for owner in root.iter():
         subs = [c for c in owner if c.tag in _PROVISION_TAGS and c.get("id")]
         if not subs:
@@ -424,13 +430,16 @@ def mark_nested_replacements(root) -> None:
                 continue
             kids = list(text)
             for at, kid in enumerate(kids):
-                for repeal in _retained_repeals(kid):
-                    for ref in repeal_refs(repeal):
-                        if any(_holds_replacement(later, ref) for later in kids[at + 1:]):
-                            break
-                        if any(_holds_replacement(sub, ref) for sub in subs):
-                            kid.set(NESTED_MARK, "1")
-                            break
+                repeals = _retained_repeals(kid)
+                answered = [
+                    r for r in repeals
+                    if not any(_holds_replacement(later, ref) for ref in repeal_refs(r) for later in kids[at + 1:])
+                    and any(_holds_replacement(sub, ref) for ref in repeal_refs(r) for sub in subs)
+                ]
+                # only when every retained repeal in the child is answered: one with no replacement stays unmarked
+                # (its words stay in the pending view) and the gate then reports it
+                if repeals and len(answered) == len(repeals):
+                    kid.set(NESTED_MARK, "1")
 
 
 def inline_pending_pairs(element) -> tuple[set, set]:

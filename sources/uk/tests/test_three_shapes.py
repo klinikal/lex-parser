@@ -246,3 +246,72 @@ def test_a_202_with_a_challenge_script_body_says_so(tmp_path, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: response)
     with pytest.raises(FetchFailed, match="bot-challenge"):
         fetch("ukpga/2002/29")
+
+
+# ---- negatives for the retained-words rule ------------------------------------------------------------
+
+def pending_doc(repeals, sub_ref="r-2"):
+    sub = (
+        f'<P4 id="section-1-a-i"><Pnumber><Addition ChangeId="{sub_ref}" CommentaryRef="c1">i</Addition></Pnumber><P4para><Text>'
+        f'<Addition ChangeId="{sub_ref}" CommentaryRef="c1">the UK, or</Addition></Text></P4para></P4>'
+    )
+    return (
+        "<Primary><Body><P1group><Title>T</Title>"
+        '<P1 id="section-1"><Pnumber>1</Pnumber><P1para><P3 id="section-1-a"><Pnumber>a</Pnumber><P3para>'
+        f"<Text>a person other than {repeals}</Text>{sub}</P3para></P3></P1para></P1></P1group></Body></Primary>"
+    )
+
+
+def retained(ref, words):
+    return f'<Repeal ChangeId="x-{ref}" CommentaryRef="c1" RetainText="true" SubstitutionRef="{ref}">{words}</Repeal>'
+
+
+def test_an_unrelated_retained_repeal_beside_an_answered_one_fails_the_gate(tmp_path):
+    both = '<Addition ChangeId="w" CommentaryRef="c1">' + retained("r-2", "the UK ") + retained("zzz", "or something ") + "</Addition>"
+    _, problems = parse(tmp_path, pending_doc(both), NOTE)
+    assert problems  # "zzz" has no replacement anywhere
+
+
+def test_retained_words_with_no_replacement_fail_the_gate(tmp_path):
+    _, problems = parse(tmp_path, pending_doc(retained("zzz", "the UK or an EEA State,")), NOTE)
+    assert problems
+
+
+def test_a_subpoint_holding_another_change_does_not_answer_the_retained_words(tmp_path):
+    data, problems = parse(tmp_path, pending_doc(retained("r-2", "the UK or an EEA State,"), sub_ref="other"), NOTE)
+    assert problems
+    assert "the UK or an EEA State," in units(data)["section-1-a"]["text"]  # the words stay served as in force
+
+
+# ---- the quoted <Term> -----------------------------------------------------------------------------------
+
+def test_a_term_with_quotes_inside_is_answered_by_its_own_unquoted_entry_only(tmp_path):
+    body = (
+        "<Primary><Body><P1group><Title>T</Title>"
+        '<P1 id="section-1"><Pnumber>1</Pnumber><P1para><P2 id="section-1-1"><Pnumber>1</Pnumber><P2para>'
+        '<Text>In this section <Term>“relevant authority”</Term> means the Agency.</Text></P2para></P2></P1para></P1>'
+        "</P1group></Body></Primary>"
+    )
+    data, problems = parse(tmp_path, body)
+    assert problems == []
+    data["definitions"] = [d for d in data["definitions"] if "relevant authority" not in d["term"]]
+    assert any("produced no glossary entry" in p for p in check_uk_document(load(tmp_path / "doc.xml"), data))
+
+
+# ---- existing labels do not move -------------------------------------------------------------------------
+
+def test_existing_label_forms_are_unchanged(tmp_path):
+    part = (
+        f'<Part id="schedule-9-part-I"><Number>PART I</Number>{pblock("Offences", "offences", [1])}'
+        f'{pblock("Notes", "notes", [2])}</Part>'
+    )
+    plain = (
+        '<Schedule id="schedule-2"><Number>SCHEDULE 2</Number><TitleBlock><Title>X</Title></TitleBlock><ScheduleBody>'
+        '<P1 id="schedule-2-paragraph-1"><Pnumber>1</Pnumber><P1para><Text>One</Text></P1para></P1></ScheduleBody></Schedule>'
+    )
+    sched = schedule(part).replace("</Schedules>", plain + "</Schedules>")
+    data, problems = parse(tmp_path, "<Primary><Body/>" + sched + "</Primary>", n=3)
+    assert problems == []
+    found = units(data)
+    assert found["schedule-9-part-I-crossheading-notes_paragraph-2"]["label"] == "Schedule 9, Part I, paragraph 2"
+    assert found["schedule-2-paragraph-1"]["label"] == "Schedule 2, paragraph 1"
