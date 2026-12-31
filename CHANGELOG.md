@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- UK documents report the publisher's unapplied effects (#191): amendments legislation.gov.uk has recorded but not yet folded into the revised text. Each sits on the unit it affects as `unapplied_effects` (affecting instrument and provision, type, in-force date, `in_force` / `pending` / `undated`), and the document has an `unapplied_effects` summary with counts and the effects that name no provision or a provision not in the text. Re-run `scripts/regen_uk_outputs.py` to populate it.
+
 ## [1.6.0] - document facts, pending statuses, annex labels, December clean-up
 
 ### Added
