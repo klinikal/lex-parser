@@ -40,3 +40,13 @@ def test_article_with_no_paragraphs_and_schedule_with_no_items_still_serve_their
     units = {u["id"]: u for u in uk._build(data, "uksi/2099/2")[0]}
     assert units["regulation-9"]["unapplied_effects"][0]["effect_id"] == "a"
     assert units["schedule-9"]["unapplied_effects"][0]["effect_id"] == "b"
+
+
+def test_schedule_effect_on_loose_text_is_marked_inherited_and_not_served_twice():
+    data = to_json(FIXTURE, as_at="2026-12-31")
+    data["annexes"].append({"id": "schedule-8", "label": "Schedule 8", "title": "",
+                            "parts": [{"label": "", "items": [], "trailing_text": "Loose text."}],
+                            "unapplied_effects": [_effect()]})
+    [unit] = [u for u in uk._build(data, "uksi/2099/2")[0] if u["id"].startswith("schedule-8")]
+    assert unit["text"] == "Loose text."
+    assert unit["unapplied_effects"][0]["inherited_from"] == "schedule-8"

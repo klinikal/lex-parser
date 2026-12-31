@@ -347,10 +347,11 @@ def _build(data, document_id):
                 unit_id = _text_id(annex["id"], n, taken)
                 _own(owners, f"{annex['id']}.part{n}.trailing_text", unit_id)
                 label = part.get("label") or annex.get("label") or annex["id"]
-                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url, **_status(annex)))
-        if annex.get("unapplied_effects") and not any(p.get("items") for p in annex.get("parts", [])):
+                out.append(provision(NAME, document_id, unit_id, label, part["trailing_text"], url,
+                                     **_status({**annex, "unapplied_effects": _wide(annex.get("unapplied_effects"), annex["id"])})))
+        if annex.get("unapplied_effects") and len(out) == start:
             out.append(provision(NAME, document_id, annex["id"], annex.get("label") or annex["id"], "", url,
-                                 **_status(annex)))  # no item to carry the effect: the schedule is a unit of its own
+                                 **_status(annex)))  # nothing served to carry the effect: the schedule is a unit of its own
         place(out[start:], annex.get("title"), [annex.get("label") or annex["id"]])
     # `preliminary` and `explanatory_notes` are deliberately not flattened —
     # they are commentary, not citable provisions, and would pollute search.
