@@ -60,12 +60,25 @@ def compare_chapter(held: list[dict], live: list[dict]) -> dict:
             "duplicate_names": duplicates}  # a repeated ProvisionName collapses in the dicts above: named, not hidden
 
 
+def _asked_for(folder: str, books: set[str]) -> set[str]:
+    """Which of the codes asked for cover this held folder: a sourcebook's appendices, schedules and transitional
+    provisions are held beside it (DISP: dispapp, dispsch, disptp). DISPSCH on its own asks for the schedules only."""
+    return books & {folder, re.sub(r"(?<=.)(APP|SCH|TP)$", "", folder)}
+
+
 def held_chapters(held_dir: Path, books: set[str] | None) -> dict[str, list[tuple[str, Path]]]:
-    out = defaultdict(list)
+    """{held folder: chapters}. A code that matches nothing held is an error, not an empty (clean-looking) report."""
+    out, matched = defaultdict(list), set()
     for path in sorted(held_dir.glob("*/*.json")):
         book = path.parent.name.upper()
-        if book != "GLOSSARY" and (books is None or book in books):  # the Glossary is not a chapter
+        if book == "GLOSSARY":  # not a chapter
+            continue
+        asked = _asked_for(book, books) if books is not None else set()
+        matched |= asked
+        if books is None or asked:
             out[book].append((path.stem, path))
+    if books is not None and books - matched:
+        raise SystemExit(f"no held chapters for: {', '.join(sorted(books - matched))}")
     return out
 
 
@@ -187,7 +200,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--report", required=True, type=Path, help="where to write the Markdown report")
     ap.add_argument("--held-dir", type=Path, default=OUTPUT_DIR / "fca")
-    ap.add_argument("--sourcebooks", help="comma list of codes (default: every held sourcebook)")
+    ap.add_argument("--sourcebooks", help="comma list of codes, each with its appendices, schedules and transitional provisions "
+                                          "(default: every held sourcebook)")
     ap.add_argument("--fresh", action="store_true", help="ignore the progress of an earlier, unfinished run")
     args = ap.parse_args(argv)
     books = {b.strip().upper() for b in args.sourcebooks.split(",")} if args.sourcebooks else None

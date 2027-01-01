@@ -93,3 +93,13 @@ def test_five_errors_in_a_row_stop_the_run(tmp_path):
 
     assert _run(held, report, down)["X"]["not_compared"]["x7"] == "not reached"
     assert len(asked) == 5
+
+
+def test_a_sourcebook_includes_its_annexes_but_not_a_longer_named_neighbour(tmp_path):
+    for folder in ("gen", "gensch", "gentp", "genapp", "genpru", "genprusch", "glossary"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / f"{folder}1.json").write_text("{}")
+    assert set(cmp.held_chapters(tmp_path, {"GEN"})) == {"GEN", "GENSCH", "GENTP", "GENAPP"}
+    assert set(cmp.held_chapters(tmp_path, {"GENSCH"})) == {"GENSCH"}
+    with pytest.raises(SystemExit, match="NOPE"):  # a typo must not read as "nothing differs"
+        cmp.held_chapters(tmp_path, {"GEN", "NOPE"})
