@@ -12,6 +12,11 @@ listed at document level, never dropped: `unplaced` (the target is not in the te
 not yet inserted) and `document_wide` (no provision is named). A target that is not a unit of its own
 but sits inside one (words, or a sub-point not split out) is carried by the nearest enclosing unit with
 `exact: false` and `target_ref`.
+
+An effect the publisher marks `RequiresApplied="false"` will never be put into the text (usually because the
+amending provision was itself revoked before it took effect; its `Notes` say why), so the text is not behind on its
+account: it is on no unit and in none of the counts, and is listed at document level in `not_to_be_applied`. Only
+that explicit mark counts: an effect without the attribute is treated as still to be applied.
 """
 
 import datetime
@@ -57,8 +62,8 @@ def _targets(effect):
 
 
 def read_effects(root, as_at):
-    """Every unapplied effect of the document as a list of dicts (with `targets`: [(ref, missing)])."""
-    out = []
+    """(effects, not_to_be_applied), each a list of (record, targets) with targets [(ref, missing)]."""
+    out, never = [], []
     for e in root.iter(f"{UKM}UnappliedEffect"):
         record = {
             "effect_id": e.get("EffectId") or e.get("URI", ""),
@@ -67,8 +72,11 @@ def read_effects(root, as_at):
             "affecting_provision": (e.get("AffectingProvisions") or "").strip(),
             **_in_force(e, as_at),
         }
-        out.append((record, _targets(e)))
-    return out
+        if e.get("RequiresApplied") == "false":
+            never.append(({**record, "note": (e.get("Notes") or "").strip()}, _targets(e)))
+        else:
+            out.append((record, _targets(e)))
+    return out, never
 
 
 def _units(data):
@@ -111,7 +119,7 @@ def attach_effects(data, root, as_at=None, version_date=None):
     as_at = version_date or as_at or datetime.date.today().isoformat()
     units = _units(data)
     unplaced, wide = [], []
-    effects = read_effects(root, as_at)
+    effects, never = read_effects(root, as_at)
     for record, targets in effects:
         if not targets:
             wide.append(record)
@@ -139,4 +147,5 @@ def attach_effects(data, root, as_at=None, version_date=None):
         "undated": sum(r["status"] == "undated" for r in everything),
         "document_wide": wide,
         "unplaced": unplaced,
+        "not_to_be_applied": [{**record, "target_refs": [ref for ref, _ in targets]} for record, targets in never],
     }
