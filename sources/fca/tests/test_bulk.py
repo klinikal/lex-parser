@@ -265,3 +265,52 @@ def test_a_resumed_pull_dates_each_chapter_by_its_own_fetch_day(snap, monkeypatc
     raw["fetched_on"] = "2027-01-05"
     (snap / "chapters" / "cobs4.json").write_text(json.dumps(raw))
     assert bulk.load(snap, out, dry_run=True)["would_write"]
+
+
+def _repeat_first(snap, **changes):
+    """Add an older copy of cobs4's first provision ahead of it; `changes` alter that copy."""
+    path = snap / "chapters" / "cobs4.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    current = data["provision"][0]
+    data["provision"].insert(0, {**current, "ProvisionDate": "2001-01-01", "Content": "<p>superseded</p>", **changes})
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return current
+
+
+@pytest.mark.parametrize("older_first", [True, False])
+def test_the_later_of_two_versions_is_loaded_and_the_other_is_reported(snap, tmp_path, older_first):
+    # an old wording held as current law would be quoted as the rule, whichever order the API sends them in
+    current = _repeat_first(snap)
+    if not older_first:
+        path = snap / "chapters" / "cobs4.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["provision"].reverse()
+        path.write_text(json.dumps(data), encoding="utf-8")
+    result = bulk.load(snap, tmp_path / "out")
+    doc = _chapter(tmp_path / "out", "cobs4")
+    name = current["ProvisionName"]
+    assert [p["Content"] for p in doc["provision"] if p["ProvisionName"] == name] == [current["Content"]]
+    expected = {"name": name, "kept": current["ProvisionDate"], "dropped": ["2001-01-01"]}
+    assert doc["_meta"]["superseded_versions"] == [expected]
+    differences = result["counts"]["sourcebooks"]["COBS"]["differences"]
+    assert any(name in d and "2001-01-01" in d for d in differences)
+    assert not any("UNEXPLAINED" in d for d in differences)
+
+
+@pytest.mark.parametrize("changes", [
+    {"ProvisionId": "another"},      # two different provisions under one name
+    {"ProvisionDate": None},         # no date to choose by
+    {"ProvisionDate": "9999-01-01"},  # a version not yet in force
+])
+def test_any_other_repeated_name_stops_the_load(snap, tmp_path, changes):
+    _repeat_first(snap, **changes)
+    with pytest.raises(ValueError, match="repeats within the chapter"):
+        bulk.load(snap, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_two_copies_with_the_same_date_stop_the_load(snap, tmp_path):
+    current = json.loads((snap / "chapters" / "cobs4.json").read_text(encoding="utf-8"))["provision"][0]
+    _repeat_first(snap, ProvisionDate=current["ProvisionDate"])
+    with pytest.raises(ValueError, match="repeats within the chapter"):
+        bulk.load(snap, tmp_path / "out")
