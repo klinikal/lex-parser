@@ -35,6 +35,8 @@ _WRAPPERS = {
     "Repeal": "repeal",
 }
 
+_WRAPPER_TAGS = {f"{NS}{tag}" for tag in _WRAPPERS}
+
 # Provision elements — a direct child with one of these tags is nested law,
 # not lead/trailing text of its parent. Anything else (Text, BlockAmendment,
 # AppendText, Tabular, OrderedList, UnorderedList, ...) is prose belonging to
@@ -86,10 +88,34 @@ class CommentaryIndex(dict):
     """
 
     pending_substitutions: frozenset = frozenset()
+    # Refs that name no <Commentary>, every occurrence of which is an amendment wrapper nested inside
+    # another wrapper whose own ref resolves (see _dangling_nested_refs). Tolerated and reported.
+    dangling_nested: frozenset = frozenset()
+
+
+def _dangling_nested_refs(root, known) -> frozenset:
+    """CommentaryRef values on <Addition>/<Substitution>/<Repeal> that resolve to no <Commentary>
+    but only ever sit inside an enclosing wrapper whose ref does resolve. The publisher drops the
+    note of an inner change (ukpga/2002/29 s 195S(1)(c)); the outer note still cites the change.
+    A dangling ref anywhere else is not in this set, so it still fails."""
+    nested, bare = set(), set()
+
+    def walk(element, covered):
+        ref = element.get("CommentaryRef") if element.tag in _WRAPPER_TAGS else None
+        if ref and ref not in known:
+            (nested if covered else bare).add(ref)
+        inside = covered or bool(ref and ref in known)
+        for child in element:
+            walk(child, inside)
+
+    walk(root, False)
+    return frozenset(nested - bare)
 
 
 def build_commentary_index(root) -> CommentaryIndex:
-    """Map each <Commentary id> to its prose, for CommentaryRef resolution."""
+    """Map each <Commentary id> to its prose, for CommentaryRef resolution.
+
+    Side effect: also runs mark_nested_replacements(root), which sets `nested-pending` on tree elements."""
     index = CommentaryIndex()
     index.pending_substitutions = frozenset(
         repeal.get("SubstitutionRef")
@@ -100,6 +126,8 @@ def build_commentary_index(root) -> CommentaryIndex:
         ref = commentary.get("id")
         if ref:
             index[ref] = _clean("".join(commentary.itertext()))
+    index.dangling_nested = _dangling_nested_refs(root, index)
+    mark_nested_replacements(root)
     return index
 
 
@@ -171,6 +199,8 @@ def _collect_amendments(element, commentaries, found):
             if not ref:
                 continue
             if ref not in commentaries:
+                if ref in getattr(commentaries, "dangling_nested", ()):
+                    continue  # recorded on the document (unresolved_commentary_refs); no note to cite
                 raise KeyError(
                     f"CommentaryRef {ref!r} on a <{wrapper_tag}> does not resolve "
                     "to any <Commentary> in this document"
@@ -378,6 +408,40 @@ def _holds_replacement(element, ref) -> bool:
     )
 
 
+NESTED_MARK = "nested-pending"  # set on a tree element by mark_nested_replacements; never in the source
+
+
+def mark_nested_replacements(root) -> None:
+    """Mark the children of a text element that hold retained-repeal words whose replacement is whole new
+    sub-provisions of the same paragraph (ukpga/2002/29 s 362B(7)(a): "the United Kingdom or another EEA State,"
+    gives way to items (i) and (ii)). Those items are units of their own (insertion_pending); the words retained
+    here are all the paragraph's own text loses, so the pending view leaves the marked child out. A retained
+    repeal paired with a later sibling is the ordinary case and is not marked.
+
+    SIDE EFFECT: the mark is an attribute set on the tree element (the pending view reads it where it has no
+    parent pointer); `build_commentary_index` calls this, so building the index marks `root`. The attribute is
+    never serialised, and the gate parses its own tree and does not read it."""
+    for owner in root.iter():
+        subs = [c for c in owner if c.tag in _PROVISION_TAGS and c.get("id")]
+        if not subs:
+            continue
+        for text in owner:
+            if text in subs or text.tag.split("}")[-1] in ("Pnumber", "Number", "OrderedList", "UnorderedList"):
+                continue
+            kids = list(text)
+            for at, kid in enumerate(kids):
+                repeals = _retained_repeals(kid)
+                answered = [
+                    r for r in repeals
+                    if not any(_holds_replacement(later, ref) for ref in repeal_refs(r) for later in kids[at + 1:])
+                    and any(_holds_replacement(sub, ref) for ref in repeal_refs(r) for sub in subs)
+                ]
+                # only when every retained repeal in the child is answered: one with no replacement stays unmarked
+                # (its words stay in the pending view) and the gate then reports it
+                if repeals and len(answered) == len(repeals):
+                    kid.set(NESTED_MARK, "1")
+
+
 def inline_pending_pairs(element) -> tuple[set, set]:
     """(ids of the children holding a retained repeal, ids of the children holding its
     replacement) for each direct child of `element` whose retained repeal
@@ -393,7 +457,7 @@ def inline_pending_pairs(element) -> tuple[set, set]:
     children = [  # `element` may be a plain list of children
         c for c in element if c.tag not in _PROVISION_TAGS and c.tag.split("}")[-1] not in skip
     ]
-    spans, replacements = set(), set()
+    spans, replacements = {id(c) for c in children if c.get(NESTED_MARK)}, set()
     for index, child in enumerate(children):
         for repeal in _retained_repeals(child):
             for ref in repeal_refs(repeal):  # the SubstitutionRef first, the counted-up ChangeId only as a fallback

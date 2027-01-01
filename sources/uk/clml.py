@@ -974,11 +974,41 @@ def _schedule_items(container, commentaries, part_label, scope_id, reserved):
         if (label := _chapter_label(chapter))
         for provision in chapter.iter(f"{NS}P1")
     }
+    def prefix(provision):
+        return f"{part_label}, {chapter_of[id(provision)]}" if id(provision) in chapter_of else part_label
+
+    # Two crossheadings of one Part can each number their paragraphs from 1 (Terrorism Act 2000 Schedule 9
+    # Part I: the offences, then "Notes"). Where distinct paragraphs would otherwise share a citation, the
+    # crossheading's title is part of it ("Schedule 9, Part I, “Notes”, paragraph 1"); a paragraph that
+    # shares no citation keeps the plain form, so no label that was unique changes.
+    crossheading_of = {
+        id(provision): heading
+        for block in container.iter(f"{NS}Pblock")
+        if (heading := _text(block.find(f"{NS}Title")))
+        for provision in block.iter(f"{NS}P1")
+    }
+    carriers: dict[tuple[str, str], set[str]] = {}
+    for provision in container.iter(f"{NS}P1"):
+        if provision.get("id") and number_of(provision):
+            carriers.setdefault((prefix(provision), number_of(provision)), set()).add(provision.get("id"))
+
+    def scoped_prefix(provision):
+        if len(carriers.get((prefix(provision), number_of(provision)), ())) > 1 and id(provision) in crossheading_of:
+            return f"{prefix(provision)}, “{crossheading_of[id(provision)]}”"
+        return prefix(provision)
+
+    # A repealed paragraph can lose its printed number (ukpga/2002/29 Schedule 1: every <Pnumber> holds only
+    # the repeal note). Where two or more in one container have none, the number in the publisher's id
+    # ("schedule-1-paragraph-3") names each, so they are not all cited as the schedule itself. `key` stays empty.
+    unnumbered = [p for p in container.iter(f"{NS}P1") if p.get("id") and not number_of(p)]
+
+    def id_number(provision):
+        found = re.search(r"-paragraph-(\w+)$", provision.get("id") or "") if len(unnumbered) > 1 else None
+        return found.group(1) if found and not number_of(provision) else ""
+
     found = [  # (source element, Point), in source order
         (provision, _schedule_item(
-            provision, commentaries,
-            f"{part_label}, {chapter_of[id(provision)]}" if id(provision) in chapter_of else part_label,
-            group_status.get(id(provision), ""),
+            provision, commentaries, scoped_prefix(provision), group_status.get(id(provision), ""), id_number(provision)
         ))
         for provision in container.iter(f"{NS}P1")
         if provision.get("id")
@@ -1035,9 +1065,9 @@ def _schedule_wrapper(wrapper, commentaries, part_label, fallback_id) -> Point:
     )
 
 
-def _schedule_item(provision, commentaries, part_label, status="") -> Point:
+def _schedule_item(provision, commentaries, part_label, status="", id_number="") -> Point:
     key = number_of(provision)
-    label = f"{part_label}, paragraph {key}" if key else part_label
+    label = f"{part_label}, paragraph {key or id_number}" if key or id_number else part_label
     point = _parse_point(provision, commentaries, part_label)
     point.status = point.status or status
     # _parse_point labels sub-points as "(a)" hanging off the parent;

@@ -13,7 +13,7 @@ from dataclasses import asdict
 
 from common.atomic import write_text_atomic
 from common.tagging import tag_usages
-from sources.uk.amendments import pending_view
+from sources.uk.amendments import build_commentary_index, pending_view
 from sources.uk.clml import (
     dup_id,
     source_ids,
@@ -123,6 +123,25 @@ def _merge_pending_definitions(now, after):
             entry["pending_text"], entry["status"] = text, "amended_pending"
 
 
+def _unresolved_commentary_refs(root) -> list[dict]:
+    """Tolerated dangling CommentaryRefs (see amendments._dangling_nested_refs), one entry per
+    wrapper: the ref the publisher gave and the nearest id-bearing source element it sits in."""
+    refs = build_commentary_index(root).dangling_nested
+    if not refs:
+        return []
+    found = []
+
+    def walk(element, owner):
+        owner = element.get("id") or owner
+        if element.tag in (f"{NS}Addition", f"{NS}Substitution", f"{NS}Repeal") and element.get("CommentaryRef") in refs:
+            found.append({"ref": element.get("CommentaryRef"), "id": owner or ""})
+        for child in element:
+            walk(child, owner)
+
+    walk(root, "")
+    return found
+
+
 def to_json(xml_path, as_at=None) -> dict:
     root = load(xml_path)
 
@@ -153,6 +172,9 @@ def to_json(xml_path, as_at=None) -> dict:
         "unextracted_definitions": unextracted,
         "explanatory_notes": parse_explanatory_notes(root),
     }
+    unresolved = _unresolved_commentary_refs(root)
+    if unresolved:  # present only when the source has the oddity, so no other document's output changes
+        data["unresolved_commentary_refs"] = unresolved
     if pending_articles is not None:
         _merge_pending(data["articles"], pending_articles)
         _merge_pending(data["annexes"], pending_annexes)
