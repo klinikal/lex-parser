@@ -27,9 +27,9 @@ def test_run_reads_held_without_writing_and_reports_a_vanished_chapter(tmp_path)
     live = {"x1": [_p("X 1.1", "<p>a</p>")], "x2": None}
     result = cmp.run(tmp_path, None, live.get, pace=0, log=lambda *_: None)
     assert result["X"]["identical"] == 1 and result["X"]["chapters_not_live"] == ["x2"]
-    assert result["X"]["held_only"] == ["X 2.1"]
+    assert result["X"]["held_only"] == []  # no answer is not proof of removal
     assert {p.name: p.read_bytes() for p in book.iterdir()} == before
-    assert "| X | 2 | 1 | 0 | 1 | 0 |" in cmp.render(result)
+    assert "| X | 2 | 1 | 0 | 0 | 0 | 1 |" in cmp.render(result)
 
 
 def test_duplicate_provision_names_are_reported_not_collapsed():
@@ -103,3 +103,28 @@ def test_a_sourcebook_includes_its_annexes_but_not_a_longer_named_neighbour(tmp_
     assert set(cmp.held_chapters(tmp_path, {"GENSCH"})) == {"GENSCH"}
     with pytest.raises(SystemExit, match="NOPE"):  # a typo must not read as "nothing differs"
         cmp.held_chapters(tmp_path, {"GEN", "NOPE"})
+
+
+def test_finishing_one_sourcebook_keeps_the_progress_of_a_larger_unfinished_run(tmp_path):
+    held, report = _held(tmp_path, 1)
+    (held / "y").mkdir()
+    (held / "y" / "y1.json").write_text(json.dumps({"provision": []}))
+
+    def y_fails(chapter):
+        if chapter == "y1":
+            raise FcaApiError("503")
+        return []
+
+    _run(held, report, y_fails)
+    cmp.run(held, {"Y"}, lambda c: [], pace=0, log=lambda *_: None, report=report)
+    asked = []
+    _run(held, report, lambda c: asked.append(c) or [])
+    assert asked == ["y1"]  # x1's result was kept
+
+
+@pytest.mark.parametrize("bad", ["{not json", '{"x1": {"identical": 1}}', "[1]"])
+def test_unreadable_progress_says_how_to_start_over(tmp_path, bad):
+    held, report = _held(tmp_path, 1)
+    (tmp_path / "r.md.progress.json").write_text(bad)
+    with pytest.raises(SystemExit, match="--fresh"):
+        _run(held, report, lambda c: [])

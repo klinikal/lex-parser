@@ -10,8 +10,12 @@ provision ids only, no Handbook text. Needs FCA_HANDBOOK_API_TOKEN (see sources/
 Resumable: the report and `<report>.progress.json` (ids and counts only) are rewritten after every chapter, so a stopped
 run keeps what it has, and the same command carries on from there. A chapter that errors is recorded, the run continues,
 and the next run tries it again; five errors in a row stop the run. Until every chapter is compared the report says
-INCOMPLETE and the exit code is 1; then the progress file is deleted, so the next run starts afresh. A chapter whose
+INCOMPLETE and the exit code is 1; then those chapters leave the progress file (deleted once empty), so the next run of
+them starts afresh. A chapter whose
 held file has changed since it was compared is compared again. `--fresh` ignores earlier progress.
+
+A chapter the API answers 400 or 404 for is listed on its own and its provisions are not counted as held only: the answer
+does not prove the chapter was removed.
 """
 
 import argparse
@@ -86,7 +90,9 @@ def _compare_held(chapter_id: str, doc: dict, fetch_live) -> dict:
     """One chapter's result, as stored in the progress file."""
     meta = doc.get("_meta") or {}
     live = fetch_live(chapter_id)
-    return {**compare_chapter(doc["provision"], live or []), "not_live": live is None,
+    # no answer to compare with: nothing is counted, or a refused request would read as removed provisions
+    counted = compare_chapter([], []) if live is None else compare_chapter(doc["provision"], live)
+    return {**counted, "not_live": live is None,
             "held_date": str(meta.get("fetched_at") or meta.get("timeline_date")),
             "compared_on": time.strftime("%Y-%m-%d")}
 
@@ -105,6 +111,17 @@ def summarise(wanted: dict[str, list[tuple[str, Path]]], done: dict, errors: dic
     return result
 
 
+def _read_progress(path: Path) -> dict:
+    needed = {"identical", *_LISTS, "not_live", "held_date", "compared_on", "held_sha256"}
+    try:
+        progress = json.loads(path.read_text(encoding="utf-8"))
+        if all(needed <= entry.keys() for entry in progress.values()):
+            return progress
+    except (ValueError, AttributeError):
+        pass
+    raise SystemExit(f"cannot read the earlier progress in {path}: run again with --fresh to start over")
+
+
 def run(held_dir: Path, books: set[str] | None, fetch_live, pace: float = PACE_SECONDS, log=print,
         report: Path | None = None, fresh: bool = False) -> dict:
     from sources.fca.fetch import FcaApiError, FcaAuthError
@@ -113,7 +130,7 @@ def run(held_dir: Path, books: set[str] | None, fetch_live, pace: float = PACE_S
     progress_path = report.with_name(report.name + ".progress.json") if report else None
     earlier = {}
     if progress_path and progress_path.exists() and not fresh:
-        earlier = json.loads(progress_path.read_text(encoding="utf-8"))
+        earlier = _read_progress(progress_path)
     done, errors, streak, fetched = {}, {}, 0, False
 
     def save():
@@ -155,7 +172,11 @@ def run(held_dir: Path, books: set[str] | None, fetch_live, pace: float = PACE_S
     for book, row in result.items():
         log(f"{book}: {row['chapters']} chapters, {len(row['different'])} different")
     if progress_path and not any(row["not_compared"] for row in result.values()):
-        progress_path.unlink(missing_ok=True)
+        others = {i: entry for i, entry in earlier.items() if i not in done}  # an unfinished run of other sourcebooks
+        if others:
+            write_json_atomic(progress_path, others)
+        else:
+            progress_path.unlink(missing_ok=True)
     return result
 
 
@@ -179,16 +200,17 @@ def render(result: dict) -> str:
                if missing else []),
              f"Compared on {', '.join(days) or 'no day yet'}. Held = the cached chapters; live = one undated fetch per chapter.",
              "Counts are provisions (ProvisionName) matched by id; text is compared after tag-stripping.", "",
-             "| Sourcebook | Chapters | Identical | Different | Held only | Live only | Held date(s) |", "|---|---|---|---|---|---|---|"]
+             "| Sourcebook | Chapters | Identical | Different | Held only | Live only | Chapters with no live answer | Held date(s) |",
+             "|---|---|---|---|---|---|---|---|"]
     for book, r in result.items():
         lines.append(f"| {book} | {r['chapters']} | {r['identical']} | {len(r['different'])} | {len(r['held_only'])} | "
-                     f"{len(r['live_only'])} | {', '.join(sorted(r['held_dates']))} |")
+                     f"{len(r['live_only'])} | {len(r['chapters_not_live'])} | {', '.join(sorted(r['held_dates']))} |")
     for book, r in result.items():
         if r["not_compared"]:
             lines += ["", f"## {book}: chapters not compared ({len(r['not_compared'])})",
                       ", ".join(f"{i} ({why})" for i, why in r["not_compared"].items())]
         if r["chapters_not_live"]:
-            lines += ["", f"## {book}: held chapters the API no longer serves", ", ".join(r["chapters_not_live"])]
+            lines += ["", f"## {book}: held chapters the API gives no provisions for (not counted above)", ", ".join(r["chapters_not_live"])]
         for key, title in (("different", "differing"), ("held_only", "held only"), ("live_only", "live only"),
                            ("duplicate_names", "ProvisionName repeated within a chapter (held or live)")):
             if r[key]:
