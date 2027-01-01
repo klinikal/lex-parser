@@ -1,6 +1,9 @@
 import json
 
+import pytest
+
 from scripts import compare_fca_held_vs_live as cmp
+from sources.fca.fetch import FcaApiError
 
 
 def _p(name, html):
@@ -33,3 +36,60 @@ def test_duplicate_provision_names_are_reported_not_collapsed():
     held = [_p("X 1.1", "<p>a</p>")]
     live = [_p("X 1.1", "<p>a</p>"), _p("X 1.1", "<p>b</p>")]
     assert cmp.compare_chapter(held, live)["duplicate_names"] == ["X 1.1"]
+
+
+def _held(tmp_path, n):
+    book = tmp_path / "held" / "x"
+    book.mkdir(parents=True)
+    for i in range(1, n + 1):
+        (book / f"x{i}.json").write_text(json.dumps({"provision": [_p(f"X {i}.1", "<p>a</p>")]}))
+    return tmp_path / "held", tmp_path / "r.md"
+
+
+def _run(held, report, fetch):
+    return cmp.run(held, None, fetch, pace=0, log=lambda *_: None, report=report)
+
+
+def test_a_stopped_run_keeps_its_report_and_the_next_run_fetches_only_the_rest(tmp_path):
+    held, report = _held(tmp_path, 4)
+
+    def stops_at_x3(chapter):
+        if chapter == "x3":
+            raise KeyboardInterrupt
+        return [_p(f"X {chapter[1:]}.1", "<p>a</p>")]
+
+    with pytest.raises(KeyboardInterrupt):
+        _run(held, report, stops_at_x3)
+    assert "INCOMPLETE: 2 of 4" in report.read_text()
+    (held / "x" / "x1.json").write_text(json.dumps({"provision": [_p("X 1.1", "<p>refreshed</p>")]}))  # held text changed
+    asked = []
+    result = _run(held, report, lambda c: asked.append(c) or [_p(f"X {c[1:]}.1", "<p>a</p>")])
+    assert asked == ["x1", "x3", "x4"]
+    assert result["X"]["identical"] == 3 and result["X"]["different"] == ["X 1.1"]
+    assert "INCOMPLETE" not in report.read_text()
+    assert [p.name for p in tmp_path.iterdir() if p.is_file()] == ["r.md"]  # finished: the next run starts afresh
+
+
+def test_a_failing_chapter_is_reported_as_not_compared_never_as_a_difference(tmp_path):
+    held, report = _held(tmp_path, 2)
+
+    def fetch(chapter):
+        if chapter == "x1":
+            raise FcaApiError("503")
+        return [_p("X 2.1", "<p>a</p>")]
+
+    row = _run(held, report, fetch)["X"]
+    assert row["not_compared"] == {"x1": "503"} and row["identical"] == 1 and row["held_only"] == []
+    assert "INCOMPLETE: 1 of 2" in report.read_text()
+
+
+def test_five_errors_in_a_row_stop_the_run(tmp_path):
+    held, report = _held(tmp_path, 7)
+    asked = []
+
+    def down(chapter):
+        asked.append(chapter)
+        raise FcaApiError("503")
+
+    assert _run(held, report, down)["X"]["not_compared"]["x7"] == "not reached"
+    assert len(asked) == 5

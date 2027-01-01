@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Three UK documents ingest (#195): `ukpga/2002/29` (Proceeds of Crime Act 2002), `ukpga/2000/11` (Terrorism Act 2000) and `uksi/2019/855` (Russia sanctions regulations). Each publisher oddity is tolerated only in the shape seen and is recorded in the output; see `sources/uk/README.md`. New: a document-level `unresolved_commentary_refs` (only when present); Terrorism Act Schedule 9 Part I "Notes" paragraphs are labelled `Schedule 9, Part I, “Notes”, paragraph 1`; the repealed paragraphs of Proceeds of Crime Act Schedule 1 take their number from the id. No unit id and no existing document's output changes.
 - A `202` bot-challenge answer from legislation.gov.uk (`x-amzn-waf-action: challenge`) now fails with an error that says so, not a generic fetch failure.
+- `scripts/compare_fca_held_vs_live.py` saves after every chapter and resumes with the same command; a chapter that errors is named in the report and retried next time instead of ending the run, and an unfinished report says INCOMPLETE.
 
 ## [1.6.0] - document facts, pending statuses, annex labels, December clean-up
 
