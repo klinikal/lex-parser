@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - UK documents report the publisher's unapplied effects (#191): amendments legislation.gov.uk has recorded but not yet folded into the revised text. Each sits on the unit it affects as `unapplied_effects` (affecting instrument and provision, type, in-force date, `in_force` / `pending` / `undated`), and the document has an `unapplied_effects` summary with counts and the effects that name no provision or a provision not in the text. Re-run `scripts/regen_uk_outputs.py` to populate it.
+- Document facts gain `unapplied_effects` (UK: the counts, only where the publisher lists any) and `fetched_at` (FCA: the day the chapter was fetched), so a caller can ask which documents have amendments in force and not yet in the text, and LexHub can date each chapter (klinikal/lex-hub#143). Undo: revert; the index rebuilds itself.
 
 ### Fixed
 
