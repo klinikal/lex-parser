@@ -38,7 +38,8 @@ def regenerate(src, out_dir):
     """Parse and gate one cached document; write it only if the gate passes. Returns an Outcome;
     mirrors sources.uk.ingest for a dated version."""
     slug = src.stem
-    # as_at is the day of this regeneration (recorded in the output as `as_at_basis`), not the XML's fetch date
+    # as_at is the day of this regeneration, not the XML's fetch date; a dated version uses its own date instead
+    # (the output says which, in `as_at_basis`)
     data = to_json(src, as_at=datetime.date.today().isoformat())
     if "@" in slug:
         requested = slug.split("@", 1)[1]

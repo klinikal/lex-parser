@@ -1,7 +1,12 @@
 """The publisher's unapplied effects land on the units they affect (fixture unapplied-effects.xml)."""
 
+import json
 from pathlib import Path
 
+import pytest
+
+import sources.uk.ingest as ingest_module
+from scripts.regen_uk_outputs import regenerate
 from sources.uk.export import to_json
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -96,3 +101,39 @@ def test_document_with_no_unapplied_effects_only_gains_an_empty_summary():
         "as_at": AS_AT, "count": 0, "in_force": 0, "pending": 0, "undated": 0, "document_wide": [], "unplaced": [],
     }
     assert "unapplied_effects" not in str(data["articles"]) + str(data["annexes"])
+
+
+# --- a dated version is judged on its own date (#194), through both writers ---
+
+@pytest.fixture
+def dated(tmp_path):
+    """The fixture as a version of 1 June 2025, its future effect moved to between that date and today."""
+    path = tmp_path / "uksi-2099-2@2025-06-01.xml"
+    text = (FIXTURES / "unapplied-effects.xml").read_text(encoding="utf-8")
+    text = text.replace('Date="2030-01-01"', 'Date="2026-01-01"')
+    path.write_text(text.replace("<ukm:Metadata>", "<ukm:Metadata><dc:identifier xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+                                 "http://www.legislation.gov.uk/uksi/2099/2/2025-06-01</dc:identifier>"), encoding="utf-8")
+    return path
+
+
+def _ingested(path, out, monkeypatch):
+    monkeypatch.setattr(ingest_module, "UK_OUTPUT_DIR", out)
+    monkeypatch.setattr(ingest_module, "fetch", lambda *args, **kwargs: path)
+    result = ingest_module.ingest("uksi/2099/2", date="2025-06-01")
+    assert result["status"] == "ok", result
+
+
+def _regenerated(path, out, monkeypatch):
+    regenerate(path, out)
+
+
+@pytest.mark.parametrize("write", [_ingested, _regenerated])
+def test_a_dated_version_is_judged_on_its_own_date(write, dated, tmp_path, monkeypatch):
+    write(dated, tmp_path / "out", monkeypatch)
+    data = json.loads((tmp_path / "out" / f"{dated.stem}.json").read_text(encoding="utf-8"))
+    effects = {e["effect_id"]: e["status"] for e in _units(data)["regulation-2"]["unapplied_effects"]}
+    assert effects == {"key-future": "pending", "key-inexact": "in_force"}
+    summary = data["unapplied_effects"]
+    assert summary["as_at"] == "2025-06-01"
+    assert summary["as_at_basis"].startswith("version date")
+    assert (summary["in_force"], summary["pending"], summary["undated"]) == (3, 1, 2)

@@ -10,6 +10,7 @@ needs no branch. UK-specific context goes in `preliminary` and
 import json
 import sys
 from dataclasses import asdict
+from pathlib import Path
 
 from common.atomic import write_text_atomic
 from common.tagging import tag_usages
@@ -143,6 +144,8 @@ def _unresolved_commentary_refs(root) -> list[dict]:
 
 
 def to_json(xml_path, as_at=None) -> dict:
+    """Parse one cached document. A dated version (`<slug>@<date>.xml`) has its unapplied effects judged on
+    its own date, whatever `as_at` says; any other document on `as_at` (default today)."""
     root = load(xml_path)
 
     articles = parse_articles(root)
@@ -180,7 +183,8 @@ def to_json(xml_path, as_at=None) -> dict:
         _merge_pending(data["annexes"], pending_annexes)
         _merge_pending_definitions(data["definitions"], pending_definitions)
     _key_repeated_ids(data, source_ids(root))
-    attach_effects(data, root, as_at)  # after id keying: effects name the source's ids, matched on first occurrence
+    version_date = Path(xml_path).stem.partition("@")[2] or None
+    attach_effects(data, root, as_at, version_date)  # after id keying: effects name the source's ids, matched on first occurrence
     return data
 
 

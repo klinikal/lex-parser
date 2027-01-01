@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- A dated UK version (`<slug>@<date>`) has its unapplied effects judged on its own date, not the day the output was generated (#194): an amendment that commenced after the version date is `pending` on it, no longer `in_force`. `unapplied_effects.as_at_basis` says which date was used. Undated documents are unchanged. Undo: revert this change and re-run `scripts/regen_uk_outputs.py`.
 - Three UK documents ingest (#195): `ukpga/2002/29` (Proceeds of Crime Act 2002), `ukpga/2000/11` (Terrorism Act 2000) and `uksi/2019/855` (Russia sanctions regulations). Each publisher oddity is tolerated only in the shape seen and is recorded in the output; see `sources/uk/README.md`. New: a document-level `unresolved_commentary_refs` (only when present); Terrorism Act Schedule 9 Part I "Notes" paragraphs are labelled `Schedule 9, Part I, “Notes”, paragraph 1`; the repealed paragraphs of Proceeds of Crime Act Schedule 1 take their number from the id. No unit id and no existing document's output changes.
 - A `202` bot-challenge answer from legislation.gov.uk (`x-amzn-waf-action: challenge`) now fails with an error that says so, not a generic fetch failure.
 
