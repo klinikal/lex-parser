@@ -142,3 +142,17 @@ def test_a_provision_the_cached_chapter_lacks_says_the_cache_date_and_how_to_ref
     answer = verbs.get("COBS 4.9.9", source="fca")
     assert answer["status"] == "not_found"
     assert "cached as of 2026-11-02" in answer["hint"] and "force=True" in answer["hint"]
+
+
+def test_provision_carries_the_fcas_own_date_for_its_wording(tmp_path, monkeypatch):
+    chapter = {"chapter_id": "disp1", "_meta": {"fetched_at": "2026-12-21"}, "provision": [
+        {"ProvisionName": "DISP 1.10.1", "ProvisionType": "Rules", "ProvisionDate": "2022-07-29", "Content": "<p>x</p>"}]}
+    monkeypatch.setattr(fca, "cached_chapter", lambda document_id: chapter)
+    out = fca.provisions("disp1")
+    assert out[0]["provision_date"] == "2022-07-29"
+
+
+def test_provision_omits_the_date_key_when_the_source_has_none(monkeypatch):
+    chapter = {"chapter_id": "disp1", "provision": [{"ProvisionName": "DISP 1.1.1", "ProvisionType": "Rules", "Content": "<p>x</p>"}]}
+    monkeypatch.setattr(fca, "cached_chapter", lambda document_id: chapter)
+    assert "provision_date" not in fca.provisions("disp1")[0]

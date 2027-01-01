@@ -230,6 +230,8 @@ def provisions(document_id):
                 strip_html(item.get("Content", "")),
                 url,
                 provision_type=item.get("ProvisionType"),
+                # the FCA's own date for this provision's current wording; the chapter's cached_as_of is the day it was fetched
+                **({"provision_date": item["ProvisionDate"]} if item.get("ProvisionDate") else {}),
             )
         )
         # the API holds rules only: the section and the chapter are cited too, so each is the rules inside it

@@ -239,3 +239,29 @@ def test_pull_stops_after_consecutive_failures_and_resumes_with_the_rest(snap, m
     _fake_api(monkeypatch, lambda chapter_id: [])
     again = bulk.pull(snap, pace=0, max_consecutive_errors=1, log=lambda *_: None)
     assert not again["aborted"] and again["errors"] == {}  # the next run picks up where it stopped
+
+
+def test_a_resumed_pull_dates_each_chapter_by_its_own_fetch_day(snap, monkeypatch, tmp_path):
+    """A pull finished days after the tree was taken must not stamp every chapter with the tree's day:
+    the stamp is what a reader sees as "held as of" (issue 193)."""
+    import time as time_module
+
+    (snap / "progress.json").write_text(json.dumps({"done": {}, "failed": {}}))
+    for stale in (snap / "chapters").glob("*.json"):
+        stale.unlink()
+    tree = json.loads((snap / "tree.json").read_text())
+    tree["generated_at"] = "2020-01-01"  # the tree was taken long before this run
+    (snap / "tree.json").write_text(json.dumps(tree))
+    _fake_api(monkeypatch, lambda chapter_id: [{"ProvisionName": "COBS 4.1.1", "ProvisionId": "p1", "Content": "<p>x</p>",
+                                                "ProvisionType": "Rules", "SourcebookName": "COBS", "SectionName": "S"}])
+    monkeypatch.setattr(bulk.time, "strftime", lambda fmt: "2026-12-31")
+    bulk.pull(snap, ["cobs4"], pace=0, log=lambda *_: None)
+    out = tmp_path / "out"
+    bulk.load(snap, out)
+    meta = _chapter(out, "cobs4")["_meta"]
+    assert meta["fetched_at"] == "2026-12-31" and meta["timeline_date"] == "2020-01-01"
+    # the same text fetched on a later day is a rewrite: the held date moves although no provision changed
+    raw = json.loads((snap / "chapters" / "cobs4.json").read_text())
+    raw["fetched_on"] = "2027-01-05"
+    (snap / "chapters" / "cobs4.json").write_text(json.dumps(raw))
+    assert bulk.load(snap, out, dry_run=True)["would_write"]

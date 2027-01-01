@@ -129,7 +129,9 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
             streak += 1
             log(f"error (will retry next run): {chapter_id}: {error}")
         else:
-            _write(snapshot / "chapters" / f"{chapter_id}.json", {"provision": result.get("provision", [])})
+            # the day THIS chapter was fetched: a pull resumed on a later day must not stamp it with the tree's day
+            _write(snapshot / "chapters" / f"{chapter_id}.json",
+                   {"provision": result.get("provision", []), "fetched_on": time.strftime("%Y-%m-%d")})
             progress["done"][chapter_id] = by_chapter[chapter_id]
             progress["failed"].pop(chapter_id, None)
             progress["errors"].pop(chapter_id, None)
@@ -143,7 +145,8 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
 
 # ---------------------------------------------------------------- convert
 
-def convert_chapter(chapter_id: str, raw_provisions: list[dict], snapshot_date: str | None) -> dict:
+def convert_chapter(chapter_id: str, raw_provisions: list[dict], snapshot_date: str | None,
+                    fetched_on: str | None = None) -> dict:
     names = [p["ProvisionName"] for p in raw_provisions]
     if len(set(names)) != len(names):
         raise ValueError(f"{chapter_id}: ProvisionName repeats within the chapter; the refresh keys on it")
@@ -157,6 +160,7 @@ def convert_chapter(chapter_id: str, raw_provisions: list[dict], snapshot_date: 
             "provision_count": len(provisions),
             "unit_count": sum(len(p["units"]) for p in provisions),
             "timeline_date": snapshot_date,
+            **({"fetched_at": fetched_on} if fetched_on else {}),
             "converter_version": CONVERTER_VERSION,
         },
     }
@@ -220,9 +224,10 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
     for path in sorted((snapshot / "chapters").glob("*.json")):
         if path.stem not in by_chapter:  # a file for a chapter the tree no longer lists is not part of this snapshot
             continue
-        raw = _read(path)["provision"]
+        snap = _read(path)
+        raw = snap["provision"]
         raw_counts[path.stem] = len(raw)
-        docs[path.stem] = convert_chapter(path.stem, raw, snapshot_date)
+        docs[path.stem] = convert_chapter(path.stem, raw, snapshot_date, snap.get("fetched_on"))
     resolve_targets(docs)
 
     delta = defaultdict(lambda: {"added": [], "removed": [], "changed": [], "chapters_added": 0,
@@ -240,7 +245,8 @@ def load(snapshot: Path, out: Path | None = None, dry_run: bool = False, prune: 
         # the content hashes ignore the structured fields, which include the resolved link targets: compare those
         # too, so a chapter whose text is unchanged is still rewritten when a provision it links to was renamed
         same = (old is not None and before == after and _structured(old) == _structured(doc)
-                and old.get("_meta", {}).get("converter_version") == CONVERTER_VERSION)
+                and old.get("_meta", {}).get("converter_version") == CONVERTER_VERSION
+                and old.get("_meta", {}).get("fetched_at") == doc["_meta"].get("fetched_at"))
         if old is None:
             row["chapters_added"] += 1
         if not same:
