@@ -145,11 +145,35 @@ def pull(snapshot: Path, chapters: list[str] | None = None, pace: float = 0.5, r
 
 # ---------------------------------------------------------------- convert
 
+def current_versions(chapter_id: str, raw_provisions: list[dict], as_of: str | None) -> tuple[list[dict], list[dict]]:
+    """(provisions with one per ProvisionName, [{"name", "kept", "dropped"}]).
+
+    The API can answer with two versions of one provision (DISC 2A.2.1 on 2027-01-01: same ProvisionId, dated
+    2026-04-06 and 2026-12-11). The later one is the current text. Any repeat that is not plainly that is refused:
+    the refresh keys on the name, so guessing could hold the wrong text.
+    """
+    by_name = defaultdict(list)
+    for p in raw_provisions:
+        by_name[p["ProvisionName"]].append(p)
+    dropped, superseded = set(), []
+    for name, versions in by_name.items():
+        if len(versions) == 1:
+            continue
+        dates = [str(p.get("ProvisionDate") or "") for p in versions]
+        newest = max(dates)
+        if (len({p.get("ProvisionId") for p in versions}) != 1 or not versions[0].get("ProvisionId")
+                or not all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for d in dates) or len(set(dates)) != len(dates)
+                or not as_of or newest > as_of):
+            raise ValueError(f"{chapter_id}: ProvisionName {name} repeats within the chapter and the copies are not "
+                             f"dated versions of one provision in force by {as_of}; the refresh keys on the name")
+        dropped |= {id(p) for p, d in zip(versions, dates) if d != newest}
+        superseded.append({"name": name, "kept": newest, "dropped": sorted(d for d in dates if d != newest)})
+    return [p for p in raw_provisions if id(p) not in dropped], superseded
+
+
 def convert_chapter(chapter_id: str, raw_provisions: list[dict], snapshot_date: str | None,
                     fetched_on: str | None = None) -> dict:
-    names = [p["ProvisionName"] for p in raw_provisions]
-    if len(set(names)) != len(names):
-        raise ValueError(f"{chapter_id}: ProvisionName repeats within the chapter; the refresh keys on it")
+    raw_provisions, superseded = current_versions(chapter_id, raw_provisions, fetched_on or snapshot_date)
     provisions = []
     for raw in raw_provisions:
         provisions.append({**{k: v for k, v in raw.items() if k not in STRUCTURED_KEYS}, **structure(raw)})
@@ -162,6 +186,7 @@ def convert_chapter(chapter_id: str, raw_provisions: list[dict], snapshot_date: 
             "timeline_date": snapshot_date,
             **({"fetched_at": fetched_on} if fetched_on else {}),
             "converter_version": CONVERTER_VERSION,
+            **({"superseded_versions": superseded} if superseded else {}),
         },
     }
 
@@ -308,7 +333,7 @@ def count_report(docs, raw_counts, by_chapter, progress, entries, raw_glossary) 
     """Snapshot provisions vs units loaded, per sourcebook, with every difference named."""
     books = defaultdict(lambda: {"chapters_in_tree": 0, "chapters_loaded": 0, "chapters_without_provisions": [],
                                  "snapshot_provisions": 0, "loaded_provisions": 0, "sub_paragraph_units": 0,
-                                 "untyped": 0, "empty_content": 0, "differences": []})
+                                 "untyped": 0, "empty_content": 0, "superseded": [], "differences": []})
     for chapter_id, book in by_chapter.items():
         books[book]["chapters_in_tree"] += 1
         if chapter_id not in docs:
@@ -319,12 +344,17 @@ def count_report(docs, raw_counts, by_chapter, progress, entries, raw_glossary) 
         row["snapshot_provisions"] += raw_counts[chapter_id]
         row["loaded_provisions"] += len(doc["provision"])
         row["sub_paragraph_units"] += doc["_meta"]["unit_count"]
+        row["superseded"] += doc["_meta"].get("superseded_versions", [])
         row["untyped"] += sum(1 for p in doc["provision"] if not p["type_code"])
         row["empty_content"] += sum(1 for p in doc["provision"] if not (p.get("Content") or "").strip())
     for row in books.values():
-        gap = row["snapshot_provisions"] - row["loaded_provisions"]
+        older = sum(len(s["dropped"]) for s in row["superseded"])
+        gap = row["snapshot_provisions"] - row["loaded_provisions"] - older
         if gap:
             row["differences"].append(f"{gap} provision(s) in the snapshot not loaded: UNEXPLAINED")
+        for s in row["superseded"]:
+            row["differences"].append(f"{s['name']}: the API sent more than one version; kept {s['kept']}, "
+                                      f"not loaded {', '.join(s['dropped'])}")
         if row["chapters_without_provisions"]:
             row["differences"].append(
                 "chapter(s) the API lists but answers 'No provisions available' for: "

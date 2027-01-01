@@ -228,6 +228,9 @@ API's records unchanged and adds `type_code` (R, G, E, D, UK, EU; null for the ~
 `content_hash`, plain `text`, `links` (Glossary terms by `term_id`; Handbook cross-references with `target`, or `targets`
 when the API's ProvisionId is shared by several provisions; external) and `units`: the sub-paragraphs with stable ids such as
 `COBS 4.5.2(1A)`. Provisions are keyed by `ProvisionName` (unique per chapter, checked); `ProvisionId` is not unique.
+When the API sends two dated versions of one provision (same name and `ProvisionId`; DISC 2A.2.1 on 2027-01-01), the later
+one is kept and the other is named in the count report and in the chapter's `_meta.superseded_versions`. Any other repeated
+name, or a version dated after the fetch day, stops the load.
 A chapter id with no digit (nine, e.g. `dispintro`) is filed under its sourcebook's folder. Output is one file per
 chapter, not per sourcebook, because the gateway's document id is the chapter id.
 

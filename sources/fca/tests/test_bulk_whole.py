@@ -18,7 +18,8 @@ def test_every_provision_and_glossary_term_is_loaded():
     with tempfile.TemporaryDirectory() as out:
         result = bulk.load(Path(_DIR), Path(out))
         counts = result["counts"]
-        assert counts["totals"]["snapshot_provisions"] == counts["totals"]["loaded_provisions"]
+        older = sum(len(s["dropped"]) for row in counts["sourcebooks"].values() for s in row["superseded"])
+        assert counts["totals"]["snapshot_provisions"] == counts["totals"]["loaded_provisions"] + older
         for name, row in counts["sourcebooks"].items():
             assert not any("UNEXPLAINED" in d for d in row["differences"]), name
         assert counts["glossary"]["snapshot_terms"] == counts["glossary"]["loaded_terms"]
