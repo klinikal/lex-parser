@@ -219,8 +219,9 @@ def describe_units(document_id, units):
                         "Check status before quoting.")
     if any(u.get("unapplied_effects") for u in units):
         warnings.append("Some units carry unapplied_effects: amendments the publisher has recorded but not yet folded "
-                        "into the text served. status in_force means in force and not in these words; pending is "
-                        "future-dated; undated means the publisher gave no date; exact false means it is on words "
+                        "into the text served. status in_force means in force and not in these words; pending "
+                        "commences after the date they were judged on (the day the copy was made; a dated version's own "
+                        "date, so check whether it has commenced since); undated means the publisher gave no date; exact false means it is on words "
                         "inside this unit. The text shown is the publisher's revised text.")
     return {"warnings": warnings} if warnings else {}
 
