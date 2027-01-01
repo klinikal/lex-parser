@@ -115,13 +115,15 @@ def documents():
 
 def facts(document_id):
     """The document facts the index keeps (gateway/README.md, "Document facts"): the chapter's own name and
-    sourcebook as the Handbook API prints them on its provisions, and the date of the cached timeline."""
+    sourcebook as the Handbook API prints them on its provisions, the date of the cached timeline, and the day
+    this chapter itself was fetched (`fetched_at`, absent where the copy does not record it)."""
     data = cached_chapter(document_id)
     if not data:
         return {}
     first = next((p for p in data.get("provision", []) if isinstance(p, dict)), {})
     found = {"title": first.get("ChapterName"), "sourcebook": first.get("SourcebookName"),
-             "timeline_date": (data.get("_meta") or {}).get("timeline_date")}
+             "timeline_date": (data.get("_meta") or {}).get("timeline_date"),
+             "fetched_at": str((data.get("_meta") or {}).get("fetched_at") or "")[:10]}
     return {k: v for k, v in found.items() if v not in (None, "")}
 
 

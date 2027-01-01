@@ -100,9 +100,15 @@ def _nearest(ref, units):
     return None
 
 
-def attach_effects(data, root, as_at=None):
-    """Put each effect on its unit and add the document-level `unapplied_effects` summary to `data`."""
-    as_at = as_at or datetime.date.today().isoformat()
+PARSE_DATE = "parse date: the day this output was generated, not the date the XML was fetched"
+VERSION_DATE = "version date: the date of the dated version requested, not the day this output was generated"
+
+
+def attach_effects(data, root, as_at=None, version_date=None):
+    """Put each effect on its unit and add the document-level `unapplied_effects` summary to `data`.
+    A dated version's effects are judged on its own date (`version_date`), everything else on `as_at` (today)."""
+    basis = VERSION_DATE if version_date else PARSE_DATE
+    as_at = version_date or as_at or datetime.date.today().isoformat()
     units = _units(data)
     unplaced, wide = [], []
     effects = read_effects(root, as_at)
@@ -126,7 +132,7 @@ def attach_effects(data, root, as_at=None):
     everything = [r for r, _ in effects]
     data["unapplied_effects"] = {
         "as_at": as_at,
-        "as_at_basis": "parse date: the day this output was generated, not the date the XML was fetched",
+        "as_at_basis": basis,
         "count": len(everything),
         "in_force": sum(r["status"] == "in_force" for r in everything),
         "pending": sum(r["status"] == "pending" for r in everything),

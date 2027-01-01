@@ -171,3 +171,26 @@ def test_uk_acts_carry_enacted_date_from_the_metadata(tmp_path, monkeypatch):
     uk._SOURCE_META.clear()
     (tmp_path / "uk" / "ukpga-2000-8.xml").write_text(CLML.format(body=LIVE), encoding="utf-8")
     assert "enacted_date" not in uk.facts("ukpga/2000/8")
+
+
+def test_fca_facts_date_the_chapter_by_its_own_fetch_day(monkeypatch):
+    from gateway.adapters import fca
+
+    chapter = {"_meta": {"timeline_date": "2099-01-01", "fetched_at": "2099-02-03"}, "provision": []}
+    monkeypatch.setattr(fca, "cached_chapter", lambda _id: chapter)
+    assert fca.facts("abc1") == {"timeline_date": "2099-01-01", "fetched_at": "2099-02-03"}
+
+
+def test_uk_facts_count_unapplied_effects_only_where_there_are_any(monkeypatch):
+    from pathlib import Path
+
+    from gateway.adapters import uk
+    from sources.uk.export import to_json
+
+    fixtures = Path(__file__).parents[1] / "sources/uk/tests/fixtures"
+    monkeypatch.setattr(uk, "_source_facts", lambda _id: ({}, False))
+    monkeypatch.setattr(uk, "document", lambda _id: to_json(fixtures / "unapplied-effects.xml", as_at="2026-12-31"))
+    assert uk.facts("x")["unapplied_effects"] == {
+        "as_at": "2026-12-31", "count": 6, "in_force": 3, "pending": 1, "undated": 2, "document_wide": 1, "unplaced": 1}
+    monkeypatch.setattr(uk, "document", lambda _id: to_json(fixtures / "schedule-mixed-order.xml"))
+    assert "unapplied_effects" not in uk.facts("x")

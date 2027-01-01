@@ -158,8 +158,19 @@ def facts(document_id):
     found = {"title": header.get("title"), "type": header.get("type"), "made": header.get("made"),
              "laid": header.get("laid"), "coming_into_force": header.get("coming_into_force"), **dates,
              "valid_date": header.get("valid_date"), "source_url": header.get("source_url"),
-             "all_provisions_repealed": True if repealed and not data.get("recitals") else None}
+             "all_provisions_repealed": True if repealed and not data.get("recitals") else None,
+             "unapplied_effects": _unapplied_counts(data.get("unapplied_effects"))}
     return {k: v for k, v in found.items() if v not in (None, "")}
+
+
+def _unapplied_counts(summary):
+    """The counts of a document's unapplied effects, None when it has none. `document_wide` and `unplaced` count
+    the effects no unit carries: they name no provision, or one that is not in the text."""
+    if not summary or not summary.get("count"):
+        return None
+    return {**{key: summary[key] for key in ("as_at", "count", "in_force", "pending", "undated")},
+            "document_wide": len(summary["document_wide"]),
+            "unplaced": len({e["effect_id"] for e in summary["unplaced"]})}
 
 
 def _full_text(node):
@@ -219,8 +230,9 @@ def describe_units(document_id, units):
                         "Check status before quoting.")
     if any(u.get("unapplied_effects") for u in units):
         warnings.append("Some units carry unapplied_effects: amendments the publisher has recorded but not yet folded "
-                        "into the text served. status in_force means in force and not in these words; pending is "
-                        "future-dated; undated means the publisher gave no date; exact false means it is on words "
+                        "into the text served. status in_force means in force and not in these words; pending "
+                        "commences after the date they were judged on (the day the copy was made; a dated version's own "
+                        "date, so check whether it has commenced since); undated means the publisher gave no date; exact false means it is on words "
                         "inside this unit. The text shown is the publisher's revised text.")
     return {"warnings": warnings} if warnings else {}
 
