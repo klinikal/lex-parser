@@ -99,8 +99,22 @@ def test_document_with_no_unapplied_effects_only_gains_an_empty_summary():
     assert basis.startswith("parse date")
     assert data["unapplied_effects"] == {
         "as_at": AS_AT, "count": 0, "in_force": 0, "pending": 0, "undated": 0, "document_wide": [], "unplaced": [],
+        "not_to_be_applied": [],
     }
     assert "unapplied_effects" not in str(data["articles"]) + str(data["annexes"])
+
+
+def test_effect_the_publisher_will_never_apply_is_not_a_gap_in_the_text():
+    """MLR 2017 reg. 3(1), real metadata: reg. 3(b) of S.I. 2019/253 was omitted before it took effect, so the
+    publisher marks it RequiresApplied="false". It is listed for the document, on no unit and in no count."""
+    data = _parse("mlr-status-scope")
+    never_id = "eff-0b1f781bb2928419b5c5d54ae73ec4a4"
+    summary = data["unapplied_effects"]
+    [never] = summary["not_to_be_applied"]
+    assert never["effect_id"] == never_id and never["target_refs"] == ["regulation-3-1"]
+    assert "omitted immediately before IP completion day" in never["note"]
+    assert never_id not in str(data["articles"]) + str(data["annexes"])
+    assert (summary["count"], summary["in_force"], summary["pending"]) == (2, 0, 2)  # the two marked "true"
 
 
 # --- a dated version is judged on its own date (#194), through both writers ---

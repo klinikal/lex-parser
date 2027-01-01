@@ -181,7 +181,7 @@ def test_fca_facts_date_the_chapter_by_its_own_fetch_day(monkeypatch):
     assert fca.facts("abc1") == {"timeline_date": "2099-01-01", "fetched_at": "2099-02-03"}
 
 
-def test_uk_facts_count_unapplied_effects_only_where_there_are_any(monkeypatch):
+def test_uk_facts_count_unapplied_effects_only_where_there_are_any(monkeypatch, tmp_path):
     from pathlib import Path
 
     from gateway.adapters import uk
@@ -193,4 +193,11 @@ def test_uk_facts_count_unapplied_effects_only_where_there_are_any(monkeypatch):
     assert uk.facts("x")["unapplied_effects"] == {
         "as_at": "2026-12-31", "count": 6, "in_force": 3, "pending": 1, "undated": 2, "document_wide": 1, "unplaced": 1}
     monkeypatch.setattr(uk, "document", lambda _id: to_json(fixtures / "schedule-mixed-order.xml"))
+    assert "unapplied_effects" not in uk.facts("x")
+    # only effects the publisher will never apply: the text is not behind, so there is nothing to count
+    never = (fixtures / "unapplied-effects.xml").read_text(encoding="utf-8").replace("<ukm:UnappliedEffect ", '<ukm:UnappliedEffect RequiresApplied="false" ')
+    (tmp_path / "uksi-2099-2.xml").write_text(never, encoding="utf-8")
+    data = to_json(tmp_path / "uksi-2099-2.xml", as_at="2026-12-31")
+    assert len(data["unapplied_effects"]["not_to_be_applied"]) == 6  # none dropped: several, missing and document-wide targets
+    monkeypatch.setattr(uk, "document", lambda _id: data)
     assert "unapplied_effects" not in uk.facts("x")
