@@ -1,8 +1,8 @@
 # Onboarding
 
 Step-by-step setup for lex-parser. It is written so that a person can
-follow it, or a coding agent can be
-pointed at it: "follow ONBOARDING.md, then get and parse MiCA".
+follow it, or a coding agent can be pointed at it: "follow
+ONBOARDING.md, then get and parse MiCA".
 
 lex-parser contains no law. These steps install it, get the legal text
 you choose, parse it, and check you can query it. Run every command from
