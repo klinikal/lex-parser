@@ -1,6 +1,6 @@
 beautifulsoup4==4.15.0
 pytest==9.2.0
-pypdf==6.16.1
+pypdf==7.4.2
 playwright==1.62.0
 mcp==1.30.0
 pytest-xdist==3.9.0

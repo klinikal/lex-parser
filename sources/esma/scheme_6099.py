@@ -19,7 +19,6 @@ LAYOUT = PdfLayout(
     footnote_first=1,
     footnote_count=5,
     furniture_lines=3,
-    word_repairs=frozenset({'action s'}),
     not_splits=frozenset({'Title V', 'through EU'}),
 )
 

@@ -74,7 +74,10 @@ def guideline_pdf_text():
     from pathlib import Path
     from pypdf import PdfReader
     pdf = PdfReader(Path('sources/eba/tests/fixtures/EBA-GL-2022-15.pdf'))
-    return ' '.join(' '.join(pdf.pages[i].extract_text().split()) for i in range(8, 23))
+    text = ' '.join(' '.join(pdf.pages[i].extract_text().split()) for i in range(8, 23))
+    # Raw page text, footnote markers included: pypdf 7 glues page 10's superscript 10 to "849".
+    assert '2015/84910' in text
+    return text.replace('2015/84910', '2015/849 10')
 
 
 def test_full_guideline_references(monkeypatch):

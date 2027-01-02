@@ -47,8 +47,8 @@ LAYOUT = PdfLayout(
     # 4.6's heading runs on into its first sub-section's heading on one line ("...Regulation (EU)" / "2023/1113Risk-based procedures
     # ..."), and the PDF prints no "4.6.1." before it: cut between them, the second is served as its own (unnumbered) heading
     line_splits=(("2023/1113", "Risk-based procedures for determining whether to execute, reject"),),
-    # Kerning splits, reviewed in context (the PDF prints "3 1 July 2025", "Article s", ...).
-    word_repairs=frozenset({"l acking", "3 1", "Article s", "tak ing", "AML/ CFT", "asse ssment", "an other", "CA SPs,",
+    # A kerning split, reviewed in context.
+    word_repairs=frozenset({"AML/ CFT",
         # words broken at a line end whose spelling the document never shows elsewhere ("x-~y" drops the hyphen)
         "inde-~pendently", "in-~itiation", "par-~ticularly", "municipal-~ity,", "Recommen-~dations",
         "oc-~casions", "ex-~tending", "ade-~quately", "ex-~ceeds", "recog-~nised",
@@ -56,7 +56,7 @@ LAYOUT = PdfLayout(
     # "ex post" is two words
     not_splits=frozenset({"ex post"}),
     # reviewed: footnote 3 is the word after "2015/849"; "Article 3," on the same page is body text
-    footnote_hints=((3, "2015/849 3"), (4, "information’4"), (9, "2015/8499")),
+    footnote_hints=((3, "2015/8493"), (4, "information’4"), (9, "2015/8499")),
 )
 
 SCHEME = NumberingScheme(

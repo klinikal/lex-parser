@@ -15,21 +15,6 @@ LAYOUT = PdfLayout(
     header_patterns=(r"FINAL REPORT ON THE GUIDELINES ON OUTSOURCING",),
     footnote_first=19,
     footnote_count=40,  # 19-58
-    # Each pair is a kerning split of one word (this PDF has dozens), reviewed
-    # against poppler's reading of the same pages (scripts/diff_guidance_vs_poppler.py).
-    word_repairs=frozenset({
-        "Conv ention", "a n", "a rrangement", "acti ons.", "action s", "action s,", "ad ditional",
-        "arrangement s", "arrangement s.", "authorit ies", "c ompetent", "car ds,", "cr itical",
-        "dela y.", "do es", "effect s", "function s", "function s,", "ha ve", "i nstitutions",
-        "i nstitutions,", "import ance", "inf ormation", "informat ion", "infrastructure s",
-        "ins titutions", "inst itutions", "institu tions,", "institut ion’s", "institution s",
-        "k ey", "member s", "mon itor", "n ot", "o f", "o r", "o utsourcing", "organisationa l",
-        "outsourci ng", "oversig ht", "p ayment", "p rovider", "part ies.", "pay ment", "payme nt",
-        "perfo rmed", "provid er’s", "provider s", "rapi dly", "rela ted", "result s", "risk s",
-        "risk s,", "s hould", "s mall", "s uch", "suffic iently", "super visory",
-        "t he", "t o", "tak ing", "th e", "tha n", "the ir", "the se", "thei r", "there of,",
-        "w hether", "st and-alone", "the se+rvice", "institut ions",
-    }),
     # Heuristic proposals that are NOT splits: the left word is whole and the
     # fragment belongs to the next word ("institutions s hould").
     not_splits=frozenset({

@@ -14,10 +14,8 @@ HEADER = (
     r"STRICTIVE MEASURES",
 )
 
-# Kerning splits and words broken at a line end, reviewed in context against the PDF.
+# Words broken at a line end, reviewed in context against the PDF.
 WORD_REPAIRS = frozenset({
-    "accord ance", "re fer", "managem ent", "di rected", "com pliance", "fr amework", "para graph", "me asures",
-    "effect ive", "compli ance", "restrict ive", "instituti on", "economi c", "pos itive", "measu res",
     "no-~tify", "refer-~ence", "sta-~tus", "ap-~propriateness", "out-~sourced,", "vulnera-~bilities,",
     "newspa-~pers", "con-~sider", "cli-~ent", "ac-~tion",
 })

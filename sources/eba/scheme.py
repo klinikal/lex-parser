@@ -15,13 +15,8 @@ LAYOUT = PdfLayout(
     last_page=23,
     header_patterns=(r"FINAL REPORT AND GUIDELINES ON THE USE OF REMOTE CUSTOMER ONBOARDING SOLUTIONS",),
     footnote_first=9,
-    # Reviewed against the PDF (and poppler's extraction): each is a kerning
-    # split of one word. Anything else the heuristic proposes fails the run.
-    word_repairs=frozenset({
-        "staf f", "r emote", "intern al", "inf ormation", "a ccount", "regardi ng",
-        "th ese", "para graph", "custom er", "tha t", "train ed", "th e",
-        "finan cial", "Factor s", "suffi cient", "informe d", "A dditional", "201 5/849",
-    }),
+    # page 10: footnote 10's marker is glued to "2015/849", and "1093/2010" on the same page ends in "10" too
+    footnote_hints=((10, "2015/84910"),),
 )
 
 SCHEME = NumberingScheme(

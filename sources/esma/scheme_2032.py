@@ -29,12 +29,6 @@ LAYOUT = PdfLayout(
     empty_first_column_continues=True,  # an abbreviation's second line sits in the description column alone
     table_row_counts=(3, 4),  # 2.1 (TOFR runs over a page), 2.2
     furniture_lines=0,
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "Parlia ment", "a uthority", "t he", "1 9", "t ransfer", "clien ts", "provisio n", "o f", "relati onship",
-        # not proposed by the heuristic; found by the poppler comparison
-        "an d/or", "comp ly,", "clien t’s", "c rypto-asset",
-    }),
     not_splits=frozenset({"n o", "a t"}),
 )
 

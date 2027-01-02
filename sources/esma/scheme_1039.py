@@ -46,12 +46,6 @@ LAYOUT = PdfLayout(
     table_row_counts=(3, 6, 2),  # 2.1, 2.2, 2.3
     inline_footnote_markers=True,
     furniture_lines=0,
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "g uidelines", "prevent ion", "detect ion",
-        # not proposed by the heuristic; found by the poppler comparison
-        "ab use,", "mine rs,", "g uidelines,",
-    }),
     not_splits=frozenset(),
 )
 

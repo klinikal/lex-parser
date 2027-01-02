@@ -26,7 +26,6 @@ LAYOUT = PdfLayout(
     footnote_count=4,
     repeated_footnote_markers=(3,),  # footnote 3 is cited twice in the first paragraph
     furniture_lines=3,
-    word_repairs=frozenset({'provide d', 'the ir', 'th e'}),
     not_splits=frozenset(set()),
 )
 

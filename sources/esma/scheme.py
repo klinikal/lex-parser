@@ -26,18 +26,6 @@ LAYOUT = PdfLayout(
     tables="tagged",
     table_row_counts=(4, 9, 3, 1),  # 2.1, 2.2, 2.3 (3448: 2.3 is two tree tables)
     furniture_lines=0,  # the tagged furniture is the page number alone
-    # Reviewed against poppler's reading of the same pages
-    # (scripts/diff_guidance_vs_poppler.py): each is a kerning split of one word.
-    word_repairs=frozenset({
-        "Regulati on", "w ith", "fo r", "qualitat ive", "identificati on", "st ructure", "combinat ion",
-        "pr oducts", "di stributor", "ar e", "cat egory", "c ertain", "proc ess", "wit h", "recom mend",
-        "identi fied", "rel ation", "produc t", "r equired", "produ cts", "informat ion", "tar get",
-        "subje ct", "distr ibution", "requi red", "ident ify", "expl icit", "ass essment", "serv ices",
-        "manuf acturer", "o f", "a s", "t he", "th e", "t o", "market s", "f irms", "cl ients’",
-        # not proposed by the heuristic; found by the poppler comparison
-        "est ablishing", "prospe ctive)", "behavi our,", "i nvestors,", "manufa cturer’s", "c lient’s",
-        "i nclude,", "narrow ly", "manufacturer’ s",
-    }),
     # Heuristic proposals that are NOT splits: the left word is whole and the
     # fragment belongs to the next word ("comply w ith").
     not_splits=frozenset({"comply w", "market fo", "assess ex", "particular cl"}),

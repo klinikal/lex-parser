@@ -230,20 +230,22 @@ def test_every_kept_spaced_dash_is_declared_and_the_list_is_gated(built):
         assert any("spaced dashes in the body differ" in p and message in p for p in out), out
 
 
-def test_the_two_hyphen_rules_belong_to_the_scheme_not_to_every_publisher(built):
-    """Real text: "non-" at the end of a line, "EU" at the start of the next. With the rule on it
-    is joined; with it off (every other scheme, EBA and the FCA's) it is left as printed."""
+def test_the_two_hyphen_rules_belong_to_the_scheme_not_to_every_publisher():
+    """Real text (ESMA's 1742 Opinion): "non-" at the end of a line, "MiCA" at the start of the next. With the
+    rule on it is joined; with it off (every other scheme, EBA and the FCA's) it is left as printed. This
+    document's own example, "non-" / "EU", is one line to pypdf 7."""
     import dataclasses
 
     from common.narrative import split
     from common.narrative_pdf import tidy
+    from common.tests.guidance_support import built
 
-    _, body = built
-    assert DOC.scheme.wrapped_hyphen_rules is True
-    on = " ".join(p.text for a in split(body, DOC.scheme).articles for p in a.paragraphs)
-    off = " ".join(p.text for a in split(body, dataclasses.replace(DOC.scheme, wrapped_hyphen_rules=False)).articles
+    doc, _, body, _ = built("esma", "esma75-113276571-1742")
+    assert doc.scheme.wrapped_hyphen_rules is True
+    on = " ".join(p.text for a in split(body, doc.scheme).articles for p in a.paragraphs)
+    off = " ".join(p.text for a in split(body, dataclasses.replace(doc.scheme, wrapped_hyphen_rules=False)).articles
                    for p in a.paragraphs)
-    assert "to the non-EU trading" in on and "to the non- EU trading" in off
+    assert "to non-MiCA compli" in on and "to non- MiCA compli" in off
     assert tidy("the non- EU trading") == "the non- EU trading"  # default: untouched
     assert tidy("the non- EU trading", True) == "the non-EU trading"
 

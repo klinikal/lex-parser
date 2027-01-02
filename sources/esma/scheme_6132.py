@@ -23,12 +23,6 @@ LAYOUT = PdfLayout(
     tables="geometry",
     table_row_counts=(4, 5, 5),  # 2.1, 2.2, 2.3
     furniture_lines=0,
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "202 2", "pr otocols", "Th e", "s taff", "an d", "informa tion", "th at", "th ose", "o fferor",
-        # not proposed by the heuristic; found by the poppler comparison
-        "‘o fferors", "Ba nking", "incorporat e", "identif y,",
-    }),
     not_splits=frozenset(),
 )
 

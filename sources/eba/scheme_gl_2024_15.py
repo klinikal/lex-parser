@@ -19,7 +19,7 @@ LAYOUT = PdfLayout(
     wrapped_hyphens=True,
     # Kerning splits and words broken at a line end, reviewed in context against the PDF.
     word_repairs=frozenset({
-        "enter s", "(whitelist-~ing).", "Parlia-~ment", "identif ied", "ame nded", "s hould", "appropriat e", "posi tive", "situ ation", "contro lled", "th em",
+        "(whitelist-~ing).", "Parlia-~ment",
         "no-~tify", "other-~wise", "refer-~ence", "sta-~tus", "man-~age",
         "fre-~quency", "designa-~tion", "oc-~cur,", "free- format", "ad-~dress", "trigger-~ing", "sys-~tems",
     }),

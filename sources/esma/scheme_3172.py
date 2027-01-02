@@ -41,8 +41,6 @@ LAYOUT = PdfLayout(
     table_rows_gapless=(0, 1),  # the two tables: rows set with no space between them
     table_row_counts=(4, 4),
     furniture_lines=0,
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({'int erest.', 'distinction s', 'ins tructions', 'cli ent’s', 'c lient’s', 'pr e-filled', '(s uch', 'curren cy', 'issuer s', 'rega rds', 'str uctured', 'subseque nt', 'guidel ines', 's hould', 'cli ent', 'wa y', 'term s', 'consisten t', 'degr ee', 'th e', 'w hether', 'informat ion', 'take n', 'collec t', 'fir m', 'f inancial', 'noti ons', 'inf ormation', 'par agraph', 'A nother', 'as sessment', 'f irm', 't he', 'requi re', 'asset s', 'f or', 'Ar ticle', 'inv olved', 'c onducted', 'o f', 't heir', 'Artic le', 'cons idered', 'docum entation', 'mark et', 'switc h', 's trategies', 'ensur e', 'incl uding', 'rec ord', 'tha n'}),
     not_splits=frozenset({'as set', 'adopt ad', 'inform ex', 'affect t', 'portfolio s'}),
 )
 

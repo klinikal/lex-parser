@@ -37,7 +37,6 @@ LAYOUT = PdfLayout(
     tables="geometry",
     table_row_counts=(3, 3),
     furniture_lines=22,
-    word_repairs=frozenset({'s ervice', 'bas is', 'ris k', 'c lient', 'o f', 'the y', 'c lients', 'seekin g', 'conver sations', 'his /her', 'as sessment.', 'help ing', 'reliabl e', 'emphasi sing', 'like ly', 's upervise', 'suf ficiently', 'simpl e', 'in teraction', 'the se', 'wh en', '“te st”', 'prod uct', 'informat ion', 'wi th', '(als o', 'i nvestment', 'ove rall', 'w ith', 't o', 'compet ent', 'i s', 'wh ich', 'c ertain', 'guideline s', 'e nvisaged', 'bei ng', 'a ppropriate,', 'th e', 'im plementing', 'c hange', 'reg ime', 'ensur ing', 'woul d', 'c ollected', 'informa tion', 'co uld', 'a nd', 'no n-advised', 'h as', 'satisfa ctory', 'propo rtionate', 'prov ided'}),
     not_splits=frozenset({'products w', 'investment s'}),
 )
 
@@ -75,7 +74,7 @@ SCHEME = NumberingScheme(
     },
     emphasised_prose=(  # one entry per printed line
         '(Article 24(1), 24(4), 24(5), 25(3) and 25(4) of MiFID II)',
-        'their clients , by using clear and simple language, about the appropriateness',
+        'their clients, by using clear and simple language, about the appropriateness',
         'assessment and its purpose which is to enable the firm to act in the client’s best',
         'interest.',
         '(Articles 16(2) and 25(3) of MiFID II and Article 55 of the Delegated Regulation)',
@@ -111,13 +110,13 @@ SCHEME = NumberingScheme(
         'clear, and not misleading.',
         'play in this assessment and have an adequate level of skills, knowledge, and',
         'expertise, including sufficient knowledge of the relevant regulatory requirements',
-        'and procedures in order to discharge their responsibilities . To that end, firms',
+        'and procedures in order to discharge their responsibilities. To that end, firms',
         'should regularly train their staff.',
         '(Articles 16(6), 16(7), 25(5) and 25(6) of MiFID II and Articles 56(2) and 72 and 76 of the',
         'referred to in Article 56(2) of the MiFID II Delegated Regulation, firms should at',
         'least:',
-        'and transparent record -keeping regarding the appropriateness assessment,',
-        'including the collection of information from the client and the non -advised',
+        'and transparent record-keeping regarding the appropriateness assessment,',
+        'including the collection of information from the client and the non-advised',
         'service provided;',
         'detection of failures regarding the appropriateness assessment;',
         'and for competent authorities;',

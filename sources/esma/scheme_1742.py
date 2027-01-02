@@ -24,12 +24,6 @@ LAYOUT = PdfLayout(
     footnote_first=1,
     footnote_count=1,
     furniture_lines=3,  # the date and the reference above the title, and the address line
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "a ddress", "superviso ry", "A RTs",
-        # not proposed by the heuristic; found by the poppler comparison
-        "acc ordance", "wh o", "functionaliti es",
-    }),
     not_splits=frozenset({"Title V", "allow EU"}),
 )
 
@@ -39,7 +33,7 @@ SCHEME = NumberingScheme(
     title_lines=(
         "Opinion",
         "On the provision of crypto asset services in relation to non-",
-        "MiCA-compliant asset -referenced tokens and e -money",
+        "MiCA-compliant asset-referenced tokens and e-money",
         "tokens",
     ),
     literal_headings={
@@ -51,7 +45,7 @@ SCHEME = NumberingScheme(
     emphasised_prose=(
         "to ARTs or EMTs that are not compliant with the applicable requirements",
         "trading platform, provides exchange services, executes orders, receives and",
-        "transmits orders, places crypto -assets, provides advice, transfer services,",
+        "transmits orders, places crypto-assets, provides advice, transfer services,",
     ),
     wrapped_hyphen_rules=True,  # "non -" at a line end before "MiCA": one word
     paragraph=r"(?P<number>(?P<n>\d+))\.",

@@ -24,20 +24,8 @@ LAYOUT = PdfLayout(
     # Kerning splits, proposed from poppler's reading (scripts/propose_guidance_repairs.py)
     # and reviewed in context.
     word_repairs=frozenset({
-        "Cou ncil", "‘EBA/GL/ 2021/05’.", "an d", "gend er", "financia l", "ML /TF", "E conomic", "Regu lation", "a nalysis", "activi ties", "addit ion", "agenda s",
-        "app lied),", "appropriat eness", "authori ty", "av ailable", "b e", "bo dy", "breach es",
-        "bus iness", "busine ss", "c onsequences", "ca se,", "characterist ics", "close st",
-        "co nclusions", "committ ed", "committ ee,", "confli ct", "di saster", "document ed",
-        "e nable", "e xternal", "encourage s", "escal ated,", "f ollow", "f unction", "fo r",
-        "frame work", "framewo rk", "full y", "function s", "gover nance", "havi ng", "i nto",
-        "i t", "importa nce", "inc luded", "ind ependent", "infor mation", "intend ed",
-        "interact ing", "lin e.", "manage ment", "mechanism s", "membe rs", "o bjections", "o f",
-        "objectiv es", "ot her", "oversee ing", "p artially", "pr ovided", "pro cedures",
-        "pro vision", "proce dures", "proces ses", "r equirements", "regula tions,", "repor ting",
-        "respon sibilities", "result s", "robu st", "s hould", "s ubsidiaries", "sh ould",
-        "shoul d", "sig nificant", "steer ing", "suf ficient", "supe rvisory", "susta inable",
-        "t he", "t his", "ta ken", "te rms", "th at", "th e", "th eir", "tha t", "the ir",
-        "themselve s", "there to,", "thr ough", "to p:", "understandin g", "undertaking s",
+        "the ir",
+        "achieve s", "documente d",
     }),
     # Heuristic proposals that are NOT splits: the left word is whole and the fragment
     # begins the next word ("form av ailable", "under EU and", "appropriate de minimis").

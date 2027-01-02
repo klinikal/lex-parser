@@ -88,9 +88,9 @@ def test_a_wrong_table_count_fails():
 
 def test_the_authors_dashes_and_a_hyphen_at_a_line_end_are_declared_and_gated(built):
     """"monitor - where", "appropriate - whether" and "part - for" are the author's spaced dashes; "MiFID-" ends a line
-    and "compliance" starts the next, served "MiFID-compliance" (`wrapped_compounds`)."""
+    and "compliance" starts the next, served "MiFID-compliance"."""
     data, body = built
-    assert len(DOC.scheme.keep_spaced_dashes) == 3 and DOC.scheme.wrapped_compounds == ("MiFID - compliance",)
+    assert len(DOC.scheme.keep_spaced_dashes) == 3 and DOC.scheme.wrapped_compounds == ()
     assert any("MiFID-compliance" in p["text"] for p in paragraphs(data).values())
     for scheme in (dataclasses.replace(DOC.scheme, keep_spaced_dashes=DOC.scheme.keep_spaced_dashes[:-1]),
                    dataclasses.replace(DOC.scheme, wrapped_compounds=("monitor - nothing",))):

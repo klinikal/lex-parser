@@ -86,15 +86,16 @@ def test_unnumbered_date_of_application_and_para_8_definition_are_kept(parsed):
     assert "Biometric data" in text and "facial images or dactyloscopic data, which is obtained" in text
 
 
-def test_split_words_are_rejoined_and_each_repair_is_on_record(parsed):
+def test_words_once_split_by_extraction_are_whole_and_need_no_repair(parsed):
+    """pypdf 6 split these words ("r emote", "staf f"); the layout declares no repair for them now."""
     body, narrative, data = parsed
     assert "a remote customer onboarding solution only once" in _paragraphs(narrative)["17"].text
     assert "wider internal control system" in _paragraphs(narrative)["17"].text
-    assert [r[1] for r in data["extraction"]["word_repairs"]] == [
-        "staff", "remote", "internal", "information", "account", "regarding", "these", "paragraph",
-        "customer", "that", "trained", "the", "financial", "Factors", "sufficient", "informed",
-        "Additional", "2015/849",
-    ]
+    for split in ("staf f", "r emote", "intern al", "inf ormation", "a ccount", "regardi ng", "th ese", "para graph",
+                  "custom er", "tha t", "train ed", "th e ", "finan cial", "Factor s", "suffi cient", "informe d",
+                  "A dditional", "201 5/849"):
+        assert not re.search(rf"(?<!\w){re.escape(split.strip())}(?!\w)", body.text), split
+    assert data["extraction"]["word_repairs"] == []
 
 
 def test_no_stray_fragments_remain(parsed):
@@ -127,7 +128,7 @@ def test_no_running_headers_or_glued_footnote_numbers(parsed):
     assert "europa.eu" not in served and "consilium" not in served
     assert body.exclusions == {
         "header_lines": 15, "page_number_lines": 15, "footnote_lines": 14,
-        "footnote_markers": 10, "word_repairs": 18,
+        "footnote_markers": 10, "word_repairs": 0,
     }
     assert sorted(body.footnotes) == list(range(9, 19))
     assert LAYOUT.footnote_first == 9

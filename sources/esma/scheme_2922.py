@@ -41,13 +41,6 @@ LAYOUT = PdfLayout(
     table_row_counts=(4, 3),  # 2.1, 2.2: found by their printed headings, no tags
     untagged_tables=("2.1 Legislative references", "2.2 Abbreviations"),
     furniture_lines=0,
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "an d", "tak e", "resp ect", "giv ing", "knowledg e", "de scription", "min imum", "sh ould", "produ cts",
-        "contain s", "service s",
-        # not proposed by the heuristic; found by the poppler comparison
-        "ex cept",
-    }),
     not_splits=frozenset(),
 )
 
