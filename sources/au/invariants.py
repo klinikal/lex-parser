@@ -1,7 +1,7 @@
 """The gate for a parsed Australian document: `check_au_document(docx, data)`.
 
 Returns a list of problems; an empty list means the document passed. It is the
-primary verification (there is no LLM QA and no declared provision count in a
+primary verification (there is no manual review and no declared provision count in a
 .docx, as there is none in Swedish text), and it is deliberately re-derived
 from the .docx rather than from the walker's own state.
 

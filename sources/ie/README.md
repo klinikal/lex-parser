@@ -89,7 +89,7 @@ The UK shape (`document`, `preliminary`, `recitals`, `articles`, `annexes`, `def
 Run on every document `ingest` and `regen` write, before anything is written to `output/ie/`: a failing parse goes to
 `output/ie/_failed/` (never served) and `ingest` returns `gate_failed` with `kept_existing`: a first ingest that fails serves nothing; a re-ingest that fails keeps the previously served file. Every document, Act or S.I., must also pass `check_shape`: every id unique (a lead paragraph never
 reuses its article's id), no unit that is only "and"/"or", no node with neither text nor children, no
-stray ">", no ordinal with the wrong suffix. Mechanical, not LLM QA.
+stray ">", no ordinal with the wrong suffix. Mechanical, not a manual review.
 
 Acts, against the XML: the section ids equal the output ids in order; the contents list names each
 section once; the ordered words of every section, schedule item, title and footnote equal the source

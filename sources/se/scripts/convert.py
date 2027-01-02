@@ -14,7 +14,7 @@ the whole corpus is not converted.
 Unconditional, like scripts/regen_eu_outputs.py: every in-scope file is
 rewritten every run. A stable output across runs is the reproducibility proof;
 skipping existing files would make "no change" indistinguishable from "did not
-run" — CLAUDE.md records two occasions where outputs silently drifted.
+run", and outputs have silently drifted twice before.
 """
 
 import gzip

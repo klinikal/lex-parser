@@ -333,8 +333,7 @@ n/a as a separate section: see `sources/fca/tests/`; live tests are `-m fca_netw
 ## Adding a document
 
 ### Agent skill
-`.claude/skills/fca-handbook-query/SKILL.md` (repo root, where Claude Code
-discovers skills)
+`.claude/skills/fca-handbook-query/SKILL.md` (repo root)
 teaches an agent how to use this module: citation lookup, search,
 validation, and when to reach for each.
 

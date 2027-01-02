@@ -1,6 +1,6 @@
 """Mechanical proof of completeness, run over every UK document.
 
-The EU parser needed PDF ground truth and an LLM QA fan-out because its
+The EU parser needed PDF ground truth and a section-by-section review because its
 source HTML was lossy and untyped. CLML is neither: it states its own
 provision count and gives every provision an id, so completeness is proved
 rather than sampled. Deliberately NOT compared against the legislation.gov.uk
