@@ -419,7 +419,7 @@ The set is computed, not listed: all FFFS in the mirror, every statute they are 
 
 ## Known limits and not modelled
 
-**Optional: query Swedish law directly from an agent.** lagen.nu runs a public MCP server, independent of this repo (HTTP, `https://lagen.nu/mcp`; read-only, no key). The same third-party caveats apply: it is a research aid, not an authority.
+**Optional: query Swedish law directly from an agent.** lagen.nu runs a public MCP server, independent of this repo (`claude mcp add --transport http lagen-nu https://lagen.nu/mcp`; read-only, no key). The same third-party caveats apply: it is a research aid, not an authority.
 
 ### Known limitations
 - **Annex internal structure is flattened** to one level of parts and items.
