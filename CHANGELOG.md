@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - UK documents report the publisher's unapplied effects (#191): amendments legislation.gov.uk has recorded but not yet folded into the revised text. Each sits on the unit it affects as `unapplied_effects` (affecting instrument and provision, type, in-force date, `in_force` / `pending` / `undated`), and the document has an `unapplied_effects` summary with counts and the effects that name no provision or a provision not in the text. Re-run `scripts/regen_uk_outputs.py` to populate it.
 - Document facts gain `unapplied_effects` (UK: the counts, only where the publisher lists any) and `fetched_at` (FCA: the day the chapter was fetched), so a caller can ask which documents have amendments in force and not yet in the text, and LexHub can date each chapter (klinikal/lex-hub#143). Undo: revert; the index rebuilds itself.
 
+### Changed
+
+- Dependency updates: `mcp` 1.28.1 to 1.30.0 (clears five published advisories), `pytest` 9.1.1 to 9.2.0, `pytest-xdist` 3.8.0 to 3.9.0. `pypdf` 6.14.2 to 6.16.1, the newest version found to read the committed PDFs identically; it still has 35 published advisories. From 6.17.0 the text read changes (7.2.0, the first version clear of all of them, leaves three guidance documents unable to build), so that upgrade is separate work. Undo: revert.
+
 ### Fixed
 
 - UK provisions are no longer flagged as out of date for amendments that will never be applied (klinikal/lex-hub#143). legislation.gov.uk marks some listed amendments as not needing to be applied, usually because the amending provision was revoked before it took effect; these were counted as `in_force` and put on the provision. They are now on no unit and in no count, and are listed for the document in `unapplied_effects.not_to_be_applied` with the publisher's note. Re-run `scripts/regen_uk_outputs.py`. Undo: revert and re-run it.
