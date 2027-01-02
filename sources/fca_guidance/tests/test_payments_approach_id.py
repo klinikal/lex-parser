@@ -51,12 +51,31 @@ NOT_HELD_HINT = ("FG17/6 is a different FCA paper (the 2017 guidance on politica
 
 
 @pytest.mark.parametrize("reference", ["FG17/6", "fg17-6", "FG 17 6, paragraph 8.12", "FG17/6 10.7", "FG17-6"])
-def test_fg17_6_is_not_held_with_a_reason_and_a_hint(reference):
+def test_fg17_6_is_not_held_with_a_reason_and_a_hint(reference, tmp_path, monkeypatch):
     for answer in (verbs.get(reference), verbs.validate(reference, source="guidance")):
         assert answer["status"] == "not_found" and answer["result"]["reason"] == "not_held" and answer["hint"] == NOT_HELD_HINT
         assert not answer["provisions"]
-    searched = verbs.search([reference])
+    # an empty corpus: FG25/3 and the Financial Crime Guide mention FG17/6, so with them built a search finds real text
+    monkeypatch.setattr(guidance, "GUIDANCE_DIR", tmp_path)
+    searched = verbs.search([reference], source="guidance")
     assert searched["status"] == "not_found" and searched["result"]["reason"] == "not_held" and searched["hint"] == NOT_HELD_HINT
+
+
+def test_a_search_for_fg17_6_returns_a_held_document_that_mentions_it(tmp_path, monkeypatch):
+    import json
+
+    unit = {"id": "p1.2", "number": "1.2", "label": "paragraph 1.2", "text": "We first produced guidance in 2017 (FG17/6).", "points": []}
+    data = {"document": {"slug": "fca-fg25-3", "reference": DOCUMENTS["fca-fg25-3"].reference, "title": "t", "issuer": "FCA",
+                         "doc_type": "finalised_guidance", "legal_weight": "non_binding_guidance",
+                         "lifecycle": {"status": "in_force"}, "tags": None},
+            "articles": [{"id": "s1", "label": "Chapter 1", "paragraphs": [unit]}]}
+    path = tmp_path / "fca" / "fca-fg25-3.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(guidance, "GUIDANCE_DIR", tmp_path)
+    assert verbs.get("FG17/6")["result"]["reason"] == "not_held"
+    searched = verbs.search(["FG17/6"], source="guidance")
+    assert searched["status"] == "ok" and [p["label"] for p in searched["provisions"]] == ["paragraph 1.2"]
 
 
 def test_the_old_id_is_noted_in_document_scopes_and_on_an_ok_answer(tmp_path, monkeypatch):
