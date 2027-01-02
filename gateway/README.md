@@ -948,7 +948,7 @@ Expected: `['define', 'get', 'search', 'validate']`. Repeat with
 `LEX_MCP_ALLOW_INGEST=1` in the environment to see `ingest` as well.
 
 The command must be an interpreter that has this repo's dependencies
-(including `mcp==1.28.1` from `requirements.txt`). `cwd` must be the
+(including `mcp==1.30.0` from `requirements.txt`). `cwd` must be the
 directory that contains the `gateway/` package (the repo root).
 
 ### Claude Code
