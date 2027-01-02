@@ -41,14 +41,13 @@ LAYOUT = PdfLayout(
     # line end whose spelling the document never shows elsewhere ("x-~y" drops the hyphen).
     word_repairs=frozenset({
         "un-~dertaking(s)", "appropriate-~ness/knowledge",
-        "add resses,", "4(1) (1)", "4(1) (2)",
-        "account s", "address es", "ade-~quate", "circum vent", "commen-~surate", "commis-~sioning",
-        "cust omer’s", "d oes", "e xposed", "ex-~ceeds", "ex-~posed", "exemp-~tion", "gen-~erated",
-        "in-~dividuals", "in-~volve", "indica-~tors", "info rmation", "instru-~ments",
-        "micro-pay-~ments", "mis-~conduct", "o f", "observ-~ing", "origi-~nator.", "pr oducts",
-        "provi-~sion", "pur-~chased;", "purpose s", "re-~ceived,", "re-~curring", "re-~demption",
-        "re-~liably", "reg-~ulator’s", "substan-~tive,", "techn ology", "tran saction",
-        "transact ions", "typi-~cal",
+        "ade-~quate", "commen-~surate", "commis-~sioning",
+        "ex-~ceeds", "ex-~posed", "exemp-~tion", "gen-~erated",
+        "in-~dividuals", "in-~volve", "indica-~tors", "instru-~ments",
+        "micro-pay-~ments", "mis-~conduct", "observ-~ing", "origi-~nator.",
+        "provi-~sion", "pur-~chased;", "re-~ceived,", "re-~curring", "re-~demption",
+        "re-~liably", "reg-~ulator’s", "substan-~tive,",
+        "typi-~cal", "high- value",
     }),
     not_splits=frozenset({"Record keeping"}),  # two words (a heading quoted in an amendment)
 )

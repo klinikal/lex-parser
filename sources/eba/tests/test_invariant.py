@@ -214,19 +214,22 @@ def test_per_chapter_numbering_is_a_declaration_not_a_code_change():
     assert check_guidance_document(body, data, toy)
 
 
-def test_unreviewed_split_word_candidates_fail_the_gate(parsed):
+def test_unreviewed_split_word_candidates_fail_the_gate():
     """The heuristic only proposes; a candidate nobody approved is reported,
-    not applied, and the invariant refuses the document."""
+    not applied, and the invariant refuses the document. GL/2021/05 is used
+    because pypdf still splits "the ir" there."""
     from dataclasses import replace
 
     from common.narrative_pdf import extract_body
-    from sources.eba.tests.conftest import FIXTURE
+    from common.tests.guidance_support import built, pdf_path
 
-    body = extract_body(FIXTURE, replace(LAYOUT, word_repairs=frozenset(LAYOUT.word_repairs - {"r emote"})))
-    assert body.unreviewed_repairs == ["r emote"]
-    assert "r emote" in body.text  # not joined
-    problems = check_guidance_document(body, parsed[2], SCHEME, LAYOUT)
-    assert any("candidates not reviewed" in x and "r emote" in x for x in problems), problems
+    doc, data, _, _ = built("eba", "eba-gl-2021-05")
+    layout = replace(doc.layout, word_repairs=doc.layout.word_repairs - {"the ir"})
+    body = extract_body(pdf_path("eba", "eba-gl-2021-05"), layout)
+    assert body.unreviewed_repairs == ["the ir"]
+    assert "the ir" in body.text  # not joined
+    problems = check_guidance_document(body, data, doc.scheme, layout, doc.numbered_paragraphs)
+    assert any("candidates not reviewed" in x and "the ir" in x for x in problems), problems
 
 
 def test_a_false_join_is_never_applied():

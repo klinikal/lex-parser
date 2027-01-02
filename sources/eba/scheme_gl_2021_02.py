@@ -66,22 +66,7 @@ LAYOUT = PdfLayout(
     # Kerning splits proposed from poppler's reading and reviewed in context; the ordered independent
     # comparison checks them.
     word_repairs=frozenset({
-        "1. 30", "1.3 1,", "20 15/849.", "1 8a(1)",
-        "C ompliance", "F or", "ML/ TF", "AML /CFT",
-        "C EU", "Do es", "G uidelines", "a part", "a re", "accoun t", "alongsid e", "an d",
-        "anot her", "anywhe re", "appro priate", "ascert ain", "assessm ent", "authori sed",
-        "be neficiaries", "ben eficial", "c omparison", "channel s", "co mpliance", "co urse",
-        "con tributing", "contro l", "cus tomer’s", "de scribed", "e stablish", "entit ies",
-        "exten t", "f actors", "f ictitious", "f irms", "follo wing", "government al", "h eld",
-        "i ncreased", "identificat ion", "identit y;", "impor tant", "in dividual", "inclu ding",
-        "inco rporating", "increas ed", "ins titution", "l ow,", "lev el", "limitation s",
-        "m easures", "mean s", "measu res", "migh t", "mone y", "n ot", "no t", "o f", "o r",
-        "o wnership", "ob ligations", "p olicies", "p rohibit", "pa yer", "par ts", "prejudic e",
-        "pu blic", "r isk", "r isk-sensitive", "redem ption/repayment", "rel ationship.",
-        "relatio nship", "res pective", "reviewi ng", "robu st", "secto ral", "servic es",
-        "situat ions", "str ucture", "stru ctures", "suc h", "super visory", "t ake", "t he",
-        "ta ke", "th e", "the se", "tr ansactions,", "tra nsaction", "transa ctions", "und er",
-        "understandin g", "up on", "w ith", "whe re", "whic h", "wi ll", "wor ks",
+        "C ompliance",
     }),
     header_every_page=False,
     header_lines=2,  # "FINAL" on pages 2 and 3 only: asserted exactly

@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Dependency updates: `mcp` 1.28.1 to 1.30.0 (clears five published advisories), `pytest` 9.1.1 to 9.2.0, `pytest-xdist` 3.8.0 to 3.9.0. `pypdf` 6.14.2 to 6.16.1, the newest version found to read the committed PDFs identically; it still has 27 published advisories (was 33). From 6.17.0 the text read changes (7.2.0, the first version clear of all of them, leaves three guidance documents unable to build), so that upgrade is separate work. Undo: revert.
+- Dependency updates: `mcp` 1.28.1 to 1.30.0 (clears five published advisories), `pytest` 9.1.1 to 9.2.0, `pytest-xdist` 3.8.0 to 3.9.0. `pypdf` 6.14.2 to 6.16.1, the newest version found to read the committed PDFs identically; it still has 27 published advisories (was 33). From 6.17.0 the text read changes (7.2.0, the first version clear of all of them, left three guidance documents unable to build); see the next entry. Undo: revert.
+- `pypdf` 6.16.1 to 7.4.2 (#203), clearing those advisories. It spaces words better, so nearly every split-word repair the EBA and ESMA layouts declared was dead and is removed, and a few footnote hints and declared lines changed spacing. On the 29 committed EBA and ESMA documents, unit ids, labels, counts and order are unchanged and three served strings differ in spacing only; `text_sha256` and the recorded `word_repairs` change, and EBA GL 2024/11 records four more `wrapped_hyphens`, all kept. The 40 FCA and JMLSG documents, whose PDFs are not committed, regenerate identically. Regenerate guidance outputs with `scripts/regen_guidance_outputs.py`. Undo: revert and re-run it.
 
 ### Fixed
 

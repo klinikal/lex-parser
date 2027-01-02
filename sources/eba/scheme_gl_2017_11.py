@@ -14,36 +14,6 @@ LAYOUT = PdfLayout(
     header_patterns=(r"GUIDELINES ON INTERNAL GOVERNANCE",),
     footnote_first=4,
     footnote_count=27,  # 4-30
-    # Kerning splits, proposed from poppler's reading (scripts/propose_guidance_repairs.py); the
-    # ordered independent comparison (test_independent_sequence.py) is what checks them.
-    word_repairs=frozenset({
-        "refere nce", "pos sible", "manag ement", "‘EBA/GL/201 7/11’.",
-        "(i nstitutions", "Article s", "E conomic", "R MF,", "R egulation", "R isk", "Regu lation",
-        "S ection", "S taff", "a n", "ac count", "activit ies", "ad equate", "agenda s", "aim ed",
-        "app lied)", "app ly", "appropriaten ess", "ass essing", "author ity", "authorit ies",
-        "availabil ity", "beha lf", "bind ing", "bod y", "breach es", "bribe ry", "busine sses,",
-        "c hecks", "c onflicts", "close st", "commit tees)", "committ ee,", "compet ent", "compl y",
-        "complianc e", "con cerning", "conflic t", "conflict s", "dec ision", "decision s",
-        "defi ned", "document ed", "documente d", "e xplicitly", "e xternal", "encourage s",
-        "environment al", "escalate d,", "establ ished", "establis hed,", "exc eptional",
-        "f indings", "f ormally", "financia l", "fol low", "framewo rk", "fu nctions).",
-        "fun ction", "funct ion", "function s", "gov ernance", "govern ance", "gr oup",
-        "guideli nes,", "h olders,", "head s", "ho w", "i dentification,", "i n", "i nstitutions",
-        "i nstitutions’", "i nternal", "i nto", "in ternal", "inc lude", "inc luded",
-        "ins titutions", "institution s", "inter est", "interact ing", "internat ional",
-        "inv estment", "j oint", "judge ment", "leg al,", "m embers", "ma y", "man agement",
-        "mana gement", "manage ment", "matr ix", "mechanism s", "necessa ry", "nominati on",
-        "o bjections", "o f", "o r", "organi sation,", "organi sational", "othe r", "out sourcing",
-        "ow ners", "p rovided", "per son", "point s", "pr esence", "proce sses", "program me",
-        "proport ionate", "prov isions", "r equirements", "r isk", "re sponsibility",
-        "recommendation s", "rele vant", "reme dy", "repor ting", "report s,", "requ irements,",
-        "requir ements", "respon sibilities", "responsibilit ies", "righ t,", "ris k", "risk s",
-        "risk s.", "s hould", "s ubsidiaries", "s upervisory", "se t", "set ting", "sh ould",
-        "shar es", "sho uld", "sig nificant", "so und", "sophisti cated", "statu tory", "steer ing",
-        "str ategies).", "strateg ies", "suffic ient", "t he", "tak e,", "tak ing", "th e",
-        "th ese", "th is", "tha t", "there to,", "thr ough", "to p:", "tr ansactions", "v ery",
-        "vote s", "w ithout", "whe n", "with in",
-    }),
     # Heuristic proposals that are NOT splits: the left word is whole and the fragment begins the next.
     not_splits=frozenset({"appropriate c", "function sh", "potential c", "committee s", "institution sh", "guide th", "with EU", "under EU", "function h", "appropriate de", "the m", "audit fu"}),
 )

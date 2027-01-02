@@ -170,7 +170,7 @@ def test_wrapped_headings_are_whole_and_kerned_capital_splits_are_repaired(built
     data, _ = built
     h47 = next(h for h in data["extraction"]["headings"] if h.startswith("4.7. "))
     assert h47 == ("4.7. Repeatedly failing PSPs, CASPs, IPSPs or ICASPs in accordance with Articles 8 (2), "
-                   "12 (2), 17 (2) and 21 (2) of Regulation (EU) 2023/1113")
+                   "12 (2), 17 (2) and 21(2) of Regulation (EU) 2023/1113")
     assert "CA SPs" not in json.dumps(data["articles"]) and "CA SPs" not in " ".join(data["extraction"]["headings"])
     assert any(h.startswith("4.8.4. Transfers above EUR 1 000 and proof of ownership or controllership of a "
                             "self-hosted address") for h in data["extraction"]["headings"])

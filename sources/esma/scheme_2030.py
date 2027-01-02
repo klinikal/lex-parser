@@ -36,13 +36,6 @@ LAYOUT = PdfLayout(
     # a second paragraph of an example's description sits in the second column alone
     empty_first_column_continues=True,
     table_continuation_blocks=7,  # Annex row 1: two paragraphs and i)-iv). Row 12: one further paragraph.
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "th ird-country", "s ervices", "s olicitation", "sh ould", "Gi ven", "ge neric", "indi cation",
-        "a pplication", "rec eives", "tak e",
-        # not proposed by the heuristic; found by the poppler comparison
-        "form s", "cr ypto-assets", "unauthor ised",
-    }),
     not_splits=frozenset({"firm sh", "with EU", "target EU"}),
 )
 

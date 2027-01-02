@@ -25,6 +25,7 @@ CASES = {
             (("13",), ()),  # footnote 13's own number, printed beside its text mid-paragraph
             (("EBA", "guidelines", "on", "sound", "remuneration", "policies"), ()),  # that footnote's text
             (("achieve", "s"), ("achieves",)), (("the", "ir"), ("their",)), (("documente", "d"), ("documented",)),
+            (("fu", "nction,"), ("function,",)),  # p49: poppler splits "function"
         ],
     ),
     "eba-gl-2017-11": dict(
@@ -50,11 +51,13 @@ CASES = {
         # the definitions table: poppler reads the term cells together, before their definitions
         tables=[("the following definitions apply:", "payee or beneficiary.", False)],
         artefacts=[
-            # heading 4.7: poppler prints it without its dot and with "21(2)" spaced differently, so the printed
-            # heading is not found in its text and its words are left in the reference
+            (("AML/", "CFT"), ("AML/CFT",)),  # the PDF itself prints a space after the slash; pypdf's join is reviewed
+        ],
+        # only the committed sequence fixture needs this: it holds heading 4.7's words as poppler prints them (no dot
+        # after "4.7"), so the heading is not found and taken out there; the live reading takes it out
+        fixture_artefacts=[
             (tuple("4.7 Repeatedly failing PSPs, CASPs, IPSPs or ICASPs in accordance with Articles 8 (2), "
                    "12 (2), 17 (2) and 21(2) of Regulation (EU) 2023/1113".split()), ()),
-            (("AML/", "CFT"), ("AML/CFT",)),  # the PDF itself prints a space after the slash; pypdf's join is reviewed
         ],
         # only the live poppler reading (scripts/ingest_guidance.py) needs this: the committed sequence fixture
         # already has the heading's words where the served text has them

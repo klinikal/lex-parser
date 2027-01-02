@@ -35,7 +35,6 @@ LAYOUT = PdfLayout(
     glyph_bullets=("o",),  # sub-bullets are set as the letter o
     unprinted_footnotes=(12,),  # "holdings12": the body cites footnote 12, the PDF never prints its text
     furniture_lines=0,
-    word_repairs=frozenset({'spen t', 'confli cting', 'I CT', 'T o', 'arra ngements.', 'o peration', 't he', 'CASP s', 'w here', 'and /or', 'applic ation.', 'reasonabl y', 'allow s', 'complian ce', 'e scalation'}),
     not_splits=frozenset(set()),
 )
 

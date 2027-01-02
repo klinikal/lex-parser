@@ -19,7 +19,6 @@ LAYOUT = PdfLayout(
     footnote_first=1,
     footnote_count=2,
     furniture_lines=3,
-    word_repairs=frozenset({'inv estor', 'soone r.”', '6 -month', 'transi tional'}),
     not_splits=frozenset({'State B'}),
 )
 

@@ -31,8 +31,7 @@ from common.narrative_pdf import PdfLayout
 # "Who?" page sits further in).
 #
 # Declared: three spaced dashes of the author's ("monitor - where", "appropriate - whether", "part - for"),
-# one compound whose hyphen ends a line ("MiFID-" / "compliance": wrapped_compounds, served "MiFID-
-# compliance", counted across the line break by the gate) and moved_number_window=120 (paragraph number 29
+# and moved_number_window=120 (paragraph number 29
 # sits 107 words from where poppler prints it).
 LAYOUT = PdfLayout(
     block_starts=True,  # paragraph 29(c) closes with text after its bullets, back at the paragraph indent
@@ -51,7 +50,6 @@ LAYOUT = PdfLayout(
     empty_first_column_continues=True,  # the "firms" definition runs over the page
     table_row_counts=(6, 4, 1, 1),
     furniture_lines=21,
-    word_repairs=frozenset({'perfo rmed', 'complianc e', 'complianc e-function', 't he', 'req uires', 'f irm', 'Art icle', 'standard s.', 'r elation', 'b ut', 'Article s', 'compli ance', 's ignificantly', 're views', 'co mpliance', 'cu ts', 'Fir ms', 's taff', 'an y', 'contro l', 'se rvices', 'previ ously', 'the m+eaning', 'staf f', 'complia nce', 'with in', 'sh ould', 'activ ities', 'i nvestment', 'offic er', 't hrough', 'demonstra te', 'Co uncil', 'fo llowing', 'dut ies.', 'strengt hen', 'co ntext,', 'inv estment', 'Se nior', 'no t', 'Tr aining', 'ar e', 'coordi nation', 'complian ce', 'o f', '(incl uding', 'proportionat e', 'na tional', 'complai nts.', 'th e', 'fu nctions'}),
     not_splits=frozenset({'function sh', 'specific fu', 'example t', 'significant cu'}),
 )
 
@@ -110,7 +108,6 @@ SCHEME = NumberingScheme(
     # "... in accordance with Article\n24." wraps so that the number alone opens a line
     prose_line_starts=("24.",),
     keep_spaced_dashes=('monitor - where', 'appropriate - whether', 'part - for'),  # the author's own dashes, as printed
-    wrapped_compounds=('MiFID - compliance',),  # "MiFID-" at a line end: served "MiFID-compliance"
     # every heading level the document prints is served as a unit, so a parent heading with no body of its own is found by its title
     title_unit_levels=(1, 2, 3, 4),
     title_unit_h_levels=(1, 2, 3, 4),  # the levels whose title units are new: their ids are "h-<n>", so no body unit's id moves

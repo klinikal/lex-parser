@@ -24,7 +24,6 @@ LAYOUT = PdfLayout(
     header_patterns=(r"CONSOLIDATED VERSION OF GUIDELINES ON ICT AND SECURITY RISK MANAGEMENT",),
     footnote_first=1,
     footnote_count=1,
-    word_repairs=frozenset({"no tification"}),
     # the EBA's consolidation marks text changed by EBA/GL/2025/02: "A1" before it, "O" (original) after
     amendment_regions=((r"\uf0daA1", r"\uf0daO", "EBA/GL/2025/02"),),
     amendment_marker_count=16,  # A1 x13, O x3 over pages 2-6

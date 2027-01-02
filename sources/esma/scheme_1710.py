@@ -21,7 +21,6 @@ LAYOUT = PdfLayout(
     footnote_first=1,
     footnote_count=3,
     furniture_lines=3,
-    word_repairs=frozenset({'acti vity', 'C ustody', 'al so'}),
     not_splits=frozenset({'solicit EU'}),
 )
 
@@ -35,11 +34,11 @@ SCHEME = NumberingScheme(
     },
     emphasised_prose=(  # one entry per printed line
         'ESMA calls on unauthorised crypto-asset service providers',
-        'to wind down orderly , while also safeguarding clients’',
+        'to wind down orderly, while also safeguarding clients’',
         'interests, as MiCA transitional period ends',
         'ESMA is issuing this statement to clarify expectations for how unauthorised crypto-',
         'asset service providers (CASPs) must wind down activities while also protecting',
-        'investors after the end of the transitional period under the Markets in Crypto -Assets',
+        'investors after the end of the transitional period under the Markets in Crypto-Assets',
         'Regulation (MiCA) on 1 July 2026.',
     ),
     paragraph=r"(?P<number>(?P<n>\d+))\.\s*(?=ZZZ)",

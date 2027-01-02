@@ -13,7 +13,7 @@ from common.narrative_pdf import PdfLayout
 # Notes on this document (an Opinion). Nine numbered sections without a dot (two with a wrapped title),
 # numbered paragraphs, points "a." "b." "c." and bullets, ten footnotes. Footnote 3 has words set at the
 # body's own size, so the poppler script starts the footer at the page's first footnote number instead of
-# trusting the size rule alone. Its three kerning splits and two spaced dashes are declared.
+# trusting the size rule alone. Its two spaced dashes are declared.
 LAYOUT = PdfLayout(
     first_page=1,
     last_page=7,
@@ -22,12 +22,6 @@ LAYOUT = PdfLayout(
     footnote_first=1,
     footnote_count=10,
     furniture_lines=3,  # the date and the reference above the title, and the address line
-    # Each a kerning split of one word, read against poppler's plain reading of the same pages.
-    word_repairs=frozenset({
-        "platform s", "setup s", "th e", "a n", "advertise d", "do es", "the se", "flow s", "2 3", "ex ecution",
-        # not proposed with confidence by the heuristic; found by the poppler comparison
-        "principle s", "incentive s", "third ‐country",
-    }),
     not_splits=frozenset({"with EU", "through EU"}),
 )
 
