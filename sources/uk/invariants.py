@@ -3,7 +3,7 @@
 CLML states its own provision count in the root NumberOfProvisions
 attribute and gives every provision a stable id, which together let us
 *prove* a parse lost nothing rather than sampling it. That is why the UK
-side has no LLM QA fan-out equivalent to the EU one.
+side has no section-by-section second reading like the EU one.
 
 BUT structural completeness (right counts, right ids) is not the same as
 textual completeness. Ten real content bugs surfaced while building this

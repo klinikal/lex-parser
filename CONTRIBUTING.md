@@ -6,8 +6,8 @@ reference that broke (a citation, a URL, a document id) are just as
 useful.
 
 Read [`CLAUDE.md`](CLAUDE.md) first. It is the full contract for how the
-code is organised and checked, and it is written for people and AI
-agents alike. If you use an AI coding agent, point it at `CLAUDE.md`
+code is organised and checked, and it is written for people and
+coding agents alike. If you use a coding agent, point it at `CLAUDE.md`
 and at the skill for the kind of change you are making (listed below).
 
 ## Ground rules

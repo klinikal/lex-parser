@@ -42,7 +42,7 @@ def test_provisions_flattens_regulations_and_schedules():
 
 
 def test_labels_use_uk_citation_wording_not_class_names():
-    # CLAUDE.md: never build a citation from the dataclass name. What the
+    # Never build a citation from the dataclass name. What the
     # code calls an Article is a *regulation* in a UK instrument.
     _require_psr()
     unit = next(u for u in uk.provisions(PSR) if u["id"] == "regulation-6-1")

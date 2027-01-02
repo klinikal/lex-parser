@@ -2,8 +2,7 @@
 
 Same contract as regen_eu_outputs.py / regen_uk_outputs.py: unconditional, no
 skip-if-exists. A stable output across runs is itself the reproducibility
-proof — CLAUDE.md records two occasions where outputs drifted from the parser
-unnoticed and produced a wrong conclusion from stale data.
+proof: outputs have twice drifted from the parser unnoticed and produced a wrong conclusion from stale data.
 
 This is a thin wrapper over sources.se.scripts.convert so the scope lives in
 ONE place (sources/se/scope.py). It then re-ingests anything already on disk

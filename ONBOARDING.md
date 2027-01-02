@@ -1,7 +1,7 @@
 # Onboarding
 
 Step-by-step setup for lex-parser. It is written so that a person can
-follow it, or an AI coding agent (Claude Code, Codex or similar) can be
+follow it, or a coding agent can be
 pointed at it: "follow ONBOARDING.md, then get and parse MiCA".
 
 lex-parser contains no law. These steps install it, get the legal text
