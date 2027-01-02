@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Dependency updates: `mcp` 1.28.1 to 1.30.0 (clears five published advisories), `pytest` 9.1.1 to 9.2.0, `pytest-xdist` 3.8.0 to 3.9.0. `pypdf` 6.14.2 to 6.16.1, the newest version found to read the committed PDFs identically; it still has 35 published advisories. From 6.17.0 the text read changes (7.2.0, the first version clear of all of them, leaves three guidance documents unable to build), so that upgrade is separate work. Undo: revert.
+- Dependency updates: `mcp` 1.28.1 to 1.30.0 (clears five published advisories), `pytest` 9.1.1 to 9.2.0, `pytest-xdist` 3.8.0 to 3.9.0. `pypdf` 6.14.2 to 6.16.1, the newest version found to read the committed PDFs identically; it still has 27 published advisories (was 33). From 6.17.0 the text read changes (7.2.0, the first version clear of all of them, leaves three guidance documents unable to build), so that upgrade is separate work. Undo: revert.
 
 ### Fixed
 
